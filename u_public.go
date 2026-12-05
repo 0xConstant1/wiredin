@@ -934,6 +934,9 @@ type KeySharePrivateKeys struct {
 	// sends after X25519). The client uses whichever key matches the group
 	// the server selects.
 	AdditionalEcdhe []*ecdh.PrivateKey
+
+	// [uTLS] X448 and ffdhe
+	custom []customKeyShare
 }
 
 func (ksp *KeySharePrivateKeys) ToPrivate() *keySharePrivateKeys {
@@ -946,6 +949,7 @@ func (ksp *KeySharePrivateKeys) ToPrivate() *keySharePrivateKeys {
 		mlkem:           ksp.Mlkem,
 		mlkemEcdhe:      ksp.MlkemEcdhe,
 		additionalEcdhe: ksp.AdditionalEcdhe,
+		custom:          ksp.custom,
 	}
 }
 
@@ -959,5 +963,6 @@ func (ksp *keySharePrivateKeys) ToPublic() *KeySharePrivateKeys {
 		Mlkem:           ksp.mlkem,
 		MlkemEcdhe:      ksp.mlkemEcdhe,
 		AdditionalEcdhe: ksp.additionalEcdhe,
+		custom:          ksp.custom,
 	}
 }

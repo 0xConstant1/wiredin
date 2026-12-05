@@ -309,26 +309,36 @@ func (ka *ecdheKeyAgreement) processServerKeyExchange(config *Config, clientHell
 		return errors.New("tls: server selected unoffered curve")
 	}
 
-	if _, ok := curveForCurveID(ka.curveID); !ok {
-		return errors.New("tls: server selected unsupported curve")
-	}
+	var ourPublicKey []byte
+	var err error
+	if ka.curveID == curveX448 { // [uTLS]
+		ka.preMasterSecret, ourPublicKey, err = x448ClientKeyExchange(config.rand(), publicKey)
+		if err != nil {
+			return errServerKeyExchange
+		}
+	} else {
+		if _, ok := curveForCurveID(ka.curveID); !ok {
+			return errors.New("tls: server selected unsupported curve")
+		}
 
-	key, err := generateECDHEKey(config.rand(), ka.curveID)
-	if err != nil {
-		return err
-	}
-	ka.key = key
+		var key *ecdh.PrivateKey
+		key, err = generateECDHEKey(config.rand(), ka.curveID)
+		if err != nil {
+			return err
+		}
+		ka.key = key
 
-	peerKey, err := key.Curve().NewPublicKey(publicKey)
-	if err != nil {
-		return errServerKeyExchange
-	}
-	ka.preMasterSecret, err = key.ECDH(peerKey)
-	if err != nil {
-		return errServerKeyExchange
-	}
+		peerKey, err := key.Curve().NewPublicKey(publicKey)
+		if err != nil {
+			return errServerKeyExchange
+		}
+		ka.preMasterSecret, err = key.ECDH(peerKey)
+		if err != nil {
+			return errServerKeyExchange
+		}
 
-	ourPublicKey := key.PublicKey().Bytes()
+		ourPublicKey = key.PublicKey().Bytes()
+	}
 	ka.ckx = new(clientKeyExchangeMsg)
 	ka.ckx.ciphertext = make([]byte, 1+len(ourPublicKey))
 	ka.ckx.ciphertext[0] = byte(len(ourPublicKey))

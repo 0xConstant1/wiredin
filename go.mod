@@ -8,6 +8,7 @@ retract (
 )
 
 require (
+	filippo.io/bigmod v0.1.0
 	github.com/cloudflare/circl v1.6.5
 	github.com/klauspost/compress v1.20.1
 	github.com/molecule-man/go-brrr v1.2.0

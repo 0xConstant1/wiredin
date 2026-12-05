@@ -61,6 +61,8 @@ type keySharePrivateKeys struct {
 	// offered after the one in ecdhe (e.g. P-256 next to X25519), so the
 	// handshake can complete whichever offered group the server selects.
 	additionalEcdhe []*ecdh.PrivateKey
+	// [uTLS] X448 and ffdhe
+	custom []customKeyShare
 }
 
 // [uTLS] SECTION BEGIN
@@ -142,6 +144,9 @@ func keyExchangeForCurveID(id CurveID) (keyExchange, error) {
 			mlkemGenerateKey768, mlkemNewPublicKey768}, nil
 	case MLKEM1024:
 		return &mlkem1024KeyExchange{}, nil
+	// [uTLS] X448 and ffdhe
+	case curveX448, 0x0100, 0x0101, 0x0102, 0x0103, 0x0104:
+		return &customKeyExchange{id}, nil
 	default:
 		return nil, errors.New("tls: unsupported key exchange")
 	}
