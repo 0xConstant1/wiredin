@@ -100,9 +100,13 @@ type clientHelloMsg struct {
 	encryptedClientHello             []byte
 	// extensions are only populated on the server-side of a handshake
 	extensions []uint16
+	u          *uState // [wiredin]
 }
 
 func (m *clientHelloMsg) marshalMsg(echInner bool) ([]byte, error) {
+	if m.u != nil { // [wiredin]
+		return m.u.marshal(m, echInner) // [wiredin]
+	} // [wiredin]
 	var exts cryptobyte.Builder
 	if len(m.serverName) > 0 {
 		// RFC 6066, Section 3

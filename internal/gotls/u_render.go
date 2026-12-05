@@ -1,0 +1,84 @@
+package tls
+
+import "golang.org/x/crypto/cryptobyte"
+
+func (u *uState) marshal(m *clientHelloMsg, echInner bool) ([]byte, error) {
+	var exts [][]byte
+	pad := -1
+	hasCookie := false
+	for _, e := range u.spec.Extensions {
+		switch e.(type) {
+		case *PaddingExtension:
+			pad = len(exts)
+			continue
+		case *CookieExtension:
+			hasCookie = true
+		case *PreSharedKeyExtension:
+			if !hasCookie {
+				exts = appendExt(exts, func(b *cryptobyte.Builder) { renderCookie(b, m) })
+				hasCookie = true
+			}
+		}
+		if w, ok := e.(wiredExtension); ok {
+			exts = appendExt(exts, func(b *cryptobyte.Builder) { w.render(b, m) })
+		} else {
+			f := e.(FixedExtension)
+			exts = appendExt(exts, func(b *cryptobyte.Builder) { addExt(b, f.ExtensionID(), func(b *cryptobyte.Builder) { b.AddBytes(f.ExtensionBody()) }) })
+		}
+	}
+	if !hasCookie {
+		exts = appendExt(exts, func(b *cryptobyte.Builder) { renderCookie(b, m) })
+	}
+
+	if pad >= 0 {
+		n := 4 + 2 + 32 + 1 + len(m.sessionId) + 2 + 2*len(m.cipherSuites) + 1 + len(m.compressionMethods) + 2
+		for _, e := range exts {
+			n += len(e)
+		}
+		if n > 0xff && n < 0x200 {
+			l := 0x200 - n
+			if l >= 5 {
+				l -= 4
+			} else {
+				l = 1
+			}
+			var b cryptobyte.Builder
+			addExt(&b, uExtensionPadding, func(b *cryptobyte.Builder) { b.AddBytes(make([]byte, l)) })
+			p := b.BytesOrPanic()
+			exts = append(exts[:pad], append([][]byte{p}, exts[pad:]...)...)
+		}
+	}
+
+	var b cryptobyte.Builder
+	b.AddUint8(typeClientHello)
+	b.AddUint24LengthPrefixed(func(b *cryptobyte.Builder) {
+		b.AddUint16(m.vers)
+		addBytesWithLength(b, m.random, 32)
+		b.AddUint8LengthPrefixed(func(b *cryptobyte.Builder) { b.AddBytes(m.sessionId) })
+		b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
+			for _, s := range m.cipherSuites {
+				b.AddUint16(s)
+			}
+		})
+		b.AddUint8LengthPrefixed(func(b *cryptobyte.Builder) { b.AddBytes(m.compressionMethods) })
+		if len(exts) > 0 {
+			b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
+				for _, e := range exts {
+					b.AddBytes(e)
+				}
+			})
+		}
+	})
+	return b.Bytes()
+}
+
+// appendExt renders one extension on its own, dropping it when it renders nothing.
+func appendExt(exts [][]byte, render func(*cryptobyte.Builder)) [][]byte {
+	var b cryptobyte.Builder
+	render(&b)
+	out, err := b.Bytes()
+	if err != nil || len(out) == 0 {
+		return exts
+	}
+	return append(exts, out)
+}

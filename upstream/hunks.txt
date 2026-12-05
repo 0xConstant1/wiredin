@@ -2,3 +2,7 @@
 # the enclosing function ("Type.Method" for methods) or "decl" outside one.
 # Each added line carries "// [wiredin]"; at most 150 changed lines in all.
 # wiredin-sync check enforces this.
+handshake_messages.go decl
+handshake_messages.go clientHelloMsg.marshalMsg
+conn.go decl
+handshake_client.go Conn.makeClientHello

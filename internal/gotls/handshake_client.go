@@ -171,6 +171,9 @@ func (c *Conn) makeClientHello() (*clientHelloMsg, *keySharePrivateKeys, *echCli
 		hello.quicTransportParameters = p
 	}
 
+	if err := c.uApply(hello, &keyShareKeys); err != nil { // [wiredin]
+		return nil, nil, nil, err // [wiredin]
+	} // [wiredin]
 	var ech *echClientContext
 	if c.config.EncryptedClientHelloConfigList != nil {
 		if c.config.MinVersion != 0 && c.config.MinVersion < VersionTLS13 {
