@@ -183,6 +183,8 @@ type halfConn struct {
 	nextCipher any       // next encryption state
 	nextMac    hash.Hash // next MAC algorithm
 
+	etm, nextETM bool // [uTLS] encrypt_then_mac
+
 	level         QUICEncryptionLevel // current QUIC encryption level
 	trafficSecret []byte              // current TLS 1.3 traffic secret
 }
@@ -221,8 +223,10 @@ func (hc *halfConn) changeCipherSpec() error {
 	}
 	hc.cipher = hc.nextCipher
 	hc.mac = hc.nextMac
+	hc.etm = hc.nextETM // [uTLS]
 	hc.nextCipher = nil
 	hc.nextMac = nil
+	hc.nextETM = false
 	clear(hc.seq[:])
 	return nil
 }
@@ -348,6 +352,10 @@ func (hc *halfConn) decrypt(record []byte) ([]byte, recordType, error) {
 	// decrypted. See RFC 8446, Appendix D.4.
 	if hc.version == VersionTLS13 && typ == recordTypeChangeCipherSpec {
 		return payload, typ, nil
+	}
+
+	if c, ok := hc.cipher.(cbcMode); ok && hc.etm { // [uTLS]
+		return hc.decryptETM(c, record)
 	}
 
 	paddingGood := byte(255)
@@ -482,6 +490,9 @@ func sliceForAppend(in []byte, n int) (head, tail []byte) {
 func (hc *halfConn) encrypt(record, payload []byte, rand io.Reader) ([]byte, error) {
 	if hc.cipher == nil {
 		return append(record, payload...), nil
+	}
+	if c, ok := hc.cipher.(cbcMode); ok && hc.etm { // [uTLS]
+		return hc.encryptETM(c, record, payload, rand)
 	}
 
 	var explicitNonce []byte

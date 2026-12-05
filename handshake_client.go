@@ -912,6 +912,9 @@ func (hs *clientHandshakeState) establishKeys() error {
 
 	c.in.prepareCipherSpec(c.vers, serverCipher, serverHash)
 	c.out.prepareCipherSpec(c.vers, clientCipher, clientHash)
+	// [uTLS] encrypt_then_mac
+	c.in.nextETM = hs.useEncryptThenMAC()
+	c.out.nextETM = c.in.nextETM
 	return nil
 }
 
