@@ -58,6 +58,10 @@ type UConn struct {
 	// echCtx is the echContex returned by makeClientHello()
 	echCtx *echClientContext
 
+	// HRRCookieAfter puts a HelloRetryRequest cookie after this extension
+	// type: 0 for key_share (OpenSSL), 43 for supported_versions (SunJSSE).
+	HRRCookieAfter uint16
+
 	// DHEMinBits and DHEMaxBits bound a DHE server's prime; 0 means
 	// OpenSSL's 2048 and 10000.
 	DHEMinBits, DHEMaxBits int

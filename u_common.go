@@ -815,3 +815,15 @@ type Initializable interface {
 	// If false is returned, wiredin will initialize the extension.
 	IsInitialized() bool
 }
+
+// extensionID returns an extension's type.
+func extensionID(e TLSExtension) uint16 {
+	if g, ok := e.(*GenericExtension); ok {
+		return g.Id
+	}
+	b := make([]byte, e.Len())
+	if n, _ := e.Read(b); n < 2 {
+		return 0
+	}
+	return uint16(b[0])<<8 | uint16(b[1])
+}
