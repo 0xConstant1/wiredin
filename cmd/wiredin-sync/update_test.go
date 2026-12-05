@@ -180,3 +180,16 @@ func TestUpdateIdempotent(t *testing.T) {
 		t.Fatal("a repeated update made commits")
 	}
 }
+
+func TestUpdateRulesChanged(t *testing.T) {
+	s := newSyncFixture(t)
+	s.update("go1.0")
+	s.repo.commit("U|u@x", "build: mirror bogo", map[string]string{"upstream/exclude.txt": "# none\n"})
+	s.update("go1.0")
+	if s.read("internal/gotls/bogo_shim_test.go") != "package tls\n" {
+		t.Fatal("the new exclusion rules were not applied")
+	}
+	if ps, err := Check(s.repo.dir); err != nil || len(ps) != 0 {
+		t.Fatalf("%v %v", ps, err)
+	}
+}

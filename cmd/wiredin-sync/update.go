@@ -166,14 +166,15 @@ func excluded(p string, globs []string) bool {
 
 // buildUpstream commits the split's files, minus exclusions and with
 // imports rewritten, to go-upstream: a merge of the previous go-upstream and
-// the split, so Go's history stays reachable.
+// the split, so Go's history stays reachable. With the split already merged,
+// it commits only if the exclusions or import rules changed the tree.
 func buildUpstream(repo, split, tag string) error {
 	prev, err := git(repo, "rev-parse", "-q", "--verify", "refs/heads/go-upstream")
 	hasPrev := err == nil
+	splitMerged := false
 	if hasPrev {
-		if _, err := git(repo, "merge-base", "--is-ancestor", split, prev); err == nil {
-			return nil
-		}
+		_, err := git(repo, "merge-base", "--is-ancestor", split, prev)
+		splitMerged = err == nil
 	}
 	imports, err := LoadImportMap(filepath.Join(repo, "upstream", "imports.txt"))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -255,11 +256,18 @@ func buildUpstream(repo, split, tag string) error {
 	if err != nil {
 		return err
 	}
+	if splitMerged {
+		if prevTree, err := git(repo, "rev-parse", prev+"^{tree}"); err == nil && prevTree == tree {
+			return nil
+		}
+	}
 	args := []string{"commit-tree", tree, "-m", "sync: " + tag}
 	if hasPrev {
 		args = append(args, "-p", prev)
 	}
-	args = append(args, "-p", split)
+	if !splitMerged {
+		args = append(args, "-p", split)
+	}
 	c, err := git(repo, args...)
 	if err != nil {
 		return err
