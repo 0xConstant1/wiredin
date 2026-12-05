@@ -6,7 +6,7 @@ package tls
 
 import (
 	"bytes"
-	"crypto/internal/fips140/tls13"
+	"github.com/0xConstant1/wiredin/internal/shim/tls13"
 	"crypto/sha256"
 	"encoding/hex"
 	"strings"

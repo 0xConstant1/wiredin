@@ -9,7 +9,7 @@ import (
 	"crypto/ecdh"
 	"crypto/fips140"
 	"crypto/hmac"
-	"crypto/internal/fips140/tls13"
+	"github.com/0xConstant1/wiredin/internal/shim/tls13"
 	"crypto/mlkem"
 	"errors"
 	"hash"

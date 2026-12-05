@@ -7,10 +7,10 @@ package tls
 import (
 	"crypto"
 	"crypto/fips140"
-	"crypto/internal/cryptotest"
+	"github.com/0xConstant1/wiredin/internal/shim/cryptotest"
 	"crypto/mldsa"
-	"crypto/tls/internal/fips140tls"
-	"internal/testenv"
+	"github.com/0xConstant1/wiredin/internal/shim/fips140tls"
+	"github.com/0xConstant1/wiredin/internal/shim/testenv"
 	"strconv"
 	"testing"
 )

@@ -6,7 +6,7 @@ package tls
 
 import (
 	"bytes"
-	"internal/testenv"
+	"github.com/0xConstant1/wiredin/internal/shim/testenv"
 	"os"
 	"path/filepath"
 	"testing"

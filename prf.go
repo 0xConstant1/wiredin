@@ -7,7 +7,7 @@ package tls
 import (
 	"crypto"
 	"crypto/hmac"
-	"crypto/internal/fips140/tls12"
+	"github.com/0xConstant1/wiredin/internal/shim/tls12"
 	"crypto/md5"
 	"crypto/sha1"
 	"crypto/sha256"

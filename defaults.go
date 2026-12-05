@@ -5,7 +5,7 @@
 package tls
 
 import (
-	"internal/godebug"
+	"github.com/0xConstant1/wiredin/internal/shim/godebug"
 	"slices"
 	_ "unsafe" // for linkname
 )

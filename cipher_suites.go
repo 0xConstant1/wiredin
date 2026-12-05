@@ -6,20 +6,20 @@ package tls
 
 import (
 	"crypto"
-	"crypto/aes"
+	"github.com/0xConstant1/wiredin/internal/shim/aes"
 	"crypto/cipher"
 	"crypto/des"
 	"crypto/hmac"
-	"crypto/internal/boring"
-	fipsaes "crypto/internal/fips140/aes"
-	"crypto/internal/fips140/aes/gcm"
+	"github.com/0xConstant1/wiredin/internal/shim/boring"
+	fipsaes "github.com/0xConstant1/wiredin/internal/shim/fipsaes"
+	"github.com/0xConstant1/wiredin/internal/shim/gcm"
 	"crypto/rc4"
 	"crypto/sha1"
 	"crypto/sha256"
 	_ "crypto/sha512" // for crypto.SHA384
 	"fmt"
 	"hash"
-	"internal/cpu"
+	"golang.org/x/sys/cpu"
 	"runtime"
 	_ "unsafe" // for linkname
 
