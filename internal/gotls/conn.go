@@ -1314,6 +1314,9 @@ func (c *Conn) handlePostHandshakeMessage() error {
 	if c.vers != VersionTLS13 {
 		return c.handleRenegotiation()
 	}
+	if ok, err := c.uPostHandshakeAuth(); ok { // [wiredin]
+		return err // [wiredin]
+	} // [wiredin]
 
 	msg, err := c.readHandshake(nil)
 	if err != nil {

@@ -25,5 +25,6 @@ type (
 	KeyShareExtension                = gotls.KeyShareExtension
 	RenegotiationInfoExtension       = gotls.RenegotiationInfoExtension
 	EncryptThenMACExtension          = gotls.EncryptThenMACExtension
+	PostHandshakeAuthExtension       = gotls.PostHandshakeAuthExtension
 	GenericExtension                 = gotls.GenericExtension
 )

@@ -96,6 +96,13 @@ func (*EncryptThenMACExtension) ExtensionID() uint16 { return uExtensionEncryptT
 
 type RenegotiationInfoExtension struct{}
 
+// PostHandshakeAuthExtension offers TLS 1.3 post-handshake client
+// authentication; a CertificateRequest after the handshake is answered with
+// an empty Certificate, as OpenSSL does without a client certificate.
+type PostHandshakeAuthExtension struct{}
+
+func (*PostHandshakeAuthExtension) ExtensionID() uint16 { return uExtensionPostHandshakeAuth }
+
 func (*RenegotiationInfoExtension) ExtensionID() uint16 { return extensionRenegotiationInfo }
 
 type GenericExtension struct {

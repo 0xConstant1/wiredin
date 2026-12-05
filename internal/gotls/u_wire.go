@@ -222,3 +222,8 @@ func (e *EncryptThenMACExtension) apply(h *clientHelloMsg) error { return nil }
 func (e *EncryptThenMACExtension) render(b *cryptobyte.Builder, h *clientHelloMsg) {
 	addExt(b, uExtensionEncryptThenMAC, func(*cryptobyte.Builder) {})
 }
+
+func (e *PostHandshakeAuthExtension) apply(h *clientHelloMsg) error { return nil }
+func (e *PostHandshakeAuthExtension) render(b *cryptobyte.Builder, h *clientHelloMsg) {
+	addExt(b, uExtensionPostHandshakeAuth, func(*cryptobyte.Builder) {})
+}

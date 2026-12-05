@@ -50,7 +50,7 @@ func (o openSSLHello) spec() *ClientHelloSpec {
 	}
 	exts = append(exts, &EncryptThenMACExtension{}, &ExtendedMasterSecretExtension{})
 	if o.postHandshakeAuth {
-		exts = append(exts, &GenericExtension{ID: 0x0031})
+		exts = append(exts, &PostHandshakeAuthExtension{})
 	}
 	exts = append(exts,
 		&SignatureAlgorithmsExtension{Schemes: openSSLSchemes},

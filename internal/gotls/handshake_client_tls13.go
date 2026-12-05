@@ -827,6 +827,7 @@ func (hs *clientHandshakeStateTLS13) sendClientFinished() error {
 	if _, err := hs.c.writeHandshakeRecord(finished, hs.transcript); err != nil {
 		return err
 	}
+	c.uRememberPHA(hs) // [wiredin]
 
 	c.setWriteTrafficSecret(hs.suite, QUICEncryptionLevelApplication, hs.trafficSecret)
 

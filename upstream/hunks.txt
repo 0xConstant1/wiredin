@@ -25,3 +25,5 @@ handshake_client.go clientHandshakeState.establishKeys
 conn.go Conn.handshakeContext
 handshake_client.go clientHandshakeState.handshake
 handshake_client_tls13.go clientHandshakeStateTLS13.processHelloRetryRequest
+conn.go Conn.handlePostHandshakeMessage
+handshake_client_tls13.go clientHandshakeStateTLS13.sendClientFinished

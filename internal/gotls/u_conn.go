@@ -11,6 +11,7 @@ type uState struct {
 	spec  *ClientHelloSpec
 	keys  map[CurveID]*keySharePrivateKeys
 	stack Stack
+	pha   *uPHA
 }
 
 // UClient is Client with the ClientHello rendered from spec.
