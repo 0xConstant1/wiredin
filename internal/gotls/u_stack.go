@@ -38,6 +38,7 @@ const (
 	FailureDHEPrimeTooLarge
 	FailureHandshakeEOF         // the server closed mid-handshake
 	FailureKeyExchangeSignature // a bad ServerKeyExchange signature
+	FailureUnofferedSuite       // the server chose a cipher suite the client did not offer
 )
 
 type AlertMap map[FailureKind]uint8
@@ -78,7 +79,7 @@ const (
 func OpenSSL3() Stack {
 	return Stack{
 		Alerts: AlertMap{FailureDHEPrimeTooSmall: 40, FailureDHEPrimeTooLarge: 47,
-			FailureHandshakeEOF: 50, FailureKeyExchangeSignature: 51},
+			FailureHandshakeEOF: 50, FailureKeyExchangeSignature: 51, FailureUnofferedSuite: 47},
 		Renegotiation:  RenegOpenSSL,
 		HRRCookieAfter: extensionKeyShare,
 		DHEMinBits:     2048, DHEMaxBits: 10000,
@@ -91,7 +92,7 @@ func OpenSSL3() Stack {
 func SunJSSE25() Stack {
 	return Stack{
 		Alerts: AlertMap{FailureDHEPrimeTooSmall: 47, FailureDHEPrimeTooLarge: 47,
-			FailureHandshakeEOF: 40},
+			FailureHandshakeEOF: 40, FailureUnofferedSuite: 47},
 		Renegotiation:  RenegSunJSSE,
 		HRRCookieAfter: extensionSupportedVersions,
 		DHEMinBits:     1024, DHEMaxBits: 8192,

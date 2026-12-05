@@ -110,6 +110,7 @@ func TestOpenSSLAlertsMatchStack(t *testing.T) {
 			}},
 		{"DHE 512", FailureDHEPrimeTooSmall, 0x009e, "DHE-RSA-AES128-GCM-SHA256", dhe(512)},
 		{"DHE 10008", FailureDHEPrimeTooLarge, 0x009e, "DHE-RSA-AES128-GCM-SHA256", dhe(10008)},
+		{"unoffered suite", FailureUnofferedSuite, 0x009e, "ECDHE-RSA-AES128-GCM-SHA256", dhe(2048)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			addr, alerts := fakeTLS12Server(t, key, tc.suite, tc.skx)
@@ -131,5 +132,34 @@ func TestOpenSSLAlertsMatchStack(t *testing.T) {
 				t.Errorf("s_client sent alert %d, OpenSSL3 maps %d", got, want)
 			}
 		})
+	}
+}
+
+func TestUnofferedSuiteAlert(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name  string
+		stack Stack
+		want  int
+	}{{"Go", Stack{}, int(alertHandshakeFailure)}, {"OpenSSL3", OpenSSL3(), 47}, {"SunJSSE25", SunJSSE25(), 47}} {
+		addr, alerts := fakeTLS12Server(t, key, 0x009e, func(hello *clientHelloMsg, sh *serverHelloMsg) *serverKeyExchangeMsg {
+			return ecdheSKX(t, key, hello, sh)
+		})
+		nc, err := net.Dial("tcp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		spec := handshakeSpec(t, VersionTLS12)
+		c := UClientWithStack(nc, &Config{ServerName: "peer.test", InsecureSkipVerify: true}, spec, tc.stack)
+		if err := c.Handshake(); err == nil {
+			t.Fatalf("%s: handshake succeeded", tc.name)
+		}
+		nc.Close()
+		if got := <-alerts; got != tc.want {
+			t.Errorf("%s: alert %d, want %d", tc.name, got, tc.want)
+		}
 	}
 }

@@ -642,7 +642,7 @@ func (hs *clientHandshakeState) handshake() error {
 
 func (hs *clientHandshakeState) pickCipherSuite() error {
 	if hs.suite = mutualCipherSuite(hs.hello.cipherSuites, hs.serverHello.cipherSuite); hs.suite == nil {
-		hs.c.sendAlert(alertHandshakeFailure)
+		hs.c.sendAlert(hs.c.u.alert(FailureUnofferedSuite, alertHandshakeFailure)) // [wiredin]
 		return errors.New("tls: server chose an unconfigured cipher suite")
 	}
 

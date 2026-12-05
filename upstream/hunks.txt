@@ -32,3 +32,4 @@ handshake_client.go Conn.clientHandshake
 conn.go Conn.connectionStateLocked
 conn.go Conn.unmarshalHandshakeMessage
 conn.go Conn.Close
+handshake_client.go clientHandshakeState.pickCipherSuite

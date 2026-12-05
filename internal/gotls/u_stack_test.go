@@ -17,7 +17,7 @@ func TestBuiltinStacks(t *testing.T) {
 	}{
 		{"OpenSSL3", OpenSSL3(), Stack{
 			Alerts: AlertMap{FailureDHEPrimeTooSmall: 40, FailureDHEPrimeTooLarge: 47,
-				FailureHandshakeEOF: 50, FailureKeyExchangeSignature: 51},
+				FailureHandshakeEOF: 50, FailureKeyExchangeSignature: 51, FailureUnofferedSuite: 47},
 			Renegotiation:  RenegOpenSSL,
 			HRRCookieAfter: 0x0033,
 			DHEMinBits:     2048, DHEMaxBits: 10000,
@@ -26,7 +26,7 @@ func TestBuiltinStacks(t *testing.T) {
 		}},
 		{"SunJSSE25", SunJSSE25(), Stack{
 			Alerts: AlertMap{FailureDHEPrimeTooSmall: 47, FailureDHEPrimeTooLarge: 47,
-				FailureHandshakeEOF: 40},
+				FailureHandshakeEOF: 40, FailureUnofferedSuite: 47},
 			Renegotiation:  RenegSunJSSE,
 			HRRCookieAfter: 0x002b,
 			DHEMinBits:     1024, DHEMaxBits: 8192,

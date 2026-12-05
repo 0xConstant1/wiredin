@@ -20,6 +20,7 @@ const (
 	FailureDHEPrimeTooLarge     = gotls.FailureDHEPrimeTooLarge
 	FailureHandshakeEOF         = gotls.FailureHandshakeEOF
 	FailureKeyExchangeSignature = gotls.FailureKeyExchangeSignature
+	FailureUnofferedSuite       = gotls.FailureUnofferedSuite
 
 	RenegGo      = gotls.RenegGo
 	RenegOpenSSL = gotls.RenegOpenSSL
