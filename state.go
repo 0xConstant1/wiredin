@@ -3,6 +3,7 @@ package wiredin
 import (
 	"crypto/tls"
 	"errors"
+	"slices"
 
 	gotls "github.com/0xConstant1/wiredin/internal/gotls"
 )
@@ -34,7 +35,7 @@ type stdError struct {
 }
 
 func (e *stdError) Error() string   { return e.err.Error() }
-func (e *stdError) Unwrap() []error { return append(e.std, e.err) }
+func (e *stdError) Unwrap() []error { return slices.Concat(e.std, []error{e.err}) }
 
 // convertError lets errors.As find the crypto/tls type for any mirror error in err's chain.
 func convertError(err error) error {

@@ -4,6 +4,12 @@ import "golang.org/x/crypto/cryptobyte"
 
 func (u *uState) marshal(m *clientHelloMsg, echInner bool) ([]byte, error) {
 	var exts [][]byte
+	var err error
+	add := func(render func(*cryptobyte.Builder)) {
+		if err == nil {
+			exts, err = appendExt(exts, render)
+		}
+	}
 	pad := -1
 	hasCookie := false
 	for _, e := range u.spec.Extensions {
@@ -15,19 +21,24 @@ func (u *uState) marshal(m *clientHelloMsg, echInner bool) ([]byte, error) {
 			hasCookie = true
 		case *PreSharedKeyExtension:
 			if !hasCookie {
-				exts = appendExt(exts, func(b *cryptobyte.Builder) { renderCookie(b, m) })
+				add(func(b *cryptobyte.Builder) { renderCookie(b, m) })
 				hasCookie = true
 			}
 		}
 		if w, ok := e.(wiredExtension); ok {
-			exts = appendExt(exts, func(b *cryptobyte.Builder) { w.render(b, m) })
+			add(func(b *cryptobyte.Builder) { w.render(b, m) })
 		} else {
 			f := e.(FixedExtension)
-			exts = appendExt(exts, func(b *cryptobyte.Builder) { addExt(b, f.ExtensionID(), func(b *cryptobyte.Builder) { b.AddBytes(f.ExtensionBody()) }) })
+			add(func(b *cryptobyte.Builder) {
+				addExt(b, f.ExtensionID(), func(b *cryptobyte.Builder) { b.AddBytes(f.ExtensionBody()) })
+			})
 		}
 	}
 	if !hasCookie {
-		exts = appendExt(exts, func(b *cryptobyte.Builder) { renderCookie(b, m) })
+		add(func(b *cryptobyte.Builder) { renderCookie(b, m) })
+	}
+	if err != nil {
+		return nil, err
 	}
 
 	if pad >= 0 {
@@ -73,12 +84,15 @@ func (u *uState) marshal(m *clientHelloMsg, echInner bool) ([]byte, error) {
 }
 
 // appendExt renders one extension on its own, dropping it when it renders nothing.
-func appendExt(exts [][]byte, render func(*cryptobyte.Builder)) [][]byte {
+func appendExt(exts [][]byte, render func(*cryptobyte.Builder)) ([][]byte, error) {
 	var b cryptobyte.Builder
 	render(&b)
 	out, err := b.Bytes()
-	if err != nil || len(out) == 0 {
-		return exts
+	if err != nil {
+		return nil, err
 	}
-	return append(exts, out)
+	if len(out) == 0 {
+		return exts, nil
+	}
+	return append(exts, out), nil
 }

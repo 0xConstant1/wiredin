@@ -18,6 +18,7 @@ profile := wiredin.Profile{Name: "mine", Spec: func() *wiredin.ClientHelloSpec {
 		Extensions: []wiredin.Extension{
 			&wiredin.SNIExtension{},
 			&wiredin.SupportedCurvesExtension{Curves: []tls.CurveID{tls.X25519}},
+			&wiredin.SignatureAlgorithmsExtension{Schemes: []tls.SignatureScheme{tls.ECDSAWithP256AndSHA256, tls.PSSWithSHA256}},
 			&wiredin.SupportedVersionsExtension{Versions: []uint16{tls.VersionTLS13}},
 			&wiredin.KeyShareExtension{Groups: []tls.CurveID{tls.X25519}},
 		},
@@ -27,7 +28,7 @@ conn, err := wiredin.Dial("tcp", "example.com:443", &tls.Config{}, profile)
 ```
 
 The `Config` is a standard `crypto/tls.Config`; the profile decides what the
-ClientHello offers.
+ClientHello offers. The same profile is exercised by `example_test.go`.
 
 `conformance/` captures what real clients do on the wire and checks the
 profiles against them.

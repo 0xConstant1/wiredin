@@ -27,13 +27,16 @@ func WithSkipTimeVerify() Option {
 	return func(o *options) { o.skipTime = true }
 }
 
-func (o *options) apply(config *tls.Config, g *gotls.Config) {
-	if o.verifyName == "" && !o.skipTime {
-		return
+func (o *options) apply(config *tls.Config, g *gotls.Config) error {
+	if o.verifyName == "" && !o.skipTime || config.InsecureSkipVerify {
+		return nil
 	}
 	name := o.verifyName
 	if name == "" {
 		name = config.ServerName
+	}
+	if name == "" {
+		return errors.New("wiredin: certificate verification options need Config.ServerName or WithServerNameToVerify")
 	}
 	roots := config.RootCAs
 	now := config.Time
@@ -68,4 +71,5 @@ func (o *options) apply(config *tls.Config, g *gotls.Config) {
 		}
 		return nil
 	}
+	return nil
 }

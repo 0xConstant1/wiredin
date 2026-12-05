@@ -26,6 +26,6 @@ jobs:
       - name: Test (Go's tests on the mirror include BoGo)
         run: go test ./... -count=1
       - name: Race
-        run: go test -race -short ./internal/gotls/
+        run: go test -race -short ./...
       - name: Check the mirror's hunks
         run: go run ./cmd/wiredin-sync check

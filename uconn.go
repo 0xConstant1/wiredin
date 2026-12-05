@@ -34,6 +34,9 @@ func UClient(conn net.Conn, config *tls.Config, p Profile, opts ...Option) (*UCo
 		config = &tls.Config{}
 	}
 	spec := p.Spec()
+	if spec == nil {
+		return nil, errors.New("wiredin: profile Spec returned nil")
+	}
 	if err := spec.Validate(); err != nil {
 		return nil, err
 	}
@@ -45,7 +48,9 @@ func UClient(conn net.Conn, config *tls.Config, p Profile, opts ...Option) (*UCo
 	if err != nil {
 		return nil, err
 	}
-	o.apply(config, g)
+	if err := o.apply(config, g); err != nil {
+		return nil, err
+	}
 	return &UConn{conn: gotls.UClient(conn, g, spec)}, nil
 }
 

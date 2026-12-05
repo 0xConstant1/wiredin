@@ -36,7 +36,6 @@ func (c *Conn) uApply(hello *clientHelloMsg, keys **keySharePrivateKeys) error {
 	hello.extendedMasterSecret = false
 	hello.alpnProtocols = nil
 	hello.scts = false
-	hello.supportedVersions = nil
 	hello.pskModes = nil
 	hello.keyShares = nil
 	hello.cipherSuites = slices.Clone(s.CipherSuites)

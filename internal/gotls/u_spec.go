@@ -1,6 +1,7 @@
 package tls
 
 import (
+	stdtls "crypto/tls"
 	"errors"
 	"fmt"
 	"slices"
@@ -39,10 +40,19 @@ func (s *ClientHelloSpec) Validate() error {
 			curves = e
 		case *KeyShareExtension:
 			shares = e
+		case *SupportedVersionsExtension:
+			if !slices.ContainsFunc(e.Versions, func(v uint16) bool { return !isGREASEValue(v) }) {
+				return fmt.Errorf("tls: spec extension %T offers no real version", e)
+			}
 		}
 	}
 	if shares != nil {
+		seenGroup := map[stdtls.CurveID]bool{}
 		for _, g := range shares.Groups {
+			if seenGroup[g] {
+				return fmt.Errorf("tls: spec extension %T shares group %v twice", shares, g)
+			}
+			seenGroup[g] = true
 			if curves == nil || !slices.Contains(curves.Curves, g) {
 				return fmt.Errorf("tls: spec extension %T shares group %v that SupportedCurvesExtension does not offer", shares, g)
 			}

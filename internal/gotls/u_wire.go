@@ -119,7 +119,7 @@ func (e *ALPNExtension) render(b *cryptobyte.Builder, h *clientHelloMsg) {
 	})
 }
 
-func (e *PaddingExtension) apply(h *clientHelloMsg) error                  { return nil }
+func (e *PaddingExtension) apply(h *clientHelloMsg) error                   { return nil }
 func (e *PaddingExtension) render(b *cryptobyte.Builder, h *clientHelloMsg) {}
 
 func (e *ExtendedMasterSecretExtension) apply(h *clientHelloMsg) error {
