@@ -1,6 +1,7 @@
 package tls
 
 import (
+	"io"
 	"maps"
 	"net"
 )
@@ -18,8 +19,17 @@ type Stack struct {
 	SNI                    SNIPolicy
 	Writes                 WriteShaping
 	Resumption             ResumePolicy
-	NoCloseNotify          bool // Close shuts the connection without close_notify
+	CloseNotify            CloseNotifyPolicy
 }
+
+// CloseNotifyPolicy is when Close sends close_notify.
+type CloseNotifyPolicy int
+
+const (
+	CloseNotifyAlways CloseNotifyPolicy = iota // as Go
+	CloseNotifyNever
+	CloseNotifyAfterPeer // only once a read saw the server close
+)
 
 // ResumePolicy is which sessions a connection may resume.
 type ResumePolicy int
@@ -83,8 +93,8 @@ func OpenSSL3() Stack {
 		Renegotiation:  RenegOpenSSL,
 		HRRCookieAfter: extensionKeyShare,
 		DHEMinBits:     2048, DHEMaxBits: 10000,
-		Writes:        WriteShaping{HRRCCS: HRRCCSWithHello},
-		NoCloseNotify: true,
+		Writes:      WriteShaping{HRRCCS: HRRCCSWithHello},
+		CloseNotify: CloseNotifyNever,
 	}
 }
 
@@ -98,15 +108,31 @@ func SunJSSE25() Stack {
 		DHEMinBits:     1024, DHEMaxBits: 8192,
 		SNI:        SNIRequiresDot,
 		Writes:     WriteShaping{HRRCCS: HRRCCSBeforeFinished, CCSApart: true, KeyExchangeApart: true},
-		Resumption: ResumePerHostPort, NoCloseNotify: true,
+		Resumption: ResumePerHostPort, CloseNotify: CloseNotifyAfterPeer,
 	}
 }
 
 // BoringSSL is Chrome's: Go's behaviour apart from its session cache, keyed
 // by host and port, and no close_notify.
-func BoringSSL() Stack { return Stack{Resumption: ResumePerHostPort, NoCloseNotify: true} }
+func BoringSSL() Stack { return Stack{Resumption: ResumePerHostPort, CloseNotify: CloseNotifyNever} }
 
-func (c *Conn) uCloseNotify() bool { return c.u == nil || !c.u.stack.NoCloseNotify }
+func (c *Conn) uCloseNotify() bool {
+	if c.u == nil {
+		return true
+	}
+	switch c.u.stack.CloseNotify {
+	case CloseNotifyNever:
+		return false
+	case CloseNotifyAfterPeer:
+		// A Read still running has not seen the server close.
+		if !c.in.TryLock() {
+			return false
+		}
+		defer c.in.Unlock()
+		return c.in.err == io.EOF
+	}
+	return true
+}
 
 // UClientWithStack is UClient behaving as stack.
 func UClientWithStack(conn net.Conn, config *Config, spec *ClientHelloSpec, stack Stack) *Conn {
