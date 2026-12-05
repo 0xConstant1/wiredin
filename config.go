@@ -80,6 +80,7 @@ func convertConfig(c *tls.Config, spec *ClientHelloSpec) (*gotls.Config, error) 
 		VerifyPeerCertificate:       c.VerifyPeerCertificate,
 		CurvePreferences:            spec.StockCurves(),
 		NextProtos:                  spec.ALPN(),
+		ClientSessionCache:          bridgeCache(c.ClientSessionCache, spec),
 	}
 	g.MinVersion, g.MaxVersion = spec.Versions()
 	for _, cert := range c.Certificates {
