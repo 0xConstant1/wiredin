@@ -78,3 +78,31 @@ func (s *ClientHelloSpec) versions() (min, max uint16) {
 func isGREASEValue(v uint16) bool {
 	return v&0x0f0f == 0x0a0a && v>>8 == v&0xff
 }
+
+// StockCurves returns the spec's offered groups that Go implements, in order.
+func (s *ClientHelloSpec) StockCurves() []CurveID {
+	var out []CurveID
+	for _, e := range s.Extensions {
+		if c, ok := e.(*SupportedCurvesExtension); ok {
+			for _, id := range curveIDs(c.Curves) {
+				if _, err := keyExchangeForCurveID(id); err == nil {
+					out = append(out, id)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// Versions returns the lowest and highest version the spec offers.
+func (s *ClientHelloSpec) Versions() (min, max uint16) { return s.versions() }
+
+// ALPN returns the protocols the spec offers.
+func (s *ClientHelloSpec) ALPN() []string {
+	for _, e := range s.Extensions {
+		if a, ok := e.(*ALPNExtension); ok {
+			return slices.Clone(a.Protocols)
+		}
+	}
+	return nil
+}

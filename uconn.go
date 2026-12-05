@@ -1,0 +1,88 @@
+package wiredin
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"net"
+	"time"
+
+	gotls "github.com/0xConstant1/wiredin/internal/gotls"
+)
+
+// Profile is a client stack to pass for.
+type Profile struct {
+	Name string
+	Spec func() *ClientHelloSpec // called once per connection
+}
+
+type options struct{}
+
+type Option func(*options)
+
+// UConn is a TLS client connection whose ClientHello follows a Profile.
+type UConn struct {
+	conn *gotls.Conn
+}
+
+// UClient returns a client over conn that hellos like p.
+//
+// The profile decides cipher suites, groups, ALPN and versions: config's CipherSuites,
+// CurvePreferences, NextProtos, MinVersion and MaxVersion are ignored.
+// GetClientCertificate receives a CertificateRequestInfo whose Context returns nil.
+func UClient(conn net.Conn, config *tls.Config, p Profile, opts ...Option) (*UConn, error) {
+	if p.Spec == nil {
+		return nil, errors.New("wiredin: profile has no Spec")
+	}
+	spec := p.Spec()
+	if err := spec.Validate(); err != nil {
+		return nil, err
+	}
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
+	g, err := convertConfig(config, spec)
+	if err != nil {
+		return nil, err
+	}
+	return &UConn{conn: gotls.UClient(conn, g, spec)}, nil
+}
+
+func (c *UConn) Handshake() error { return convertError(c.conn.Handshake()) }
+
+func (c *UConn) HandshakeContext(ctx context.Context) error {
+	return convertError(c.conn.HandshakeContext(ctx))
+}
+
+func (c *UConn) Read(b []byte) (int, error) {
+	n, err := c.conn.Read(b)
+	return n, convertError(err)
+}
+
+func (c *UConn) Write(b []byte) (int, error) {
+	n, err := c.conn.Write(b)
+	return n, convertError(err)
+}
+
+func (c *UConn) Close() error                       { return convertError(c.conn.Close()) }
+func (c *UConn) CloseWrite() error                  { return convertError(c.conn.CloseWrite()) }
+func (c *UConn) LocalAddr() net.Addr                { return c.conn.LocalAddr() }
+func (c *UConn) RemoteAddr() net.Addr               { return c.conn.RemoteAddr() }
+func (c *UConn) SetDeadline(t time.Time) error      { return c.conn.SetDeadline(t) }
+func (c *UConn) SetReadDeadline(t time.Time) error  { return c.conn.SetReadDeadline(t) }
+func (c *UConn) SetWriteDeadline(t time.Time) error { return c.conn.SetWriteDeadline(t) }
+func (c *UConn) NetConn() net.Conn                  { return c.conn.NetConn() }
+func (c *UConn) OCSPResponse() []byte               { return c.conn.OCSPResponse() }
+func (c *UConn) VerifyHostname(host string) error   { return c.conn.VerifyHostname(host) }
+
+// ConnectionState returns the connection's state. Its ExportKeyingMaterial cannot work
+// and panics; use UConn.ExportKeyingMaterial.
+func (c *UConn) ConnectionState() tls.ConnectionState {
+	return convertState(c.conn.ConnectionState())
+}
+
+func (c *UConn) ExportKeyingMaterial(label string, context []byte, length int) ([]byte, error) {
+	st := c.conn.ConnectionState()
+	return st.ExportKeyingMaterial(label, context, length)
+}
