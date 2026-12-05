@@ -97,7 +97,7 @@ func (s *sessionController) shouldLoadSession() shouldLoadSessionResult {
 }
 
 // utlsAboutToLoadSession updates the loadSessionTracker to `UtlsAboutToCall` to signal the initiation of a session loading operation,
-// provided that the preconditions are met. If the preconditions are not met (due to incorrect utls implementation), this function triggers a panic.
+// provided that the preconditions are met. If the preconditions are not met (due to incorrect wiredin implementation), this function triggers a panic.
 func (s *sessionController) utlsAboutToLoadSession() {
 	uAssert(s.state == NoSession && !s.locked, "tls: aboutToLoadSession failed: must only load session when the session of the client hello is not locked and when there's currently no session")
 	s.loadSessionTracker = UtlsAboutToCall
@@ -131,7 +131,7 @@ func (s *sessionController) assertCanSkip(caller, extensionName string) {
 
 // finalCheck performs a comprehensive check on the updated state to ensure the correctness of the changes.
 // If the checks pass successfully, the sessionController's state will be locked.
-// Any failure in passing the tests indicates incorrect implementations in the utls, which will result in triggering a panic.
+// Any failure in passing the tests indicates incorrect implementations in the wiredin, which will result in triggering a panic.
 // Refer to the documentation for the `locked` field for more detailed information.
 func (s *sessionController) finalCheck() {
 	s.assertControllerState("SessionController.finalCheck", PskExtAllSet, SessionTicketExtAllSet, NoSession)
@@ -239,12 +239,12 @@ func (s *sessionController) overrideExtension(extension Initializable, override 
 	return nil
 }
 
-// overridePskExt allows the user of utls to customize the psk extension.
+// overridePskExt allows the user of wiredin to customize the psk extension.
 func (s *sessionController) overridePskExt(pskExt PreSharedKeyExtension) error {
 	return s.overrideExtension(pskExt, func() { s.pskExtension = pskExt }, PskExtInitialized)
 }
 
-// overridePskExt allows the user of utls to customize the session ticket extension.
+// overridePskExt allows the user of wiredin to customize the session ticket extension.
 func (s *sessionController) overrideSessionTicketExt(sessionTicketExt ISessionTicketExtension) error {
 	return s.overrideExtension(sessionTicketExt, func() { s.sessionTicketExt = sessionTicketExt }, SessionTicketExtInitialized)
 }
@@ -316,7 +316,7 @@ func (s *sessionController) syncSessionExts() error {
 }
 
 // onEnterLoadSessionCheck is intended to be invoked upon entering the `conn.loadSession` function.
-// It is designed to ensure the correctness of the utls implementation. If the utls implementation is found to be incorrect, this function will trigger a panic.
+// It is designed to ensure the correctness of the wiredin implementation. If the wiredin implementation is found to be incorrect, this function will trigger a panic.
 func (s *sessionController) onEnterLoadSessionCheck() {
 	uAssert(!s.locked, "tls: LoadSessionCoordinator.onEnterLoadSessionCheck failed: session is set and locked, no call to loadSession is allowed")
 	switch s.loadSessionTracker {
@@ -330,8 +330,8 @@ func (s *sessionController) onEnterLoadSessionCheck() {
 }
 
 // onLoadSessionReturn is intended to be invoked upon returning from the `conn.loadSession` function.
-// It serves as a validation step for the correctness of the underlying utls implementation.
-// If the utls implementation is incorrect, this function will trigger a panic.
+// It serves as a validation step for the correctness of the underlying wiredin implementation.
+// If the wiredin implementation is incorrect, this function will trigger a panic.
 func (s *sessionController) onLoadSessionReturn() {
 	uAssert(s.callingLoadSession, "tls: LoadSessionCoordinator.onLoadSessionReturn failed: it's not loading sessions, perhaps this function is not being called by loadSession.")
 	switch s.loadSessionTracker {
@@ -345,7 +345,7 @@ func (s *sessionController) onLoadSessionReturn() {
 	s.callingLoadSession = false
 }
 
-// shouldLoadSessionWriteBinders checks if `conn.loadSession` should proceed to write binders and marshal the client hello. If the utls implementation
+// shouldLoadSessionWriteBinders checks if `conn.loadSession` should proceed to write binders and marshal the client hello. If the wiredin implementation
 // is incorrect, this function will trigger a panic.
 func (s *sessionController) shouldLoadSessionWriteBinders() bool {
 	uAssert(s.callingLoadSession, "tls: shouldWriteBinders failed: LoadSessionCoordinator isn't loading sessions, perhaps this function is not being called by loadSession.")

@@ -152,9 +152,9 @@ func (hs *clientHandshakeStateTLS13) serverFinishedReceived() error {
 func (hs *clientHandshakeStateTLS13) sendClientEncryptedExtensions() error {
 	c := hs.c
 	clientEncryptedExtensions := new(utlsClientEncryptedExtensionsMsg)
-	if c.utls.applicationSettingsCodepoint != 0 {
-		clientEncryptedExtensions.applicationSettingsCodepoint = c.utls.applicationSettingsCodepoint
-		clientEncryptedExtensions.applicationSettings = c.utls.localApplicationSettings
+	if c.wiredin.applicationSettingsCodepoint != 0 {
+		clientEncryptedExtensions.applicationSettingsCodepoint = c.wiredin.applicationSettingsCodepoint
+		clientEncryptedExtensions.applicationSettings = c.wiredin.localApplicationSettings
 		if _, err := c.writeHandshakeRecord(clientEncryptedExtensions, hs.transcript); err != nil {
 			return err
 		}
@@ -164,10 +164,10 @@ func (hs *clientHandshakeStateTLS13) sendClientEncryptedExtensions() error {
 }
 
 func (hs *clientHandshakeStateTLS13) utlsReadServerParameters(encryptedExtensions *encryptedExtensionsMsg) error {
-	hs.c.utls.peerApplicationSettings = encryptedExtensions.utls.applicationSettings
-	hs.c.utls.applicationSettingsCodepoint = encryptedExtensions.utls.applicationSettingsCodepoint
+	hs.c.wiredin.peerApplicationSettings = encryptedExtensions.wiredin.applicationSettings
+	hs.c.wiredin.applicationSettingsCodepoint = encryptedExtensions.wiredin.applicationSettingsCodepoint
 
-	if hs.c.utls.applicationSettingsCodepoint != 0 {
+	if hs.c.wiredin.applicationSettingsCodepoint != 0 {
 		if hs.uconn.vers < VersionTLS13 {
 			return errors.New("tls: server sent application settings at invalid version")
 		}
@@ -177,7 +177,7 @@ func (hs *clientHandshakeStateTLS13) utlsReadServerParameters(encryptedExtension
 
 		// Check if the ALPN selected by the server exists in the client's list.
 		if alps, ok := hs.uconn.config.ApplicationSettings[hs.serverHello.alpnProtocol]; ok {
-			hs.c.utls.localApplicationSettings = alps
+			hs.c.wiredin.localApplicationSettings = alps
 		} else {
 			// return errors.New("tls: server selected ALPN doesn't match a client ALPS")
 			return nil // ignore if client doesn't have ALPS in use.
@@ -388,7 +388,7 @@ func (c *UConn) clientHandshake(ctx context.Context) (err error) {
 	ech := c.echCtx
 	defer func() { c.HandshakeState.Hello = hello.getPublicPtr() }()
 
-	sessionIsLocked := c.utls.sessionController.isSessionLocked()
+	sessionIsLocked := c.wiredin.sessionController.isSessionLocked()
 
 	// after this point exactly 1 out of 2 HandshakeState pointers is non-nil,
 	// useTLS13 variable tells which pointer

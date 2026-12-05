@@ -753,7 +753,7 @@ type Config struct {
 	// This field is ignored when InsecureSkipVerify is true.
 	InsecureSkipTimeVerify bool // [uTLS]
 
-	// OmitEmptyPsk determines whether utls will automatically conceal
+	// OmitEmptyPsk determines whether wiredin will automatically conceal
 	// the psk extension when it is empty. When the psk extension is empty, the
 	// browser omits it from the client hello. Utls can mimic this behavior,
 	// but it deviates from the provided client hello specification, rendering
@@ -785,7 +785,7 @@ type Config struct {
 	//
 	// There may be cases where users enable session resumption (SessionTicketsDisabled: false && ClientSessionCache: non-nil), but they do not provide SessionTicketExtension or PreSharedKeyExtension in the ClientHelloSpec. This could be intentional or accidental.
 	//
-	// By default, utls throws an exception in such scenarios. Set this to true to skip the resumption and suppress the exception.
+	// By default, wiredin throws an exception in such scenarios. Set this to true to skip the resumption and suppress the exception.
 	PreferSkipResumptionOnNilExtension bool // [uTLS]
 
 	// CipherSuites is a list of enabled TLS 1.0–1.2 cipher suites. The order of

@@ -186,7 +186,7 @@ func (chs12 *clientHandshakeState) toPublic12() *PubClientHandshakeState {
 // }
 
 type CertificateRequestMsgTLS13 struct {
-	// Deprecated: crypto/tls no longer use this variable. This field won't be read or used by utls, but will still be populated.
+	// Deprecated: crypto/tls no longer use this variable. This field won't be read or used by wiredin, but will still be populated.
 	// Support may be removed in the future.
 	Raw []byte
 

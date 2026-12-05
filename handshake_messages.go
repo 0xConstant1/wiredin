@@ -1052,7 +1052,7 @@ type encryptedExtensionsMsg struct {
 	echRetryConfigs         []byte
 	serverNameAck           bool
 
-	utls utlsEncryptedExtensionsMsgExtraFields // [uTLS]
+	wiredin utlsEncryptedExtensionsMsgExtraFields // [uTLS]
 }
 
 func (m *encryptedExtensionsMsg) marshal() ([]byte, error) {

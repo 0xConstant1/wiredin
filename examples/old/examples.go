@@ -270,7 +270,7 @@ func HttpGetGoogleWithRoller() (*http.Response, error) {
 	}
 
 	// As of 2018-07-24 this tries to connect with Chrome, fails due to ChannelID extension
-	// being selected by Google, but not supported by utls, and seamlessly moves on to either
+	// being selected by Google, but not supported by wiredin, and seamlessly moves on to either
 	// Firefox or iOS fingerprints, which work.
 	c, err := roller.Dial("tcp4", requestHostname+":443", requestHostname)
 	if err != nil {

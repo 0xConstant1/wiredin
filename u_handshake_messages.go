@@ -64,8 +64,8 @@ func (m *encryptedExtensionsMsg) utlsUnmarshal(extension uint16, extData cryptob
 	case utlsExtensionApplicationSettings:
 		fallthrough
 	case utlsExtensionApplicationSettingsNew:
-		m.utls.applicationSettingsCodepoint = extension
-		m.utls.applicationSettings = []byte(extData)
+		m.wiredin.applicationSettingsCodepoint = extension
+		m.wiredin.applicationSettings = []byte(extData)
 	}
 	return true // success/unknown extension
 }

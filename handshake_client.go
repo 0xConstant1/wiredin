@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cloudflare/circl/sign/ed448"
 	"github.com/refraction-networking/utls/internal/fips140tls"
 	"github.com/refraction-networking/utls/internal/tls13"
 )
@@ -360,9 +361,9 @@ func (c *Conn) clientHandshake(ctx context.Context) (err error) {
 func (c *Conn) loadSession(hello *clientHelloMsg) (
 	session *SessionState, earlySecret *tls13.EarlySecret, binderKey []byte, err error) {
 	// [UTLS SECTION START]
-	if c.utls.sessionController != nil {
-		c.utls.sessionController.onEnterLoadSessionCheck()
-		defer c.utls.sessionController.onLoadSessionReturn()
+	if c.wiredin.sessionController != nil {
+		c.wiredin.sessionController.onEnterLoadSessionCheck()
+		defer c.wiredin.sessionController.onLoadSessionReturn()
 	}
 	// [UTLS SECTION END]
 	if c.config.SessionTicketsDisabled || c.config.ClientSessionCache == nil {
@@ -530,7 +531,7 @@ func (c *Conn) loadSession(hello *clientHelloMsg) (
 	earlySecret = tls13.NewEarlySecret(cipherSuite.hash.New, session.secret)
 	binderKey = earlySecret.ResumptionBinderKey()
 	// [UTLS SECTION START]
-	if c.utls.sessionController != nil && !c.utls.sessionController.shouldLoadSessionWriteBinders() {
+	if c.wiredin.sessionController != nil && !c.wiredin.sessionController.shouldLoadSessionWriteBinders() {
 		return
 	}
 	// [UTLS SECTION END]
@@ -1141,21 +1142,24 @@ func checkKeySize(n int) (max int, ok bool) {
 // verifyServerCertificate parses and verifies the provided chain, setting
 // c.verifiedChains and c.peerCertificates or sending the appropriate alert.
 func (c *Conn) verifyServerCertificate(certificates [][]byte) error {
-	certs := make([]*x509.Certificate, len(certificates))
-	for i, asn1Data := range certificates {
-		cert, err := globalCertCache.newCert(asn1Data)
-		if err != nil {
-			c.sendAlert(alertDecodeError)
-			return errors.New("tls: failed to parse certificate from server: " + err.Error())
+	// [uTLS] lenient parsing
+	certs, err := parseServerCertificates(certificates)
+	if err != nil {
+		c.sendAlert(alertDecodeError)
+		return errors.New("tls: failed to parse certificate from server: " + err.Error())
+	}
+	for _, cert := range certs {
+		rk, ok := cert.PublicKey.(*rsa.PublicKey)
+		if pk, isPSS := cert.PublicKey.(rsaPSSPublicKey); isPSS { // [uTLS]
+			rk, ok = pk.PublicKey, true
 		}
-		if cert.PublicKeyAlgorithm == x509.RSA {
-			n := cert.PublicKey.(*rsa.PublicKey).N.BitLen()
+		if ok {
+			n := rk.N.BitLen()
 			if max, ok := checkKeySize(n); !ok {
 				c.sendAlert(alertBadCertificate)
 				return fmt.Errorf("tls: server sent certificate containing RSA key larger than %d bits", max)
 			}
 		}
-		certs[i] = cert
 	}
 
 	echRejected := c.config.EncryptedClientHelloConfigList != nil && !c.echAccepted
@@ -1237,7 +1241,7 @@ func (c *Conn) verifyServerCertificate(certificates [][]byte) error {
 	}
 
 	switch certs[0].PublicKey.(type) {
-	case *rsa.PublicKey, *ecdsa.PublicKey, ed25519.PublicKey:
+	case *rsa.PublicKey, *ecdsa.PublicKey, ed25519.PublicKey, rsaPSSPublicKey, ed448.PublicKey, *brainpoolPublicKey: // [uTLS]
 	case *mldsa.PublicKey:
 		if c.vers < VersionTLS13 {
 			c.sendAlert(alertIllegalParameter)

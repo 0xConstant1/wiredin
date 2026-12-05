@@ -19,7 +19,7 @@ import (
 
 // Naming convention:
 // Unsupported things are prefixed with "Fake"
-// Things, supported by utls, but not crypto/tls' are prefixed with "utls"
+// Things, supported by wiredin, but not crypto/tls' are prefixed with "wiredin"
 // Supported things, that have changed their ID are prefixed with "Old"
 // Supported but disabled things are prefixed with "Disabled". We will _enable_ them.
 
@@ -751,9 +751,9 @@ func init() {
 	}...)
 }
 
-// EnableWeakCiphers allows utls connections to continue in some cases, when weak cipher was chosen.
+// EnableWeakCiphers allows wiredin connections to continue in some cases, when weak cipher was chosen.
 // This provides better compatibility with servers on the web, but weakens security. Feel free
-// to use this option if you establish additional secure connection inside of utls connection.
+// to use this option if you establish additional secure connection inside of wiredin connection.
 // This option does not change the shape of parrots (i.e. same ciphers will be offered either way).
 // Must be called before establishing any connections.
 func EnableWeakCiphers() {
@@ -822,6 +822,6 @@ func sliceEq[T comparable](sliceA []T, sliceB []T) bool {
 
 type Initializable interface {
 	// IsInitialized returns a boolean indicating whether the extension has been initialized.
-	// If false is returned, utls will initialize the extension.
+	// If false is returned, wiredin will initialize the extension.
 	IsInitialized() bool
 }

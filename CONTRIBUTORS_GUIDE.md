@@ -41,10 +41,10 @@ Whenever `UConn.BuildHandshakeState()` gets called (happens automatically in `UC
 or could be called manually), config will be applied according to chosen `ClientHelloID`.
 From contributor's view there are 2 main behaviors:  
  * `HelloGolang` simply calls default Golang's [`makeClientHello()`](./handshake_client.go)
- and directly stores it into `HandshakeState.Hello`. utls-specific stuff is ignored.  
+ and directly stores it into `HandshakeState.Hello`. wiredin-specific stuff is ignored.  
  * Other ClientHelloIDs fill `UConn.Hello.{Random, CipherSuites, CompressionMethods}` and `UConn.Extensions` with
 per-parrot setup, which then gets applied to appropriate standard tls structs,
-and then marshaled by utls into `HandshakeState.Hello`.
+and then marshaled by wiredin into `HandshakeState.Hello`.
 
 ### Chapter 4: Tests
 

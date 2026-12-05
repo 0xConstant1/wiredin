@@ -5,7 +5,7 @@ import "io"
 type ISessionTicketExtension interface {
 	TLSExtension
 
-	// If false is returned, utls will invoke `InitializeByUtls()` for the necessary initialization.
+	// If false is returned, wiredin will invoke `InitializeByUtls()` for the necessary initialization.
 	Initializable
 
 	// InitializeByUtls is invoked when IsInitialized() returns false.
@@ -26,7 +26,7 @@ type SessionTicketExtension struct {
 
 func (e *SessionTicketExtension) writeToUConn(uc *UConn) error {
 	// session states are handled later. At this point tickets aren't
-	// being loaded by utls, so don't write anything to the UConn.
+	// being loaded by wiredin, so don't write anything to the UConn.
 	uc.HandshakeState.Hello.TicketSupported = true // This doesn't really matter, this field is only used to add session ticket ext in go tls.
 	return nil
 }

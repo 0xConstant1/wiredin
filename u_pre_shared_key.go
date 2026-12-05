@@ -9,7 +9,7 @@ import (
 	"golang.org/x/crypto/cryptobyte"
 )
 
-var ErrEmptyPsk = errors.New("tls: empty psk detected; remove the psk extension for this connection or set OmitEmptyPsk to true to conceal it in utls")
+var ErrEmptyPsk = errors.New("tls: empty psk detected; remove the psk extension for this connection or set OmitEmptyPsk to true to conceal it in wiredin")
 
 type PreSharedKeyCommon struct {
 	Identities  []PskIdentity
@@ -73,7 +73,7 @@ type PreSharedKeyExtension interface {
 	// TLSExtension must be implemented by all PreSharedKeyExtension implementations.
 	TLSExtension
 
-	// If false is returned, utls will invoke `InitializeByUtls()` for the necessary initialization.
+	// If false is returned, wiredin will invoke `InitializeByUtls()` for the necessary initialization.
 	Initializable
 
 	SetOmitEmptyPsk(val bool)
@@ -170,7 +170,7 @@ func (e *UtlsPreSharedKeyExtension) InitializeByUtls(session *SessionState, earl
 }
 
 func (e *UtlsPreSharedKeyExtension) writeToUConn(uc *UConn) error {
-	uc.HandshakeState.Hello.TicketSupported = true // This doesn't matter though, as utls doesn't care about this field. We write this for consistency.
+	uc.HandshakeState.Hello.TicketSupported = true // This doesn't matter though, as wiredin doesn't care about this field. We write this for consistency.
 	return nil
 }
 
@@ -382,7 +382,7 @@ func (e *FakePreSharedKeyExtension) IsInitialized() bool {
 }
 
 func (e *FakePreSharedKeyExtension) InitializeByUtls(session *SessionState, earlySecret []byte, binderKey []byte, identities []PskIdentity) {
-	panic("InitializeByUtls failed: don't let utls initialize FakePreSharedKeyExtension; provide your own identities and binders or use UtlsPreSharedKeyExtension")
+	panic("InitializeByUtls failed: don't let wiredin initialize FakePreSharedKeyExtension; provide your own identities and binders or use UtlsPreSharedKeyExtension")
 }
 
 func (e *FakePreSharedKeyExtension) writeToUConn(uc *UConn) error {

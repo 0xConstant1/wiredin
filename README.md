@@ -29,7 +29,7 @@ Some members of anti-censorship community are concerned that their tools could b
 ClientHello with relatively small collateral damage. There are multiple solutions to this issue.
 
 **It is highly recommended to use multiple fingeprints, including randomized ones to avoid relying on a single fingerprint.**
-[utls.Roller](#roller) does this automatically.
+[wiredin.Roller](#roller) does this automatically.
 
 ### Randomized Fingerprint
 Randomized Fingerprints are supposedly good at defeating blacklists, since
@@ -40,7 +40,7 @@ which provides a solid moving target without any compatibility or parrot-is-dead
 But note that there's a small chance that generated fingerprint won't work,
 so you may want to keep generating until a working one is found,
 and then keep reusing the working fingerprint to avoid suspicious behavior of constantly changing fingerprints.
-[utls.Roller](#roller) reuses working fingerprint automatically.
+[wiredin.Roller](#roller) reuses working fingerprint automatically.
 
 #### Generating randomized fingerprints
 
@@ -81,7 +81,7 @@ This is not a problem, if you fully control the server and turn unsupported thin
 
 \* Denotes very rough guesstimate of likelihood that unsupported things will get echoed back by the server in the wild,
 *visibly breaking the connection*.  
-\*\* No risk, if `utls.EnableWeakCiphers()` is called prior to using it.  
+\*\* No risk, if `wiredin.EnableWeakCiphers()` is called prior to using it.  
 
 #### Parrots FAQ
 > Does it really look like, say, Google Chrome with all the [GREASE](https://tools.ietf.org/html/draft-davidben-tls-grease-01) and stuff?
@@ -238,22 +238,22 @@ Then it can be used just like normal extension:
 See full list of `clientHelloID` values [here](https://godoc.org/github.com/refraction-networking/utls#pkg-variables).  
 There are different behaviors you can get, depending  on your `clientHelloID`:
 
-1. ```utls.HelloRandomized``` adds/reorders extensions, ciphersuites, etc. randomly.  
+1. ```wiredin.HelloRandomized``` adds/reorders extensions, ciphersuites, etc. randomly.  
 `HelloRandomized` adds ALPN in a percentage of cases, you may want to use `HelloRandomizedALPN` or
 `HelloRandomizedNoALPN` to choose specific behavior explicitly, as ALPN might affect application layer.
-2. ```utls.HelloGolang```
+2. ```wiredin.HelloGolang```
     HelloGolang will use default "crypto/tls" handshake marshaling codepath, which WILL
     overwrite your changes to Hello(Config, Session are fine).
     You might want to call BuildHandshakeState() before applying any changes.
     UConn.Extensions will be completely ignored.
-3. ```utls.HelloCustom```
+3. ```wiredin.HelloCustom```
 will prepare ClientHello with empty uconn.Extensions so you can fill it with TLSExtension's manually.
 4. The rest will will parrot given browser. Such parrots include, for example:
-	* `utls.HelloChrome_Auto`- parrots recommended(usually latest) Google Chrome version
-	* `utls.HelloChrome_58` - parrots Google Chrome 58
-	* `utls.HelloChrome_155` - parrots a fresh Chrome 155.0.8059.40 connection on macOS
-	* `utls.HelloFirefox_Auto` - parrots recommended(usually latest) Firefox version
-	* `utls.HelloFirefox_55` - parrots Firefox 55
+	* `wiredin.HelloChrome_Auto`- parrots recommended(usually latest) Google Chrome version
+	* `wiredin.HelloChrome_58` - parrots Google Chrome 58
+	* `wiredin.HelloChrome_155` - parrots a fresh Chrome 155.0.8059.40 connection on macOS
+	* `wiredin.HelloFirefox_Auto` - parrots recommended(usually latest) Firefox version
+	* `wiredin.HelloFirefox_55` - parrots Firefox 55
 
 `HelloChrome_Auto` currently selects `HelloChrome_155`. This profile includes
 GREASE and ML-DSA signature schemes and the 28 trust anchor IDs observed in a
@@ -298,7 +298,7 @@ Some customizations(such as setting session ticket/clientHello) have easy-to-use
     copy(masterSecret, []byte("masterSecret is NOT sent over the wire")) // you may use it for real security
 
     // Create a session ticket that wasn't actually issued by the server.
-    sessionState := utls.MakeClientSessionState(sessionTicket, uint16(tls.VersionTLS12),
+    sessionState := wiredin.MakeClientSessionState(sessionTicket, uint16(tls.VersionTLS12),
         tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
         masterSecret,
         nil, nil)

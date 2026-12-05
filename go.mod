@@ -8,6 +8,7 @@ retract (
 )
 
 require (
+	github.com/cloudflare/circl v1.6.5
 	github.com/klauspost/compress v1.20.1
 	github.com/molecule-man/go-brrr v1.2.0
 	golang.org/x/crypto v0.57.0

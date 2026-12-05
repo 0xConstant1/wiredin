@@ -44,7 +44,7 @@ type UConn struct {
 
 	// skipResumptionOnNilExtension is copied from `Config.PreferSkipResumptionOnNilExtension`.
 	//
-	// By default, if ClientHelloSpec is predefined or utls-generated (as opposed to HelloCustom), this flag will be updated to true.
+	// By default, if ClientHelloSpec is predefined or wiredin-generated (as opposed to HelloCustom), this flag will be updated to true.
 	skipResumptionOnNilExtension bool
 
 	// certCompressionAlgs represents the set of advertised certificate compression
@@ -71,7 +71,7 @@ func UClient(conn net.Conn, config *Config, clientHelloID ClientHelloID) *UConn 
 	uconn.HandshakeState.uconn = &uconn
 	uconn.handshakeFn = uconn.clientHandshake
 	uconn.sessionController = newSessionController(&uconn)
-	uconn.utls.sessionController = uconn.sessionController
+	uconn.wiredin.sessionController = uconn.sessionController
 	uconn.skipResumptionOnNilExtension = config.PreferSkipResumptionOnNilExtension || clientHelloID.Client != helloCustom
 	return &uconn
 }
@@ -110,7 +110,7 @@ func (uconn *UConn) buildHandshakeState(loadSession bool) error {
 		if uconn.clientHelloBuildStatus == BuildByGoTLS {
 			return nil
 		}
-		uAssert(uconn.clientHelloBuildStatus == NotBuilt, "BuildHandshakeState failed: invalid call, client hello has already been built by utls")
+		uAssert(uconn.clientHelloBuildStatus == NotBuilt, "BuildHandshakeState failed: invalid call, client hello has already been built by wiredin")
 
 		// use default Golang ClientHello.
 		hello, keySharePrivate, ech, err := uconn.makeClientHello()
@@ -410,7 +410,7 @@ func (c *UConn) handshakeContext(ctx context.Context) (ret error) {
 	return c.handshakeErr
 }
 
-// Copy-pasted from tls.Conn in its entirety. But c.Handshake() is now utls' one, not tls.
+// Copy-pasted from tls.Conn in its entirety. But c.Handshake() is now wiredin' one, not tls.
 // Write writes data to the connection.
 func (c *UConn) Write(b []byte) (int, error) {
 	// interlock with Close below
@@ -666,7 +666,7 @@ func (uconn *UConn) MarshalClientHelloNoECH() error {
 	}
 
 	if helloBuffer.Len() != 4+helloLen {
-		return errors.New("utls: unexpected ClientHello length. Expected: " + strconv.Itoa(4+helloLen) +
+		return errors.New("wiredin: unexpected ClientHello length. Expected: " + strconv.Itoa(4+helloLen) +
 			". Got: " + strconv.Itoa(helloBuffer.Len()))
 	}
 
@@ -840,7 +840,7 @@ func (c *Conn) utlsHandshakeMessageType(msgType byte) (handshakeMessage, error) 
 
 // Extending (*Conn).connectionStateLocked()
 func (c *Conn) utlsConnectionStateLocked(state *ConnectionState) {
-	state.PeerApplicationSettings = c.utls.peerApplicationSettings
+	state.PeerApplicationSettings = c.wiredin.peerApplicationSettings
 }
 
 type utlsConnExtraFields struct {
