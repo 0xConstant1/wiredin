@@ -1111,7 +1111,7 @@ func checkKeySize(n int) (max int, ok bool) {
 func (c *Conn) verifyServerCertificate(certificates [][]byte) error {
 	certs := make([]*x509.Certificate, len(certificates))
 	for i, asn1Data := range certificates {
-		cert, err := uNewCert(asn1Data) // [wiredin]
+		cert, err := c.uNewCert(asn1Data) // [wiredin]
 		if err != nil {
 			c.sendAlert(alertDecodeError)
 			return errors.New("tls: failed to parse certificate from server: " + err.Error())

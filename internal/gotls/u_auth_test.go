@@ -106,7 +106,7 @@ func TestExtraCertificatesAndSignatures(t *testing.T) {
 	client, server := net.Pipe()
 	defer client.Close()
 	go io.Copy(io.Discard, server)
-	c := &Conn{conn: client, config: &Config{InsecureSkipVerify: true}}
+	c := &Conn{conn: client, config: &Config{InsecureSkipVerify: true}, u: &uState{}}
 	leaf := readPEMCert(t, "negserial.pem")
 	if err := c.verifyServerCertificate([][]byte{leaf, {0x30, 0x03, 0x02, 0x01, 0x01}}); err == nil || !strings.Contains(err.Error(), "failed to parse") {
 		t.Fatalf("bad intermediate: %v", err)
@@ -114,7 +114,7 @@ func TestExtraCertificatesAndSignatures(t *testing.T) {
 }
 
 func parseLeaf(der []byte) ([]*x509.Certificate, error) {
-	cert, err := uNewCert(der)
+	cert, err := (&Conn{u: &uState{}}).uNewCert(der)
 	if err != nil {
 		return nil, err
 	}
@@ -236,7 +236,7 @@ func TestRSAPSSKeySizeLimit(t *testing.T) {
 	client, server := net.Pipe()
 	defer client.Close()
 	go io.Copy(io.Discard, server) // takes the alert
-	c := &Conn{conn: client, config: &Config{InsecureSkipVerify: true}}
+	c := &Conn{conn: client, config: &Config{InsecureSkipVerify: true}, u: &uState{}}
 	der := selfSignedWithKey(t, pssSPKI(huge, nil))
 	if err := c.verifyServerCertificate([][]byte{der}); err == nil || !strings.Contains(err.Error(), "larger than") {
 		t.Fatalf("huge RSA-PSS key: %v", err)
@@ -293,5 +293,45 @@ func mustSelfSigned(t *testing.T) []byte {
 func TestPlaceholderSPKIParses(t *testing.T) {
 	if _, err := x509.ParsePKIXPublicKey(placeholderSPKI); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestTLS13ServerSchemesAreOffered(t *testing.T) {
+	offered := []SignatureScheme{ECDSAWithP256AndSHA256, PSSWithSHA256, ed448Scheme}
+	got := tls13ServerSignatureSchemes(VersionTLS13, offered)
+	for _, s := range got {
+		if !slices.Contains(offered, s) {
+			t.Errorf("accepts %v, which was not offered", s)
+		}
+	}
+	for _, s := range offered {
+		if !slices.Contains(got, s) {
+			t.Errorf("rejects offered %v", s)
+		}
+	}
+	if got := tls13ServerSignatureSchemes(VersionTLS13, []SignatureScheme{PKCS1WithSHA256}); len(got) != 0 {
+		t.Errorf("PKCS #1 v1.5 accepted in TLS 1.3: %v", got)
+	}
+}
+
+func TestStockClientParsesCertificatesAsGo(t *testing.T) {
+	for _, name := range []string{"negserial.pem", "brainpoolP256r1.pem", "ed448.pem", "rsapss.pem"} {
+		der := readPEMCert(t, name)
+		for _, u := range []*uState{nil, {}} {
+			client, server := net.Pipe()
+			go io.Copy(io.Discard, server)
+			c := &Conn{conn: client, config: &Config{InsecureSkipVerify: true}, u: u, vers: VersionTLS13}
+			err := c.verifyServerCertificate([][]byte{der})
+			client.Close()
+			_, goErr := x509.ParseCertificate(der)
+			switch {
+			case u != nil && err != nil:
+				t.Errorf("%s with a spec: %v", name, err)
+			case u == nil && goErr != nil && (err == nil || !strings.Contains(err.Error(), "failed to parse")):
+				t.Errorf("%s, stock: %v, want crypto/x509's parse error", name, err)
+			case u == nil && goErr == nil && (err == nil || !strings.Contains(err.Error(), "unsupported type of public key")):
+				t.Errorf("%s, stock: %v, want unsupported key type", name, err)
+			}
+		}
 	}
 }

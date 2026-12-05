@@ -143,7 +143,7 @@ func (ka *dheKeyAgreement) processServerKeyExchange(config *Config, clientHello 
 	// RFC 5246, Section 8.1.2.
 	ka.preMasterSecret = bytes.TrimLeft(z, "\x00")
 
-	pub := bytes.TrimLeft(key.pub, "\x00")
+	pub := key.pub // as long as p, as OpenSSL sends it
 	ka.ckx = new(clientKeyExchangeMsg)
 	ka.ckx.ciphertext = make([]byte, 2+len(pub))
 	ka.ckx.ciphertext[0] = byte(len(pub) >> 8)

@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"math/big"
+	mathrand "math/rand/v2"
 	"slices"
 	"testing"
 
@@ -307,5 +308,48 @@ func TestDHESignatureMatchesECDHE(t *testing.T) {
 		if want := !tc.tamper && tc.offered && tc.isRSA; (ourErr == nil) != want {
 			t.Errorf("%s: ours %v, want success %v", tc.name, ourErr, want)
 		}
+	}
+}
+
+// TestDHEClientPublicIsPadded checks Yc is as long as p, as OpenSSL sends it,
+// even when it has leading zeros.
+func TestDHEClientPublicIsPadded(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert := &x509.Certificate{PublicKey: &key.PublicKey}
+	hello := &clientHelloMsg{random: make([]byte, 32), supportedSignatureAlgorithms: []SignatureScheme{PKCS1WithSHA256}}
+	sh := &serverHelloMsg{random: make([]byte, 32)}
+	grp := ffdheGroup(0x0100)
+	seed := func(i byte) *mathrand.ChaCha8 { return mathrand.NewChaCha8([32]byte{i}) }
+	var i byte
+	for ; ; i++ {
+		k, err := grp.generateKey(seed(i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if k.pub[0] == 0 {
+			break
+		}
+		if i == 255 {
+			t.Skip("no seed gives a leading zero")
+		}
+	}
+	server, err := grp.generateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	skx := signedDHESKX(t, key, hello, sh, dheParams(grp.pInt.Bytes(), []byte{2}, server.pub))
+	ka := dheRSAKA(VersionTLS12)
+	if err := ka.processServerKeyExchange(&Config{Rand: seed(i)}, hello, sh, cert, skx); err != nil {
+		t.Fatal(err)
+	}
+	_, ckx, err := ka.generateClientKeyExchange(&Config{}, hello, cert)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := len(ckx.ciphertext)-2, grp.size(); got != want {
+		t.Fatalf("Yc is %d bytes, want %d", got, want)
 	}
 }

@@ -66,10 +66,12 @@ var extraTLS13Schemes = []SignatureScheme{
 	brainpoolP256WithSHA256, brainpoolP384WithSHA384, brainpoolP512WithSHA512,
 }
 
-// tls13ServerSignatureSchemes adds the offered extra schemes to crypto/tls's.
+// tls13ServerSignatureSchemes is what a TLS 1.3 server may sign with: the
+// offered schemes that crypto/tls or we can verify.
 func tls13ServerSignatureSchemes(vers uint16, offered []SignatureScheme) []SignatureScheme {
-	algs := supportedSignatureAlgorithms(vers, vers)
-	for _, s := range extraTLS13Schemes {
+	known := append(supportedSignatureAlgorithms(vers, vers), extraTLS13Schemes...)
+	var algs []SignatureScheme
+	for _, s := range known {
 		if slices.Contains(offered, s) {
 			algs = append(algs, s)
 		}
@@ -567,10 +569,13 @@ func parseCertificateLenient(der []byte) (*x509.Certificate, error) {
 
 type uEd448PublicKey = ed448.PublicKey
 
-// uNewCert parses a server certificate, falling back to a lenient parse and
-// to key types crypto/x509 doesn't know.
-func uNewCert(der []byte) (*x509.Certificate, error) {
+// uNewCert parses a server certificate. With a spec it falls back to a
+// lenient parse and to key types crypto/x509 doesn't know.
+func (c *Conn) uNewCert(der []byte) (*x509.Certificate, error) {
 	cert, err := globalCertCache.newCert(der)
+	if c.u == nil {
+		return cert, err
+	}
 	if err != nil {
 		return parseCertificateLenient(der)
 	}
