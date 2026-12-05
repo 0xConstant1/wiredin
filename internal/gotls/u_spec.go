@@ -128,4 +128,5 @@ var negotiatedIDs = map[uint16]string{
 	extensionSignatureAlgorithmsCert: "SignatureAlgorithmsCertExtension",
 	extensionKeyShare:                "KeyShareExtension",
 	extensionRenegotiationInfo:       "RenegotiationInfoExtension",
+	uExtensionEncryptThenMAC:         "EncryptThenMACExtension",
 }

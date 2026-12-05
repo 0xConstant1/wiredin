@@ -873,6 +873,7 @@ func (hs *clientHandshakeState) establishKeys() error {
 
 	c.in.prepareCipherSpec(c.vers, serverCipher, serverHash)
 	c.out.prepareCipherSpec(c.vers, clientCipher, clientHash)
+	c.in.nextETM, c.out.nextETM = hs.uUseEncryptThenMAC(), hs.uUseEncryptThenMAC() // [wiredin]
 	return nil
 }
 

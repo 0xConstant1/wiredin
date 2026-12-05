@@ -24,5 +24,6 @@ type (
 	SignatureAlgorithmsCertExtension = gotls.SignatureAlgorithmsCertExtension
 	KeyShareExtension                = gotls.KeyShareExtension
 	RenegotiationInfoExtension       = gotls.RenegotiationInfoExtension
+	EncryptThenMACExtension          = gotls.EncryptThenMACExtension
 	GenericExtension                 = gotls.GenericExtension
 )

@@ -89,6 +89,11 @@ type KeyShareExtension struct{ Groups []stdtls.CurveID }
 
 func (*KeyShareExtension) ExtensionID() uint16 { return extensionKeyShare }
 
+// EncryptThenMACExtension offers encrypt_then_mac (RFC 7366) for CBC suites.
+type EncryptThenMACExtension struct{}
+
+func (*EncryptThenMACExtension) ExtensionID() uint16 { return uExtensionEncryptThenMAC }
+
 type RenegotiationInfoExtension struct{}
 
 func (*RenegotiationInfoExtension) ExtensionID() uint16 { return extensionRenegotiationInfo }

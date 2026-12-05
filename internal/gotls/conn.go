@@ -183,6 +183,7 @@ type halfConn struct {
 
 	level         QUICEncryptionLevel // current QUIC encryption level
 	trafficSecret []byte              // current TLS 1.3 traffic secret
+	etm, nextETM  bool                // [wiredin]
 }
 
 type permanentError struct {
@@ -221,6 +222,7 @@ func (hc *halfConn) changeCipherSpec() error {
 	hc.mac = hc.nextMac
 	hc.nextCipher = nil
 	hc.nextMac = nil
+	hc.etm, hc.nextETM = hc.nextETM, false // [wiredin]
 	clear(hc.seq[:])
 	return nil
 }
@@ -347,6 +349,9 @@ func (hc *halfConn) decrypt(record []byte) ([]byte, recordType, error) {
 	if hc.version == VersionTLS13 && typ == recordTypeChangeCipherSpec {
 		return payload, typ, nil
 	}
+	if c, ok := hc.cipher.(cbcMode); ok && hc.etm { // [wiredin]
+		return hc.decryptETM(c, record) // [wiredin]
+	} // [wiredin]
 
 	paddingGood := byte(255)
 	paddingLen := 0
@@ -481,6 +486,9 @@ func (hc *halfConn) encrypt(record, payload []byte, rand io.Reader) ([]byte, err
 	if hc.cipher == nil {
 		return append(record, payload...), nil
 	}
+	if c, ok := hc.cipher.(cbcMode); ok && hc.etm { // [wiredin]
+		return hc.encryptETM(c, record, payload, rand) // [wiredin]
+	} // [wiredin]
 
 	var explicitNonce []byte
 	if explicitNonceLen := hc.explicitNonceLen(); explicitNonceLen > 0 {

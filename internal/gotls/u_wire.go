@@ -217,3 +217,8 @@ func (e *RenegotiationInfoExtension) render(b *cryptobyte.Builder, h *clientHell
 		b.AddUint8LengthPrefixed(func(b *cryptobyte.Builder) { b.AddBytes(h.secureRenegotiation) })
 	})
 }
+
+func (e *EncryptThenMACExtension) apply(h *clientHelloMsg) error { return nil }
+func (e *EncryptThenMACExtension) render(b *cryptobyte.Builder, h *clientHelloMsg) {
+	addExt(b, uExtensionEncryptThenMAC, func(*cryptobyte.Builder) {})
+}

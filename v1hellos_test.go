@@ -48,7 +48,7 @@ func (o openSSLHello) spec() *ClientHelloSpec {
 	if len(o.alpn) > 0 {
 		exts = append(exts, &ALPNExtension{Protocols: o.alpn})
 	}
-	exts = append(exts, &GenericExtension{ID: 0x0016}, &ExtendedMasterSecretExtension{})
+	exts = append(exts, &EncryptThenMACExtension{}, &ExtendedMasterSecretExtension{})
 	if o.postHandshakeAuth {
 		exts = append(exts, &GenericExtension{ID: 0x0031})
 	}
