@@ -13,6 +13,7 @@ type uState struct {
 	stack Stack
 	pha   *uPHA
 	reneg *uRenegSession
+	alps  []byte // the server's ALPS settings, nil if it sent none
 }
 
 // UClient is Client with the ClientHello rendered from spec.

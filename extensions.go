@@ -31,6 +31,9 @@ type (
 	GREASEECHExtension               = gotls.GREASEECHExtension
 	HPKESymmetricCipherSuite         = gotls.HPKESymmetricCipherSuite
 	SCTExtension                     = gotls.SCTExtension
+	CompressCertificateExtension     = gotls.CompressCertificateExtension
+	CertCompressionAlgo              = gotls.CertCompressionAlgo
+	ApplicationSettingsExtension     = gotls.ApplicationSettingsExtension
 )
 
 // GREASE in a spec list stands for the connection's GREASE value there.
@@ -41,3 +44,9 @@ const GREASE = gotls.GREASE
 func ShuffleChromeExtensions(exts []Extension) []Extension {
 	return gotls.ShuffleChromeExtensions(exts)
 }
+
+const (
+	CertCompressionZlib   = gotls.CertCompressionZlib
+	CertCompressionBrotli = gotls.CertCompressionBrotli
+	CertCompressionZstd   = gotls.CertCompressionZstd
+)

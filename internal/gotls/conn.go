@@ -1173,6 +1173,7 @@ func (c *Conn) unmarshalHandshakeMessage(data []byte, transcript transcriptHash)
 		m = new(finishedMsg)
 	case typeEncryptedExtensions:
 		m = new(encryptedExtensionsMsg)
+		c.uServerEncryptedExtensions(data) // [wiredin]
 	case typeEndOfEarlyData:
 		m = new(endOfEarlyDataMsg)
 	case typeKeyUpdate:

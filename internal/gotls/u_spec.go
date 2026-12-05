@@ -147,5 +147,7 @@ var negotiatedIDs = map[uint16]string{
 	uExtensionPostHandshakeAuth:      "PostHandshakeAuthExtension",
 	extensionSCT:                     "SCTExtension",
 	uExtensionCompressCertificate:    "CompressCertificateExtension",
+	uExtensionALPS:                   "ApplicationSettingsExtension",
+	uExtensionALPSOld:                "ApplicationSettingsExtension",
 	extensionEncryptedClientHello:    "GREASEECHExtension",
 }

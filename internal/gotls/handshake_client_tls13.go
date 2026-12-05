@@ -143,6 +143,9 @@ func (hs *clientHandshakeStateTLS13) handshake() error {
 	if err := c.uCCSApart(); err != nil { // [wiredin]
 		return err // [wiredin]
 	} // [wiredin]
+	if err := hs.uSendClientEncryptedExtensions(); err != nil { // [wiredin]
+		return err // [wiredin]
+	} // [wiredin]
 	if err := hs.sendClientCertificate(); err != nil {
 		return err
 	}
