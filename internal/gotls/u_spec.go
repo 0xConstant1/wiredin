@@ -50,6 +50,10 @@ func (s *ClientHelloSpec) Validate() error {
 			curves = e
 		case *KeyShareExtension:
 			shares = e
+		case *CompressCertificateExtension:
+			if err := e.validate(); err != nil {
+				return err
+			}
 		case *GREASEECHExtension:
 			if err := e.validate(); err != nil {
 				return err
@@ -142,5 +146,6 @@ var negotiatedIDs = map[uint16]string{
 	uExtensionEncryptThenMAC:         "EncryptThenMACExtension",
 	uExtensionPostHandshakeAuth:      "PostHandshakeAuthExtension",
 	extensionSCT:                     "SCTExtension",
+	uExtensionCompressCertificate:    "CompressCertificateExtension",
 	extensionEncryptedClientHello:    "GREASEECHExtension",
 }
