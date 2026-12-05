@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"net"
+	"slices"
 	"time"
 
 	gotls "github.com/0xConstant1/wiredin/internal/gotls"
@@ -40,6 +41,12 @@ func UClient(conn net.Conn, config *tls.Config, p Profile, opts ...Option) (*UCo
 	}
 	if err := spec.Validate(); err != nil {
 		return nil, err
+	}
+	if config.EncryptedClientHelloConfigList != nil && !slices.ContainsFunc(spec.Extensions, func(e Extension) bool {
+		_, ok := e.(*GREASEECHExtension)
+		return ok
+	}) {
+		return nil, errors.New("wiredin: EncryptedClientHelloConfigList needs a GREASEECHExtension in the spec")
 	}
 	var o options
 	for _, opt := range opts {

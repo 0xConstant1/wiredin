@@ -18,11 +18,15 @@ import (
 	"time"
 )
 
-const serverName = "peer.test"
+const (
+	serverName = "peer.test"
+	publicName = "public.peer.test"
+)
 
 type Peer struct {
 	Addr       string
 	ServerName string
+	PublicName string // also on the certificates, for ECH configs
 	Roots      *x509.CertPool
 
 	mu     sync.Mutex
@@ -43,7 +47,7 @@ func Start(tb testing.TB, configure func(*tls.Config)) *Peer {
 	if certsErr != nil {
 		tb.Fatal(certsErr)
 	}
-	p := &Peer{ServerName: serverName, Roots: roots}
+	p := &Peer{ServerName: serverName, PublicName: publicName, Roots: roots}
 	cfg := &tls.Config{
 		Certificates: certs,
 		GetConfigForClient: func(h *tls.ClientHelloInfo) (*tls.Config, error) {
@@ -151,7 +155,7 @@ func makeCerts() {
 		tmpl := &x509.Certificate{
 			SerialNumber: big.NewInt(int64(i + 2)),
 			Subject:      pkix.Name{CommonName: serverName},
-			DNSNames:     []string{serverName},
+			DNSNames:     []string{serverName, publicName},
 			NotBefore:    now.Add(-time.Hour),
 			NotAfter:     now.Add(24 * time.Hour),
 			KeyUsage:     x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,

@@ -52,6 +52,9 @@ func convertError(err error) error {
 	if v, ok := errors.AsType[*gotls.CertificateVerificationError](err); ok {
 		std = append(std, &tls.CertificateVerificationError{UnverifiedCertificates: v.UnverifiedCertificates, Err: v.Err})
 	}
+	if r, ok := errors.AsType[*gotls.ECHRejectionError](err); ok {
+		std = append(std, &tls.ECHRejectionError{RetryConfigList: r.RetryConfigList})
+	}
 	if len(std) == 0 {
 		return err
 	}

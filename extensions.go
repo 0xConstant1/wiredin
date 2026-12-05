@@ -28,7 +28,7 @@ type (
 	PostHandshakeAuthExtension       = gotls.PostHandshakeAuthExtension
 	GenericExtension                 = gotls.GenericExtension
 	GREASEExtension                  = gotls.GREASEExtension
-	GREASEECHExtension               = gotls.GREASEECHExtension
+	GREASEECHExtension               = gotls.GREASEECHExtension // real ECH when Config.EncryptedClientHelloConfigList is set
 	HPKESymmetricCipherSuite         = gotls.HPKESymmetricCipherSuite
 	SCTExtension                     = gotls.SCTExtension
 	CompressCertificateExtension     = gotls.CompressCertificateExtension

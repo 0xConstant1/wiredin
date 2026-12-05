@@ -38,6 +38,39 @@ func testSpec(version uint16) *ClientHelloSpec {
 	}
 }
 
+// chromeLikeProfile offers real or GREASE ECH in Chrome's extension shape.
+func chromeLikeProfile() Profile {
+	return testProfile(func() *ClientHelloSpec {
+		return &ClientHelloSpec{
+			CipherSuites: []uint16{GREASE, tls.TLS_AES_128_GCM_SHA256, tls.TLS_AES_256_GCM_SHA384,
+				tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256},
+			Extensions: []Extension{
+				&GREASEExtension{},
+				&SNIExtension{},
+				&GREASEECHExtension{CipherSuites: []HPKESymmetricCipherSuite{{KDF: 1, AEAD: 1}}, PayloadLengths: []uint16{128}},
+				&ALPNExtension{Protocols: []string{"h2"}},
+				&PSKKeyExchangeModesExtension{Modes: []uint8{1}},
+				&KeyShareExtension{Groups: []tls.CurveID{tls.CurveID(GREASE), tls.X25519}},
+				&SignatureAlgorithmsExtension{Schemes: []tls.SignatureScheme{
+					tls.ECDSAWithP256AndSHA256, tls.PSSWithSHA256, tls.PKCS1WithSHA256,
+				}},
+				&SupportedVersionsExtension{Versions: []uint16{GREASE, tls.VersionTLS13, tls.VersionTLS12}},
+				&SupportedCurvesExtension{Curves: []tls.CurveID{tls.CurveID(GREASE), tls.X25519, tls.CurveP256}},
+				&CompressCertificateExtension{Algorithms: []CertCompressionAlgo{CertCompressionBrotli}},
+				&ApplicationSettingsExtension{Protocols: []string{"h2"}},
+				&SCTExtension{},
+				&StatusRequestExtension{},
+				&ExtendedMasterSecretExtension{},
+				&RenegotiationInfoExtension{},
+				&SupportedPointsExtension{Formats: []uint8{0}},
+				&SessionTicketExtension{},
+				&GREASEExtension{},
+				&PreSharedKeyExtension{},
+			},
+		}
+	})
+}
+
 func testProfile(spec func() *ClientHelloSpec) Profile {
 	return Profile{Name: "test", Spec: spec}
 }

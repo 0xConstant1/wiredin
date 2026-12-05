@@ -2,9 +2,7 @@ package wiredin
 
 import (
 	"crypto/tls"
-	"fmt"
 	"net"
-	"reflect"
 
 	gotls "github.com/0xConstant1/wiredin/internal/gotls"
 )
@@ -16,7 +14,6 @@ const (
 	fieldConverted
 	fieldSpec
 	fieldServer
-	fieldUnsupported
 )
 
 var configFields = map[string]fieldClass{
@@ -36,6 +33,9 @@ var configFields = map[string]fieldClass{
 	"VerifyConnection":     fieldConverted,
 	"ClientSessionCache":   fieldConverted,
 
+	"EncryptedClientHelloConfigList":      fieldConverted,
+	"EncryptedClientHelloRejectionVerify": fieldConverted,
+
 	"CipherSuites":     fieldSpec,
 	"CurvePreferences": fieldSpec,
 	"NextProtos":       fieldSpec,
@@ -53,20 +53,11 @@ var configFields = map[string]fieldClass{
 	"UnwrapSession":               fieldServer,
 	"EncryptedClientHelloKeys":    fieldServer,
 	"GetEncryptedClientHelloKeys": fieldServer,
-
-	"EncryptedClientHelloConfigList":      fieldUnsupported,
-	"EncryptedClientHelloRejectionVerify": fieldUnsupported,
 }
 
 func convertConfig(c *tls.Config, spec *ClientHelloSpec, stack Stack, remote net.Addr) (*gotls.Config, error) {
 	if c == nil {
 		c = &tls.Config{}
-	}
-	v := reflect.ValueOf(c).Elem()
-	for name, class := range configFields {
-		if class == fieldUnsupported && !v.FieldByName(name).IsZero() {
-			return nil, fmt.Errorf("wiredin: Config.%s is not supported yet", name)
-		}
 	}
 	g := &gotls.Config{
 		Rand:                        c.Rand,
@@ -85,6 +76,14 @@ func convertConfig(c *tls.Config, spec *ClientHelloSpec, stack Stack, remote net
 		ClientSessionCache: bridgeCache(c.ClientSessionCache, spec, stack.Resumption, remote),
 	}
 	g.MinVersion, g.MaxVersion = gotls.SpecVersions(spec)
+	if c.EncryptedClientHelloConfigList != nil {
+		// The outer hello still offers the spec's versions.
+		g.EncryptedClientHelloConfigList = c.EncryptedClientHelloConfigList
+		g.MinVersion = max(g.MinVersion, gotls.VersionTLS13)
+	}
+	if verify := c.EncryptedClientHelloRejectionVerify; verify != nil {
+		g.EncryptedClientHelloRejectionVerify = func(cs gotls.ConnectionState) error { return verify(convertState(cs)) }
+	}
 	for _, cert := range c.Certificates {
 		g.Certificates = append(g.Certificates, *toGoCertificate(&cert))
 	}

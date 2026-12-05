@@ -7,7 +7,6 @@ import (
 	"io"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -68,21 +67,6 @@ func TestConfigCopied(t *testing.T) {
 	}
 	if g.MinVersion != gotls.VersionTLS12 || g.MaxVersion != gotls.VersionTLS13 {
 		t.Errorf("versions %x..%x", g.MinVersion, g.MaxVersion)
-	}
-}
-
-func TestConfigUnsupported(t *testing.T) {
-	for _, c := range []struct {
-		name string
-		cfg  *tls.Config
-	}{
-		{"EncryptedClientHelloConfigList", &tls.Config{EncryptedClientHelloConfigList: []byte{1}}},
-		{"EncryptedClientHelloRejectionVerify", &tls.Config{EncryptedClientHelloRejectionVerify: func(tls.ConnectionState) error { return nil }}},
-	} {
-		_, err := UClient(nil, c.cfg, tls13Profile())
-		if err == nil || !strings.Contains(err.Error(), c.name) {
-			t.Errorf("%s: err = %v", c.name, err)
-		}
 	}
 }
 
