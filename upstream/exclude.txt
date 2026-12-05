@@ -1,4 +1,3 @@
 # Files of Go's crypto/tls not mirrored, as globs on the path or base name.
-bogo_*  # the BoGo shim runs BoringSSL's test runner from GOROOT
 fipsonly/*              # boringcrypto builds only
 internal/fips140tls/*   # replaced by internal/shim/fips140tls
