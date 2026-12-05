@@ -27,8 +27,16 @@ func git(dir string, args ...string) (string, error) {
 }
 
 func gitIn(dir string, stdin []byte, args ...string) (string, error) {
+	return gitEnv(dir, nil, stdin, args...)
+}
+
+// gitEnv runs git with extra environment variables and optional stdin.
+func gitEnv(dir string, env []string, stdin []byte, args ...string) (string, error) {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
+	if env != nil {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}
