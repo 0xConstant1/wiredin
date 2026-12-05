@@ -1108,13 +1108,12 @@ func checkKeySize(n int) (max int, ok bool) {
 func (c *Conn) verifyServerCertificate(certificates [][]byte) error {
 	certs := make([]*x509.Certificate, len(certificates))
 	for i, asn1Data := range certificates {
-		cert, err := globalCertCache.newCert(asn1Data)
+		cert, err := uNewCert(asn1Data) // [wiredin]
 		if err != nil {
 			c.sendAlert(alertDecodeError)
 			return errors.New("tls: failed to parse certificate from server: " + err.Error())
 		}
-		if cert.PublicKeyAlgorithm == x509.RSA {
-			n := cert.PublicKey.(*rsa.PublicKey).N.BitLen()
+		if n, isRSA := uRSABits(cert); isRSA { // [wiredin]
 			if max, ok := checkKeySize(n); !ok {
 				c.sendAlert(alertBadCertificate)
 				return fmt.Errorf("tls: server sent certificate containing RSA key larger than %d bits", max)
@@ -1178,7 +1177,7 @@ func (c *Conn) verifyServerCertificate(certificates [][]byte) error {
 	}
 
 	switch certs[0].PublicKey.(type) {
-	case *rsa.PublicKey, *ecdsa.PublicKey, ed25519.PublicKey:
+	case *rsa.PublicKey, *ecdsa.PublicKey, ed25519.PublicKey, rsaPSSPublicKey, uEd448PublicKey, *brainpoolPublicKey: // [wiredin]
 	case *mldsa.PublicKey:
 		if c.vers < VersionTLS13 {
 			c.sendAlert(alertIllegalParameter)

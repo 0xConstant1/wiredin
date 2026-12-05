@@ -29,6 +29,9 @@ func verifyHandshakeSignature(sigType uint8, pubkey crypto.PublicKey, hashFunc c
 		h.Write(signed)
 		signed = h.Sum(nil)
 	}
+	if handled, err := uVerifyHandshakeSignature(sigType, pubkey, hashFunc, signed, sig); handled { // [wiredin]
+		return err // [wiredin]
+	} // [wiredin]
 	switch sigType {
 	case signatureECDSA:
 		pubKey, ok := pubkey.(*ecdsa.PublicKey)
@@ -133,6 +136,9 @@ func signedMessage(context string, transcript hash.Hash) []byte {
 // typeAndHashFromSignatureScheme returns the corresponding signature type and
 // crypto.Hash for a given TLS SignatureScheme.
 func typeAndHashFromSignatureScheme(signatureAlgorithm SignatureScheme) (sigType uint8, hash crypto.Hash, err error) {
+	if t, h, ok := uTypeAndHashFromSignatureScheme(signatureAlgorithm); ok { // [wiredin]
+		return t, h, nil // [wiredin]
+	} // [wiredin]
 	switch signatureAlgorithm {
 	case PKCS1WithSHA1, PKCS1WithSHA256, PKCS1WithSHA384, PKCS1WithSHA512:
 		sigType = signaturePKCS1v15
@@ -206,6 +212,9 @@ var rsaSignatureSchemes = []struct {
 }
 
 func signatureSchemesForPublicKey(version uint16, pub crypto.PublicKey) []SignatureScheme {
+	if s, ok := uSignatureSchemesForPublicKey(version, pub); ok { // [wiredin]
+		return s // [wiredin]
+	} // [wiredin]
 	switch pub := pub.(type) {
 	case *ecdsa.PublicKey:
 		if version < VersionTLS13 {
