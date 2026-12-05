@@ -1,0 +1,462 @@
+package wiredin
+
+import (
+	"bytes"
+	"crypto/tls"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/0xConstant1/wiredin/dicttls"
+)
+
+// The JSON format's version; MarshalSpecJSON writes it and UnmarshalSpecJSON
+// reads nothing newer.
+const jsonVersion = 1
+
+type specJSON struct {
+	Version            int               `json:"version"`
+	CipherSuites       []string          `json:"cipher_suites"`
+	CompressionMethods *[]int            `json:"compression_methods,omitempty"`
+	Extensions         []json.RawMessage `json:"extensions"`
+}
+
+type extJSON struct {
+	Name           string            `json:"name"`
+	Data           *string           `json:"data,omitempty"`
+	Groups         []string          `json:"groups,omitempty"`
+	Formats        []int             `json:"formats,omitempty"`
+	Schemes        []string          `json:"schemes,omitempty"`
+	Protocols      []string          `json:"protocols,omitempty"`
+	Settings       map[string]string `json:"settings,omitempty"`
+	Versions       []string          `json:"versions,omitempty"`
+	Modes          []int             `json:"modes,omitempty"`
+	Algorithms     []string          `json:"algorithms,omitempty"`
+	HPKESuites     []hpkeJSON        `json:"hpke_suites,omitempty"`
+	PayloadLengths []uint16          `json:"payload_lengths,omitempty"`
+}
+
+type hpkeJSON struct {
+	KDF  uint16 `json:"kdf"`
+	AEAD uint16 `json:"aead"`
+}
+
+type nameTable struct {
+	byValue map[uint16]string
+	byName  map[string]uint16
+}
+
+var (
+	suiteNames   = nameTable{dicttls.DictCipherSuiteValueIndexed, dicttls.DictCipherSuiteNameIndexed}
+	groupNames   = nameTable{dicttls.DictSupportedGroupsValueIndexed, dicttls.DictSupportedGroupsNameIndexed}
+	schemeNames  = nameTable{dicttls.DictSignatureSchemeValueIndexed, dicttls.DictSignatureSchemeNameIndexed}
+	certAlgNames = nameTable{dicttls.DictCertificateCompressionAlgorithmValueIndexed, dicttls.DictCertificateCompressionAlgorithmNameIndexed}
+	extNames     = nameTable{
+		map[uint16]string{0xfe0d: "encrypted_client_hello"},
+		map[string]uint16{"encrypted_client_hello": 0xfe0d},
+	}
+	versionNames = nameTable{
+		map[uint16]string{0x0301: "TLS 1.0", 0x0302: "TLS 1.1", 0x0303: "TLS 1.2", 0x0304: "TLS 1.3"},
+		map[string]uint16{"TLS 1.0": 0x0301, "TLS 1.1": 0x0302, "TLS 1.2": 0x0303, "TLS 1.3": 0x0304},
+	}
+)
+
+func (t nameTable) name(v uint16) string {
+	if v == GREASE {
+		return "GREASE"
+	}
+	if n, ok := t.byValue[v]; ok && t.byName[n] == v {
+		return n
+	}
+	return fmt.Sprintf("0x%04x", v)
+}
+
+func (t nameTable) value(name, what string) (uint16, error) {
+	if name == "GREASE" {
+		return GREASE, nil
+	}
+	if v, ok := t.byName[name]; ok {
+		return v, nil
+	}
+	if h, ok := strings.CutPrefix(name, "0x"); ok && len(h) == 4 {
+		if v, err := strconv.ParseUint(h, 16, 16); err == nil {
+			return uint16(v), nil
+		}
+	}
+	return 0, fmt.Errorf("wiredin: unknown %s %q", what, name)
+}
+
+func extName(id uint16) string {
+	if n, ok := extNames.byValue[id]; ok {
+		return n
+	}
+	return nameTable{dicttls.DictExtTypeValueIndexed, dicttls.DictExtTypeNameIndexed}.name(id)
+}
+
+func extID(name string) (uint16, error) {
+	if v, ok := extNames.byName[name]; ok {
+		return v, nil
+	}
+	return nameTable{dicttls.DictExtTypeValueIndexed, dicttls.DictExtTypeNameIndexed}.value(name, "extension")
+}
+
+func names[T ~uint16](t nameTable, in []T) []string {
+	out := make([]string, len(in))
+	for i, v := range in {
+		out[i] = t.name(uint16(v))
+	}
+	return out
+}
+
+func values[T ~uint16](t nameTable, in []string, what string) ([]T, error) {
+	var out []T
+	for _, n := range in {
+		v, err := t.value(n, what)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, T(v))
+	}
+	return out, nil
+}
+
+func ints(in []uint8) []int {
+	if in == nil {
+		return nil
+	}
+	out := make([]int, len(in))
+	for i, v := range in {
+		out[i] = int(v)
+	}
+	return out
+}
+
+func bytesOf(in []int) ([]uint8, error) {
+	if in == nil {
+		return nil, nil
+	}
+	out := make([]uint8, len(in))
+	for i, v := range in {
+		if v < 0 || v > 255 {
+			return nil, fmt.Errorf("wiredin: %d is not a byte", v)
+		}
+		out[i] = uint8(v)
+	}
+	return out, nil
+}
+
+// MarshalSpecJSON writes s in the versioned JSON format, naming values as
+// IANA does and writing "0x…" for unnamed ones.
+func MarshalSpecJSON(s *ClientHelloSpec) ([]byte, error) {
+	out := specJSON{Version: jsonVersion, CipherSuites: names(suiteNames, s.CipherSuites)}
+	if s.CompressionMethods != nil {
+		m := ints(s.CompressionMethods)
+		out.CompressionMethods = &m
+	}
+	out.Extensions = []json.RawMessage{}
+	for _, e := range s.Extensions {
+		x, err := extToJSON(e)
+		if err != nil {
+			return nil, err
+		}
+		b, err := json.Marshal(x)
+		if err != nil {
+			return nil, err
+		}
+		out.Extensions = append(out.Extensions, b)
+	}
+	return json.Marshal(out)
+}
+
+func extToJSON(e Extension) (extJSON, error) {
+	x := extJSON{Name: extName(e.ExtensionID())}
+	switch e := e.(type) {
+	case *GREASEExtension:
+		x.Name = "GREASE"
+	case *SupportedCurvesExtension:
+		x.Groups = names(groupNames, e.Curves)
+	case *KeyShareExtension:
+		x.Groups = names(groupNames, e.Groups)
+	case *SupportedPointsExtension:
+		x.Formats = ints(e.Formats)
+	case *SignatureAlgorithmsExtension:
+		x.Schemes = names(schemeNames, e.Schemes)
+	case *SignatureAlgorithmsCertExtension:
+		x.Schemes = names(schemeNames, e.Schemes)
+	case *ALPNExtension:
+		x.Protocols = e.Protocols
+	case *ApplicationSettingsExtension:
+		x.Protocols = e.Protocols
+		if e.Settings != nil {
+			x.Settings = map[string]string{}
+			for p, v := range e.Settings {
+				x.Settings[p] = hex.EncodeToString(v)
+			}
+		}
+	case *SupportedVersionsExtension:
+		x.Versions = names(versionNames, e.Versions)
+	case *PSKKeyExchangeModesExtension:
+		x.Modes = ints(e.Modes)
+	case *CompressCertificateExtension:
+		x.Algorithms = names(certAlgNames, e.Algorithms)
+	case *GREASEECHExtension:
+		for _, s := range e.CipherSuites {
+			x.HPKESuites = append(x.HPKESuites, hpkeJSON{s.KDF, s.AEAD})
+		}
+		x.PayloadLengths = e.PayloadLengths
+	case *GenericExtension:
+		if e.Data != nil {
+			d := hex.EncodeToString(e.Data)
+			x.Data = &d
+		}
+	case FixedExtension:
+		if _, wired := typedExtension(e.ExtensionID()); !wired {
+			d := hex.EncodeToString(e.ExtensionBody())
+			x.Data = &d
+		}
+	}
+	return x, nil
+}
+
+// typedExtension returns a new extension of the type that carries id, if
+// the handshake negotiates with id.
+func typedExtension(id uint16) (Extension, bool) {
+	switch id {
+	case 0:
+		return &SNIExtension{}, true
+	case 5:
+		return &StatusRequestExtension{}, true
+	case 10:
+		return &SupportedCurvesExtension{}, true
+	case 11:
+		return &SupportedPointsExtension{}, true
+	case 13:
+		return &SignatureAlgorithmsExtension{}, true
+	case 16:
+		return &ALPNExtension{}, true
+	case 18:
+		return &SCTExtension{}, true
+	case 21:
+		return &PaddingExtension{}, true
+	case 22:
+		return &EncryptThenMACExtension{}, true
+	case 23:
+		return &ExtendedMasterSecretExtension{}, true
+	case 27:
+		return &CompressCertificateExtension{}, true
+	case 35:
+		return &SessionTicketExtension{}, true
+	case 41:
+		return &PreSharedKeyExtension{}, true
+	case 42:
+		return &EarlyDataExtension{}, true
+	case 43:
+		return &SupportedVersionsExtension{}, true
+	case 44:
+		return &CookieExtension{}, true
+	case 45:
+		return &PSKKeyExchangeModesExtension{}, true
+	case 49:
+		return &PostHandshakeAuthExtension{}, true
+	case 50:
+		return &SignatureAlgorithmsCertExtension{}, true
+	case 51:
+		return &KeyShareExtension{}, true
+	case 57:
+		return &QUICTransportParametersExtension{}, true
+	case 0xff01:
+		return &RenegotiationInfoExtension{}, true
+	case 0xfe0d:
+		return &GREASEECHExtension{}, true
+	case 17513:
+		return &ApplicationSettingsExtension{CodePoint: 17513}, true
+	case 17613:
+		return &ApplicationSettingsExtension{}, true
+	}
+	return nil, false
+}
+
+// UnmarshalSpecJSON reads a spec written by MarshalSpecJSON or by hand and
+// validates it.
+func UnmarshalSpecJSON(b []byte) (*ClientHelloSpec, error) {
+	var in specJSON
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&in); err != nil {
+		return nil, fmt.Errorf("wiredin: spec JSON: %w", err)
+	}
+	if in.Version != jsonVersion {
+		return nil, fmt.Errorf("wiredin: spec JSON version %d, want %d", in.Version, jsonVersion)
+	}
+	s := &ClientHelloSpec{}
+	var err error
+	if s.CipherSuites, err = values[uint16](suiteNames, in.CipherSuites, "cipher suite"); err != nil {
+		return nil, err
+	}
+	if in.CompressionMethods != nil {
+		if s.CompressionMethods, err = bytesOf(*in.CompressionMethods); err != nil {
+			return nil, err
+		}
+		if s.CompressionMethods == nil {
+			s.CompressionMethods = []uint8{}
+		}
+	}
+	for _, raw := range in.Extensions {
+		e, err := extFromJSON(raw)
+		if err != nil {
+			return nil, err
+		}
+		s.Extensions = append(s.Extensions, e)
+	}
+	if err := s.Validate(); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+func extFromJSON(raw json.RawMessage) (Extension, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return nil, fmt.Errorf("wiredin: spec JSON extension: %w", err)
+	}
+	var x extJSON
+	if err := json.Unmarshal(raw, &x); err != nil {
+		return nil, fmt.Errorf("wiredin: spec JSON extension: %w", err)
+	}
+	used := map[string]bool{"name": true}
+	use := func(keys ...string) {
+		for _, k := range keys {
+			used[k] = true
+		}
+	}
+	var e Extension
+	if x.Name == "GREASE" {
+		e = &GREASEExtension{}
+	} else {
+		id, err := extID(x.Name)
+		if err != nil {
+			return nil, err
+		}
+		typed, ok := typedExtension(id)
+		if !ok {
+			g := &GenericExtension{ID: id}
+			if x.Data != nil {
+				if g.Data, err = hex.DecodeString(*x.Data); err != nil {
+					return nil, fmt.Errorf("wiredin: extension %s data: %w", x.Name, err)
+				}
+			}
+			use("data")
+			e = g
+		} else if e, err = fillExtension(typed, x, use); err != nil {
+			return nil, err
+		}
+	}
+	for k := range fields {
+		if !used[k] {
+			return nil, fmt.Errorf("wiredin: extension %s has no field %q", x.Name, k)
+		}
+	}
+	return e, nil
+}
+
+func fillExtension(e Extension, x extJSON, use func(...string)) (Extension, error) {
+	var err error
+	switch e := e.(type) {
+	case *SupportedCurvesExtension:
+		use("groups")
+		e.Curves, err = values[tls.CurveID](groupNames, x.Groups, "group")
+	case *KeyShareExtension:
+		use("groups")
+		e.Groups, err = values[tls.CurveID](groupNames, x.Groups, "group")
+	case *SupportedPointsExtension:
+		use("formats")
+		e.Formats, err = bytesOf(x.Formats)
+	case *SignatureAlgorithmsExtension:
+		use("schemes")
+		e.Schemes, err = values[tls.SignatureScheme](schemeNames, x.Schemes, "signature scheme")
+	case *SignatureAlgorithmsCertExtension:
+		use("schemes")
+		e.Schemes, err = values[tls.SignatureScheme](schemeNames, x.Schemes, "signature scheme")
+	case *ALPNExtension:
+		use("protocols")
+		e.Protocols = x.Protocols
+	case *ApplicationSettingsExtension:
+		use("protocols", "settings")
+		e.Protocols = x.Protocols
+		if x.Settings != nil {
+			e.Settings = map[string][]byte{}
+			for p, v := range x.Settings {
+				if e.Settings[p], err = hex.DecodeString(v); err != nil {
+					return nil, fmt.Errorf("wiredin: ALPS settings for %s: %w", p, err)
+				}
+			}
+		}
+	case *SupportedVersionsExtension:
+		use("versions")
+		e.Versions, err = values[uint16](versionNames, x.Versions, "version")
+	case *PSKKeyExchangeModesExtension:
+		use("modes")
+		e.Modes, err = bytesOf(x.Modes)
+	case *CompressCertificateExtension:
+		use("algorithms")
+		e.Algorithms, err = values[CertCompressionAlgo](certAlgNames, x.Algorithms, "certificate compression algorithm")
+	case *GREASEECHExtension:
+		use("hpke_suites", "payload_lengths")
+		for _, s := range x.HPKESuites {
+			e.CipherSuites = append(e.CipherSuites, HPKESymmetricCipherSuite{KDF: s.KDF, AEAD: s.AEAD})
+		}
+		e.PayloadLengths = x.PayloadLengths
+	}
+	if err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+type profileJSON struct {
+	Version int             `json:"version"`
+	Name    string          `json:"name"`
+	Spec    json.RawMessage `json:"spec"`
+	Stack   Stack           `json:"stack"`
+}
+
+// MarshalProfileJSON writes p's name, stack and one spec from p.Spec; a
+// profile that shuffles its extensions is written in that call's order.
+func MarshalProfileJSON(p Profile) ([]byte, error) {
+	if p.Spec == nil {
+		return nil, fmt.Errorf("wiredin: profile has no Spec")
+	}
+	spec, err := MarshalSpecJSON(p.Spec())
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(profileJSON{Version: jsonVersion, Name: p.Name, Spec: spec, Stack: p.Stack})
+}
+
+// UnmarshalProfileJSON reads a profile written by MarshalProfileJSON; its
+// Spec returns a fresh copy of the spec on every call.
+func UnmarshalProfileJSON(b []byte) (Profile, error) {
+	var in profileJSON
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&in); err != nil {
+		return Profile{}, fmt.Errorf("wiredin: profile JSON: %w", err)
+	}
+	if in.Version != jsonVersion {
+		return Profile{}, fmt.Errorf("wiredin: profile JSON version %d, want %d", in.Version, jsonVersion)
+	}
+	if _, err := UnmarshalSpecJSON(in.Spec); err != nil {
+		return Profile{}, err
+	}
+	spec := in.Spec
+	return Profile{
+		Name:  in.Name,
+		Stack: in.Stack,
+		Spec: func() *ClientHelloSpec {
+			s, _ := UnmarshalSpecJSON(spec)
+			return s
+		},
+	}, nil
+}
