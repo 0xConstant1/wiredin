@@ -10,15 +10,19 @@ func (u *uState) marshal(m *clientHelloMsg, echInner bool) ([]byte, error) {
 			exts, err = appendExt(exts, render)
 		}
 	}
+	spec := u.spec.Extensions
+	if role := u.echRole(m, echInner); role != uECHNone {
+		m, spec = u.echView(m, role)
+	}
 	pad := -1
 	hasCookie := false
 	cookieAfter := u.stack.HRRCookieAfter
-	for _, e := range u.spec.Extensions {
+	for _, e := range spec {
 		if _, ok := e.(*CookieExtension); ok {
 			cookieAfter = 0
 		}
 	}
-	for _, e := range u.spec.Extensions {
+	for _, e := range spec {
 		switch e.(type) {
 		case *PaddingExtension:
 			pad = len(exts)

@@ -14,6 +14,7 @@ type uState struct {
 	pha   *uPHA
 	reneg *uRenegSession
 	alps  []byte // the server's ALPS settings, nil if it sent none
+	ech   bool   // the hello is split into inner and outer
 }
 
 // UClient is Client with the ClientHello rendered from spec.
@@ -88,6 +89,7 @@ func (c *Conn) uApply(hello *clientHelloMsg, keys **keySharePrivateKeys) error {
 			return err
 		}
 	}
+	c.u.ech = c.config.EncryptedClientHelloConfigList != nil
 	hello.u = c.u
 	return nil
 }

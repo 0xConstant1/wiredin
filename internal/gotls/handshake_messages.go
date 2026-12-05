@@ -691,6 +691,7 @@ func (m *clientHelloMsg) originalBytes() []byte {
 
 func (m *clientHelloMsg) clone() *clientHelloMsg {
 	return &clientHelloMsg{
+		u:                                m.u, // [wiredin]
 		original:                         slices.Clone(m.original),
 		vers:                             m.vers,
 		random:                           slices.Clone(m.random),

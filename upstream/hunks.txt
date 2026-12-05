@@ -4,6 +4,7 @@
 # wiredin-sync check enforces this.
 handshake_messages.go decl
 handshake_messages.go clientHelloMsg.marshalMsg
+handshake_messages.go clientHelloMsg.clone
 conn.go decl
 handshake_client.go Conn.makeClientHello
 handshake_client_tls13.go clientHandshakeStateTLS13.establishHandshakeKeys
