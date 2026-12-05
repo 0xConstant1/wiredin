@@ -37,7 +37,7 @@ var uECHInnerOmits = []uint16{
 // uECHCompressed reports whether the inner hello takes e from the outer.
 func uECHCompressed(e Extension, spec *ClientHelloSpec) bool {
 	switch e.ExtensionID() {
-	case extensionServerName, extensionEncryptedClientHello, extensionPreSharedKey, extensionCookie:
+	case extensionServerName, extensionEncryptedClientHello, extensionPreSharedKey, extensionCookie, extensionEarlyData:
 		return false
 	case extensionSupportedVersions:
 		sv, ok := e.(*SupportedVersionsExtension)
@@ -56,7 +56,8 @@ func (u *uState) echView(m *clientHelloMsg, role uECHRole) (*clientHelloMsg, []E
 	hasCookie := false
 	for _, e := range u.spec.Extensions {
 		if role == uECHOuter {
-			if _, ok := e.(*PreSharedKeyExtension); !ok {
+			// The outer has no PSK, so it cannot offer early data.
+			if id := e.ExtensionID(); id != extensionPreSharedKey && id != extensionEarlyData {
 				exts = append(exts, e)
 			}
 			continue

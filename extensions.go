@@ -34,6 +34,8 @@ type (
 	CompressCertificateExtension     = gotls.CompressCertificateExtension
 	CertCompressionAlgo              = gotls.CertCompressionAlgo
 	ApplicationSettingsExtension     = gotls.ApplicationSettingsExtension
+	QUICTransportParametersExtension = gotls.QUICTransportParametersExtension
+	EarlyDataExtension               = gotls.EarlyDataExtension
 )
 
 // GREASE in a spec list stands for the connection's GREASE value there.

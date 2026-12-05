@@ -150,4 +150,6 @@ var negotiatedIDs = map[uint16]string{
 	uExtensionALPS:                   "ApplicationSettingsExtension",
 	uExtensionALPSOld:                "ApplicationSettingsExtension",
 	extensionEncryptedClientHello:    "GREASEECHExtension",
+	extensionQUICTransportParameters: "QUICTransportParametersExtension",
+	extensionEarlyData:               "EarlyDataExtension",
 }

@@ -214,3 +214,36 @@ func TestGREASEECHKeepsPSK(t *testing.T) {
 		t.Fatalf("GREASE ECH hello extensions %#04x", ids)
 	}
 }
+
+func TestECHEarlyData(t *testing.T) {
+	spec := echTestSpec()
+	n := len(spec.Extensions)
+	spec.Extensions = append(spec.Extensions[:n-1:n-1], &EarlyDataExtension{}, spec.Extensions[n-1])
+	c := UClient(nil, &Config{ServerName: "inner.test", EncryptedClientHelloConfigList: testECHConfigList(t, "public.test")}, spec)
+	hello, _, _, err := c.makeClientHello()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hello.earlyData = true
+	hello.pskIdentities = []pskIdentity{{label: []byte("ticket")}}
+	hello.pskBinders = [][]byte{make([]byte, 32)}
+	inner := hello.clone()
+	hello.encryptedClientHello, err = generateOuterECHExt(7, 1, 1, make([]byte, 32), make([]byte, 100))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := inner.marshalMsg(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := echExtIDs(parseExts(t, raw))
+	if !slices.Equal(ids[len(ids)-3:], []uint16{extensionEarlyData, extensionECHOuterExtensions, extensionPreSharedKey}) {
+		t.Errorf("encoded inner extensions %#04x", ids)
+	}
+	if raw, err = hello.marshal(); err != nil {
+		t.Fatal(err)
+	}
+	if ids := echExtIDs(parseExts(t, raw)); slices.Contains(ids, extensionEarlyData) {
+		t.Errorf("outer offers early data: %#04x", ids)
+	}
+}
