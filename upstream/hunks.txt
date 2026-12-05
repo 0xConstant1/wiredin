@@ -23,3 +23,5 @@ conn.go halfConn.decrypt
 conn.go halfConn.encrypt
 handshake_client.go clientHandshakeState.establishKeys
 conn.go Conn.handshakeContext
+handshake_client.go clientHandshakeState.handshake
+handshake_client_tls13.go clientHandshakeStateTLS13.processHelloRetryRequest

@@ -607,6 +607,9 @@ func (hs *clientHandshakeState) handshake() error {
 		if err := hs.establishKeys(); err != nil {
 			return err
 		}
+		if err := c.uKeyExchangeApart(); err != nil { // [wiredin]
+			return err // [wiredin]
+		} // [wiredin]
 		if err := hs.sendFinished(c.clientFinished[:]); err != nil {
 			return err
 		}

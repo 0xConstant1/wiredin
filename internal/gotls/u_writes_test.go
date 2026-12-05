@@ -1,0 +1,80 @@
+package tls
+
+import (
+	stdtls "crypto/tls"
+	"net"
+	"reflect"
+	"slices"
+	"sync"
+	"testing"
+
+	"github.com/0xConstant1/wiredin/testpeer"
+)
+
+// uWriteLog records the record content types of each Write.
+type uWriteLog struct {
+	net.Conn
+	mu     sync.Mutex
+	writes [][]byte
+}
+
+func (c *uWriteLog) Write(b []byte) (int, error) {
+	var types []byte
+	for r := b; len(r) >= 5; r = r[5+(int(r[3])<<8|int(r[4])):] {
+		types = append(types, r[0])
+	}
+	c.mu.Lock()
+	c.writes = append(c.writes, types)
+	c.mu.Unlock()
+	return c.Conn.Write(b)
+}
+
+// dialWrites handshakes with spec as stack and returns the handshake's writes.
+func dialWrites(t *testing.T, p *testpeer.Peer, spec *ClientHelloSpec, stack Stack) [][]byte {
+	t.Helper()
+	nc, err := net.Dial("tcp", p.Addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wl := &uWriteLog{Conn: nc}
+	c := UClientWithStack(wl, peerConfig(p, spec), spec, stack)
+	if err := c.Handshake(); err != nil {
+		nc.Close()
+		t.Fatal(err)
+	}
+	wl.mu.Lock()
+	writes := slices.Clone(wl.writes)
+	wl.mu.Unlock()
+	echo(t, c)
+	return writes
+}
+
+func TestWriteShaping(t *testing.T) {
+	plain := testpeer.Start(t, nil)
+	retry := testpeer.Start(t, func(c *stdtls.Config) { c.CurvePreferences = []stdtls.CurveID{stdtls.CurveP256} })
+	hrrSpec := func() *ClientHelloSpec {
+		return sharesSpec([]stdtls.CurveID{stdtls.X25519, stdtls.CurveP256}, []stdtls.CurveID{stdtls.X25519})
+	}
+	type w = [][]byte
+	for _, c := range []struct {
+		name  string
+		peer  *testpeer.Peer
+		spec  func() *ClientHelloSpec
+		stack Stack
+		want  w
+	}{
+		{"TLS 1.3, Go", plain, func() *ClientHelloSpec { return handshakeSpec(t, VersionTLS13) }, Stack{}, w{{22}, {20, 23}}},
+		{"TLS 1.3, OpenSSL3", plain, func() *ClientHelloSpec { return handshakeSpec(t, VersionTLS13) }, OpenSSL3(), w{{22}, {20, 23}}},
+		{"TLS 1.3, SunJSSE25", plain, func() *ClientHelloSpec { return handshakeSpec(t, VersionTLS13) }, SunJSSE25(), w{{22}, {20}, {23}}},
+		{"HRR, Go", retry, hrrSpec, Stack{}, w{{22}, {20}, {22}, {23}}},
+		{"HRR, OpenSSL3", retry, hrrSpec, OpenSSL3(), w{{22}, {20, 22}, {23}}},
+		{"HRR, SunJSSE25", retry, hrrSpec, SunJSSE25(), w{{22}, {22}, {20}, {23}}},
+		{"TLS 1.2, Go", plain, func() *ClientHelloSpec { return handshakeSpec(t, VersionTLS12) }, Stack{}, w{{22}, {22, 20, 22}}},
+		{"TLS 1.2, OpenSSL3", plain, func() *ClientHelloSpec { return handshakeSpec(t, VersionTLS12) }, OpenSSL3(), w{{22}, {22, 20, 22}}},
+		{"TLS 1.2, SunJSSE25", plain, func() *ClientHelloSpec { return handshakeSpec(t, VersionTLS12) }, SunJSSE25(), w{{22}, {22}, {20, 22}}},
+	} {
+		if got := dialWrites(t, c.peer, c.spec(), c.stack); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: writes %v, want %v", c.name, got, c.want)
+		}
+	}
+}

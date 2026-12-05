@@ -77,7 +77,7 @@ func (hs *clientHandshakeStateTLS13) handshake() error {
 	}
 
 	if bytes.Equal(hs.serverHello.random, helloRetryRequestRandom) {
-		if err := hs.sendDummyChangeCipherSpec(); err != nil {
+		if err := hs.uHRRChangeCipherSpec(); err != nil { // [wiredin]
 			return err
 		}
 		if err := hs.processHelloRetryRequest(); err != nil {
@@ -140,6 +140,9 @@ func (hs *clientHandshakeStateTLS13) handshake() error {
 	if err := hs.readServerFinished(); err != nil {
 		return err
 	}
+	if err := c.uCCSApart(); err != nil { // [wiredin]
+		return err // [wiredin]
+	} // [wiredin]
 	if err := hs.sendClientCertificate(); err != nil {
 		return err
 	}
@@ -387,6 +390,9 @@ func (hs *clientHandshakeStateTLS13) processHelloRetryRequest() error {
 	if _, err := hs.c.writeHandshakeRecord(hs.hello, hs.transcript); err != nil {
 		return err
 	}
+	if _, err := c.flush(); err != nil { // [wiredin]
+		return err // [wiredin]
+	} // [wiredin]
 
 	// serverHelloMsg is not included in the transcript
 	msg, err := c.readHandshake(nil)
