@@ -1,0 +1,4 @@
+# Every edit to a Go file in internal/gotls: "<file> <func>", where <func> is
+# the enclosing function ("Type.Method" for methods) or "decl" outside one.
+# Each added line carries "// [wiredin]"; at most 150 changed lines in all.
+# wiredin-sync check enforces this.
