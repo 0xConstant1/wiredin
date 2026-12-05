@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -47,6 +48,40 @@ func freePort(t *testing.T) int {
 // opensslServer runs `openssl s_server -rev` until the test ends and returns its address.
 func opensslServer(t *testing.T, certFile, keyFile string, args ...string) string {
 	t.Helper()
+	addr, _ := opensslServerLog(t, certFile, keyFile, args...)
+	return addr
+}
+
+type syncLog struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (l *syncLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *syncLog) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
+// waitFor reports whether s shows up in the log within a few seconds.
+func (l *syncLog) waitFor(s string) bool {
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if strings.Contains(l.String(), s) {
+			return true
+		}
+	}
+	return false
+}
+
+// opensslServerLog is opensslServer that also returns s_server's stderr.
+func opensslServerLog(t *testing.T, certFile, keyFile string, args ...string) (string, *syncLog) {
+	t.Helper()
 	port := freePort(t)
 	addr := "127.0.0.1:" + strconv.Itoa(port)
 	cmd := exec.Command(opensslBin(t), append([]string{"s_server", "-rev", "-accept", addr,
@@ -59,8 +94,8 @@ func opensslServer(t *testing.T, certFile, keyFile string, args ...string) strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	var log strings.Builder
-	cmd.Stderr = &log
+	log := new(syncLog)
+	cmd.Stderr = log
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +123,7 @@ func opensslServer(t *testing.T, certFile, keyFile string, args ...string) strin
 	case <-time.After(10 * time.Second):
 		t.Fatalf("s_server did not start: %s", log.String())
 	}
-	return addr
+	return addr, log
 }
 
 // dialOpenSSL handshakes a UClient with spec and checks the -rev echo.

@@ -650,7 +650,7 @@ func cipherSuiteByID(id uint16) *cipherSuite {
 			return cipherSuite
 		}
 	}
-	return nil
+	return uCipherSuiteByID(id) // [wiredin]
 }
 
 func mutualCipherSuiteTLS13(have []uint16, want uint16) *cipherSuiteTLS13 {

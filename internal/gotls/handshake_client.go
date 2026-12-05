@@ -701,18 +701,20 @@ func (hs *clientHandshakeState) doFullHandshake() error {
 	}
 
 	keyAgreement := hs.suite.ka(c.vers)
+	c.uKeyAgreement(keyAgreement) // [wiredin]
 
 	skx, ok := msg.(*serverKeyExchangeMsg)
 	if ok {
 		err = keyAgreement.processServerKeyExchange(c.config, hs.hello, hs.serverHello, c.peerCertificates[0], skx)
 		if err != nil {
-			c.sendAlert(alertIllegalParameter)
+			c.sendAlert(uKeyExchangeAlert(err, alertIllegalParameter)) // [wiredin]
 			return err
 		}
 		if keyAgreement, ok := keyAgreement.(*ecdheKeyAgreement); ok {
 			c.curveID = keyAgreement.curveID
 			c.peerSigAlg = keyAgreement.signatureAlgorithm
 		}
+		c.uAfterServerKeyExchange(keyAgreement) // [wiredin]
 
 		msg, err = c.readHandshake(&hs.finishedHash)
 		if err != nil {
