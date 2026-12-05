@@ -44,10 +44,15 @@ func ours(p string) bool {
 	return strings.HasPrefix(p, "u_") || strings.HasPrefix(p, "testdata/u")
 }
 
-// Check compares go-upstream with internal/gotls in the working tree and
-// enforces the hunk rules.
+// Check compares the go-upstream commit HEAD merged (go-upstream itself if
+// HEAD merged none) with internal/gotls in the working tree and enforces the
+// hunk rules. A go-upstream that moved ahead for an unmerged sync is ignored.
 func Check(repo string) ([]Problem, error) {
-	list, err := git(repo, "ls-tree", "-r", "--name-only", "go-upstream")
+	base, err := git(repo, "merge-base", "HEAD", "go-upstream")
+	if err != nil || base == "" {
+		base = "go-upstream"
+	}
+	list, err := git(repo, "ls-tree", "-r", "--name-only", base)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +62,7 @@ func Check(repo string) ([]Problem, error) {
 			upstream = append(upstream, p)
 		}
 	}
-	pristine, err := readBlobs(repo, "go-upstream", upstream)
+	pristine, err := readBlobs(repo, base, upstream)
 	if err != nil {
 		return nil, err
 	}

@@ -193,3 +193,22 @@ func TestUpdateRulesChanged(t *testing.T) {
 		t.Fatalf("%v %v", ps, err)
 	}
 }
+
+// TestCheckAgainstMergedUpstream: a go-upstream that moved ahead (a sync
+// proposed but not merged) does not make the merged mirror fail check.
+func TestCheckAgainstMergedUpstream(t *testing.T) {
+	s := newSyncFixture(t)
+	s.update("go1.0")
+	s.go_.commit("Go|go@x", "crypto/tls: change g", map[string]string{"src/crypto/tls/a.go": strings.Replace(fakeA, "\tc()\n", "\tc2()\n", 1)})
+	s.go_.git("tag", "go1.1")
+	split, err := splitFor(s.repo.dir, s.go_.dir, "go1.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := buildUpstream(s.repo.dir, split, "go1.1"); err != nil {
+		t.Fatal(err)
+	}
+	if ps, err := Check(s.repo.dir); err != nil || len(ps) != 0 {
+		t.Fatalf("%v %v", ps, err)
+	}
+}
