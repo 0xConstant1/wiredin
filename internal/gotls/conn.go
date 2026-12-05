@@ -1284,7 +1284,7 @@ func (c *Conn) handleRenegotiation() error {
 		return c.sendAlert(alertNoRenegotiation)
 	}
 
-	switch c.config.Renegotiation {
+	switch c.uRenegotiation() { // [wiredin]
 	case RenegotiateNever:
 		return c.sendAlert(alertNoRenegotiation)
 	case RenegotiateOnceAsClient:

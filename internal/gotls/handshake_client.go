@@ -241,6 +241,11 @@ func (c *Conn) clientHandshake(ctx context.Context) (err error) {
 	if err != nil {
 		return err
 	}
+	if s, err := c.uRenegotiationSession(hello); err != nil { // [wiredin]
+		return err // [wiredin]
+	} else if s != nil { // [wiredin]
+		session = s // [wiredin]
+	} // [wiredin]
 	if session != nil {
 		defer func() {
 			// If we got a handshake failure when resuming a session, throw away
@@ -628,6 +633,7 @@ func (hs *clientHandshakeState) handshake() error {
 		return err
 	}
 
+	c.uRememberSession(hs) // [wiredin]
 	c.ekm = ekmFromMasterSecret(c.vers, hs.suite, hs.masterSecret, hs.hello.random, hs.serverHello.random)
 	c.isHandshakeComplete.Store(true)
 

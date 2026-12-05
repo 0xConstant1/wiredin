@@ -12,6 +12,7 @@ type uState struct {
 	keys  map[CurveID]*keySharePrivateKeys
 	stack Stack
 	pha   *uPHA
+	reneg *uRenegSession
 }
 
 // UClient is Client with the ClientHello rendered from spec.
@@ -24,6 +25,9 @@ func UClient(conn net.Conn, config *Config, spec *ClientHelloSpec) *Conn {
 func (c *Conn) uApply(hello *clientHelloMsg, keys **keySharePrivateKeys) error {
 	if c.u == nil {
 		return nil
+	}
+	if c.handshakes > 0 && c.u.stack.Renegotiation != RenegGo {
+		c.u.spec = uRenegotiationSpec(c.u.spec, c.u.stack.Renegotiation)
 	}
 	s := c.u.spec
 	if err := s.Validate(); err != nil {

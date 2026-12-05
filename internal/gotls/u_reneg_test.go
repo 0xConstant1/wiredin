@@ -1,0 +1,133 @@
+package tls
+
+import (
+	"bytes"
+	"crypto/rand"
+	"crypto/sha256"
+	stdtls "crypto/tls"
+	"reflect"
+	"slices"
+	"testing"
+)
+
+func renegInputSpec() *ClientHelloSpec {
+	return &ClientHelloSpec{
+		CipherSuites: []uint16{TLS_AES_128_GCM_SHA256, TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, 0x009e, 0x00ff},
+		Extensions: []Extension{
+			&SNIExtension{},
+			&RenegotiationInfoExtension{},
+			&SupportedPointsExtension{Formats: []uint8{0}},
+			&SupportedCurvesExtension{Curves: []stdtls.CurveID{stdtls.X25519, stdtls.CurveP256, 0x0100, stdtls.X25519MLKEM768}},
+			&SessionTicketExtension{},
+			&ALPNExtension{Protocols: []string{"h2", "http/1.1"}},
+			&EncryptThenMACExtension{},
+			&ExtendedMasterSecretExtension{},
+			&SignatureAlgorithmsExtension{Schemes: []stdtls.SignatureScheme{stdtls.PSSWithSHA256, stdtls.ECDSAWithP256AndSHA256, 0x081a, 0x0905}},
+			&SupportedVersionsExtension{Versions: []uint16{VersionTLS13, VersionTLS12}},
+			&PSKKeyExchangeModesExtension{Modes: []uint8{pskModeDHE}},
+			&KeyShareExtension{Groups: []stdtls.CurveID{stdtls.X25519}},
+			&GenericExtension{ID: 27, Data: []byte{2, 0, 1}},
+			&GenericExtension{ID: extensionCertificateAuthorities, Data: []byte{0, 2, 0, 0}},
+			&PostHandshakeAuthExtension{},
+			&CookieExtension{},
+			&GenericExtension{ID: extensionEarlyData},
+			&PreSharedKeyExtension{},
+		},
+	}
+}
+
+func specIDs(s *ClientHelloSpec) []uint16 {
+	var ids []uint16
+	for _, e := range s.Extensions {
+		ids = append(ids, e.ExtensionID())
+	}
+	return ids
+}
+
+func TestRenegotiationSpec(t *testing.T) {
+	in := renegInputSpec()
+	before := specIDs(in)
+
+	o := uRenegotiationSpec(in, RenegOpenSSL)
+	if got, want := specIDs(o), []uint16{0, 65281, 11, 10, 35, 22, 23, 13}; !reflect.DeepEqual(got, want) {
+		t.Errorf("OpenSSL extensions %v, want %v", got, want)
+	}
+	if want := []uint16{TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, 0x009e}; !slices.Equal(o.CipherSuites, want) {
+		t.Errorf("OpenSSL suites %x, want %x", o.CipherSuites, want)
+	}
+	for _, e := range o.Extensions {
+		switch e := e.(type) {
+		case *SupportedCurvesExtension:
+			if !slices.Equal(e.Curves, []stdtls.CurveID{stdtls.X25519, stdtls.CurveP256}) {
+				t.Errorf("OpenSSL groups %v", e.Curves)
+			}
+		case *SignatureAlgorithmsExtension:
+			if !slices.Equal(e.Schemes, []stdtls.SignatureScheme{stdtls.PSSWithSHA256, stdtls.ECDSAWithP256AndSHA256}) {
+				t.Errorf("OpenSSL schemes %v", e.Schemes)
+			}
+		}
+	}
+	if err := o.Validate(); err != nil {
+		t.Errorf("OpenSSL renegotiation spec invalid: %v", err)
+	}
+
+	j := uRenegotiationSpec(in, RenegSunJSSE)
+	if got, want := specIDs(j), slices.DeleteFunc(slices.Clone(before), func(id uint16) bool {
+		return id == extensionCookie || id == extensionEarlyData || id == extensionPreSharedKey
+	}); !reflect.DeepEqual(got, want) {
+		t.Errorf("SunJSSE extensions %v, want %v", got, want)
+	}
+	if want := []uint16{TLS_AES_128_GCM_SHA256, TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, 0x009e}; !slices.Equal(j.CipherSuites, want) {
+		t.Errorf("SunJSSE suites %x, want %x", j.CipherSuites, want)
+	}
+
+	if !reflect.DeepEqual(specIDs(in), before) || len(in.CipherSuites) != 4 {
+		t.Error("the profile's spec changed")
+	}
+}
+
+func TestRenegotiationSession(t *testing.T) {
+	ticket := []byte("ticket")
+	serverID := bytes.Repeat([]byte{7}, 32)
+	hash := sha256.Sum256(ticket)
+	for _, tc := range []struct {
+		name     string
+		mode     RenegMode
+		session  *SessionState
+		serverID []byte
+		wantSID  []byte // when not random; nil is empty
+		random   bool
+		offered  bool
+	}{
+		{"openssl ticket", RenegOpenSSL, &SessionState{ticket: ticket}, nil, hash[:], false, true},
+		{"openssl ticket, resumed", RenegOpenSSL, &SessionState{ticket: ticket}, hash[:], hash[:], false, true},
+		{"openssl stateful", RenegOpenSSL, &SessionState{}, serverID, serverID, false, true},
+		{"openssl nothing", RenegOpenSSL, &SessionState{}, nil, nil, false, false},
+		{"jsse ticket", RenegSunJSSE, &SessionState{ticket: ticket}, nil, nil, true, true},
+		{"jsse ticket, resumed", RenegSunJSSE, &SessionState{ticket: ticket}, serverID, serverID, false, true},
+		{"jsse nothing", RenegSunJSSE, nil, nil, nil, true, false},
+	} {
+		var r *uRenegSession
+		if tc.session != nil || tc.serverID != nil {
+			r = &uRenegSession{session: tc.session, serverID: tc.serverID}
+		}
+		tk, sid, offered, err := uRenegotiationOffer(tc.mode, r, rand.Reader)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if (offered != nil) != tc.offered {
+			t.Errorf("%s: offered %v", tc.name, offered != nil)
+		}
+		if tc.offered && !bytes.Equal(tk, tc.session.ticket) {
+			t.Errorf("%s: ticket %q", tc.name, tk)
+		}
+		switch {
+		case tc.random:
+			if len(sid) != 32 || bytes.Equal(sid, serverID) || bytes.Equal(sid, hash[:]) {
+				t.Errorf("%s: want a random session ID, got %x", tc.name, sid)
+			}
+		case !bytes.Equal(sid, tc.wantSID):
+			t.Errorf("%s: session ID %x, want %x", tc.name, sid, tc.wantSID)
+		}
+	}
+}
