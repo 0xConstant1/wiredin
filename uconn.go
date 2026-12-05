@@ -16,10 +16,6 @@ type Profile struct {
 	Spec func() *ClientHelloSpec // called once per connection
 }
 
-type options struct{}
-
-type Option func(*options)
-
 // UConn is a TLS client connection whose ClientHello follows a Profile.
 type UConn struct {
 	conn *gotls.Conn
@@ -34,6 +30,9 @@ func UClient(conn net.Conn, config *tls.Config, p Profile, opts ...Option) (*UCo
 	if p.Spec == nil {
 		return nil, errors.New("wiredin: profile has no Spec")
 	}
+	if config == nil {
+		config = &tls.Config{}
+	}
 	spec := p.Spec()
 	if err := spec.Validate(); err != nil {
 		return nil, err
@@ -46,6 +45,7 @@ func UClient(conn net.Conn, config *tls.Config, p Profile, opts ...Option) (*UCo
 	if err != nil {
 		return nil, err
 	}
+	o.apply(config, g)
 	return &UConn{conn: gotls.UClient(conn, g, spec)}, nil
 }
 
