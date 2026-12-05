@@ -227,3 +227,11 @@ func (e *PostHandshakeAuthExtension) apply(h *clientHelloMsg) error { return nil
 func (e *PostHandshakeAuthExtension) render(b *cryptobyte.Builder, h *clientHelloMsg) {
 	addExt(b, uExtensionPostHandshakeAuth, func(*cryptobyte.Builder) {})
 }
+
+func (e *SCTExtension) apply(h *clientHelloMsg) error {
+	h.scts = true
+	return nil
+}
+func (e *SCTExtension) render(b *cryptobyte.Builder, h *clientHelloMsg) {
+	addExt(b, extensionSCT, func(*cryptobyte.Builder) {})
+}

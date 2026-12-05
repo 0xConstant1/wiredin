@@ -65,6 +65,12 @@ func (c *Conn) uApply(hello *clientHelloMsg, keys **keySharePrivateKeys) error {
 			hasSNI = true
 		case *KeyShareExtension:
 			shares = e
+		case *GREASEECHExtension:
+			ech, err := uGreaseECH(e, c.config.rand())
+			if err != nil {
+				return err
+			}
+			hello.encryptedClientHello = ech
 		}
 		if w, ok := e.(wiredExtension); ok {
 			if err := w.apply(hello); err != nil {

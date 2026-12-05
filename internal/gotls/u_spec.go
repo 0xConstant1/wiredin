@@ -50,6 +50,10 @@ func (s *ClientHelloSpec) Validate() error {
 			curves = e
 		case *KeyShareExtension:
 			shares = e
+		case *GREASEECHExtension:
+			if err := e.validate(); err != nil {
+				return err
+			}
 		case *SupportedVersionsExtension:
 			if !slices.ContainsFunc(e.Versions, func(v uint16) bool { return !isGREASEValue(v) }) {
 				return fmt.Errorf("tls: spec extension %T offers no real version", e)
@@ -137,4 +141,6 @@ var negotiatedIDs = map[uint16]string{
 	extensionRenegotiationInfo:       "RenegotiationInfoExtension",
 	uExtensionEncryptThenMAC:         "EncryptThenMACExtension",
 	uExtensionPostHandshakeAuth:      "PostHandshakeAuthExtension",
+	extensionSCT:                     "SCTExtension",
+	extensionEncryptedClientHello:    "GREASEECHExtension",
 }

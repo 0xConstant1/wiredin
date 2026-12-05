@@ -28,6 +28,9 @@ type (
 	PostHandshakeAuthExtension       = gotls.PostHandshakeAuthExtension
 	GenericExtension                 = gotls.GenericExtension
 	GREASEExtension                  = gotls.GREASEExtension
+	GREASEECHExtension               = gotls.GREASEECHExtension
+	HPKESymmetricCipherSuite         = gotls.HPKESymmetricCipherSuite
+	SCTExtension                     = gotls.SCTExtension
 )
 
 // GREASE in a spec list stands for the connection's GREASE value there.

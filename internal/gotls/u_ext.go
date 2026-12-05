@@ -105,6 +105,10 @@ func (*PostHandshakeAuthExtension) ExtensionID() uint16 { return uExtensionPostH
 
 func (*RenegotiationInfoExtension) ExtensionID() uint16 { return extensionRenegotiationInfo }
 
+type SCTExtension struct{}
+
+func (*SCTExtension) ExtensionID() uint16 { return extensionSCT }
+
 type GenericExtension struct {
 	ID   uint16
 	Data []byte
