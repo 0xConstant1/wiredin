@@ -2,9 +2,11 @@ package tls
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	stdtls "crypto/tls"
+	"net"
 	"reflect"
 	"slices"
 	"testing"
@@ -129,5 +131,47 @@ func TestRenegotiationSession(t *testing.T) {
 		case !bytes.Equal(sid, tc.wantSID):
 			t.Errorf("%s: session ID %x, want %x", tc.name, sid, tc.wantSID)
 		}
+	}
+}
+
+func TestRenegotiationFailureWithoutCache(t *testing.T) {
+	client, server := net.Pipe()
+	go func() { readRecord(server); server.Close() }()
+	cfg := &Config{ServerName: "example.com", InsecureSkipVerify: true, MaxVersion: VersionTLS12}
+	c := UClientWithStack(client, cfg, handshakeSpec(t, VersionTLS12), OpenSSL3())
+	c.handshakes, c.vers = 1, VersionTLS12
+	c.u.reneg = &uRenegSession{session: &SessionState{version: VersionTLS12}, serverID: bytes.Repeat([]byte{7}, 32)}
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("a failed renegotiation panicked: %v", r)
+		}
+	}()
+	if err := c.clientHandshake(context.Background()); err == nil {
+		t.Fatal("renegotiation against a closed server succeeded")
+	}
+}
+
+func TestRenegotiationRequiresSecureRenegotiation(t *testing.T) {
+	c := &Conn{config: &Config{}, u: &uState{stack: OpenSSL3()}}
+	if got := c.uRenegotiation(); got != RenegotiateNever {
+		t.Errorf("without renegotiation_info: %v, want RenegotiateNever", got)
+	}
+	c.secureRenegotiation = true
+	if got := c.uRenegotiation(); got != RenegotiateFreelyAsClient {
+		t.Errorf("with renegotiation_info: %v", got)
+	}
+	g := &Conn{config: &Config{Renegotiation: RenegotiateOnceAsClient}}
+	if got := g.uRenegotiation(); got != RenegotiateOnceAsClient {
+		t.Errorf("Go stack: %v", got)
+	}
+}
+
+func TestNoKeyingMaterialUnderStackRenegotiation(t *testing.T) {
+	c := &Conn{config: &Config{}, u: &uState{stack: SunJSSE25()}, vers: VersionTLS12,
+		extMasterSecret: true, secureRenegotiation: true}
+	c.ekm = func(string, []byte, int) ([]byte, error) { return []byte{1}, nil }
+	st := c.connectionStateLocked()
+	if _, err := st.ExportKeyingMaterial("x", nil, 1); err == nil {
+		t.Fatal("keying material exported on a connection that renegotiates")
 	}
 }

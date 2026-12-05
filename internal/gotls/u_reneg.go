@@ -125,9 +125,14 @@ func (c *Conn) uRenegotiationSession(hello *clientHelloMsg) (*SessionState, erro
 	return offered, nil
 }
 
-// uRenegotiation is Config.Renegotiation, or freely under a stack's mode.
+// uRenegotiation is Config.Renegotiation, or under a stack's mode freely when
+// the server supports secure renegotiation (RFC 5746) and never otherwise, as
+// OpenSSL and SunJSSE refuse unsafe renegotiation by default.
 func (c *Conn) uRenegotiation() RenegotiationSupport {
 	if c.uRenegMode() != RenegGo {
+		if !c.secureRenegotiation {
+			return RenegotiateNever
+		}
 		return RenegotiateFreelyAsClient
 	}
 	return c.config.Renegotiation

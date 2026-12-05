@@ -241,11 +241,6 @@ func (c *Conn) clientHandshake(ctx context.Context) (err error) {
 	if err != nil {
 		return err
 	}
-	if s, err := c.uRenegotiationSession(hello); err != nil { // [wiredin]
-		return err // [wiredin]
-	} else if s != nil { // [wiredin]
-		session = s // [wiredin]
-	} // [wiredin]
 	if session != nil {
 		defer func() {
 			// If we got a handshake failure when resuming a session, throw away
@@ -261,6 +256,11 @@ func (c *Conn) clientHandshake(ctx context.Context) (err error) {
 			}
 		}()
 	}
+	if s, err := c.uRenegotiationSession(hello); err != nil { // [wiredin]
+		return err // [wiredin]
+	} else if s != nil { // [wiredin]
+		session = s // [wiredin]
+	} // [wiredin]
 
 	if ech != nil {
 		// Split hello into inner and outer

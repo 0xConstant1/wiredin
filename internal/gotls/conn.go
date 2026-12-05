@@ -1653,7 +1653,7 @@ func (c *Conn) connectionStateLocked() ConnectionState {
 			state.TLSUnique = c.serverFinished[:]
 		}
 	}
-	if c.config.Renegotiation != RenegotiateNever {
+	if c.config.Renegotiation != RenegotiateNever || c.uRenegotiation() != RenegotiateNever { // [wiredin]
 		state.ekm = noEKMBecauseRenegotiation
 	} else if c.vers != VersionTLS13 && !c.extMasterSecret {
 		state.ekm = noEKMBecauseNoEMS
