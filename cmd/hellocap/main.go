@@ -1,4 +1,5 @@
-// Command hellocap records the first ClientHello sent to it, as hex records.
+// Command hellocap records the first ClientHello sent to it, as hex records,
+// and prints its JA3 and JA4.
 //
 //	go run ./cmd/hellocap -out testdata/browsers/chrome.hex
 //	chrome --headless=new --user-data-dir=<temp> https://localhost:8443/
@@ -14,6 +15,8 @@ import (
 	"net"
 	"os"
 	"time"
+
+	wiredin "github.com/0xConstant1/wiredin"
 )
 
 func main() {
@@ -32,7 +35,21 @@ func main() {
 	if err := os.WriteFile(*out, []byte(hex.EncodeToString(raw)+"\n"), 0o644); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("%d bytes\n", len(raw))
+	fmt.Print(summary(raw))
+}
+
+func summary(raw []byte) string {
+	out := fmt.Sprintf("%d bytes\n", len(raw))
+	if ja3, err := wiredin.JA3(raw); err == nil {
+		out += "JA3 " + ja3 + "\n"
+	}
+	if h, err := wiredin.JA3Hash(raw); err == nil {
+		out += "JA3 hash " + h + "\n"
+	}
+	if ja4, err := wiredin.JA4(raw); err == nil {
+		out += "JA4 " + ja4 + "\n"
+	}
+	return out
 }
 
 // capture reads handshake records from the first connection on ln until

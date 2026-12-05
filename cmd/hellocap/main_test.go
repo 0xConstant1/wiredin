@@ -2,7 +2,10 @@ package main
 
 import (
 	"crypto/tls"
+	"encoding/hex"
 	"net"
+	"os"
+	"strings"
 	"testing"
 )
 
@@ -55,5 +58,19 @@ func TestCaptureSplitRecords(t *testing.T) {
 	}
 	if len(raw) != len(sent) {
 		t.Fatalf("captured %d of %d bytes", len(raw), len(sent))
+	}
+}
+
+func TestSummary(t *testing.T) {
+	b, err := os.ReadFile("../../testdata/browsers/chrome158.hex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := hex.DecodeString(strings.TrimSpace(string(b)))
+	got := summary(raw)
+	for _, want := range []string{"1981 bytes\n", "JA3 771,4865-", "JA3 hash ", "JA4 t13d1517h2_"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("summary lacks %q:\n%s", want, got)
+		}
 	}
 }
