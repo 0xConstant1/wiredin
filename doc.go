@@ -10,4 +10,11 @@
 // types. Its profile must offer TLS 1.3 only and carry a
 // QUICTransportParametersExtension; an EarlyDataExtension offers 0-RTT on
 // resumption.
+//
+// Chrome, Edge, Firefox and Safari return profiles that hello as those
+// browsers do. ParseClientHello turns a captured hello into a spec,
+// MarshalSpecJSON and UnmarshalSpecJSON keep specs and profiles as versioned
+// JSON, and Randomized draws a hello shape from a Seed. A Roller dials with
+// the first of several profiles that works and remembers it per address. JA3
+// and JA4 fingerprint a raw hello.
 package wiredin
