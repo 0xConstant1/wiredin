@@ -1,0 +1,154 @@
+package wiredin
+
+import (
+	"crypto/tls"
+	"encoding/hex"
+	"os"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/0xConstant1/wiredin/testpeer"
+)
+
+func readCapture(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile("testdata/browsers/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := hex.DecodeString(strings.TrimSpace(string(b)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw[5:]
+}
+
+// echPayload removes and returns the GREASE ECH payload length, which a
+// browser draws per connection.
+func echPayload(s *ClientHelloSpec) int {
+	for _, e := range s.Extensions {
+		if x, ok := e.(*GREASEECHExtension); ok {
+			n := int(x.PayloadLengths[0])
+			x.PayloadLengths = nil
+			return n
+		}
+	}
+	return 0
+}
+
+func parsed(t *testing.T, msg []byte) *ClientHelloSpec {
+	t.Helper()
+	s, err := ParseClientHello(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func sortedByID(exts []Extension) []Extension {
+	out := slices.Clone(exts)
+	slices.SortStableFunc(out, func(a, b Extension) int { return int(a.ExtensionID()) - int(b.ExtensionID()) })
+	return out
+}
+
+func TestPresetsMatchCaptures(t *testing.T) {
+	for _, c := range []struct {
+		p        Profile
+		capture  string
+		shuffled bool
+	}{
+		{Chrome(), "chrome158.hex", true},
+		{Edge(), "edge158.hex", true},
+		{Firefox(), "firefox161.hex", false},
+	} {
+		capMsg := readCapture(t, c.capture)
+		gotMsg := captureHello(t, c.p, "localhost")
+		want, got := parsed(t, capMsg), parsed(t, gotMsg)
+		wantECH, gotECH := echPayload(want), echPayload(got)
+		var lengths []uint16
+		for _, e := range c.p.Spec().Extensions {
+			if x, ok := e.(*GREASEECHExtension); ok {
+				lengths = x.PayloadLengths
+			}
+		}
+		if !slices.Contains(lengths, uint16(wantECH)) || !slices.Contains(lengths, uint16(gotECH)) {
+			t.Errorf("%s: ECH payloads %d (capture) and %d not among %v", c.p.Name, wantECH, gotECH, lengths)
+		}
+		if len(gotMsg)-gotECH != len(capMsg)-wantECH {
+			t.Errorf("%s: hello is %d bytes, capture %d (ECH payloads %d, %d)", c.p.Name, len(gotMsg), len(capMsg), gotECH, wantECH)
+		}
+		if c.shuffled {
+			n := len(want.Extensions)
+			if len(got.Extensions) != n {
+				t.Fatalf("%s: %d extensions, capture %d", c.p.Name, len(got.Extensions), n)
+			}
+			for _, i := range []int{0, n - 1} {
+				if _, ok := got.Extensions[i].(*GREASEExtension); !ok {
+					t.Errorf("%s: extension %d is %T, want GREASE", c.p.Name, i, got.Extensions[i])
+				}
+			}
+			want.Extensions = sortedByID(want.Extensions)
+			got.Extensions = sortedByID(got.Extensions)
+		}
+		if !reflect.DeepEqual(got, want) {
+			gj, _ := MarshalSpecJSON(got)
+			wj, _ := MarshalSpecJSON(want)
+			t.Errorf("%s: hello\n%s\nwant\n%s", c.p.Name, gj, wj)
+		}
+	}
+}
+
+func TestPresetsShuffle(t *testing.T) {
+	orders := map[string]bool{}
+	for range 20 {
+		var ids []string
+		for _, e := range parsed(t, captureHello(t, Chrome(), "localhost")).Extensions {
+			ids = append(ids, hex.EncodeToString([]byte{byte(e.ExtensionID() >> 8), byte(e.ExtensionID())}))
+		}
+		orders[strings.Join(ids, ",")] = true
+	}
+	if len(orders) < 2 {
+		t.Errorf("20 Chrome hellos share one extension order")
+	}
+}
+
+func TestPresetsHandshake(t *testing.T) {
+	p := testpeer.Start(t, func(c *tls.Config) { c.NextProtos = []string{"h2", "http/1.1"} })
+	for _, prof := range []Profile{Chrome(), Edge(), Firefox(), Safari()} {
+		c, err := dialPeer(t, p, nil, prof)
+		if err != nil {
+			t.Errorf("%s: %v", prof.Name, err)
+			continue
+		}
+		st := c.ConnectionState()
+		if st.Version != tls.VersionTLS13 || st.NegotiatedProtocol != "h2" {
+			t.Errorf("%s: version %x, ALPN %q", prof.Name, st.Version, st.NegotiatedProtocol)
+		}
+		echo(t, c)
+		c.Close()
+	}
+}
+
+func TestSafariSpec(t *testing.T) {
+	var ids []uint16
+	for _, e := range parsed(t, captureHello(t, Safari(), "localhost")).Extensions {
+		ids = append(ids, e.ExtensionID())
+	}
+	want := []uint16{GREASE, 0, 23, 65281, 10, 11, 16, 5, 13, 18, 51, 45, 43, 27, GREASE}
+	if !slices.Equal(ids, want) {
+		t.Errorf("Safari extensions %v, want %v", ids, want)
+	}
+}
+
+func TestPresetNames(t *testing.T) {
+	for want, p := range map[string]Profile{"chrome": Chrome(), "edge": Edge(), "firefox": Firefox(), "safari": Safari()} {
+		if p.Name != want {
+			t.Errorf("preset named %q, want %q", p.Name, want)
+		}
+	}
+	if !reflect.DeepEqual(Chrome().Stack, BoringSSL()) || !reflect.DeepEqual(Safari().Stack, BoringSSL()) || !reflect.DeepEqual(Firefox().Stack, Stack{}) {
+		t.Error("preset stacks differ from the plan")
+	}
+}
