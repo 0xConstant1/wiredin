@@ -27,6 +27,9 @@ func (s *ClientHelloSpec) Validate() error {
 			return fmt.Errorf("tls: spec extension %T has no body", e)
 		}
 		id := e.ExtensionID()
+		if name, ok := negotiatedIDs[id]; ok && !wired {
+			return fmt.Errorf("tls: spec extension %T carries extension %d, which needs %s", e, id, name)
+		}
 		if seen[id] {
 			return fmt.Errorf("tls: spec extension %T duplicates extension %d", e, id)
 		}
@@ -44,6 +47,11 @@ func (s *ClientHelloSpec) Validate() error {
 			if !slices.ContainsFunc(e.Versions, func(v uint16) bool { return !isGREASEValue(v) }) {
 				return fmt.Errorf("tls: spec extension %T offers no real version", e)
 			}
+		}
+	}
+	if shares != nil && len(shares.Groups) == 0 {
+		if _, max := s.versions(); max >= VersionTLS13 {
+			return fmt.Errorf("tls: spec extension %T has no groups; a TLS 1.3 client must send a key share", shares)
 		}
 	}
 	if shares != nil {
@@ -89,30 +97,35 @@ func isGREASEValue(v uint16) bool {
 	return v&0x0f0f == 0x0a0a && v>>8 == v&0xff
 }
 
-// StockCurves returns the spec's offered groups that Go implements, in order.
-func (s *ClientHelloSpec) StockCurves() []CurveID {
-	var out []CurveID
-	for _, e := range s.Extensions {
-		if c, ok := e.(*SupportedCurvesExtension); ok {
-			for _, id := range curveIDs(c.Curves) {
-				if _, err := keyExchangeForCurveID(id); err == nil {
-					out = append(out, id)
-				}
-			}
-		}
-	}
-	return out
-}
+// SpecVersions returns the lowest and highest version s offers.
+func SpecVersions(s *ClientHelloSpec) (min, max uint16) { return s.versions() }
 
-// Versions returns the lowest and highest version the spec offers.
-func (s *ClientHelloSpec) Versions() (min, max uint16) { return s.versions() }
-
-// ALPN returns the protocols the spec offers.
-func (s *ClientHelloSpec) ALPN() []string {
+// SpecALPN returns the protocols s offers.
+func SpecALPN(s *ClientHelloSpec) []string {
 	for _, e := range s.Extensions {
 		if a, ok := e.(*ALPNExtension); ok {
 			return slices.Clone(a.Protocols)
 		}
 	}
 	return nil
+}
+
+// negotiatedIDs are extensions Go negotiates with, so they need their wired type.
+var negotiatedIDs = map[uint16]string{
+	extensionServerName:              "SNIExtension",
+	extensionStatusRequest:           "StatusRequestExtension",
+	extensionSupportedCurves:         "SupportedCurvesExtension",
+	extensionSupportedPoints:         "SupportedPointsExtension",
+	extensionSignatureAlgorithms:     "SignatureAlgorithmsExtension",
+	extensionALPN:                    "ALPNExtension",
+	uExtensionPadding:                "PaddingExtension",
+	extensionExtendedMasterSecret:    "ExtendedMasterSecretExtension",
+	extensionSessionTicket:           "SessionTicketExtension",
+	extensionPreSharedKey:            "PreSharedKeyExtension",
+	extensionSupportedVersions:       "SupportedVersionsExtension",
+	extensionCookie:                  "CookieExtension",
+	extensionPSKModes:                "PSKKeyExchangeModesExtension",
+	extensionSignatureAlgorithmsCert: "SignatureAlgorithmsCertExtension",
+	extensionKeyShare:                "KeyShareExtension",
+	extensionRenegotiationInfo:       "RenegotiationInfoExtension",
 }

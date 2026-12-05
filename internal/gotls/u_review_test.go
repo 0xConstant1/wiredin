@@ -3,6 +3,7 @@ package tls
 import (
 	stdtls "crypto/tls"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -75,5 +76,28 @@ func TestValidateReviewRules(t *testing.T) {
 		if err := s.Validate(); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
+	}
+}
+
+func TestValidateMinorRules(t *testing.T) {
+	for name, c := range map[string]struct {
+		s    *ClientHelloSpec
+		want string
+	}{
+		"empty shares on 1.3": {&ClientHelloSpec{CipherSuites: []uint16{1}, Extensions: []Extension{
+			&SupportedVersionsExtension{Versions: []uint16{VersionTLS13}},
+			&KeyShareExtension{},
+		}}, "KeyShareExtension"},
+		"generic alpn": {&ClientHelloSpec{CipherSuites: []uint16{1}, Extensions: []Extension{
+			&GenericExtension{ID: extensionALPN, Data: []byte{0, 3, 2, 'h', '2'}},
+		}}, "ALPNExtension"},
+	} {
+		if err := c.s.Validate(); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	tls12 := &ClientHelloSpec{CipherSuites: []uint16{1}, Extensions: []Extension{&KeyShareExtension{}}}
+	if err := tls12.Validate(); err != nil {
+		t.Errorf("empty shares without TLS 1.3: %v", err)
 	}
 }

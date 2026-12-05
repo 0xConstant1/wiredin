@@ -73,7 +73,7 @@ func bridgeCache(std tls.ClientSessionCache, spec *ClientHelloSpec) gotls.Client
 			ticket = true
 		}
 	}
-	_, max := spec.Versions()
+	_, max := gotls.SpecVersions(spec)
 	if std != nil && (psk || (ticket && max < tls.VersionTLS13)) {
 		return sessionCache{std}
 	}

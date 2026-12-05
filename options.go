@@ -18,6 +18,11 @@ type options struct {
 type Option func(*options)
 
 // WithServerNameToVerify sends Config.ServerName in SNI but verifies the certificate for name.
+//
+// With either verification option the chain is checked after Config.VerifyPeerCertificate runs
+// (which then sees nil verifiedChains), ConnectionState.VerifiedChains is empty, and a failure is
+// the x509 error itself rather than a *tls.CertificateVerificationError. Neither option does
+// anything when Config.InsecureSkipVerify is set.
 func WithServerNameToVerify(name string) Option {
 	return func(o *options) { o.verifyName = name }
 }

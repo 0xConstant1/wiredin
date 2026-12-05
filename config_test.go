@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"io"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -61,6 +62,9 @@ func TestConfigCopied(t *testing.T) {
 		} else if reflect.ValueOf(c).Elem().FieldByName(name).IsZero() {
 			t.Errorf("test does not set %s", name)
 		}
+	}
+	if !slices.Equal(g.CurvePreferences, []gotls.CurveID{gotls.X25519}) {
+		t.Errorf("Go generates its own share for %v; want only X25519", g.CurvePreferences)
 	}
 	if g.MinVersion != gotls.VersionTLS12 || g.MaxVersion != gotls.VersionTLS13 {
 		t.Errorf("versions %x..%x", g.MinVersion, g.MaxVersion)
