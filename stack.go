@@ -11,6 +11,7 @@ type (
 	RenegMode    = gotls.RenegMode
 	SNIPolicy    = gotls.SNIPolicy
 	WriteShaping = gotls.WriteShaping
+	ResumePolicy = gotls.ResumePolicy
 	HRRCCSMode   = gotls.HRRCCSMode
 )
 
@@ -30,6 +31,10 @@ const (
 	HRRCCSAlone          = gotls.HRRCCSAlone
 	HRRCCSWithHello      = gotls.HRRCCSWithHello
 	HRRCCSBeforeFinished = gotls.HRRCCSBeforeFinished
+
+	ResumePerHost     = gotls.ResumePerHost
+	ResumePerHostPort = gotls.ResumePerHostPort
+	ResumeNever       = gotls.ResumeNever
 )
 
 // OpenSSL3 is OpenSSL 3's client (also .NET on Linux, Python, curl).

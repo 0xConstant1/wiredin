@@ -17,7 +17,18 @@ type Stack struct {
 	DHEMinBits, DHEMaxBits int // 0: OpenSSL's 2048 and 10000
 	SNI                    SNIPolicy
 	Writes                 WriteShaping
+	Resumption             ResumePolicy
+	NoCloseNotify          bool // Close shuts the connection without close_notify
 }
+
+// ResumePolicy is which sessions a connection may resume.
+type ResumePolicy int
+
+const (
+	ResumePerHost     ResumePolicy = iota // sessions of the same server name, as Go
+	ResumePerHostPort                     // sessions of the same server name and port
+	ResumeNever
+)
 
 // FailureKind is a handshake failure a stack answers with its own alert.
 type FailureKind int
@@ -71,7 +82,8 @@ func OpenSSL3() Stack {
 		Renegotiation:  RenegOpenSSL,
 		HRRCookieAfter: extensionKeyShare,
 		DHEMinBits:     2048, DHEMaxBits: 10000,
-		Writes: WriteShaping{HRRCCS: HRRCCSWithHello},
+		Writes:        WriteShaping{HRRCCS: HRRCCSWithHello},
+		NoCloseNotify: true,
 	}
 }
 
@@ -83,13 +95,17 @@ func SunJSSE25() Stack {
 		Renegotiation:  RenegSunJSSE,
 		HRRCookieAfter: extensionSupportedVersions,
 		DHEMinBits:     1024, DHEMaxBits: 8192,
-		SNI:    SNIRequiresDot,
-		Writes: WriteShaping{HRRCCS: HRRCCSBeforeFinished, CCSApart: true, KeyExchangeApart: true},
+		SNI:        SNIRequiresDot,
+		Writes:     WriteShaping{HRRCCS: HRRCCSBeforeFinished, CCSApart: true, KeyExchangeApart: true},
+		Resumption: ResumePerHostPort, NoCloseNotify: true,
 	}
 }
 
-// BoringSSL is Go's behaviour until a BoringSSL client is measured.
-func BoringSSL() Stack { return Stack{} }
+// BoringSSL is Chrome's: Go's behaviour apart from its session cache, keyed
+// by host and port, and no close_notify.
+func BoringSSL() Stack { return Stack{Resumption: ResumePerHostPort, NoCloseNotify: true} }
+
+func (c *Conn) uCloseNotify() bool { return c.u == nil || !c.u.stack.NoCloseNotify }
 
 // UClientWithStack is UClient behaving as stack.
 func UClientWithStack(conn net.Conn, config *Config, spec *ClientHelloSpec, stack Stack) *Conn {

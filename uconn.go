@@ -45,7 +45,11 @@ func UClient(conn net.Conn, config *tls.Config, p Profile, opts ...Option) (*UCo
 	for _, opt := range opts {
 		opt(&o)
 	}
-	g, err := convertConfig(config, spec)
+	var remote net.Addr
+	if conn != nil {
+		remote = conn.RemoteAddr()
+	}
+	g, err := convertConfig(config, spec, p.Stack, remote)
 	if err != nil {
 		return nil, err
 	}

@@ -48,7 +48,7 @@ func TestConfigCopied(t *testing.T) {
 		KeyLogWriter:                io.Discard,
 		VerifyPeerCertificate:       func([][]byte, [][]*x509.Certificate) error { return nil },
 	}
-	g, err := convertConfig(c, testSpec(tls.VersionTLS13))
+	g, err := convertConfig(c, testSpec(tls.VersionTLS13), Stack{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

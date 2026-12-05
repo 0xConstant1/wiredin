@@ -77,3 +77,51 @@ func TestTLS12TicketWithoutCache(t *testing.T) {
 	defer c.Close()
 	echo(t, c)
 }
+
+type countingCache struct {
+	tls.ClientSessionCache
+	puts int
+}
+
+func (c *countingCache) Put(key string, cs *tls.ClientSessionState) {
+	c.puts++
+	c.ClientSessionCache.Put(key, cs)
+}
+
+func TestResumptionScope(t *testing.T) {
+	keys := func(c *tls.Config) { c.SetSessionTicketKeys([][32]byte{{1, 2, 3}}) }
+	a, b := testpeer.Start(t, keys), testpeer.Start(t, keys)
+	for _, c := range []struct {
+		policy             ResumePolicy
+		bResumes, aResumes bool
+	}{
+		{ResumePerHost, true, true},
+		{ResumePerHostPort, false, true},
+		{ResumeNever, false, false},
+	} {
+		cache := &countingCache{ClientSessionCache: tls.NewLRUClientSessionCache(8)}
+		prof := tls13Profile()
+		prof.Stack.Resumption = c.policy
+		dial := func(p *testpeer.Peer) bool {
+			cfg := p.ClientConfig()
+			cfg.ClientSessionCache = cache
+			conn, err := dialPeer(t, p, cfg, prof)
+			if err != nil {
+				t.Fatal(err)
+			}
+			echo(t, conn)
+			defer conn.Close()
+			return conn.ConnectionState().DidResume
+		}
+		dial(a)
+		if got := dial(b); got != c.bResumes {
+			t.Errorf("policy %d: other port resumed = %v", c.policy, got)
+		}
+		if got := dial(a); got != c.aResumes {
+			t.Errorf("policy %d: same port resumed = %v", c.policy, got)
+		}
+		if c.policy == ResumeNever && cache.puts != 0 {
+			t.Errorf("ResumeNever stored %d sessions", cache.puts)
+		}
+	}
+}
