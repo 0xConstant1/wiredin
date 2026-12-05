@@ -3,6 +3,8 @@ package wiredin
 import (
 	"context"
 	"crypto/tls"
+	"errors"
+	"net"
 	"strings"
 	"testing"
 
@@ -46,5 +48,17 @@ func TestRollerAllFail(t *testing.T) {
 	}
 	if _, err := NewRoller().Dial(context.Background(), "tcp", p.Addr, p.ClientConfig()); err == nil {
 		t.Error("a roller with no profiles dialled")
+	}
+}
+
+func TestRollerStopsOnDialError(t *testing.T) {
+	r := NewRoller(tls12Profile(), Chrome(), Firefox())
+	dials := 0
+	r.dial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		dials++
+		return nil, errors.New("connection refused")
+	}
+	if _, err := r.Dial(context.Background(), "tcp", "127.0.0.1:1", nil); err == nil || dials != 1 {
+		t.Errorf("err = %v after %d dials, want one failed dial", err, dials)
 	}
 }

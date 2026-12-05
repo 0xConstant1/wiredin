@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"net"
 	"sync"
 )
 
@@ -11,6 +12,7 @@ import (
 // and tries the one that last worked for an address first.
 type Roller struct {
 	profiles []Profile
+	dial     func(ctx context.Context, network, addr string) (net.Conn, error)
 
 	mu      sync.Mutex
 	working map[string]int
@@ -18,14 +20,20 @@ type Roller struct {
 
 // NewRoller returns a Roller that tries profiles in order.
 func NewRoller(profiles ...Profile) *Roller {
-	return &Roller{profiles: profiles, working: map[string]int{}}
+	var d net.Dialer
+	return &Roller{profiles: profiles, dial: d.DialContext, working: map[string]int{}}
 }
 
 // Dial connects to addr as DialContext does with each profile in turn and
-// returns the first connection that handshakes, or the last error.
+// returns the first connection that handshakes, or the last error. A failed
+// TCP dial ends it at once: no profile can help with that.
 func (r *Roller) Dial(ctx context.Context, network, addr string, config *tls.Config) (*UConn, error) {
 	if len(r.profiles) == 0 {
 		return nil, errors.New("wiredin: Roller has no profiles")
+	}
+	config, err := dialConfig(config, addr)
+	if err != nil {
+		return nil, err
 	}
 	key := network + " " + addr
 	r.mu.Lock()
@@ -40,13 +48,16 @@ func (r *Roller) Dial(ctx context.Context, network, addr string, config *tls.Con
 			order = append(order, i)
 		}
 	}
-	var err error
 	for _, i := range order {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		nc, dialErr := r.dial(ctx, network, addr)
+		if dialErr != nil {
+			return nil, dialErr
+		}
 		var c *UConn
-		if c, err = DialContext(ctx, network, addr, config, r.profiles[i]); err == nil {
+		if c, err = handshake(ctx, nc, config, r.profiles[i]); err == nil {
 			r.mu.Lock()
 			r.working[key] = i
 			r.mu.Unlock()
