@@ -309,6 +309,9 @@ func (ka *ecdheKeyAgreement) processServerKeyExchange(config *Config, clientHell
 		return errors.New("tls: server selected unoffered curve")
 	}
 
+	if ka.curveID == uCurveX448 { // [wiredin]
+		return ka.uProcessX448(config, clientHello, serverHello, cert, publicKey, serverECDHEParams, sig) // [wiredin]
+	} // [wiredin]
 	if _, ok := curveForCurveID(ka.curveID); !ok {
 		return errors.New("tls: server selected unsupported curve")
 	}

@@ -594,3 +594,41 @@ func uRSABits(cert *x509.Certificate) (int, bool) {
 	}
 	return 0, false
 }
+
+// uVerifyServerKeyExchangeSignature is ecdheKeyAgreement's signature check,
+// shared by the key exchanges crypto/tls doesn't implement.
+func uVerifyServerKeyExchangeSignature(version uint16, isRSA bool, alg SignatureScheme, clientHello *clientHelloMsg, serverHello *serverHelloMsg, cert *x509.Certificate, params, sig []byte) error {
+	if version >= VersionTLS12 {
+		if !isSupportedSignatureAlgorithm(alg, clientHello.supportedSignatureAlgorithms) || !uSchemeMatchesKey(alg, cert.PublicKey) {
+			return errors.New("tls: certificate used with invalid signature algorithm")
+		}
+		sigType, sigHash, err := typeAndHashFromSignatureScheme(alg)
+		if err != nil {
+			return err
+		}
+		if sigHash == crypto.SHA1 {
+			tlssha1.Value() // ensure godebug is initialized
+			tlssha1.IncNonDefault()
+		}
+		if (sigType == signaturePKCS1v15 || sigType == signatureRSAPSS) != isRSA {
+			return errServerKeyExchange
+		}
+		signed := slices.Concat(clientHello.random, serverHello.random, params)
+		if err := verifyHandshakeSignature(sigType, cert.PublicKey, sigHash, signed, sig); err != nil {
+			return errors.New("tls: invalid signature by the server certificate: " + err.Error())
+		}
+		return nil
+	}
+	sigType, sigHash, err := legacyTypeAndHashFromPublicKey(cert.PublicKey)
+	if err != nil {
+		return err
+	}
+	if (sigType == signaturePKCS1v15) != isRSA {
+		return errServerKeyExchange
+	}
+	signed := hashForServerKeyExchange(sigType, clientHello.random, serverHello.random, params)
+	if err := verifyLegacyHandshakeSignature(sigType, cert.PublicKey, sigHash, signed, sig); err != nil {
+		return errors.New("tls: invalid signature by the server certificate: " + err.Error())
+	}
+	return nil
+}

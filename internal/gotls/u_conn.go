@@ -83,7 +83,7 @@ func (c *Conn) uKeyShares(hello *clientHelloMsg, e *KeyShareExtension, keys **ke
 		}
 		ke, err := keyExchangeForCurveID(g)
 		if err != nil {
-			return fmt.Errorf("tls: spec shares group %v, which is not supported yet", g)
+			return fmt.Errorf("tls: spec shares group %v, which is not supported", g)
 		}
 		k, shares, err := ke.keyShares(c.config.rand())
 		if err != nil {

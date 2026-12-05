@@ -54,6 +54,7 @@ func (c *cipherSuiteTLS13) exportKeyingMaterial(s *tls13.MasterSecret, transcrip
 type keySharePrivateKeys struct {
 	ecdhe *ecdh.PrivateKey
 	mlkem crypto.Decapsulator
+	extra uKeyShare // [wiredin]
 }
 
 // A keyExchange implements a TLS 1.3 KEM.
@@ -86,6 +87,9 @@ func keyExchangeForCurveID(id CurveID) (keyExchange, error) {
 	mlkemNewPublicKey1024 := func(b []byte) (crypto.Encapsulator, error) {
 		return mlkem.NewEncapsulationKey1024(b)
 	}
+	if ke := uKeyExchange(id); ke != nil { // [wiredin]
+		return ke, nil // [wiredin]
+	} // [wiredin]
 	switch id {
 	case X25519:
 		return &ecdhKeyExchange{id, ecdh.X25519()}, nil
