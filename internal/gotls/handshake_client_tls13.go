@@ -476,6 +476,7 @@ func (hs *clientHandshakeStateTLS13) establishHandshakeKeys() error {
 		c.sendAlert(alertInternalError)
 		return err
 	}
+	hs.keyShareKeys = c.uKeyShareKeys(hs.serverHello.serverShare.group, hs.keyShareKeys) // [wiredin]
 	sharedKey, err := ke.clientSharedSecret(hs.keyShareKeys, hs.serverHello.serverShare.data)
 	if err != nil {
 		c.sendAlert(alertIllegalParameter)

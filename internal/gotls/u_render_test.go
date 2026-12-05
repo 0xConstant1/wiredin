@@ -144,7 +144,7 @@ func TestStockHelloUnchanged(t *testing.T) {
 	}
 }
 
-func handshakeSpec(t *testing.T, version uint16) *ClientHelloSpec {
+func handshakeSpec(_ *testing.T, version uint16) *ClientHelloSpec {
 	versions := []uint16{VersionTLS13, VersionTLS12}
 	if version == VersionTLS12 {
 		versions = versions[1:]

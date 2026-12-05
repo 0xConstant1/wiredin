@@ -1,6 +1,7 @@
 package tls
 
 import (
+	"fmt"
 	"net"
 	"slices"
 )
@@ -72,19 +73,39 @@ func (c *Conn) uApply(hello *clientHelloMsg, keys **keySharePrivateKeys) error {
 }
 
 func (c *Conn) uKeyShares(hello *clientHelloMsg, e *KeyShareExtension, keys **keySharePrivateKeys) error {
+	c.u.keys = map[CurveID]*keySharePrivateKeys{}
+	fallbacks := map[CurveID]keyShare{}
+	fallbackOf := map[CurveID]CurveID{}
 	for _, g := range curveIDs(e.Groups) {
+		if ks, ok := fallbacks[g]; ok {
+			hello.keyShares = append(hello.keyShares, ks)
+			c.u.keys[g] = c.u.keys[fallbackOf[g]]
+			continue
+		}
 		ke, err := keyExchangeForCurveID(g)
 		if err != nil {
-			return err
+			return fmt.Errorf("tls: spec shares group %v, which is not supported yet", g)
 		}
 		k, shares, err := ke.keyShares(c.config.rand())
 		if err != nil {
 			return err
 		}
 		hello.keyShares = append(hello.keyShares, shares[0])
-		if *keys == nil {
-			*keys = k
+		c.u.keys[g] = k
+		for _, s := range shares[1:] {
+			fallbacks[s.group] = s
+			fallbackOf[s.group] = g
 		}
 	}
+	if len(e.Groups) > 0 {
+		*keys = c.u.keys[CurveID(e.Groups[0])]
+	}
 	return nil
+}
+
+func (c *Conn) uKeyShareKeys(group CurveID, fallback *keySharePrivateKeys) *keySharePrivateKeys {
+	if c.u == nil || c.u.keys[group] == nil {
+		return fallback
+	}
+	return c.u.keys[group]
 }
