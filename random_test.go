@@ -1,10 +1,18 @@
 package wiredin
 
 import (
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
 	"crypto/tls"
+	"crypto/x509"
+	"math/big"
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/0xConstant1/wiredin/testpeer"
 )
@@ -72,5 +80,65 @@ func TestRandomizedVaries(t *testing.T) {
 	}
 	if len(shapes) < 16 {
 		t.Errorf("16 seeds give %d shapes", len(shapes))
+	}
+}
+
+func selfSigned(t *testing.T, key crypto.Signer) tls.Certificate {
+	t.Helper()
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		DNSNames:     []string{"localhost"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, key.Public(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}
+
+func offersTLS12(s *ClientHelloSpec) bool {
+	for _, e := range s.Extensions {
+		if v, ok := e.(*SupportedVersionsExtension); ok {
+			return slices.Contains(v.Versions, tls.VersionTLS12)
+		}
+	}
+	return false
+}
+
+// TestRandomizedServerKinds dials servers testpeer does not cover: a P-384
+// certificate under TLS 1.3, and TLS 1.2-only servers with an RSA or an
+// ECDSA certificate.
+func TestRandomizedServerKinds(t *testing.T) {
+	p384, _ := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	p256, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	rsaKey, _ := rsa.GenerateKey(rand.Reader, 2048)
+	for _, c := range []struct {
+		name string
+		cert tls.Certificate
+		max  uint16
+	}{
+		{"TLS 1.3 P-384", selfSigned(t, p384), tls.VersionTLS13},
+		{"TLS 1.2 RSA", selfSigned(t, rsaKey), tls.VersionTLS12},
+		{"TLS 1.2 ECDSA", selfSigned(t, p256), tls.VersionTLS12},
+	} {
+		p := testpeer.Start(t, func(cfg *tls.Config) {
+			cfg.Certificates = []tls.Certificate{c.cert}
+			cfg.MaxVersion = c.max
+		})
+		for i := range 64 {
+			prof := Randomized(seedOf(byte(i)), true)
+			if c.max == tls.VersionTLS12 && !offersTLS12(prof.Spec()) {
+				continue
+			}
+			conn, err := dialPeer(t, p, &tls.Config{ServerName: "localhost", InsecureSkipVerify: true}, prof)
+			if err != nil {
+				j, _ := MarshalSpecJSON(prof.Spec())
+				t.Errorf("%s: seed %d: %v\n%s", c.name, i, err, j)
+				continue
+			}
+			conn.Close()
+		}
 	}
 }

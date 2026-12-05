@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	mrand "math/rand/v2"
+	"slices"
 )
 
 // Seed picks one randomized hello shape.
@@ -43,8 +44,17 @@ func randomSpec(seed Seed, alpn bool) *ClientHelloSpec {
 			tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
 			tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256, tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
 		}
+		ecdsa, rsa := false, false
 		for _, i := range subset(len(ecdhe)) {
 			suites = append(suites, ecdhe[i])
+			ecdsa, rsa = ecdsa || i%2 == 0, rsa || i%2 == 1
+		}
+		// One of each key type, so a TLS 1.2 server with either certificate agrees.
+		if !ecdsa {
+			suites = append(suites, ecdhe[2*r.IntN(3)])
+		}
+		if !rsa {
+			suites = append(suites, ecdhe[2*r.IntN(3)+1])
 		}
 	}
 
@@ -53,10 +63,13 @@ func randomSpec(seed Seed, alpn bool) *ClientHelloSpec {
 	for _, i := range subset(len(allGroups)) {
 		groups = append(groups, allGroups[i])
 	}
+	if tls12 && slices.Equal(groups, []tls.CurveID{tls.X25519MLKEM768}) {
+		groups = append(groups, tls.X25519)
+	}
 
-	schemes := []tls.SignatureScheme{tls.ECDSAWithP256AndSHA256, tls.PSSWithSHA256, tls.PKCS1WithSHA256}
+	schemes := []tls.SignatureScheme{tls.ECDSAWithP256AndSHA256, tls.ECDSAWithP384AndSHA384, tls.PSSWithSHA256, tls.PKCS1WithSHA256}
 	for _, s := range []tls.SignatureScheme{
-		tls.ECDSAWithP384AndSHA384, tls.ECDSAWithP521AndSHA512, tls.PSSWithSHA384, tls.PSSWithSHA512,
+		tls.ECDSAWithP521AndSHA512, tls.PSSWithSHA384, tls.PSSWithSHA512,
 		tls.PKCS1WithSHA384, tls.PKCS1WithSHA512, tls.Ed25519, tls.PKCS1WithSHA1, tls.ECDSAWithSHA1,
 	} {
 		if coin() {
