@@ -53,13 +53,7 @@ func (u *uState) marshal(m *clientHelloMsg, echInner bool) ([]byte, error) {
 		for _, e := range exts {
 			n += len(e)
 		}
-		if n > 0xff && n < 0x200 {
-			l := 0x200 - n
-			if l >= 5 {
-				l -= 4
-			} else {
-				l = 1
-			}
+		if l, ok := uPaddingLen(n); ok {
 			var b cryptobyte.Builder
 			addExt(&b, uExtensionPadding, func(b *cryptobyte.Builder) { b.AddBytes(make([]byte, l)) })
 			p := b.BytesOrPanic()
@@ -111,4 +105,16 @@ func appendExt(exts [][]byte, render func(*cryptobyte.Builder)) ([][]byte, error
 		return exts, nil
 	}
 	return append(exts, out), nil
+}
+
+// uPaddingLen returns the padding BoringSSL adds to a hello of n bytes
+// without it, and whether it adds any.
+func uPaddingLen(n int) (int, bool) {
+	if n <= 0xff || n >= 0x200 {
+		return 0, false
+	}
+	if l := 0x200 - n; l >= 5 {
+		return l - 4, true
+	}
+	return 1, true
 }

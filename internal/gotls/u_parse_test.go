@@ -122,3 +122,29 @@ func TestParseMalformed(t *testing.T) {
 		t.Fatalf("control: %v", err)
 	}
 }
+
+func TestParseUnreproducibleFields(t *testing.T) {
+	msg := helloMsg(readHex(t, "../../testdata/browsers/firefox161.hex"))
+	relen := func(out []byte) []byte {
+		l := len(out) - 4
+		out[1], out[2], out[3] = byte(l>>16), byte(l>>8), byte(l)
+		return out
+	}
+	oldVersion := slices.Clone(msg)
+	oldVersion[5] = 0x01
+	noSID := relen(append(append(slices.Clone(msg[:38]), 0), msg[39+32:]...))
+	exts := parseExts(t, msg)
+	extsStart := len(msg) - 2
+	for _, e := range exts {
+		extsStart -= 4 + len(e.body)
+	}
+	padded := slices.Clone(msg)
+	n := len(msg) - extsStart - 2 + 7
+	padded[extsStart], padded[extsStart+1] = byte(n>>8), byte(n)
+	padded = relen(append(padded, 0, 21, 0, 3, 0, 0, 0))
+	for name, raw := range map[string][]byte{"legacy version": oldVersion, "empty session ID": noSID, "padding": padded} {
+		if _, err := ParseClientHello(raw); err == nil {
+			t.Errorf("%s: parsed", name)
+		}
+	}
+}
