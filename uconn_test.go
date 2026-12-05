@@ -90,3 +90,10 @@ func TestErrorsAreStandard(t *testing.T) {
 		t.Errorf("no tls.CertificateVerificationError in %v", err)
 	}
 }
+
+func TestStackAliases(t *testing.T) {
+	if OpenSSL3().Renegotiation != RenegOpenSSL || SunJSSE25().SNI != SNIRequiresDot {
+		t.Fatal("aliases disagree with the built-ins")
+	}
+	_ = Profile{Stack: SunJSSE25()}
+}

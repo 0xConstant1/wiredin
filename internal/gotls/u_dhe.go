@@ -34,11 +34,13 @@ type dheKeyAgreement struct {
 	tooSmallAlert, tooLargeAlert alert // 0: OpenSSL's
 }
 
-// uKeyAgreement passes the spec's DHE bounds to a DHE key agreement.
+// uKeyAgreement passes the stack's DHE bounds to a DHE key agreement.
 func (c *Conn) uKeyAgreement(ka keyAgreement) {
 	if d, ok := ka.(*dheKeyAgreement); ok && c.u != nil {
-		d.minBits, d.maxBits = c.u.dheMinBits, c.u.dheMaxBits
-		d.tooSmallAlert, d.tooLargeAlert = c.u.dheTooSmall, c.u.dheTooLarge
+		d.minBits = cmp.Or(c.u.stack.DHEMinBits, dheDefaultMinBits)
+		d.maxBits = cmp.Or(c.u.stack.DHEMaxBits, dheDefaultMaxBits)
+		d.tooSmallAlert = c.u.alert(FailureDHEPrimeTooSmall, alertHandshakeFailure)
+		d.tooLargeAlert = c.u.alert(FailureDHEPrimeTooLarge, alertIllegalParameter)
 	}
 }
 

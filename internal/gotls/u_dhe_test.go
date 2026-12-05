@@ -203,7 +203,14 @@ func TestDHESizeAlerts(t *testing.T) {
 		{"small, SunJSSE", 1024, alertInsufficientSecurity, alertInternalError, alertInsufficientSecurity},
 		{"large, SunJSSE", 10008, alertInsufficientSecurity, alertInternalError, alertInternalError},
 	} {
-		c := &Conn{u: &uState{dheTooSmall: tc.small, dheTooLarge: tc.large}}
+		alerts := AlertMap{}
+		if tc.small != 0 {
+			alerts[FailureDHEPrimeTooSmall] = uint8(tc.small)
+		}
+		if tc.large != 0 {
+			alerts[FailureDHEPrimeTooLarge] = uint8(tc.large)
+		}
+		c := &Conn{u: &uState{stack: Stack{Alerts: alerts}}}
 		ka := dheRSAKA(VersionTLS12)
 		c.uKeyAgreement(ka)
 		skx := signedDHESKX(t, key, hello, sh, dheParams(odd(tc.bits), []byte{2}, []byte{3}))
@@ -220,12 +227,22 @@ func TestDHESizeAlerts(t *testing.T) {
 	}
 }
 
-func TestDHEBoundsFromState(t *testing.T) {
-	c := &Conn{u: &uState{dheMinBits: 1024, dheMaxBits: 8192}}
-	ka := dheRSAKA(VersionTLS12)
-	c.uKeyAgreement(ka)
-	if d := ka.(*dheKeyAgreement); d.minBits != 1024 || d.maxBits != 8192 {
-		t.Fatalf("bounds %d..%d", d.minBits, d.maxBits)
+func TestDHEBoundsFromStack(t *testing.T) {
+	for _, tc := range []struct {
+		stack        Stack
+		min, max     int
+		small, large alert
+	}{
+		{SunJSSE25(), 1024, 8192, alertIllegalParameter, alertIllegalParameter},
+		{Stack{}, 2048, 10000, alertHandshakeFailure, alertIllegalParameter},
+	} {
+		c := &Conn{u: &uState{stack: tc.stack}}
+		ka := dheRSAKA(VersionTLS12)
+		c.uKeyAgreement(ka)
+		d := ka.(*dheKeyAgreement)
+		if d.minBits != tc.min || d.maxBits != tc.max || d.tooSmallAlert != tc.small || d.tooLargeAlert != tc.large {
+			t.Errorf("%+v: got %d..%d alerts %v/%v", tc.stack, d.minBits, d.maxBits, d.tooSmallAlert, d.tooLargeAlert)
+		}
 	}
 	(&Conn{}).uKeyAgreement(dheRSAKA(VersionTLS12)) // a stock Conn has no uState
 }

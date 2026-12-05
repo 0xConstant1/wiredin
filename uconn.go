@@ -12,8 +12,9 @@ import (
 
 // Profile is a client stack to pass for.
 type Profile struct {
-	Name string
-	Spec func() *ClientHelloSpec // called once per connection
+	Name  string
+	Spec  func() *ClientHelloSpec // called once per connection
+	Stack Stack
 }
 
 // UConn is a TLS client connection whose ClientHello follows a Profile.
@@ -51,7 +52,7 @@ func UClient(conn net.Conn, config *tls.Config, p Profile, opts ...Option) (*UCo
 	if err := o.apply(config, g); err != nil {
 		return nil, err
 	}
-	return &UConn{conn: gotls.UClient(conn, g, spec)}, nil
+	return &UConn{conn: gotls.UClientWithStack(conn, g, spec, p.Stack)}, nil
 }
 
 func (c *UConn) Handshake() error { return convertError(c.conn.Handshake()) }

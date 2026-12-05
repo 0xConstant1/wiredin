@@ -7,12 +7,9 @@ import (
 )
 
 type uState struct {
-	spec *ClientHelloSpec
-	keys map[CurveID]*keySharePrivateKeys
-
-	// DHE prime bounds and the alerts for primes outside them; 0 is OpenSSL's.
-	dheMinBits, dheMaxBits   int
-	dheTooSmall, dheTooLarge alert
+	spec  *ClientHelloSpec
+	keys  map[CurveID]*keySharePrivateKeys
+	stack Stack
 }
 
 // UClient is Client with the ClientHello rendered from spec.
