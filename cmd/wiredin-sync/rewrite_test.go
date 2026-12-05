@@ -63,10 +63,30 @@ func TestLoadImportMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m) != 12 {
+	if len(m) != 13 {
 		t.Fatalf("%d entries", len(m))
 	}
 	if m["internal/cpu"] != "golang.org/x/sys/cpu" || m["crypto/internal/fips140/aes"] != "github.com/0xConstant1/wiredin/internal/shim/fipsaes" {
+		t.Fatalf("got %v", m)
+	}
+}
+
+func TestRewritePerFile(t *testing.T) {
+	m := map[string]string{"cipher_suites.go:crypto/aes": "example.com/shim/aes"}
+	src := []byte("package tls\n\nimport \"crypto/aes\"\n")
+	a, _ := RewriteImports("cipher_suites.go", src, m)
+	b, _ := RewriteImports("ticket.go", src, m)
+	if !strings.Contains(string(a), "example.com/shim/aes") || string(b) != string(src) {
+		t.Fatalf("%s\n%s", a, b)
+	}
+}
+
+func TestLoadImportMapPerFile(t *testing.T) {
+	m, err := LoadImportMap("../../upstream/imports.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m["cipher_suites.go:crypto/aes"] != "github.com/0xConstant1/wiredin/internal/shim/aes" || m["crypto/aes"] != "" {
 		t.Fatalf("got %v", m)
 	}
 }

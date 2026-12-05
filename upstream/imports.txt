@@ -1,4 +1,4 @@
-# <Go import path> <our import path>
+# <Go import path> <our import path> [<file>,...]
 # crypto/tls's Go-internal imports and what stands in for them.
 
 crypto/internal/boring          github.com/0xConstant1/wiredin/internal/shim/boring
@@ -13,3 +13,8 @@ internal/byteorder              github.com/0xConstant1/wiredin/internal/shim/byt
 internal/godebug                github.com/0xConstant1/wiredin/internal/shim/godebug
 internal/testenv                github.com/0xConstant1/wiredin/internal/shim/testenv
 internal/cpu                    golang.org/x/sys/cpu
+
+# cipher_suites.go asserts aes.NewCipher's block to *fipsaes.Block, Go's
+# internal type; our aes.NewCipher returns our fipsaes.Block. Other files keep
+# crypto/aes and its fast paths.
+crypto/aes                      github.com/0xConstant1/wiredin/internal/shim/aes cipher_suites.go

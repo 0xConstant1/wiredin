@@ -1,0 +1,15 @@
+# <shim dir> <Go source it copies or stands in for> <sha256 at upstream/VERSION>
+# wiredin-sync check -shims reports a shim whose source changed.
+internal/shim/aes src/crypto/aes/aes.go 582ccec90f9838939c00400941e427f7c305362bd96d91528a64b68bafaf72e6
+internal/shim/boring src/crypto/internal/boring/notboring.go ca7890ca233a46d31b7d7d67d7391a97956f2b2aa66a882244ba5be98a75f88d
+internal/shim/byteorder src/internal/byteorder/byteorder.go c31dade373ba9a6970fdec0943cdf95b2a8ae1f0e057fdd581e50165aca26fbb
+internal/shim/cryptotest src/crypto/internal/cryptotest/fips140.go 64a530418534ba1009129a264ffe177da317afc2ef3bd202b48cac58adb59f3f
+internal/shim/fips140tls src/crypto/tls/internal/fips140tls/fipstls.go 19ab648f8b24078cc220612bb02adb8617b0a2ea327636707ca71343b2cc423e
+internal/shim/fipsaes src/crypto/internal/fips140/aes/aes.go 3f7a470932a6f1e2bc9fa5f03be3a60f7c2edd557ec4a58ecb25fcab71b83ddc
+internal/shim/gcm src/crypto/internal/fips140/aes/gcm/gcm_nonces.go 7c31156b2fb9ab3ca6478332b52f68cccc086d361ab430a56eb127b48eb0ac6d
+internal/shim/godebug src/internal/godebug/godebug.go cd492e76ae63872ac4310fc09b2e097229588dbf114d14d713be3f027b0233c8
+internal/shim/rand src/crypto/internal/rand/rand.go 05cd001af939810177933adb53a5321be90a12ed032019c9391108015d340ca5
+internal/shim/testenv src/internal/testenv/testenv.go 7f91fe2db2d1dc6ddc62d8390b7e05abae11d627aa811568753dbb962317c64d
+internal/shim/testenv src/internal/testenv/exec.go 2a28104799ef67877aed3e920c7603cc91745e556a11fd023720789e7b55192e
+internal/shim/tls12 src/crypto/internal/fips140/tls12/tls12.go 61f6fa10fb5a92b576dd8a7a7622ea52aac6d495a03d90aa19babab18323fe45
+internal/shim/tls13 src/crypto/internal/fips140/tls13/tls13.go c04b704715d4fab230ed7257eb46f4414c9eb30d99944947b1fe68fa6dded433

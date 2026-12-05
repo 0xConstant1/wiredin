@@ -42,6 +42,13 @@ func run(args []string, out io.Writer) int {
 
 func runCheck(repo string, args []string, out io.Writer) int {
 	ps, err := Check(repo)
+	if err == nil && len(args) == 1 && args[0] == "-shims" {
+		var more []Problem
+		more, err = CheckShims(repo, goDir())
+		ps = append(ps, more...)
+	} else if err == nil && len(args) > 0 {
+		err = fmt.Errorf("unknown check flags %q", args)
+	}
 	if err != nil {
 		fmt.Fprintln(out, "error:", err)
 		return 2

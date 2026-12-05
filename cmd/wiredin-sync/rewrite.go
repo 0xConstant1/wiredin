@@ -11,8 +11,9 @@ import (
 	"strings"
 )
 
-// LoadImportMap reads "<go import path> <our import path>" lines; # comments
-// and blank lines are allowed.
+// LoadImportMap reads "<go import path> <our import path> [<file>,...]"
+// lines; # comments and blank lines are allowed. A mapping limited to files
+// is keyed "<file>:<go import path>".
 func LoadImportMap(path string) (map[string]string, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -28,8 +29,12 @@ func LoadImportMap(path string) (map[string]string, error) {
 		case 0:
 		case 2:
 			m[fs[0]] = fs[1]
+		case 3:
+			for _, file := range strings.Split(fs[2], ",") {
+				m[file+":"+fs[0]] = fs[1]
+			}
 		default:
-			return nil, fmt.Errorf("%s:%d: want <go import path> <our import path>", path, n)
+			return nil, fmt.Errorf("%s:%d: want <go import path> <our import path> [<file>,...]", path, n)
 		}
 	}
 	return m, sc.Err()
@@ -38,7 +43,8 @@ func LoadImportMap(path string) (map[string]string, error) {
 var internalPrefixes = []string{"internal/", "crypto/internal/", "vendor/", "crypto/tls/internal/"}
 
 // RewriteImports replaces only the string literals of mapped import paths,
-// byte for byte. A Go-internal import with no mapping is an error.
+// byte for byte; a mapping for this file wins over a general one. A
+// Go-internal import with no mapping is an error.
 func RewriteImports(name string, src []byte, m map[string]string) ([]byte, error) {
 	f, err := parser.ParseFile(token.NewFileSet(), name, src, parser.ImportsOnly)
 	if err != nil {
@@ -54,7 +60,10 @@ func RewriteImports(name string, src []byte, m map[string]string) ([]byte, error
 		if err != nil {
 			return nil, err
 		}
-		to, ok := m[path]
+		to, ok := m[name+":"+path]
+		if !ok {
+			to, ok = m[path]
+		}
 		if !ok {
 			for _, p := range internalPrefixes {
 				if strings.HasPrefix(path, p) {

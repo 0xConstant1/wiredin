@@ -21,13 +21,8 @@ const goPrefix = "src/crypto/tls"
 // It is the same algorithm, done in one process: git-subtree's shell takes
 // hours on Go's history.
 func Split(goDir, tag string) (string, error) {
-	if _, err := os.Stat(filepath.Join(goDir, ".git")); err != nil {
-		return "", fmt.Errorf("no Go clone at %s (set $WIREDIN_SYNC_GO to use another); create it with: git clone --no-checkout https://go.googlesource.com/go %s", goDir, goDir)
-	}
-	if _, err := git(goDir, "rev-parse", "--verify", "-q", tag+"^{commit}"); err != nil {
-		if _, err := git(goDir, "fetch", "-q", "--no-tags", "origin", "tag", tag); err != nil {
-			return "", err
-		}
+	if err := haveTag(goDir, tag); err != nil {
+		return "", err
 	}
 	objects, err := git(goDir, "rev-parse", "--git-path", "objects")
 	if err != nil {
@@ -38,6 +33,18 @@ func Split(goDir, tag string) (string, error) {
 	}
 	s := &splitter{dir: goDir, objects: objects, cache: map[string]string{}, notree: map[string]bool{}, treeOf: map[string]string{}}
 	return s.split(tag, goPrefix)
+}
+
+// haveTag makes sure the Go clone exists and has tag, fetching it if not.
+func haveTag(goDir, tag string) error {
+	if _, err := os.Stat(filepath.Join(goDir, ".git")); err != nil {
+		return fmt.Errorf("no Go clone at %s (set $WIREDIN_SYNC_GO to use another); create it with: git clone --no-checkout https://go.googlesource.com/go %s", goDir, goDir)
+	}
+	if _, err := git(goDir, "rev-parse", "--verify", "-q", tag+"^{commit}"); err == nil {
+		return nil
+	}
+	_, err := git(goDir, "fetch", "-q", "--no-tags", "origin", "tag", tag)
+	return err
 }
 
 type splitter struct {
