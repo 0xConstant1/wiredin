@@ -1,0 +1,73 @@
+name: Go sync
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Fetch go-upstream
+        run: git fetch origin go-upstream:go-upstream
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/wiredin-sync/go
+          key: wiredin-sync-go-${{ github.run_id }}
+          restore-keys: wiredin-sync-go-
+      - name: Clone or update Go
+        run: |
+          d="$HOME/.cache/wiredin-sync/go"
+          if [ ! -d "$d/.git" ]; then
+            git clone -q --no-checkout https://go.googlesource.com/go "$d"
+          fi
+          git -C "$d" fetch -q --tags origin
+      - name: Propose syncs
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cur=$(cat upstream/VERSION)
+          tags=$(git ls-remote --tags --refs https://go.googlesource.com/go | sed -n 's#.*refs/tags/\(go1\.[0-9]*\.[0-9]*\)$#\1#p' | sort -V)
+          patch=$(echo "$tags" | grep -F "${cur%.*}." | tail -n 1)
+          newest=$(echo "$tags" | tail -n 1)
+          for tag in $(printf '%s\n%s\n' "$patch" "$newest" | sort -uV); do
+            if [ "$(printf '%s\n%s\n' "$cur" "$tag" | sort -V | tail -n 1)" = "$cur" ]; then
+              continue
+            fi
+            branch="sync/$tag"
+            if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+              echo "$branch already proposed"
+              continue
+            fi
+            git checkout -q -B "$branch" "origin/$BASE"
+            git branch -f go-upstream origin/go-upstream
+            if go run ./cmd/wiredin-sync update "$tag" > sync.log 2>&1; then
+              go test ./... -count=1 -short
+              git push origin go-upstream "$branch"
+              gh pr create --base "$BASE" --head "$branch" --title "sync: $tag" \
+                --body "Syncs internal/gotls to Go $tag. go-upstream has been advanced; wiredin-sync check passed."
+            else
+              cat sync.log
+              git merge --abort 2> /dev/null || true
+              if [ -z "$(gh issue list --state open --search "in:title \"Go sync: $tag\"" --json number --jq '.[].number')" ]; then
+                gh issue create --title "Go sync: $tag needs a hand" --body-file sync.log
+              fi
+            fi
+          done
