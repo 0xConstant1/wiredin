@@ -385,6 +385,7 @@ func (c *Conn) loadSession(hello *clientHelloMsg) (
 	// Session resumption is not allowed if renegotiating because
 	// renegotiation is primarily used to allow a client to send a client
 	// certificate, which would be skipped if session resumption occurred.
+	// [uTLS] UConn offers the live session instead.
 	if c.handshakes != 0 {
 		return nil, nil, nil, nil
 	}
@@ -654,6 +655,9 @@ func (hs *clientHandshakeState) handshake() error {
 	}
 	if err := hs.saveSessionTicket(); err != nil {
 		return err
+	}
+	if hs.uconn != nil { // [uTLS]
+		hs.uconn.rememberRenegotiationSession(hs, isResume)
 	}
 
 	c.ekm = ekmFromMasterSecret(c.vers, hs.suite, hs.masterSecret, hs.hello.random, hs.serverHello.random)

@@ -427,14 +427,20 @@ func (c *UConn) clientHandshake(ctx context.Context) (err error) {
 	}
 
 	var (
-		session     *SessionState
-		earlySecret *tls13.EarlySecret
-		binderKey   []byte
+		session          *SessionState
+		earlySecret      *tls13.EarlySecret
+		binderKey        []byte
+		sessionFromReneg bool // [uTLS]
 	)
 	if !sessionIsLocked {
 		// [uTLS section ends]
 
 		session, earlySecret, binderKey, err = c.loadSession(hello)
+		// [uTLS] A renegotiation offers the live session, not the cache's.
+		if c.handshakes > 0 && session == nil && err == nil && c.wiredin.renegOffered != nil {
+			session = c.wiredin.renegOffered
+			sessionFromReneg = true
+		}
 
 		// [uTLS section start]
 	} else {
@@ -451,7 +457,7 @@ func (c *UConn) clientHandshake(ctx context.Context) (err error) {
 	if err != nil {
 		return err
 	}
-	if session != nil {
+	if session != nil && !sessionFromReneg { // [uTLS]
 		defer func() {
 			// If we got a handshake failure when resuming a session, throw away
 			// the session ticket. See RFC 5077, Section 3.2.
@@ -459,7 +465,7 @@ func (c *UConn) clientHandshake(ctx context.Context) (err error) {
 			// RFC 8446 makes no mention of dropping tickets on failure, but it
 			// does require servers to abort on invalid binders, so we need to
 			// delete tickets to recover from a corrupted PSK.
-			if err != nil {
+			if err != nil && c.config.ClientSessionCache != nil { // [uTLS]
 				if cacheKey := c.clientSessionCacheKey(); cacheKey != "" {
 					c.config.ClientSessionCache.Put(cacheKey, nil)
 				}

@@ -62,6 +62,9 @@ type UConn struct {
 	// type: 0 for key_share (OpenSSL), 43 for supported_versions (SunJSSE).
 	HRRCookieAfter uint16
 
+	// JSSERenegotiation renegotiates like SunJSSE rather than OpenSSL.
+	JSSERenegotiation bool
+
 	// DHEMinBits and DHEMaxBits bound a DHE server's prime; 0 means
 	// OpenSSL's 2048 and 10000.
 	DHEMinBits, DHEMaxBits int
@@ -864,6 +867,11 @@ type utlsConnExtraFields struct {
 	sessionController *sessionController
 
 	pha *phaState
+
+	// The live TLS 1.2 session, for renegotiation.
+	renegSession   *SessionState
+	renegSessionID []byte
+	renegOffered   *SessionState
 }
 
 // Read reads data from the connection.
@@ -956,13 +964,27 @@ func (c *UConn) handleRenegotiation() error {
 	c.isHandshakeComplete.Store(false)
 
 	// [uTLS section begins]
-	if err = c.BuildHandshakeState(); err != nil {
+	alpn := c.clientProtocol
+	if c.ClientHelloID != HelloGolang {
+		if err = c.prepareRenegotiationHello(); err != nil {
+			return err
+		}
+		if err = c.buildHandshakeState(false); err != nil {
+			return err
+		}
+	} else if err = c.BuildHandshakeState(); err != nil {
 		return err
 	}
-	// [uTLS section ends]
-	if c.handshakeErr = c.clientHandshake(context.Background()); c.handshakeErr == nil {
+	c.handshakeErr = c.clientHandshake(context.Background())
+	c.wiredin.renegOffered = nil
+	if c.handshakeErr == nil {
 		c.handshakes++
+		// ALPN is negotiated once.
+		if c.clientProtocol == "" {
+			c.clientProtocol = alpn
+		}
 	}
+	// [uTLS section ends]
 	return c.handshakeErr
 }
 
