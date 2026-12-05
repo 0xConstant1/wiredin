@@ -1,0 +1,15 @@
+# <Go import path> <our import path>
+# crypto/tls's Go-internal imports and what stands in for them.
+
+crypto/internal/boring          github.com/0xConstant1/wiredin/internal/shim/boring
+crypto/internal/cryptotest      github.com/0xConstant1/wiredin/internal/shim/cryptotest
+crypto/internal/fips140/aes     github.com/0xConstant1/wiredin/internal/shim/fipsaes
+crypto/internal/fips140/aes/gcm github.com/0xConstant1/wiredin/internal/shim/gcm
+crypto/internal/fips140/tls12   github.com/0xConstant1/wiredin/internal/shim/tls12
+crypto/internal/fips140/tls13   github.com/0xConstant1/wiredin/internal/shim/tls13
+crypto/internal/rand            github.com/0xConstant1/wiredin/internal/shim/rand
+crypto/tls/internal/fips140tls  github.com/0xConstant1/wiredin/internal/shim/fips140tls
+internal/byteorder              github.com/0xConstant1/wiredin/internal/shim/byteorder
+internal/godebug                github.com/0xConstant1/wiredin/internal/shim/godebug
+internal/testenv                github.com/0xConstant1/wiredin/internal/shim/testenv
+internal/cpu                    golang.org/x/sys/cpu
