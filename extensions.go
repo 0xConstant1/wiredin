@@ -52,3 +52,10 @@ const (
 	CertCompressionBrotli = gotls.CertCompressionBrotli
 	CertCompressionZstd   = gotls.CertCompressionZstd
 )
+
+// ParseClientHello returns a spec that renders raw's shape: GREASE values
+// become GREASE, extensions the handshake negotiates with get their types and
+// the rest keep their bytes. raw is one or more TLS records or a bare
+// handshake message; per-connection values (random, key shares, ECH payload,
+// session ID, server name) are not kept.
+func ParseClientHello(raw []byte) (*ClientHelloSpec, error) { return gotls.ParseClientHello(raw) }

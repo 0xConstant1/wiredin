@@ -1,0 +1,124 @@
+package tls
+
+import (
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func readHex(t *testing.T, path string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := hex.DecodeString(strings.TrimSpace(string(b)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+// helloMsg strips a record header if raw has one.
+func helloMsg(raw []byte) []byte {
+	if len(raw) > 5 && raw[0] == byte(recordTypeHandshake) {
+		return raw[5:]
+	}
+	return raw
+}
+
+// checkReparse renders spec and checks that the result has msg's length,
+// extension order (GREASE normalized) and parses to the same spec.
+func checkReparse(t *testing.T, msg []byte, serverName string) {
+	t.Helper()
+	spec, err := ParseClientHello(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := captureHello(t, specClient(&Config{ServerName: serverName}, spec))
+	if len(got) != len(msg) {
+		t.Errorf("rendered %d bytes, captured %d", len(got), len(msg))
+	}
+	if g, w := echExtIDs(parseExts(t, got)), echExtIDs(parseExts(t, msg)); !slices.Equal(g, w) {
+		t.Errorf("rendered extensions %d, captured %d", g, w)
+	}
+	again, err := ParseClientHello(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(again, spec) {
+		t.Errorf("rendered hello parses to\n%#v\nwant\n%#v", again, spec)
+	}
+}
+
+func TestParseCaptures(t *testing.T) {
+	files, _ := filepath.Glob("../../testdata/browsers/*.hex")
+	if len(files) == 0 {
+		t.Fatal("no captures")
+	}
+	for _, f := range files {
+		t.Run(filepath.Base(f), func(t *testing.T) { checkReparse(t, helloMsg(readHex(t, f)), "localhost") })
+	}
+}
+
+func TestParseV1Goldens(t *testing.T) {
+	files, _ := filepath.Glob("../../testdata/v1hellos/*.hex")
+	if len(files) != 6 {
+		t.Fatalf("%d goldens", len(files))
+	}
+	for _, f := range files {
+		t.Run(filepath.Base(f), func(t *testing.T) { checkReparse(t, readHex(t, f), "example.com") })
+	}
+}
+
+func TestParseGREASE(t *testing.T) {
+	spec, err := ParseClientHello(readHex(t, "../../testdata/browsers/chrome158.hex"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if spec.CipherSuites[0] != GREASE {
+		t.Errorf("first suite %#04x", spec.CipherSuites[0])
+	}
+	if _, ok := spec.Extensions[0].(*GREASEExtension); !ok {
+		t.Errorf("first extension %T", spec.Extensions[0])
+	}
+}
+
+func TestParseMalformed(t *testing.T) {
+	msg := helloMsg(readHex(t, "../../testdata/browsers/firefox161.hex"))
+	exts := parseExts(t, msg)
+	extsStart := len(msg) - 2
+	for _, e := range exts {
+		extsStart -= 4 + len(e.body)
+	}
+	with := func(extra []byte) []byte {
+		out := slices.Clone(msg[:extsStart])
+		n := len(msg) - extsStart - 2 + len(extra)
+		out = append(out, byte(n>>8), byte(n))
+		out = append(out, msg[extsStart+2:]...)
+		out = append(out, extra...)
+		l := len(out) - 4
+		out[1], out[2], out[3] = byte(l>>16), byte(l>>8), byte(l)
+		return out
+	}
+	for name, raw := range map[string][]byte{
+		"empty":            nil,
+		"truncated":        msg[:len(msg)/2],
+		"record truncated": append([]byte{22, 3, 1, 0x10, 0}, msg[:100]...),
+		"not a hello":      append([]byte{2}, msg[1:]...),
+		"duplicate":        with([]byte{0, 23, 0, 0}),
+		"foreign body":     with([]byte{0, 22, 0, 1, 2}),
+		"bad alps":         with([]byte{0x44, 0x69, 0, 1, 2}),
+	} {
+		if _, err := ParseClientHello(raw); err == nil {
+			t.Errorf("%s: parsed", name)
+		}
+	}
+	if _, err := ParseClientHello(with(nil)); err != nil {
+		t.Fatalf("control: %v", err)
+	}
+}
