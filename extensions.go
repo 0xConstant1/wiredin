@@ -27,4 +27,14 @@ type (
 	EncryptThenMACExtension          = gotls.EncryptThenMACExtension
 	PostHandshakeAuthExtension       = gotls.PostHandshakeAuthExtension
 	GenericExtension                 = gotls.GenericExtension
+	GREASEExtension                  = gotls.GREASEExtension
 )
+
+// GREASE in a spec list stands for the connection's GREASE value there.
+const GREASE = gotls.GREASE
+
+// ShuffleChromeExtensions returns exts in a random order, as Chrome sends
+// them, with GREASE, padding and pre_shared_key extensions left in place.
+func ShuffleChromeExtensions(exts []Extension) []Extension {
+	return gotls.ShuffleChromeExtensions(exts)
+}

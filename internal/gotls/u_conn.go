@@ -29,10 +29,17 @@ func (c *Conn) uApply(hello *clientHelloMsg, keys **keySharePrivateKeys) error {
 	if c.handshakes > 0 && c.u.stack.Renegotiation != RenegGo {
 		c.u.spec = uRenegotiationSpec(c.u.spec, c.u.stack.Renegotiation)
 	}
-	s := c.u.spec
-	if err := s.Validate(); err != nil {
+	if err := c.u.spec.Validate(); err != nil {
 		return err
 	}
+	if uSpecHasGREASE(c.u.spec) {
+		g, err := uDrawGrease(c.config.rand())
+		if err != nil {
+			return err
+		}
+		c.u.spec = uGreaseSpec(c.u.spec, g)
+	}
+	s := c.u.spec
 	hello.ocspStapling = false
 	hello.supportedCurves = nil
 	hello.supportedPoints = nil
@@ -83,6 +90,10 @@ func (c *Conn) uKeyShares(hello *clientHelloMsg, e *KeyShareExtension, keys **ke
 	fallbacks := map[CurveID]keyShare{}
 	fallbackOf := map[CurveID]CurveID{}
 	for _, g := range curveIDs(e.Groups) {
+		if isGREASEValue(uint16(g)) {
+			hello.keyShares = append(hello.keyShares, keyShare{group: g, data: []byte{0}})
+			continue
+		}
 		if ks, ok := fallbacks[g]; ok {
 			hello.keyShares = append(hello.keyShares, ks)
 			c.u.keys[g] = c.u.keys[fallbackOf[g]]
@@ -103,8 +114,11 @@ func (c *Conn) uKeyShares(hello *clientHelloMsg, e *KeyShareExtension, keys **ke
 			fallbackOf[s.group] = g
 		}
 	}
-	if len(e.Groups) > 0 {
-		*keys = c.u.keys[CurveID(e.Groups[0])]
+	for _, g := range e.Groups {
+		if k := c.u.keys[CurveID(g)]; k != nil {
+			*keys = k
+			break
+		}
 	}
 	return nil
 }

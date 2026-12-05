@@ -18,6 +18,7 @@ func (s *ClientHelloSpec) Validate() error {
 		return errors.New("tls: spec has no CipherSuites")
 	}
 	seen := map[uint16]bool{}
+	greaseExts := 0
 	var curves *SupportedCurvesExtension
 	var shares *KeyShareExtension
 	for i, e := range s.Extensions {
@@ -30,7 +31,13 @@ func (s *ClientHelloSpec) Validate() error {
 		if name, ok := negotiatedIDs[id]; ok && !wired {
 			return fmt.Errorf("tls: spec extension %T carries extension %d, which needs %s", e, id, name)
 		}
-		if seen[id] {
+		if _, ok := e.(*GREASEExtension); ok {
+			if greaseExts++; greaseExts > 2 {
+				return errors.New("tls: spec has more than two GREASE extensions")
+			}
+			continue
+		}
+		if seen[id] && !isGREASEValue(id) {
 			return fmt.Errorf("tls: spec extension %T duplicates extension %d", e, id)
 		}
 		seen[id] = true
