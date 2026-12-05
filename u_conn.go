@@ -862,6 +862,8 @@ type utlsConnExtraFields struct {
 	applicationSettingsCodepoint uint16
 
 	sessionController *sessionController
+
+	pha *phaState
 }
 
 // Read reads data from the connection.
@@ -969,6 +971,11 @@ func (c *UConn) handleRenegotiation() error {
 func (c *UConn) handlePostHandshakeMessage() error {
 	if c.vers != VersionTLS13 {
 		return c.handleRenegotiation()
+	}
+
+	// [uTLS] post-handshake auth
+	if handled, err := c.handlePostHandshakeCertificateRequest(); handled || err != nil {
+		return err
 	}
 
 	msg, err := c.readHandshake(nil)
