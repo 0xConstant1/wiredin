@@ -29,11 +29,27 @@ type UConn struct {
 // CurvePreferences, NextProtos, MinVersion and MaxVersion are ignored.
 // GetClientCertificate receives a CertificateRequestInfo whose Context returns nil.
 func UClient(conn net.Conn, config *tls.Config, p Profile, opts ...Option) (*UConn, error) {
-	if p.Spec == nil {
-		return nil, errors.New("wiredin: profile has no Spec")
-	}
 	if config == nil {
 		config = &tls.Config{}
+	}
+	spec, err := profileSpec(config, p)
+	if err != nil {
+		return nil, err
+	}
+	var remote net.Addr
+	if conn != nil {
+		remote = conn.RemoteAddr()
+	}
+	g, err := mirrorConfig(config, spec, p.Stack, remote, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &UConn{conn: gotls.UClientWithStack(conn, g, spec, p.Stack)}, nil
+}
+
+func profileSpec(config *tls.Config, p Profile) (*ClientHelloSpec, error) {
+	if p.Spec == nil {
+		return nil, errors.New("wiredin: profile has no Spec")
 	}
 	spec := p.Spec()
 	if spec == nil {
@@ -42,28 +58,32 @@ func UClient(conn net.Conn, config *tls.Config, p Profile, opts ...Option) (*UCo
 	if err := spec.Validate(); err != nil {
 		return nil, err
 	}
-	if config.EncryptedClientHelloConfigList != nil && !slices.ContainsFunc(spec.Extensions, func(e Extension) bool {
-		_, ok := e.(*GREASEECHExtension)
-		return ok
-	}) {
+	if config.EncryptedClientHelloConfigList != nil && !hasExtension[*GREASEECHExtension](spec) {
 		return nil, errors.New("wiredin: EncryptedClientHelloConfigList needs a GREASEECHExtension in the spec")
 	}
+	return spec, nil
+}
+
+func hasExtension[T Extension](spec *ClientHelloSpec) bool {
+	return slices.ContainsFunc(spec.Extensions, func(e Extension) bool {
+		_, ok := e.(T)
+		return ok
+	})
+}
+
+func mirrorConfig(config *tls.Config, spec *ClientHelloSpec, stack Stack, remote net.Addr, opts []Option) (*gotls.Config, error) {
 	var o options
 	for _, opt := range opts {
 		opt(&o)
 	}
-	var remote net.Addr
-	if conn != nil {
-		remote = conn.RemoteAddr()
-	}
-	g, err := convertConfig(config, spec, p.Stack, remote)
+	g, err := convertConfig(config, spec, stack, remote)
 	if err != nil {
 		return nil, err
 	}
 	if err := o.apply(config, g); err != nil {
 		return nil, err
 	}
-	return &UConn{conn: gotls.UClientWithStack(conn, g, spec, p.Stack)}, nil
+	return g, nil
 }
 
 func (c *UConn) Handshake() error { return convertError(c.conn.Handshake()) }

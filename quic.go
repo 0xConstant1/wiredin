@@ -1,0 +1,113 @@
+package wiredin
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+
+	gotls "github.com/0xConstant1/wiredin/internal/gotls"
+)
+
+// QUICConn is the client side of a QUIC TLS handshake whose ClientHello
+// follows a Profile. It is used like tls.QUICConn.
+type QUICConn struct {
+	conn   *gotls.QUICConn
+	stored map[*tls.SessionState]*gotls.SessionState
+	// The last resume event's state, whose EarlyData the caller may clear.
+	resume       *tls.SessionState
+	resumeMirror *gotls.SessionState
+}
+
+// QUICClient returns a QUIC client that hellos like p. The profile must offer
+// TLS 1.3 only and carry a QUICTransportParametersExtension.
+func QUICClient(config *tls.QUICConfig, p Profile, opts ...Option) (*QUICConn, error) {
+	cfg := config.TLSConfig
+	if cfg == nil {
+		cfg = &tls.Config{}
+	}
+	spec, err := profileSpec(cfg, p)
+	if err != nil {
+		return nil, err
+	}
+	if !hasExtension[*QUICTransportParametersExtension](spec) {
+		return nil, errors.New("wiredin: a QUIC profile needs a QUICTransportParametersExtension")
+	}
+	if min, max := gotls.SpecVersions(spec); min != tls.VersionTLS13 || max != tls.VersionTLS13 {
+		return nil, errors.New("wiredin: a QUIC profile must offer TLS 1.3 only")
+	}
+	g, err := mirrorConfig(cfg, spec, p.Stack, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	q := gotls.UQUICClient(&gotls.QUICConfig{TLSConfig: g, EnableSessionEvents: config.EnableSessionEvents}, spec, p.Stack)
+	return &QUICConn{conn: q, stored: map[*tls.SessionState]*gotls.SessionState{}}, nil
+}
+
+// sync hands the mirror what the caller changed on the last resume event.
+func (q *QUICConn) sync() {
+	if q.resume != nil {
+		q.resumeMirror.EarlyData = q.resume.EarlyData
+		q.resume, q.resumeMirror = nil, nil
+	}
+}
+
+func (q *QUICConn) Start(ctx context.Context) error { return convertError(q.conn.Start(ctx)) }
+
+func (q *QUICConn) NextEvent() tls.QUICEvent {
+	q.sync()
+	e := q.conn.NextEvent()
+	out := tls.QUICEvent{
+		Kind:  tls.QUICEventKind(e.Kind),
+		Level: tls.QUICEncryptionLevel(e.Level),
+		Data:  e.Data,
+		Suite: e.Suite,
+		Err:   convertError(e.Err),
+	}
+	if e.SessionState != nil {
+		s, err := stdSession(e.SessionState)
+		if err != nil {
+			return tls.QUICEvent{Kind: tls.QUICErrorEvent, Err: err}
+		}
+		out.SessionState = s
+		switch e.Kind {
+		case gotls.QUICStoreSession:
+			q.stored[s] = e.SessionState
+		case gotls.QUICResumeSession:
+			q.resume, q.resumeMirror = s, e.SessionState
+		}
+	}
+	return out
+}
+
+func stdSession(s *gotls.SessionState) (*tls.SessionState, error) {
+	b, err := s.Bytes()
+	if err != nil {
+		return nil, err
+	}
+	return tls.ParseSessionState(b)
+}
+
+func (q *QUICConn) HandleData(level tls.QUICEncryptionLevel, data []byte) error {
+	q.sync()
+	return convertError(q.conn.HandleData(gotls.QUICEncryptionLevel(level), data))
+}
+
+func (q *QUICConn) SetTransportParameters(params []byte) { q.conn.SetTransportParameters(params) }
+
+// StoreSession stores a session from a QUICStoreSession event; the ticket
+// is not in SessionState.Bytes, so other states are refused.
+func (q *QUICConn) StoreSession(s *tls.SessionState) error {
+	g, ok := q.stored[s]
+	if !ok {
+		return errors.New("wiredin: StoreSession needs a SessionState from a QUICStoreSession event")
+	}
+	delete(q.stored, s)
+	g.EarlyData = s.EarlyData
+	return convertError(q.conn.StoreSession(g))
+}
+
+func (q *QUICConn) ConnectionState() tls.ConnectionState {
+	return convertState(q.conn.ConnectionState())
+}
+
+func (q *QUICConn) Close() error { return convertError(q.conn.Close()) }
