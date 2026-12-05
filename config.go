@@ -79,9 +79,9 @@ func convertConfig(c *tls.Config, spec *ClientHelloSpec) (*gotls.Config, error) 
 		KeyLogWriter:                c.KeyLogWriter,
 		VerifyPeerCertificate:       c.VerifyPeerCertificate,
 		// Go makes a share for its first preference before the spec replaces it; keep that one cheap.
-		CurvePreferences:            []gotls.CurveID{gotls.X25519},
-		NextProtos:                  gotls.SpecALPN(spec),
-		ClientSessionCache:          bridgeCache(c.ClientSessionCache, spec),
+		CurvePreferences:   []gotls.CurveID{gotls.X25519},
+		NextProtos:         gotls.SpecALPN(spec),
+		ClientSessionCache: bridgeCache(c.ClientSessionCache, spec),
 	}
 	g.MinVersion, g.MaxVersion = gotls.SpecVersions(spec)
 	for _, cert := range c.Certificates {
