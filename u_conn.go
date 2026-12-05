@@ -57,6 +57,14 @@ type UConn struct {
 
 	// echCtx is the echContex returned by makeClientHello()
 	echCtx *echClientContext
+
+	// DHEMinBits and DHEMaxBits bound a DHE server's prime; 0 means
+	// OpenSSL's 2048 and 10000.
+	DHEMinBits, DHEMaxBits int
+
+	// DHETooSmallAlert and DHETooLargeAlert are sent for a prime out of
+	// bounds; 0 means OpenSSL's 40 and 47.
+	DHETooSmallAlert, DHETooLargeAlert uint8
 }
 
 // UClient returns a new uTLS client, with behavior depending on clientHelloID.

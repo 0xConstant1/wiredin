@@ -344,42 +344,7 @@ func (ka *ecdheKeyAgreement) processServerKeyExchange(config *Config, clientHell
 	ka.ckx.ciphertext[0] = byte(len(ourPublicKey))
 	copy(ka.ckx.ciphertext[1:], ourPublicKey)
 
-	var sigType uint8
-	var sigHash crypto.Hash
-	if ka.version >= VersionTLS12 {
-		if !isSupportedSignatureAlgorithm(ka.signatureAlgorithm, clientHello.supportedSignatureAlgorithms) {
-			return errors.New("tls: certificate used with invalid signature algorithm")
-		}
-		sigType, sigHash, err = typeAndHashFromSignatureScheme(ka.signatureAlgorithm)
-		if err != nil {
-			return err
-		}
-		if sigHash == crypto.SHA1 {
-			tlssha1.Value() // ensure godebug is initialized
-			tlssha1.IncNonDefault()
-		}
-		if (sigType == signaturePKCS1v15 || sigType == signatureRSAPSS) != ka.isRSA {
-			return errServerKeyExchange
-		}
-		signed := slices.Concat(clientHello.random, serverHello.random, serverECDHEParams)
-		if err := verifyHandshakeSignature(sigType, cert.PublicKey, sigHash, signed, sig); err != nil {
-			return errors.New("tls: invalid signature by the server certificate: " + err.Error())
-		}
-	} else {
-		sigType, sigHash, err = legacyTypeAndHashFromPublicKey(cert.PublicKey)
-		if err != nil {
-			return err
-		}
-		if (sigType == signaturePKCS1v15) != ka.isRSA {
-			return errServerKeyExchange
-		}
-		signed := hashForServerKeyExchange(sigType, clientHello.random, serverHello.random, serverECDHEParams)
-		if err := verifyLegacyHandshakeSignature(sigType, cert.PublicKey, sigHash, signed, sig); err != nil {
-			return errors.New("tls: invalid signature by the server certificate: " + err.Error())
-		}
-	}
-
-	return nil
+	return verifyServerKeyExchangeSignature(ka.version, ka.isRSA, ka.signatureAlgorithm, clientHello, serverHello, cert, serverECDHEParams, sig) // [uTLS]
 }
 
 func (ka *ecdheKeyAgreement) generateClientKeyExchange(config *Config, clientHello *clientHelloMsg, cert *x509.Certificate) ([]byte, *clientKeyExchangeMsg, error) {

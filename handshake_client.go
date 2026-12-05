@@ -732,16 +732,28 @@ func (hs *clientHandshakeState) doFullHandshake() error {
 	}
 
 	keyAgreement := hs.suite.ka(c.vers)
+	if ka, ok := keyAgreement.(*dheKeyAgreement); ok && hs.uconn != nil { // [uTLS]
+		ka.minBits, ka.maxBits = hs.uconn.DHEMinBits, hs.uconn.DHEMaxBits
+		ka.tooSmallAlert, ka.tooLargeAlert = alert(hs.uconn.DHETooSmallAlert), alert(hs.uconn.DHETooLargeAlert)
+	}
 
 	skx, ok := msg.(*serverKeyExchangeMsg)
 	if ok {
 		err = keyAgreement.processServerKeyExchange(c.config, hs.hello, hs.serverHello, c.peerCertificates[0], skx)
 		if err != nil {
-			c.sendAlert(alertIllegalParameter)
+			a := alertIllegalParameter
+			if se, ok := err.(*dheSizeError); ok { // [uTLS]
+				a = se.alert
+			}
+			c.sendAlert(a)
 			return err
 		}
 		if keyAgreement, ok := keyAgreement.(*ecdheKeyAgreement); ok {
 			c.curveID = keyAgreement.curveID
+			c.peerSigAlg = keyAgreement.signatureAlgorithm
+		}
+		if keyAgreement, ok := keyAgreement.(*dheKeyAgreement); ok { // [uTLS]
+			c.curveID = keyAgreement.group
 			c.peerSigAlg = keyAgreement.signatureAlgorithm
 		}
 
