@@ -5,15 +5,14 @@ import gotls "github.com/0xConstant1/wiredin/internal/gotls"
 // Stack is how a client stack behaves beyond its ClientHello: alerts, write
 // shaping, renegotiation, SNI and DHE bounds. The zero Stack is Go's behaviour.
 type (
-	Stack             = gotls.Stack
-	FailureKind       = gotls.FailureKind
-	AlertMap          = gotls.AlertMap
-	RenegMode         = gotls.RenegMode
-	SNIPolicy         = gotls.SNIPolicy
-	WriteShaping      = gotls.WriteShaping
-	ResumePolicy      = gotls.ResumePolicy
-	CloseNotifyPolicy = gotls.CloseNotifyPolicy
-	HRRCCSMode        = gotls.HRRCCSMode
+	Stack        = gotls.Stack
+	FailureKind  = gotls.FailureKind
+	AlertMap     = gotls.AlertMap
+	RenegMode    = gotls.RenegMode
+	SNIPolicy    = gotls.SNIPolicy
+	WriteShaping = gotls.WriteShaping
+	ResumePolicy = gotls.ResumePolicy
+	HRRCCSMode   = gotls.HRRCCSMode
 )
 
 const (
@@ -37,10 +36,6 @@ const (
 	ResumePerHost     = gotls.ResumePerHost
 	ResumePerHostPort = gotls.ResumePerHostPort
 	ResumeNever       = gotls.ResumeNever
-
-	CloseNotifyAlways    = gotls.CloseNotifyAlways
-	CloseNotifyNever     = gotls.CloseNotifyNever
-	CloseNotifyAfterPeer = gotls.CloseNotifyAfterPeer
 )
 
 // OpenSSL3 is OpenSSL 3's client (also .NET on Linux, Python, curl).

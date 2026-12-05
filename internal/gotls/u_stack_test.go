@@ -21,8 +21,8 @@ func TestBuiltinStacks(t *testing.T) {
 			Renegotiation:  RenegOpenSSL,
 			HRRCookieAfter: 0x0033,
 			DHEMinBits:     2048, DHEMaxBits: 10000,
-			Writes:      WriteShaping{HRRCCS: HRRCCSWithHello},
-			CloseNotify: CloseNotifyNever,
+			Writes:        WriteShaping{HRRCCS: HRRCCSWithHello},
+			NoCloseNotify: true,
 		}},
 		{"SunJSSE25", SunJSSE25(), Stack{
 			Alerts: AlertMap{FailureDHEPrimeTooSmall: 47, FailureDHEPrimeTooLarge: 47,
@@ -32,9 +32,9 @@ func TestBuiltinStacks(t *testing.T) {
 			DHEMinBits:     1024, DHEMaxBits: 8192,
 			SNI:        SNIRequiresDot,
 			Writes:     WriteShaping{HRRCCS: HRRCCSBeforeFinished, CCSApart: true, KeyExchangeApart: true},
-			Resumption: ResumePerHostPort, CloseNotify: CloseNotifyAfterPeer,
+			Resumption: ResumePerHostPort,
 		}},
-		{"BoringSSL", BoringSSL(), Stack{Resumption: ResumePerHostPort, CloseNotify: CloseNotifyNever}},
+		{"BoringSSL", BoringSSL(), Stack{Resumption: ResumePerHostPort, NoCloseNotify: true}},
 	} {
 		if !reflect.DeepEqual(c.got, c.want) {
 			t.Errorf("%s = %+v, want %+v", c.name, c.got, c.want)
@@ -64,37 +64,19 @@ func TestStackAlert(t *testing.T) {
 	}
 }
 
-// uPeerFIN makes the client's next Read see the peer's FIN.
-type uPeerFIN struct {
-	*uWriteLog
-	fin bool
-}
-
-func (c *uPeerFIN) Read(b []byte) (int, error) {
-	if c.fin {
-		return 0, io.EOF
-	}
-	return c.uWriteLog.Read(b)
-}
-
 func TestCloseNotify(t *testing.T) {
 	p := testpeer.Start(t, nil)
 	for _, c := range []struct {
-		policy CloseNotifyPolicy
-		peer   string // "": the client closes first; "alert": the server sends close_notify; "fin": the server only closes
-		want   int
-	}{
-		{CloseNotifyAlways, "", 1}, {CloseNotifyNever, "", 0}, {CloseNotifyAfterPeer, "", 0},
-		{CloseNotifyAlways, "alert", 1}, {CloseNotifyNever, "alert", 0}, {CloseNotifyAfterPeer, "alert", 1},
-		{CloseNotifyNever, "fin", 0}, {CloseNotifyAfterPeer, "fin", 1},
-	} {
+		stack Stack
+		want  int
+	}{{Stack{}, 1}, {Stack{NoCloseNotify: true}, 0}} {
 		spec := handshakeSpec(t, VersionTLS13)
 		nc, err := net.Dial("tcp", p.Addr)
 		if err != nil {
 			t.Fatal(err)
 		}
-		wl := &uPeerFIN{uWriteLog: &uWriteLog{Conn: nc}}
-		conn := UClientWithStack(wl, peerConfig(p, spec), spec, Stack{CloseNotify: c.policy})
+		wl := &uWriteLog{Conn: nc}
+		conn := UClientWithStack(wl, peerConfig(p, spec), spec, c.stack)
 		if _, err := conn.Write([]byte("ping")); err != nil {
 			t.Fatal(err)
 		}
@@ -102,24 +84,12 @@ func TestCloseNotify(t *testing.T) {
 		if _, err := io.ReadFull(conn, buf); err != nil {
 			t.Fatal(err)
 		}
-		switch c.peer {
-		case "alert":
-			nc.(*net.TCPConn).CloseWrite()
-			if _, err := conn.Read(buf); err != io.EOF {
-				t.Fatalf("read after the server's close_notify: %v", err)
-			}
-		case "fin":
-			wl.fin = true
-			if _, err := conn.Read(buf); err != io.EOF {
-				t.Fatalf("read after the server's FIN: %v", err)
-			}
-		}
 		wl.mu.Lock()
 		before := len(wl.writes)
 		wl.mu.Unlock()
 		conn.Close()
 		if got := len(wl.writes) - before; got != c.want {
-			t.Errorf("policy %d, peer %q: %d writes on Close, want %d", c.policy, c.peer, got, c.want)
+			t.Errorf("NoCloseNotify %v: %d writes on Close, want %d", c.stack.NoCloseNotify, got, c.want)
 		}
 	}
 }
