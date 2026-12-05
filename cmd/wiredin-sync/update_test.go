@@ -212,3 +212,21 @@ func TestCheckAgainstMergedUpstream(t *testing.T) {
 		t.Fatalf("%v %v", ps, err)
 	}
 }
+
+// TestUpdateRetryAfterFailure: a sync that stops on a new unmapped import
+// can be rerun once the mapping is committed.
+func TestUpdateRetryAfterFailure(t *testing.T) {
+	s := newSyncFixture(t)
+	s.update("go1.0")
+	s.go_.commit("Go|go@x", "crypto/tls: new import", map[string]string{"src/crypto/tls/n.go": "package tls\n\nimport _ \"internal/newthing\"\n"})
+	s.go_.git("tag", "go1.1")
+	if err := Update(s.repo.dir, s.go_.dir, "go1.1"); err == nil || !strings.Contains(err.Error(), "internal/newthing") {
+		t.Fatalf("got %v", err)
+	}
+	put(t, s.repo.dir, map[string]string{"upstream/imports.txt": "internal/godebug example.com/x/internal/shim/godebug\ninternal/newthing example.com/x/internal/shim/newthing\n"})
+	s.repo.git("commit", "-qm", "build: map newthing", "--", "upstream/imports.txt")
+	s.update("go1.1")
+	if !strings.Contains(s.read("internal/gotls/n.go"), "example.com/x/internal/shim/newthing") {
+		t.Fatal("not synced")
+	}
+}

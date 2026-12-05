@@ -15,7 +15,7 @@ import (
 // Update syncs internal/gotls to a Go release tag. Each step is skipped when
 // already done, so an interrupted or repeated update is safe.
 func Update(repo, goDir, tag string) error {
-	st, err := git(repo, "status", "--porcelain", "--untracked-files=no")
+	st, err := git(repo, "status", "--porcelain", "--untracked-files=no", "--", ".", ":!upstream/splits.txt")
 	if err != nil {
 		return err
 	}
