@@ -64,7 +64,12 @@ func echTestSpec() *ClientHelloSpec {
 // echHellos splits a hello into inner and outer as clientHandshake does.
 func echHellos(t *testing.T, configList []byte) (hello, inner *clientHelloMsg) {
 	t.Helper()
-	c := UClient(nil, &Config{ServerName: "inner.test", EncryptedClientHelloConfigList: configList}, echTestSpec())
+	return echSpecHellos(t, echTestSpec(), configList)
+}
+
+func echSpecHellos(t *testing.T, spec *ClientHelloSpec, configList []byte) (hello, inner *clientHelloMsg) {
+	t.Helper()
+	c := UClient(nil, &Config{ServerName: "inner.test", EncryptedClientHelloConfigList: configList}, spec)
 	hello, _, ech, err := c.makeClientHello()
 	if err != nil {
 		t.Fatal(err)
@@ -245,5 +250,59 @@ func TestECHEarlyData(t *testing.T) {
 	}
 	if ids := echExtIDs(parseExts(t, raw)); slices.Contains(ids, extensionEarlyData) {
 		t.Errorf("outer offers early data: %#04x", ids)
+	}
+}
+
+func TestECHOffersNoTLS12Session(t *testing.T) {
+	hello, _ := echHellos(t, testECHConfigList(t, "public.test"))
+	if !slices.Equal(hello.supportedVersions, []uint16{VersionTLS13}) {
+		t.Fatalf("versions a cached session is checked against: %#04x", hello.supportedVersions)
+	}
+}
+
+func TestECHOuterHidesTicket(t *testing.T) {
+	outer, _ := echHellos(t, testECHConfigList(t, "public.test"))
+	outer.sessionTicket = []byte("tls12-ticket")
+	raw, err := outer.marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body := extBody(t, parseExts(t, raw), extensionSessionTicket); len(body) != 0 {
+		t.Fatalf("outer session_ticket %q", body)
+	}
+}
+
+func TestECHVersionsAbove13Uncompressed(t *testing.T) {
+	spec := echTestSpec()
+	for _, e := range spec.Extensions {
+		if v, ok := e.(*SupportedVersionsExtension); ok {
+			v.Versions = []uint16{GREASE, 0x7f1c, VersionTLS13}
+		}
+	}
+	_, inner := echSpecHellos(t, spec, testECHConfigList(t, "public.test"))
+	raw, err := inner.marshalMsg(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exts := parseExts(t, raw)
+	if got := normalizeGREASE(uint16List(t, extBody(t, exts, extensionSupportedVersions), 1)); !slices.Equal(got, []uint16{GREASE, VersionTLS13}) {
+		t.Fatalf("encoded inner versions %#04x", got)
+	}
+	if slices.Contains(uint16List(t, extBody(t, exts, extensionECHOuterExtensions), 1), extensionSupportedVersions) {
+		t.Fatal("supported_versions compressed though the inner's differs")
+	}
+}
+
+func TestECHEmptyExtensionNotReferenced(t *testing.T) {
+	spec := echTestSpec()
+	n := len(spec.Extensions)
+	spec.Extensions = append(spec.Extensions[:n-1:n-1], &QUICTransportParametersExtension{}, spec.Extensions[n-1])
+	_, inner := echSpecHellos(t, spec, testECHConfigList(t, "public.test"))
+	raw, err := inner.marshalMsg(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := normalizeGREASE(uint16List(t, extBody(t, parseExts(t, raw), extensionECHOuterExtensions), 1)); !slices.Equal(got, echCompressed) {
+		t.Fatalf("ech_outer_extensions %#04x, want %#04x", got, echCompressed)
 	}
 }

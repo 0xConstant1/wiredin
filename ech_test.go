@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"errors"
+	"net"
 	"slices"
 	"strings"
 	"testing"
@@ -159,5 +160,69 @@ func TestECHNeedsExtension(t *testing.T) {
 	_, err := UClient(nil, &tls.Config{EncryptedClientHelloConfigList: list}, tls13Profile())
 	if err == nil || !strings.Contains(err.Error(), "needs a GREASEECHExtension") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+type recordConn struct {
+	net.Conn
+	sent bytes.Buffer
+}
+
+func (c *recordConn) Write(b []byte) (int, error) {
+	c.sent.Write(b)
+	return c.Conn.Write(b)
+}
+
+type ticketCache struct {
+	tls.ClientSessionCache
+	tickets [][]byte
+}
+
+func (c *ticketCache) Put(key string, cs *tls.ClientSessionState) {
+	if cs != nil {
+		if t, _, err := cs.ResumptionState(); err == nil {
+			c.tickets = append(c.tickets, t)
+		}
+	}
+	c.ClientSessionCache.Put(key, cs)
+}
+
+func TestECHHidesTLS12Ticket(t *testing.T) {
+	cache := &ticketCache{ClientSessionCache: tls.NewLRUClientSessionCache(4)}
+	p12 := testpeer.Start(t, func(c *tls.Config) { c.MaxVersion = tls.VersionTLS12 })
+	cfg := p12.ClientConfig()
+	cfg.ClientSessionCache = cache
+	c, err := dialPeer(t, p12, cfg, chromeLikeProfile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	echo(t, c)
+	c.Close()
+	if len(cache.tickets) == 0 {
+		t.Fatal("no TLS 1.2 ticket stored")
+	}
+
+	list, keys := echKeys(t, "public.peer.test", 1)
+	p := echPeer(t, keys, nil)
+	cfg = echConfig(p, list)
+	cfg.ClientSessionCache = cache
+	nc, err := net.Dial("tcp", p.Addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rc := &recordConn{Conn: nc}
+	u, err := UClient(rc, cfg, chromeLikeProfile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	if err := u.Handshake(); err != nil {
+		t.Fatal(err)
+	}
+	if !u.ConnectionState().ECHAccepted {
+		t.Fatal("ECH not accepted")
+	}
+	if bytes.Contains(rc.sent.Bytes(), cache.tickets[0]) {
+		t.Fatal("the TLS 1.2 ticket went out in the clear")
 	}
 }

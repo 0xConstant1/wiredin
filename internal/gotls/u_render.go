@@ -35,14 +35,7 @@ func (u *uState) marshal(m *clientHelloMsg, echInner bool) ([]byte, error) {
 				hasCookie = true
 			}
 		}
-		if w, ok := e.(wiredExtension); ok {
-			add(func(b *cryptobyte.Builder) { w.render(b, m) })
-		} else {
-			f := e.(FixedExtension)
-			add(func(b *cryptobyte.Builder) {
-				addExt(b, f.ExtensionID(), func(b *cryptobyte.Builder) { b.AddBytes(f.ExtensionBody()) })
-			})
-		}
+		add(func(b *cryptobyte.Builder) { renderExt(b, e, m) })
 		if !hasCookie && cookieAfter != 0 && e.ExtensionID() == cookieAfter {
 			add(func(b *cryptobyte.Builder) { renderCookie(b, m) })
 			hasCookie = true
@@ -95,6 +88,15 @@ func (u *uState) marshal(m *clientHelloMsg, echInner bool) ([]byte, error) {
 		}
 	})
 	return b.Bytes()
+}
+
+func renderExt(b *cryptobyte.Builder, e Extension, m *clientHelloMsg) {
+	if w, ok := e.(wiredExtension); ok {
+		w.render(b, m)
+		return
+	}
+	f := e.(FixedExtension)
+	addExt(b, f.ExtensionID(), func(b *cryptobyte.Builder) { b.AddBytes(f.ExtensionBody()) })
 }
 
 // appendExt renders one extension on its own, dropping it when it renders nothing.

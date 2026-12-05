@@ -35,16 +35,19 @@ var uECHInnerOmits = []uint16{
 }
 
 // uECHCompressed reports whether the inner hello takes e from the outer.
-func uECHCompressed(e Extension, spec *ClientHelloSpec) bool {
+func uECHCompressed(e Extension) bool {
 	switch e.ExtensionID() {
 	case extensionServerName, extensionEncryptedClientHello, extensionPreSharedKey, extensionCookie, extensionEarlyData:
 		return false
 	case extensionSupportedVersions:
 		sv, ok := e.(*SupportedVersionsExtension)
-		return ok && !slices.ContainsFunc(sv.Versions, func(v uint16) bool { return !isGREASEValue(v) && v < VersionTLS13 })
+		return ok && !slices.ContainsFunc(sv.Versions, uECHDropsVersion)
 	}
 	return true
 }
+
+// uECHDropsVersion reports whether the inner hello leaves v out.
+func uECHDropsVersion(v uint16) bool { return !isGREASEValue(v) && v != VersionTLS13 }
 
 // echView returns the hello and extensions a role renders: the inner keeps
 // its uncompressed extensions in order, then the compressed ones, then PSK;
@@ -72,18 +75,23 @@ func (u *uState) echView(m *clientHelloMsg, role uECHRole) (*clientHelloMsg, []E
 		case id == extensionCookie:
 			hasCookie = true
 		}
-		c := uECHCompressed(e, u.spec)
+		c := uECHCompressed(e)
 		if sv, ok := e.(*SupportedVersionsExtension); ok {
-			e = &SupportedVersionsExtension{Versions: slices.DeleteFunc(slices.Clone(sv.Versions),
-				func(v uint16) bool { return !isGREASEValue(v) && v != VersionTLS13 })}
+			e = &SupportedVersionsExtension{Versions: slices.DeleteFunc(slices.Clone(sv.Versions), uECHDropsVersion)}
 		}
 		if c {
-			compressed = append(compressed, e)
+			// ech_outer_extensions may only name what the outer carries.
+			var b cryptobyte.Builder
+			if renderExt(&b, e, m); len(b.BytesOrPanic()) > 0 {
+				compressed = append(compressed, e)
+			}
 		} else {
 			exts = append(exts, e)
 		}
 	}
 	if role == uECHOuter {
+		// A TLS 1.2 ticket would tie the outer to the inner's server.
+		v.sessionTicket = nil
 		return &v, exts
 	}
 	if !hasCookie {

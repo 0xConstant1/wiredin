@@ -90,6 +90,10 @@ func (c *Conn) uApply(hello *clientHelloMsg, keys **keySharePrivateKeys) error {
 		}
 	}
 	c.u.ech = c.config.EncryptedClientHelloConfigList != nil
+	if c.u.ech {
+		// Only TLS 1.3 sessions can resume under ECH; the rest live outside it.
+		hello.supportedVersions = slices.DeleteFunc(hello.supportedVersions, func(v uint16) bool { return v < VersionTLS13 })
+	}
 	hello.u = c.u
 	return nil
 }
