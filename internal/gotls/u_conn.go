@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"slices"
+	"strings"
 )
 
 type uState struct {
@@ -59,7 +60,7 @@ func (c *Conn) uApply(hello *clientHelloMsg, keys **keySharePrivateKeys) error {
 			}
 		}
 	}
-	if !hasSNI {
+	if !hasSNI || (c.u.stack.SNI == SNIRequiresDot && !strings.Contains(hello.serverName, ".")) {
 		hello.serverName = ""
 	}
 	*keys = nil

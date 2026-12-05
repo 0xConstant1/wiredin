@@ -12,6 +12,12 @@ func (u *uState) marshal(m *clientHelloMsg, echInner bool) ([]byte, error) {
 	}
 	pad := -1
 	hasCookie := false
+	cookieAfter := u.stack.HRRCookieAfter
+	for _, e := range u.spec.Extensions {
+		if _, ok := e.(*CookieExtension); ok {
+			cookieAfter = 0
+		}
+	}
 	for _, e := range u.spec.Extensions {
 		switch e.(type) {
 		case *PaddingExtension:
@@ -32,6 +38,10 @@ func (u *uState) marshal(m *clientHelloMsg, echInner bool) ([]byte, error) {
 			add(func(b *cryptobyte.Builder) {
 				addExt(b, f.ExtensionID(), func(b *cryptobyte.Builder) { b.AddBytes(f.ExtensionBody()) })
 			})
+		}
+		if !hasCookie && cookieAfter != 0 && e.ExtensionID() == cookieAfter {
+			add(func(b *cryptobyte.Builder) { renderCookie(b, m) })
+			hasCookie = true
 		}
 	}
 	if !hasCookie {

@@ -250,3 +250,25 @@ func TestSpecSharedAcrossConns(t *testing.T) {
 		t.Fatal("rendering wrote to the spec")
 	}
 }
+
+func TestRenderSNIRequiresDot(t *testing.T) {
+	spec := &ClientHelloSpec{
+		CipherSuites: []uint16{TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256},
+		Extensions:   []Extension{&SNIExtension{}, &ExtendedMasterSecretExtension{}},
+	}
+	for _, c := range []struct {
+		host  string
+		stack Stack
+		want  []uint16
+	}{
+		{"localhost", SunJSSE25(), []uint16{23}},
+		{"example.com", SunJSSE25(), []uint16{0, 23}},
+		{"localhost", Stack{}, []uint16{0, 23}},
+	} {
+		config := &Config{ServerName: c.host, InsecureSkipVerify: true, MaxVersion: VersionTLS12}
+		msg := captureHello(t, func(nc net.Conn) *Conn { return UClientWithStack(nc, config, spec, c.stack) })
+		if got := extIDs(parseExts(t, msg)); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s with %+v: ids = %v, want %v", c.host, c.stack, got, c.want)
+		}
+	}
+}

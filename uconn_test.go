@@ -8,7 +8,9 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	"io"
 	"math/big"
+	"net"
 	"testing"
 	"time"
 
@@ -96,4 +98,36 @@ func TestStackAliases(t *testing.T) {
 		t.Fatal("aliases disagree with the built-ins")
 	}
 	_ = Profile{Stack: SunJSSE25()}
+}
+
+func TestProfileStackReachesConn(t *testing.T) {
+	hello := func(stack Stack) []byte {
+		client, server := net.Pipe()
+		defer server.Close()
+		p := testProfile(func() *ClientHelloSpec { return testSpec(tls.VersionTLS13) })
+		p.Stack = stack
+		c, err := UClient(client, &tls.Config{ServerName: "localhost"}, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			c.Handshake()
+			client.Close()
+		}()
+		hdr := make([]byte, 5)
+		if _, err := io.ReadFull(server, hdr); err != nil {
+			t.Fatal(err)
+		}
+		body := make([]byte, int(hdr[3])<<8|int(hdr[4]))
+		if _, err := io.ReadFull(server, body); err != nil {
+			t.Fatal(err)
+		}
+		return body
+	}
+	if !bytes.Contains(hello(Stack{}), []byte("localhost")) {
+		t.Fatal("Go stack omitted SNI for localhost")
+	}
+	if bytes.Contains(hello(SunJSSE25()), []byte("localhost")) {
+		t.Error("SunJSSE25 profile sent SNI for a dotless host")
+	}
 }

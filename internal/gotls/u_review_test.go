@@ -7,13 +7,13 @@ import (
 	"testing"
 )
 
-func renderWith(t *testing.T, spec *ClientHelloSpec, m *clientHelloMsg) ([]byte, error) {
+func renderWith(t *testing.T, stack Stack, spec *ClientHelloSpec, m *clientHelloMsg) ([]byte, error) {
 	t.Helper()
 	m.vers = VersionTLS12
 	m.random = make([]byte, 32)
 	m.cipherSuites = spec.CipherSuites
 	m.compressionMethods = []uint8{0}
-	m.u = &uState{spec: spec}
+	m.u = &uState{spec: spec, stack: stack}
 	return m.marshal()
 }
 
@@ -36,7 +36,30 @@ func TestCookiePosition(t *testing.T) {
 		{"none", []Extension{&CookieExtension{}, base[0]}, &clientHelloMsg{}, []uint16{23}},
 	} {
 		spec := &ClientHelloSpec{CipherSuites: []uint16{TLS_AES_128_GCM_SHA256}, Extensions: c.exts}
-		msg, err := renderWith(t, spec, c.m)
+		msg, err := renderWith(t, Stack{}, spec, c.m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := extIDs(parseExts(t, msg)); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: ids = %v, want %v", c.name, got, c.want)
+		}
+	}
+	// A stack places the cookie after its extension when the spec does not.
+	sv, ks, ems := &SupportedVersionsExtension{Versions: []uint16{VersionTLS13}}, &KeyShareExtension{}, &ExtendedMasterSecretExtension{}
+	for _, c := range []struct {
+		name  string
+		stack Stack
+		exts  []Extension
+		m     *clientHelloMsg
+		want  []uint16
+	}{
+		{"OpenSSL3", OpenSSL3(), []Extension{sv, ks, ems}, &clientHelloMsg{cookie: []byte{9}}, []uint16{43, 51, 44, 23}},
+		{"SunJSSE25", SunJSSE25(), []Extension{sv, ks, &PreSharedKeyExtension{}}, psk, []uint16{43, 44, 51, 41}},
+		{"OpenSSL3 without key_share", OpenSSL3(), []Extension{ems, sv}, &clientHelloMsg{cookie: []byte{9}}, []uint16{23, 43, 44}},
+		{"spec wins", OpenSSL3(), []Extension{ks, ems, &CookieExtension{}}, &clientHelloMsg{cookie: []byte{9}}, []uint16{51, 23, 44}},
+	} {
+		spec := &ClientHelloSpec{CipherSuites: []uint16{TLS_AES_128_GCM_SHA256}, Extensions: c.exts}
+		msg, err := renderWith(t, c.stack, spec, c.m)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -46,7 +69,7 @@ func TestCookiePosition(t *testing.T) {
 	}
 	// Binder truncation still lands on the binders with a cookie present.
 	spec := &ClientHelloSpec{CipherSuites: []uint16{TLS_AES_128_GCM_SHA256}, Extensions: append(append([]Extension{}, base...), &PreSharedKeyExtension{})}
-	full, _ := renderWith(t, spec, psk)
+	full, _ := renderWith(t, Stack{}, spec, psk)
 	without, err := psk.marshalWithoutBinders()
 	if err != nil || len(full)-len(without) != 2+1+32 {
 		t.Fatalf("binders cut at %d of %d: %v", len(without), len(full), err)
@@ -58,7 +81,7 @@ func TestRenderOversizedExtension(t *testing.T) {
 		CipherSuites: []uint16{TLS_AES_128_GCM_SHA256},
 		Extensions:   []Extension{&GenericExtension{ID: 0xfe00, Data: make([]byte, 70000)}},
 	}
-	if _, err := renderWith(t, spec, &clientHelloMsg{}); err == nil {
+	if _, err := renderWith(t, Stack{}, spec, &clientHelloMsg{}); err == nil {
 		t.Fatal("oversized extension rendered without an error")
 	}
 }
