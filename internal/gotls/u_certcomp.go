@@ -110,7 +110,8 @@ func uDecompress(alg CertCompressionAlgo, in []byte, n int) ([]byte, error) {
 		defer br.Close()
 		r = br
 	case CertCompressionZstd:
-		zr, err := zstd.NewReader(bytes.NewReader(in), zstd.WithDecoderConcurrency(1))
+		zr, err := zstd.NewReader(bytes.NewReader(in), zstd.WithDecoderConcurrency(1),
+			zstd.WithDecoderMaxWindow(maxHandshakeCertificateMsg), zstd.WithDecoderMaxMemory(maxHandshakeCertificateMsg))
 		if err != nil {
 			return nil, err
 		}

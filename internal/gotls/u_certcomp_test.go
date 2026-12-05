@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"runtime"
 	"testing"
 
 	"github.com/klauspost/compress/zstd"
@@ -138,5 +139,22 @@ func TestValidateCertCompression(t *testing.T) {
 	(&CompressCertificateExtension{Algorithms: []CertCompressionAlgo{CertCompressionBrotli, CertCompressionZlib}}).render(&b, &clientHelloMsg{})
 	if got := b.BytesOrPanic(); !bytes.Equal(got, []byte{0, 27, 0, 5, 4, 0, 2, 0, 1}) {
 		t.Fatalf("render %x", got)
+	}
+}
+
+// A zstd frame header declaring a 512 MiB window must not make the client
+// reserve it.
+func TestCompressedCertificateHostileWindow(t *testing.T) {
+	frame := []byte{0x28, 0xb5, 0x2f, 0xfd, 0x00, 19 << 3, 0x09, 0x00, 0x00, 'x'}
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err := uDecompress(CertCompressionZstd, frame, 1000)
+	runtime.ReadMemStats(&after)
+	if err == nil {
+		t.Fatal("hostile frame decompressed")
+	}
+	if got := after.TotalAlloc - before.TotalAlloc; got > 4<<20 {
+		t.Fatalf("allocated %d MiB", got>>20)
 	}
 }
