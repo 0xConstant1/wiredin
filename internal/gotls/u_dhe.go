@@ -52,15 +52,6 @@ func (c *Conn) uAfterServerKeyExchange(ka keyAgreement) {
 	}
 }
 
-// uKeyExchangeAlert is the alert for a ServerKeyExchange error.
-func uKeyExchangeAlert(err error, def alert) alert {
-	var se *dheSizeError
-	if errors.As(err, &se) {
-		return se.alert
-	}
-	return def
-}
-
 // dheSizeError is a DH prime outside the bounds, with the alert to send.
 type dheSizeError struct {
 	bits, minBits, maxBits int

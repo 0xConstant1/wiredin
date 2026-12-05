@@ -218,11 +218,11 @@ func TestDHESizeAlerts(t *testing.T) {
 		if err == nil {
 			t.Fatalf("%s: accepted", tc.name)
 		}
-		if got := uKeyExchangeAlert(err, alertIllegalParameter); got != tc.want {
+		if got := c.uKeyExchangeAlert(err, alertIllegalParameter); got != tc.want {
 			t.Errorf("%s: alert %v, want %v (%v)", tc.name, got, tc.want, err)
 		}
 	}
-	if got := uKeyExchangeAlert(errServerKeyExchange, alertIllegalParameter); got != alertIllegalParameter {
+	if got := (&Conn{}).uKeyExchangeAlert(errServerKeyExchange, alertIllegalParameter); got != alertIllegalParameter {
 		t.Errorf("other errors: alert %v", got)
 	}
 }

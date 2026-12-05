@@ -22,3 +22,4 @@ conn.go halfConn.changeCipherSpec
 conn.go halfConn.decrypt
 conn.go halfConn.encrypt
 handshake_client.go clientHandshakeState.establishKeys
+conn.go Conn.handshakeContext

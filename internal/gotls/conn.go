@@ -1568,6 +1568,7 @@ func (c *Conn) handshakeContext(ctx context.Context) (ret error) {
 	defer c.in.Unlock()
 
 	c.handshakeErr = c.handshakeFn(handshakeCtx)
+	c.uHandshakeFailed(c.handshakeErr) // [wiredin]
 	if c.handshakeErr == nil {
 		c.handshakes++
 	} else {

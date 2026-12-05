@@ -707,7 +707,7 @@ func (hs *clientHandshakeState) doFullHandshake() error {
 	if ok {
 		err = keyAgreement.processServerKeyExchange(c.config, hs.hello, hs.serverHello, c.peerCertificates[0], skx)
 		if err != nil {
-			c.sendAlert(uKeyExchangeAlert(err, alertIllegalParameter)) // [wiredin]
+			c.sendAlert(c.uKeyExchangeAlert(err, alertIllegalParameter)) // [wiredin]
 			return err
 		}
 		if keyAgreement, ok := keyAgreement.(*ecdheKeyAgreement); ok {
