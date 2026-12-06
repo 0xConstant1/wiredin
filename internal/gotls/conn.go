@@ -1168,6 +1168,7 @@ func (c *Conn) unmarshalHandshakeMessage(data []byte, transcript transcriptHash)
 		m = new(serverKeyExchangeMsg)
 	case typeServerHelloDone:
 		m = new(serverHelloDoneMsg)
+		c.uRenegAnswered() // [wiredin]
 	case typeClientKeyExchange:
 		m = new(clientKeyExchangeMsg)
 	case typeCertificateVerify:
@@ -1176,6 +1177,7 @@ func (c *Conn) unmarshalHandshakeMessage(data []byte, transcript transcriptHash)
 		}
 	case typeFinished:
 		m = new(finishedMsg)
+		c.uRenegAnswered() // [wiredin]
 	case typeEncryptedExtensions:
 		m = new(encryptedExtensionsMsg)
 		c.uServerEncryptedExtensions(data) // [wiredin]

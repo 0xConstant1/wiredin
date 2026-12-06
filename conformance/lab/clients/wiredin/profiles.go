@@ -34,11 +34,13 @@ func captured(name string, stack wiredin.Stack) func() wiredin.Profile {
 }
 
 // .NET on Linux is OpenSSL 3, but sends no alert when the server closes
-// mid-handshake and fails a renegotiation that application data interleaves.
+// mid-handshake and abandons a renegotiation that application data
+// interleaves.
 func dotNetStack() wiredin.Stack {
 	s := wiredin.OpenSSL3()
 	delete(s.Alerts, wiredin.FailureHandshakeEOF)
 	s.RenegAppData = false
+	s.RenegAppDataAbort = true
 	return s
 }
 

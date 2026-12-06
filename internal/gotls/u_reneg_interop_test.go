@@ -81,9 +81,9 @@ func TestRenegInterleavedAppData(t *testing.T) {
 	for _, m := range []struct {
 		name  string
 		stack Stack
-		ok    bool
-	}{{"OpenSSL3", OpenSSL3(), true}, {"SunJSSE25", SunJSSE25(), true}, {"NSS", NSS(), true},
-		{"dotNet", dotNetLike(), false}, {"BoringSSL", BoringSSL(), false}, {"Go", Stack{}, false}} {
+		alert string // "": the renegotiation succeeds
+	}{{"OpenSSL3", OpenSSL3(), ""}, {"SunJSSE25", SunJSSE25(), ""}, {"NSS", NSS(), ""},
+		{"dotNet", dotNetLike(), "unexpected_message"}, {"BoringSSL", BoringSSL(), "unexpected_message"}, {"Go", Stack{}, "unexpected_message"}} {
 		t.Run(m.name, func(t *testing.T) {
 			s := dockerOpenSSLServer(t, "-tls1_2")
 			c, r := dialDocker(t, s, renegSpec(t), m.stack, &Config{Renegotiation: RenegotiateFreelyAsClient, ClientSessionCache: NewLRUClientSessionCache(4)})
@@ -91,12 +91,15 @@ func TestRenegInterleavedAppData(t *testing.T) {
 				t.Fatal(err)
 			}
 			lines, err := renegotiateInterleaved(t, s, r)
-			if !m.ok {
+			if m.alert != "" {
 				if err == nil {
 					t.Fatalf("read %q through an interleaved renegotiation", lines)
 				}
-				if !s.log.waitFor("unexpected_message") {
-					t.Fatal("no unexpected_message alert reached s_server")
+				if !s.log.waitFor(m.alert) {
+					t.Fatalf("%v; no %s reached s_server:\n%s", err, m.alert, s.log)
+				}
+				if m.name == "dotNet" && serverHellos(s.log.String(), m.alert) < 2 {
+					t.Errorf("the client closed before the server answered its renegotiation hello:\n%s", s.log)
 				}
 				return
 			}
@@ -111,6 +114,20 @@ func TestRenegInterleavedAppData(t *testing.T) {
 			}
 		})
 	}
+}
+
+// serverHellos counts the ServerHellos s_server sent before the line with until.
+func serverHellos(log, until string) int {
+	n := 0
+	for _, l := range strings.Split(log, "\n") {
+		if strings.Contains(l, until) {
+			break
+		}
+		if strings.HasPrefix(l, ">>> ") && strings.HasSuffix(strings.TrimSpace(l), ", ServerHello") {
+			n++
+		}
+	}
+	return n
 }
 
 func renegSpec(t *testing.T) *ClientHelloSpec {

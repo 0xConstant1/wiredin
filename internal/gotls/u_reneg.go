@@ -184,10 +184,25 @@ const uMaxRenegData = 1 << 20
 // renegotiation hello and the ServerHello, where the stack does, up to
 // uMaxRenegData bytes. Empty records are left to Go. c.in is locked.
 func (c *Conn) uKeepRenegAppData(data []byte) bool {
-	if c.u == nil || !c.u.renegHello || !c.u.stack.RenegAppData || c.isHandshakeComplete.Load() ||
-		len(data) == 0 || len(c.u.renegData)+len(data) > uMaxRenegData {
+	if c.u == nil || !c.u.renegHello || !(c.u.stack.RenegAppData || c.u.stack.RenegAppDataAbort) ||
+		c.isHandshakeComplete.Load() || len(data) == 0 || len(c.u.renegData)+len(data) > uMaxRenegData {
 		return false
 	}
 	c.u.renegData = append(c.u.renegData, data...)
+	c.u.renegAbort = c.u.stack.RenegAppDataAbort
 	return true
+}
+
+// uRenegAnswered fails the connection with unexpected_message when the
+// server's renegotiation flight ends a renegotiation the stack abandons.
+func (c *Conn) uRenegAnswered() {
+	if c.u == nil || !c.u.renegAbort {
+		return
+	}
+	c.u.renegAbort = false
+	c.out.Lock()
+	err := c.sendAlertLocked(alertUnexpectedMessage)
+	c.flush() // the handshake buffers its writes
+	c.out.Unlock()
+	c.in.setErrorLocked(&uAlertError{alert: err, msg: "tls: renegotiation abandoned after interleaved application data"})
 }

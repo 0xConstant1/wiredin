@@ -18,6 +18,7 @@ func dotNetLike() Stack {
 	s.Alerts = maps.Clone(s.Alerts)
 	delete(s.Alerts, FailureHandshakeEOF)
 	s.RenegAppData = false
+	s.RenegAppDataAbort = true
 	return s
 }
 
