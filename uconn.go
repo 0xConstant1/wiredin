@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	gotls "github.com/0xConstant1/wiredin/internal/gotls"
@@ -20,7 +21,8 @@ type Profile struct {
 
 // UConn is a TLS client connection whose ClientHello follows a Profile.
 type UConn struct {
-	conn *gotls.Conn
+	conn      *gotls.Conn
+	handedOff atomic.Bool
 }
 
 // UClient returns a client over conn that hellos like p.
@@ -106,8 +108,18 @@ func (c *UConn) Write(b []byte) (int, error) {
 	return n, convertError(err)
 }
 
-func (c *UConn) Close() error                       { return convertError(c.conn.Close()) }
-func (c *UConn) CloseWrite() error                  { return convertError(c.conn.CloseWrite()) }
+func (c *UConn) Close() error {
+	if c.handedOff.Load() {
+		return ErrHandedOff
+	}
+	return convertError(c.conn.Close())
+}
+func (c *UConn) CloseWrite() error {
+	if c.handedOff.Load() {
+		return ErrHandedOff
+	}
+	return convertError(c.conn.CloseWrite())
+}
 func (c *UConn) LocalAddr() net.Addr                { return c.conn.LocalAddr() }
 func (c *UConn) RemoteAddr() net.Addr               { return c.conn.RemoteAddr() }
 func (c *UConn) SetDeadline(t time.Time) error      { return c.conn.SetDeadline(t) }
