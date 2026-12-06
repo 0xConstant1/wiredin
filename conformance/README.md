@@ -140,13 +140,6 @@ except these:
   OkHttp itself split them in one run of three. The two lines are the
   profile splitting them where the golden has one write.
 
-## v1 ClientHello goldens
-
-`testdata/v1hellos/*.hex` (at the repository root) are the ClientHellos the v1
-fork sent for impersonate's six app profiles; `TestV1Hellos` checks this
-module renders the same bytes apart from random, session ID and key share
-data. They are frozen: v1 is no longer re-recorded.
-
 ## Cleaning up
 
 ```sh

@@ -110,3 +110,26 @@ func echo(t *testing.T, c *UConn) {
 		t.Fatalf("echo = %q, %v", buf, err)
 	}
 }
+
+func captureHello(t *testing.T, p Profile, serverName string) []byte {
+	t.Helper()
+	client, server := net.Pipe()
+	defer server.Close()
+	c, err := UClient(client, &tls.Config{ServerName: serverName}, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		c.Handshake()
+		client.Close()
+	}()
+	hdr := make([]byte, 5)
+	if _, err := io.ReadFull(server, hdr); err != nil {
+		t.Fatal(err)
+	}
+	body := make([]byte, int(hdr[3])<<8|int(hdr[4]))
+	if _, err := io.ReadFull(server, body); err != nil {
+		t.Fatal(err)
+	}
+	return body
+}

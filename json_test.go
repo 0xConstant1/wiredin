@@ -14,7 +14,7 @@ import (
 func captureSpecs(t *testing.T) map[string]*ClientHelloSpec {
 	t.Helper()
 	files, _ := filepath.Glob("testdata/browsers/*.hex")
-	more, _ := filepath.Glob("testdata/v1hellos/*.hex")
+	more, _ := filepath.Glob("testdata/stacks/*.hex")
 	out := map[string]*ClientHelloSpec{}
 	for _, f := range append(files, more...) {
 		b, err := os.ReadFile(f)
@@ -31,7 +31,7 @@ func captureSpecs(t *testing.T) map[string]*ClientHelloSpec {
 		}
 		out[filepath.Base(f)] = s
 	}
-	if len(out) < 9 {
+	if len(out) < 8 {
 		t.Fatalf("%d captures", len(out))
 	}
 	return out

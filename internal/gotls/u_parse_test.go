@@ -68,13 +68,15 @@ func TestParseCaptures(t *testing.T) {
 	}
 }
 
-func TestParseV1Goldens(t *testing.T) {
-	files, _ := filepath.Glob("../../testdata/v1hellos/*.hex")
-	if len(files) != 6 {
-		t.Fatalf("%d goldens", len(files))
+// TestParseStacks reparses .NET, OkHttp, Python and curl hellos captured by
+// the conformance lab, which dialed the host tlsprobe.
+func TestParseStacks(t *testing.T) {
+	files, _ := filepath.Glob("../../testdata/stacks/*.hex")
+	if len(files) != 4 {
+		t.Fatalf("%d captures", len(files))
 	}
 	for _, f := range files {
-		t.Run(filepath.Base(f), func(t *testing.T) { checkReparse(t, readHex(t, f), "example.com") })
+		t.Run(filepath.Base(f), func(t *testing.T) { checkReparse(t, helloMsg(readHex(t, f)), "tlsprobe") })
 	}
 }
 
