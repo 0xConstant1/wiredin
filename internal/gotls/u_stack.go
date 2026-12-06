@@ -55,9 +55,11 @@ type AlertMap map[FailureKind]uint8
 type RenegMode int
 
 const (
-	RenegGo      RenegMode = iota // Config.Renegotiation, resending the hello as is
-	RenegOpenSSL                  // a TLS 1.2-only hello offering the live session
-	RenegSunJSSE                  // the first hello again, offering the live session
+	RenegGo        RenegMode = iota // Config.Renegotiation, resending the hello as is
+	RenegOpenSSL                    // a TLS 1.2-only hello offering the live session
+	RenegSunJSSE                    // the first hello again, offering the live session
+	RenegBoringSSL                  // the first hello reshuffled, offering no session, ALPN or ALPS
+	RenegNSS                        // the first hello offering no session, ALPN, certificate compression or key shares
 )
 
 type SNIPolicy int
@@ -115,9 +117,28 @@ func SunJSSE25() Stack {
 	}
 }
 
-// BoringSSL is Chrome's: Go's behaviour apart from its session cache, keyed
-// by host and port, and no close_notify.
-func BoringSSL() Stack { return Stack{Resumption: ResumePerHostPort, NoCloseNotify: true} }
+// BoringSSL is Chrome's, measured.
+func BoringSSL() Stack {
+	return Stack{
+		Alerts:        AlertMap{FailureUnofferedSuite: 47},
+		Renegotiation: RenegBoringSSL,
+		Writes:        WriteShaping{HRRCCS: HRRCCSWithHello, LateClientKeys: true},
+		Resumption:    ResumePerHostPort,
+		NoCloseNotify: true,
+	}
+}
+
+// NSS is Firefox's, measured.
+func NSS() Stack {
+	return Stack{
+		Alerts:         AlertMap{FailureUnofferedSuite: 47},
+		Renegotiation:  RenegNSS,
+		HRRCookieAfter: extensionSignatureAlgorithms,
+		Writes:         WriteShaping{HRRCCS: HRRCCSWithHello, LateClientKeys: true},
+		Resumption:     ResumePerHostPort,
+		RenegAppData:   true,
+	}
+}
 
 func (c *Conn) uCloseNotify() bool { return c.u == nil || !c.u.stack.NoCloseNotify }
 

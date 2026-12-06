@@ -11,7 +11,8 @@ import (
 
 // Renegotiation hellos as OpenSSL 3.5 and SunJSSE send them: both offer the
 // live session; OpenSSL drops everything TLS 1.3-only and ALPN, SunJSSE
-// resends the first hello with fresh key shares.
+// resends the first hello with fresh key shares. Chrome and Firefox offer no
+// session and drop ALPN; Chrome reshuffles, Firefox sends no key shares.
 
 const uExtensionCompressCertificate uint16 = 27
 
@@ -34,7 +35,7 @@ func uTLS13OnlyScheme(s stdtls.SignatureScheme) bool {
 
 // uRenegotiationSpec is the spec a renegotiation hello renders under mode.
 func uRenegotiationSpec(s *ClientHelloSpec, mode RenegMode) *ClientHelloSpec {
-	openssl := mode == RenegOpenSSL
+	openssl, boring, nss := mode == RenegOpenSSL, mode == RenegBoringSSL, mode == RenegNSS
 	out := &ClientHelloSpec{CompressionMethods: s.CompressionMethods}
 	for _, id := range s.CipherSuites {
 		if id != scsvRenegotiation && (!openssl || id>>8 != 0x13) {
@@ -47,6 +48,12 @@ func uRenegotiationSpec(s *ClientHelloSpec, mode RenegMode) *ClientHelloSpec {
 			continue
 		case openssl && uOpenSSLRenegDrops[id]:
 			continue
+		case (boring || nss) && id == extensionALPN, boring && (id == 17513 || id == 17613),
+			nss && id == uExtensionCompressCertificate:
+			continue
+		}
+		if _, ok := e.(*KeyShareExtension); ok && nss {
+			e = &KeyShareExtension{}
 		}
 		if openssl {
 			switch x := e.(type) {
@@ -57,6 +64,9 @@ func uRenegotiationSpec(s *ClientHelloSpec, mode RenegMode) *ClientHelloSpec {
 			}
 		}
 		out.Extensions = append(out.Extensions, e)
+	}
+	if boring {
+		out.Extensions = ShuffleChromeExtensions(out.Extensions)
 	}
 	return out
 }
@@ -100,6 +110,9 @@ func (c *Conn) uRememberSession(hs *clientHandshakeState) {
 // uRenegotiationOffer picks the ticket and session ID a renegotiation hello
 // offers, and the session they resume.
 func uRenegotiationOffer(mode RenegMode, r *uRenegSession, rnd io.Reader) (ticket, sid []byte, offered *SessionState, err error) {
+	if mode == RenegBoringSSL || mode == RenegNSS {
+		return nil, nil, nil, nil
+	}
 	var serverID []byte
 	if r != nil {
 		serverID = r.serverID

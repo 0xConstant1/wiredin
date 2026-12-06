@@ -43,11 +43,12 @@ func (c *Conn) uApply(hello *clientHelloMsg, keys **keySharePrivateKeys) error {
 		c.u.base = c.u.spec
 	}
 	spec := c.u.base
-	if c.handshakes > 0 && c.u.stack.Renegotiation != RenegGo {
-		spec = uRenegotiationSpec(spec, c.u.stack.Renegotiation)
-	}
 	if err := spec.Validate(); err != nil {
 		return err
+	}
+	// A renegotiation hello is TLS 1.2 only; NSS's carries no key shares.
+	if c.handshakes > 0 && c.u.stack.Renegotiation != RenegGo {
+		spec = uRenegotiationSpec(spec, c.u.stack.Renegotiation)
 	}
 	// Every handshake draws its own GREASE values, as BoringSSL does.
 	if uSpecHasGREASE(spec) {

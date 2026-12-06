@@ -36,7 +36,34 @@ func TestBuiltinStacks(t *testing.T) {
 			Resumption:   ResumePerHostPort,
 			RenegAppData: true,
 		}},
-		{"BoringSSL", BoringSSL(), Stack{Resumption: ResumePerHostPort, NoCloseNotify: true}},
+	} {
+		if !reflect.DeepEqual(c.got, c.want) {
+			t.Errorf("%s = %+v, want %+v", c.name, c.got, c.want)
+		}
+	}
+}
+
+func TestBrowserStacks(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		got  Stack
+		want Stack
+	}{
+		{"BoringSSL", BoringSSL(), Stack{
+			Alerts:        AlertMap{FailureUnofferedSuite: 47},
+			Renegotiation: RenegBoringSSL,
+			Writes:        WriteShaping{HRRCCS: HRRCCSWithHello, LateClientKeys: true},
+			Resumption:    ResumePerHostPort,
+			NoCloseNotify: true,
+		}},
+		{"NSS", NSS(), Stack{
+			Alerts:         AlertMap{FailureUnofferedSuite: 47},
+			Renegotiation:  RenegNSS,
+			HRRCookieAfter: 0x000d,
+			Writes:         WriteShaping{HRRCCS: HRRCCSWithHello, LateClientKeys: true},
+			Resumption:     ResumePerHostPort,
+			RenegAppData:   true,
+		}},
 	} {
 		if !reflect.DeepEqual(c.got, c.want) {
 			t.Errorf("%s = %+v, want %+v", c.name, c.got, c.want)

@@ -22,6 +22,7 @@ func renegInputSpec() *ClientHelloSpec {
 			&SupportedCurvesExtension{Curves: []stdtls.CurveID{stdtls.X25519, stdtls.CurveP256, 0x0100, stdtls.X25519MLKEM768}},
 			&SessionTicketExtension{},
 			&ALPNExtension{Protocols: []string{"h2", "http/1.1"}},
+			&ApplicationSettingsExtension{Protocols: []string{"h2"}},
 			&EncryptThenMACExtension{},
 			&ExtendedMasterSecretExtension{},
 			&SignatureAlgorithmsExtension{Schemes: []stdtls.SignatureScheme{stdtls.PSSWithSHA256, stdtls.ECDSAWithP256AndSHA256, 0x081a, 0x0905}},
@@ -83,6 +84,40 @@ func TestRenegotiationSpec(t *testing.T) {
 		t.Errorf("SunJSSE suites %x, want %x", j.CipherSuites, want)
 	}
 
+	dropped := func(ids ...uint16) []uint16 {
+		return slices.DeleteFunc(slices.Clone(before), func(id uint16) bool {
+			return slices.Contains(append(ids, extensionCookie, extensionEarlyData, extensionPreSharedKey), id)
+		})
+	}
+	wantB, shuffled := dropped(extensionALPN, 17613), false
+	for range 20 {
+		b := uRenegotiationSpec(in, RenegBoringSSL)
+		got := specIDs(b)
+		if !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(wantB))) {
+			t.Fatalf("BoringSSL extensions %v, want %v in any order", got, wantB)
+		}
+		shuffled = shuffled || !slices.Equal(got, wantB)
+		if !slices.Equal(b.CipherSuites, j.CipherSuites) {
+			t.Errorf("BoringSSL suites %x, want %x", b.CipherSuites, j.CipherSuites)
+		}
+	}
+	if !shuffled {
+		t.Error("BoringSSL renegotiation hellos keep the first order")
+	}
+
+	n := uRenegotiationSpec(in, RenegNSS)
+	if got, want := specIDs(n), dropped(extensionALPN, 27); !reflect.DeepEqual(got, want) {
+		t.Errorf("NSS extensions %v, want %v", got, want)
+	}
+	if !slices.Equal(n.CipherSuites, j.CipherSuites) {
+		t.Errorf("NSS suites %x, want %x", n.CipherSuites, j.CipherSuites)
+	}
+	for _, e := range n.Extensions {
+		if ks, ok := e.(*KeyShareExtension); ok && len(ks.Groups) != 0 {
+			t.Errorf("NSS key shares %v, want none", ks.Groups)
+		}
+	}
+
 	if !reflect.DeepEqual(specIDs(in), before) || len(in.CipherSuites) != 4 {
 		t.Error("the profile's spec changed")
 	}
@@ -108,6 +143,8 @@ func TestRenegotiationSession(t *testing.T) {
 		{"jsse ticket", RenegSunJSSE, &SessionState{ticket: ticket}, nil, nil, true, true},
 		{"jsse ticket, resumed", RenegSunJSSE, &SessionState{ticket: ticket}, serverID, serverID, false, true},
 		{"jsse nothing", RenegSunJSSE, nil, nil, nil, true, false},
+		{"boringssl ticket", RenegBoringSSL, &SessionState{ticket: ticket}, serverID, nil, false, false},
+		{"nss ticket", RenegNSS, &SessionState{ticket: ticket}, serverID, nil, false, false},
 	} {
 		var r *uRenegSession
 		if tc.session != nil || tc.serverID != nil {
@@ -120,7 +157,7 @@ func TestRenegotiationSession(t *testing.T) {
 		if (offered != nil) != tc.offered {
 			t.Errorf("%s: offered %v", tc.name, offered != nil)
 		}
-		if tc.offered && !bytes.Equal(tk, tc.session.ticket) {
+		if tc.offered && !bytes.Equal(tk, tc.session.ticket) || !tc.offered && tk != nil {
 			t.Errorf("%s: ticket %q", tc.name, tk)
 		}
 		switch {

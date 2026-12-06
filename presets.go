@@ -45,6 +45,7 @@ func chromiumSpec(trustAnchors bool) *ClientHelloSpec {
 			CipherSuites:   []HPKESymmetricCipherSuite{{KDF: 1, AEAD: 1}},
 			PayloadLengths: []uint16{128, 160, 192, 224},
 		},
+		&CookieExtension{}, // BoringSSL permutes the HelloRetryRequest cookie too
 	}
 	if trustAnchors {
 		exts = append(exts, &GenericExtension{ID: 0xca34, Data: chromeTrustAnchors})
@@ -97,6 +98,7 @@ func chromeQUICSpec() *ClientHelloSpec {
 		&QUICTransportParametersExtension{},
 		&EarlyDataExtension{},
 		&GenericExtension{ID: 0xca34, Data: chromeTrustAnchors},
+		&CookieExtension{},
 	})
 	return &ClientHelloSpec{
 		CipherSuites:       []uint16{tls.TLS_AES_128_GCM_SHA256, tls.TLS_AES_256_GCM_SHA384, tls.TLS_CHACHA20_POLY1305_SHA256},
@@ -105,10 +107,10 @@ func chromeQUICSpec() *ClientHelloSpec {
 	}
 }
 
-// Firefox returns Firefox 161's hello, as captured on Windows, with Go's
-// stack behaviour.
+// Firefox returns Firefox 161's hello, as captured on Windows, with an NSS
+// stack.
 func Firefox() Profile {
-	return Profile{Name: "firefox", Spec: firefoxSpec}
+	return Profile{Name: "firefox", Spec: firefoxSpec, Stack: NSS()}
 }
 
 func firefoxSpec() *ClientHelloSpec {
@@ -155,7 +157,7 @@ func firefoxSpec() *ClientHelloSpec {
 }
 
 // Safari returns Safari 26.3's hello, as v1 of this module recorded it,
-// with a BoringSSL stack.
+// with BoringSSL's stack; Safari itself is unmeasured.
 func Safari() Profile {
 	return Profile{Name: "safari", Spec: safariSpec, Stack: BoringSSL()}
 }

@@ -106,10 +106,14 @@ func TestEOFClasses(t *testing.T) {
 		{"OpenSSL3 close_notify", OpenSSL3(), VersionTLS12, nil, nil},
 		{"SunJSSE25 close_notify", SunJSSE25(), VersionTLS12, w{{21}}, []byte{21, 3, 3, 0, 2, 1, 0}},
 		{"dotNet close_notify", dotNetLike(), VersionTLS12, nil, nil},
+		{"BoringSSL close_notify", BoringSSL(), VersionTLS12, nil, nil},
+		{"NSS close_notify", NSS(), VersionTLS12, nil, nil},
 		// 8469: a TLS 1.3 ServerHello and ChangeCipherSpec, then FIN.
 		{"OpenSSL3 EOF after ServerHello", OpenSSL3(), VersionTLS13, w{{21}}, []byte{21, 3, 3, 0, 2, 2, 50}},
 		{"SunJSSE25 EOF after ServerHello", SunJSSE25(), VersionTLS13, w{{20}, {23}}, nil},
 		{"dotNet EOF after ServerHello", dotNetLike(), VersionTLS13, nil, nil},
+		{"BoringSSL EOF after ServerHello", BoringSSL(), VersionTLS13, nil, nil},
+		{"NSS EOF after ServerHello", NSS(), VersionTLS13, nil, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			tail, closeWrite := closeNotify, false

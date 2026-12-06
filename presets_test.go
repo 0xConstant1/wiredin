@@ -148,7 +148,29 @@ func TestPresetNames(t *testing.T) {
 			t.Errorf("preset named %q, want %q", p.Name, want)
 		}
 	}
-	if !reflect.DeepEqual(Chrome().Stack, BoringSSL()) || !reflect.DeepEqual(Safari().Stack, BoringSSL()) || !reflect.DeepEqual(Firefox().Stack, Stack{}) {
-		t.Error("preset stacks differ from the plan")
+	for _, p := range []Profile{Chrome(), Edge(), ChromeQUIC(), Safari()} {
+		if !reflect.DeepEqual(p.Stack, BoringSSL()) {
+			t.Errorf("%s stack differs from BoringSSL()", p.Name)
+		}
+	}
+	if !reflect.DeepEqual(Firefox().Stack, NSS()) {
+		t.Error("firefox stack differs from NSS()")
+	}
+}
+
+// TestChromeCookiePermuted: BoringSSL permutes the HelloRetryRequest cookie
+// with the other extensions, as lab port 8462 shows.
+func TestChromeCookiePermuted(t *testing.T) {
+	at := map[int]bool{}
+	for range 20 {
+		exts := Chrome().Spec().Extensions
+		i := slices.IndexFunc(exts, func(e Extension) bool { _, ok := e.(*CookieExtension); return ok })
+		if i <= 0 || i >= len(exts)-2 {
+			t.Fatalf("cookie at %d of %d extensions", i, len(exts))
+		}
+		at[i] = true
+	}
+	if len(at) < 2 {
+		t.Error("20 Chrome hellos place the cookie alike")
 	}
 }

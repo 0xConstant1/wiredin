@@ -27,6 +27,10 @@ const (
 	RenegGo      = gotls.RenegGo
 	RenegOpenSSL = gotls.RenegOpenSSL
 	RenegSunJSSE = gotls.RenegSunJSSE
+	// RenegBoringSSL: the first hello reshuffled, offering no session, ALPN or ALPS.
+	RenegBoringSSL = gotls.RenegBoringSSL
+	// RenegNSS: the first hello offering no session, ALPN, certificate compression or key shares.
+	RenegNSS = gotls.RenegNSS
 
 	SNIAlways      = gotls.SNIAlways
 	SNIRequiresDot = gotls.SNIRequiresDot
@@ -47,5 +51,8 @@ func OpenSSL3() Stack { return gotls.OpenSSL3() }
 // SunJSSE25 is the JDK 25 client.
 func SunJSSE25() Stack { return gotls.SunJSSE25() }
 
-// BoringSSL is Go's behaviour until a BoringSSL client is measured.
+// BoringSSL is Chrome's, measured.
 func BoringSSL() Stack { return gotls.BoringSSL() }
+
+// NSS is Firefox's, measured.
+func NSS() Stack { return gotls.NSS() }

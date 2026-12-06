@@ -82,7 +82,8 @@ func TestRenegInterleavedAppData(t *testing.T) {
 		name  string
 		stack Stack
 		ok    bool
-	}{{"OpenSSL3", OpenSSL3(), true}, {"SunJSSE25", SunJSSE25(), true}, {"dotNet", dotNetLike(), false}, {"Go", Stack{}, false}} {
+	}{{"OpenSSL3", OpenSSL3(), true}, {"SunJSSE25", SunJSSE25(), true}, {"NSS", NSS(), true},
+		{"dotNet", dotNetLike(), false}, {"BoringSSL", BoringSSL(), false}, {"Go", Stack{}, false}} {
 		t.Run(m.name, func(t *testing.T) {
 			s := dockerOpenSSLServer(t, "-tls1_2")
 			c, r := dialDocker(t, s, renegSpec(t), m.stack, &Config{Renegotiation: RenegotiateFreelyAsClient, ClientSessionCache: NewLRUClientSessionCache(4)})
@@ -145,6 +146,35 @@ func TestRenegotiationInterop(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestBrowserRenegotiation: browsers renegotiate with a full handshake,
+// offering no session.
+func TestBrowserRenegotiation(t *testing.T) {
+	for _, m := range []struct {
+		name  string
+		stack Stack
+	}{{"BoringSSL", BoringSSL()}, {"NSS", NSS()}} {
+		t.Run(m.name, func(t *testing.T) {
+			s := dockerOpenSSLServer(t, "-tls1_2")
+			spec := handshakeSpec(t, VersionTLS13)
+			spec.Extensions = append(spec.Extensions, &SessionTicketExtension{})
+			c, r := dialDocker(t, s, spec, m.stack, &Config{ClientSessionCache: NewLRUClientSessionCache(4)})
+			if err := exchange(t, s, c, r, "before-reneg"); err != nil {
+				t.Fatal(err)
+			}
+			renegotiate(t, s, r)
+			if _, err := io.WriteString(c, "after-reneg\n"); err != nil {
+				t.Fatal(err)
+			}
+			if !s.log.waitFor("after-reneg") {
+				t.Fatal("s_server never got after-reneg")
+			}
+			if c.handshakes != 2 || c.didResume {
+				t.Errorf("%d handshakes, resumed %v", c.handshakes, c.didResume)
+			}
+		})
 	}
 }
 
