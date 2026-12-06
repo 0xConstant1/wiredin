@@ -1,4 +1,9 @@
-# wiredin
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/wordmark.png">
+    <img alt="wiredin" src=".github/assets/wordmark-dark.png" width="480">
+  </picture>
+</p>
 
 A TLS client library for Go that looks and behaves like other TLS stacks:
 Chrome, Firefox, Safari, OkHttp/JSSE, .NET, OpenSSL and so on. It controls
