@@ -28,6 +28,8 @@ type uState struct {
 	peerClosed                   bool             // the server sent close_notify
 	lateSecret                   []byte           // the client handshake secret, held for the second flight
 	falseStart                   uFalseStart
+	sessionID                    USessionIDFunc
+	clientHello, serverHello     []byte // the handshake's, while it runs
 }
 
 // UClient is Client with the ClientHello rendered from spec.

@@ -156,6 +156,13 @@ conn, err := wiredin.Dial("tcp", addr, cfg, p,
   verifies the certificate for `name`.
 - `WithSkipTimeVerify()` verifies the chain as of the leaf's expiry instead
   of now.
+- `WithSessionID(f)` lets `f` choose the first ClientHello's session ID once
+  the rest is rendered. `f` gets the hello's random, the message with its
+  session ID zeroed, and `ECDH` with the hello's X25519 key share, as
+  protocols that authenticate in the session ID (such as REALITY) need. It
+  cannot be combined with resumption or ECH.
+- `UConn.HandshakeHellos()` returns the ClientHello and ServerHello messages
+  while the handshake runs, for the verification callbacks.
 
 ## record_size_limit and delegated credentials
 

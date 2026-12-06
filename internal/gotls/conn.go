@@ -1073,6 +1073,7 @@ func (c *Conn) writeHandshakeRecord(msg handshakeMessage, transcript transcriptH
 	if transcript != nil {
 		transcript.Write(data)
 	}
+	c.uSent(data) // [wiredin]
 
 	return c.writeRecordLocked(recordTypeHandshake, data)
 }
@@ -1587,7 +1588,7 @@ func (c *Conn) handshakeContext(ctx context.Context) (ret error) {
 	defer c.in.Unlock()
 
 	c.handshakeErr = c.handshakeFn(handshakeCtx)
-	c.uHandshakeFailed(c.handshakeErr) // [wiredin]
+	c.uHandshakeEnded(c.handshakeErr) // [wiredin]
 	if c.handshakeErr == nil {
 		c.handshakes++
 	} else {

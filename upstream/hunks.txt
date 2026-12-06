@@ -40,3 +40,4 @@ conn.go Conn.writeRecordLocked
 conn.go Conn.write
 conn.go Conn.flush
 conn.go Conn.Read
+conn.go Conn.writeHandshakeRecord

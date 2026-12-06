@@ -286,6 +286,9 @@ func (c *Conn) clientHandshake(ctx context.Context) (err error) {
 	}
 
 	c.serverName = hello.serverName
+	if err := c.uSessionID(hello, session, ech); err != nil { // [wiredin]
+		return err // [wiredin]
+	} // [wiredin]
 
 	if _, err := c.writeHandshakeRecord(hello, nil); err != nil {
 		return err

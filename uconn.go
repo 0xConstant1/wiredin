@@ -2,6 +2,7 @@ package wiredin
 
 import (
 	"context"
+	"crypto/ecdh"
 	"crypto/tls"
 	"errors"
 	"net"
@@ -50,7 +51,20 @@ func UClient(conn net.Conn, config *tls.Config, p Profile, opts ...Option) (*UCo
 	if f := o.frag; f != nil {
 		c.USetFragmentation(f.RecordSize, f.SegmentSize, f.Delay)
 	}
+	if f := o.sessionID; f != nil {
+		c.USetSessionID(func(random, raw []byte, ecdhFn func(*ecdh.PublicKey) ([]byte, error)) ([]byte, error) {
+			return f(HelloInfo{Random: random, Raw: raw, ecdh: ecdhFn})
+		})
+	}
 	return &UConn{conn: c}, nil
+}
+
+// HandshakeHellos returns the ClientHello and ServerHello messages of the
+// handshake that is running, for Config.VerifyPeerCertificate and
+// VerifyConnection; after a HelloRetryRequest they are the second
+// ClientHello and the ServerHello. Outside a handshake both are nil.
+func (c *UConn) HandshakeHellos() (clientHello, serverHello []byte) {
+	return c.conn.UHandshakeHellos()
 }
 
 func profileSpec(config *tls.Config, p Profile) (*ClientHelloSpec, error) {

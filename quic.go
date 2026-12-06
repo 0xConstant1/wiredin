@@ -47,6 +47,9 @@ func QUICClient(config *tls.QUICConfig, p Profile, opts ...Option) (*QUICConn, e
 	if o.frag != nil {
 		return nil, errors.New("wiredin: QUIC does not take WithFragmentation")
 	}
+	if o.sessionID != nil {
+		return nil, errors.New("wiredin: QUIC hellos have no session ID")
+	}
 	q := gotls.UQUICClient(&gotls.QUICConfig{TLSConfig: g, EnableSessionEvents: config.EnableSessionEvents}, spec, p.Stack)
 	return &QUICConn{conn: q, stored: map[*tls.SessionState]*gotls.SessionState{}}, nil
 }

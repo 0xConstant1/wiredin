@@ -1,6 +1,7 @@
 package wiredin
 
 import (
+	"crypto/ecdh"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -13,6 +14,27 @@ type options struct {
 	verifyName string
 	skipTime   bool
 	frag       *Fragmentation
+	sessionID  func(HelloInfo) ([]byte, error)
+}
+
+// HelloInfo is the ClientHello a WithSessionID function chooses the session ID for.
+type HelloInfo struct {
+	Random []byte // the hello's random
+	Raw    []byte // the ClientHello message, with its 32-byte session ID zeroed
+	ecdh   func(*ecdh.PublicKey) ([]byte, error)
+}
+
+// ECDH returns the X25519 shared secret of peer and the hello's key share:
+// its X25519 share, or else the X25519 part of its X25519MLKEM768 share. The
+// private key stays in the connection; the shared secret it returns is secret.
+func (h HelloInfo) ECDH(peer *ecdh.PublicKey) ([]byte, error) { return h.ecdh(peer) }
+
+// WithSessionID has f choose the 32-byte session ID of the first ClientHello
+// once the rest of it is rendered. The handshake fails if f does, or when the
+// hello offers a session to resume or ECH, whose binders cover the session ID.
+// QUICClient rejects it.
+func WithSessionID(f func(HelloInfo) ([]byte, error)) Option {
+	return func(o *options) { o.sessionID = f }
 }
 
 // Fragmentation splits the ClientHello. RecordSize splits the message into

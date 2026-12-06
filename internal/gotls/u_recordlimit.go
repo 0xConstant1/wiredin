@@ -2,7 +2,11 @@ package tls
 
 // record_size_limit (RFC 8449).
 
-import "golang.org/x/crypto/cryptobyte"
+import (
+	"slices"
+
+	"golang.org/x/crypto/cryptobyte"
+)
 
 const uExtensionRecordSizeLimit uint16 = 28
 
@@ -59,6 +63,7 @@ func (c *Conn) uServerHelloExtensions(data []byte) {
 		return
 	}
 	c.u.renegHello = false
+	c.u.serverHello = slices.Clone(data)
 	exts, ok := uServerHelloExts(data)
 	if !ok {
 		return
