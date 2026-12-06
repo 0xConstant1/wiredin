@@ -30,5 +30,57 @@ jobs:
       - name: Conformance tooling
         working-directory: conformance
         run: go test ./...
+      - name: REALITY interop (Xray's server, pinned)
+        working-directory: conformance/reality
+        run: go test ./... -count=1
       - name: Check the mirror's hunks
         run: go run ./cmd/wiredin-sync check
+
+  cross:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Build the library for every platform Xray ships
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          pkgs=$(go list ./... | grep -v /cmd/)
+          targets="linux/386 linux/amd64 linux/arm linux/arm64 linux/mips linux/mipsle linux/mips64 linux/mips64le
+            linux/ppc64le linux/riscv64 linux/s390x linux/loong64 windows/386 windows/amd64 windows/arm64
+            darwin/amd64 darwin/arm64 freebsd/386 freebsd/amd64 freebsd/arm64 openbsd/amd64 openbsd/arm64
+            android/arm64 ios/arm64"
+          for t in $targets; do
+            echo "$t"
+            GOOS=${t%/*} GOARCH=${t#*/} go build $pkgs
+          done
+
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: No unlisted breaking API change since the last tag
+        run: |
+          apidiff="go run golang.org/x/exp/cmd/apidiff@v0.0.0-20261206190424-7640f1e0f9bf"
+          base=$(git describe --tags --abbrev=0 HEAD^)
+          git worktree add -q "$RUNNER_TEMP/base" "$base"
+          (cd "$RUNNER_TEMP/base" && $apidiff -m -w "$RUNNER_TEMP/base.exp" github.com/0xConstant1/wiredin 2>/dev/null)
+          $apidiff -m -w "$RUNNER_TEMP/head.exp" github.com/0xConstant1/wiredin 2>/dev/null
+          echo "Changes since $base:"
+          $apidiff -m "$RUNNER_TEMP/base.exp" "$RUNNER_TEMP/head.exp" 2>/dev/null
+          $apidiff -m -incompatible "$RUNNER_TEMP/base.exp" "$RUNNER_TEMP/head.exp" 2>/dev/null |
+            grep '^- ' | grep -vxF -f <(grep -v '^#' .github/apibreaks.txt) > "$RUNNER_TEMP/breaks" || true
+          if [ -s "$RUNNER_TEMP/breaks" ]; then
+            echo "Breaking changes not listed in .github/apibreaks.txt:"
+            cat "$RUNNER_TEMP/breaks"
+            exit 1
+          fi

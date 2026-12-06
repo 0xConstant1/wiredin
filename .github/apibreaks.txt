@@ -1,0 +1,3 @@
+# Breaking API changes allowed since the last tag, one per line, exactly as
+# apidiff -incompatible prints them (e.g. "- Foo: removed"). Empty it after
+# tagging a release.
