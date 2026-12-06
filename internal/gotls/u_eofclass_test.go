@@ -91,6 +91,28 @@ func fakeServerHello(t *testing.T, stack Stack, vers uint16, tail []byte, closeW
 	return slices.Clone(wl.writes[1:]), b
 }
 
+// TestPostServerHelloAlert: OpenSSL holds its handshake keys until its
+// second flight, so an alert before it goes in the clear; BoringSSL and NSS
+// install them at the ServerHello and hold only the ChangeCipherSpec.
+func TestPostServerHelloAlert(t *testing.T) {
+	junk := append([]byte{20, 3, 3, 0, 1, 1, 23, 3, 3, 0, 20}, make([]byte, 20)...)
+	for _, c := range []struct {
+		name   string
+		stack  Stack
+		writes [][]byte
+	}{
+		{"OpenSSL3", OpenSSL3(), [][]byte{{21}}},
+		{"BoringSSL", BoringSSL(), [][]byte{{23}}},
+		{"NSS", NSS(), [][]byte{{23}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if writes, _ := fakeServerHello(t, c.stack, VersionTLS13, junk, false); !reflect.DeepEqual(writes, c.writes) {
+				t.Errorf("writes %v, want %v", writes, c.writes)
+			}
+		})
+	}
+}
+
 func TestEOFClasses(t *testing.T) {
 	closeNotify := []byte{21, 3, 3, 0, 2, 1, 0}
 	ccs := []byte{20, 3, 3, 0, 1, 1}

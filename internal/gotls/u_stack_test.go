@@ -52,7 +52,7 @@ func TestBrowserStacks(t *testing.T) {
 		{"BoringSSL", BoringSSL(), Stack{
 			Alerts:        AlertMap{FailureUnofferedSuite: 47},
 			Renegotiation: RenegBoringSSL,
-			Writes:        WriteShaping{HRRCCS: HRRCCSWithHello, LateClientKeys: true},
+			Writes:        WriteShaping{HRRCCS: HRRCCSWithHello, LateCCS: true},
 			Resumption:    ResumePerHostPort,
 			NoCloseNotify: true,
 		}},
@@ -60,7 +60,7 @@ func TestBrowserStacks(t *testing.T) {
 			Alerts:         AlertMap{FailureUnofferedSuite: 47},
 			Renegotiation:  RenegNSS,
 			HRRCookieAfter: 0x000d,
-			Writes:         WriteShaping{HRRCCS: HRRCCSWithHello, LateClientKeys: true},
+			Writes:         WriteShaping{HRRCCS: HRRCCSWithHello, LateCCS: true},
 			Resumption:     ResumePerHostPort,
 			RenegAppData:   true,
 		}},

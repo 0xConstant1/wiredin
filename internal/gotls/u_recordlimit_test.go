@@ -130,3 +130,63 @@ func TestRecordSizeLimitOverflow(t *testing.T) {
 		t.Errorf("read a 1000-byte record under a 512 limit: %v", err)
 	}
 }
+
+// TestRecordSizeLimitPackedFlight: a bad record_size_limit fails the
+// handshake even when the rest of the server's flight shares its record.
+func TestRecordSizeLimitPackedFlight(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	got := make(chan []byte, 1)
+	go func() {
+		s, err := ln.Accept()
+		if err != nil {
+			got <- nil
+			return
+		}
+		defer s.Close()
+		if _, err := readRecord(s); err != nil {
+			got <- nil
+			return
+		}
+		var b cryptobyte.Builder
+		b.AddUint8(typeServerHello)
+		b.AddUint24LengthPrefixed(func(b *cryptobyte.Builder) {
+			b.AddUint16(VersionTLS12)
+			b.AddBytes(make([]byte, 32))
+			b.AddUint8(0)
+			b.AddUint16(TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256)
+			b.AddUint8(0)
+			b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {
+				b.AddUint16(extensionRenegotiationInfo)
+				b.AddUint16(1)
+				b.AddUint8(0)
+				b.AddUint16(uExtensionRecordSizeLimit)
+				b.AddUint16(2)
+				b.AddUint16(63)
+			})
+		})
+		b.AddBytes([]byte{typeServerHelloDone, 0, 0, 0})
+		msg := b.BytesOrPanic()
+		s.Write(append([]byte{22, 3, 3, byte(len(msg) >> 8), byte(len(msg))}, msg...))
+		rest, _ := io.ReadAll(s)
+		got <- rest
+	}()
+	nc, err := net.Dial("tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := handshakeSpec(t, VersionTLS12)
+	spec.Extensions = append(spec.Extensions, &RecordSizeLimitExtension{Limit: 0x4001})
+	c := UClient(nc, &Config{ServerName: "example.com", InsecureSkipVerify: true}, spec)
+	err = c.Handshake()
+	nc.Close()
+	if err == nil || !strings.Contains(err.Error(), "below 64") {
+		t.Errorf("handshake error %v, want the record_size_limit one", err)
+	}
+	if b := <-got; !bytes.Equal(b, []byte{21, 3, 1, 0, 2, 2, 47}) {
+		t.Errorf("client sent %x after the flight, want one illegal_parameter alert", b)
+	}
+}

@@ -25,7 +25,7 @@ func (c *Conn) uCCSApart() error { return c.uWriteApart(c.uWrites().CCSApart) }
 // the ServerHello, in a write of its own where the stack does, or leaves it
 // for the second flight.
 func (hs *clientHandshakeStateTLS13) uSendDummyChangeCipherSpec() error {
-	if hs.c.uWrites().LateClientKeys {
+	if w := hs.c.uWrites(); w.LateClientKeys || w.LateCCS {
 		return nil
 	}
 	if err := hs.sendDummyChangeCipherSpec(); err != nil {
@@ -55,8 +55,26 @@ func (hs *clientHandshakeStateTLS13) uSecondFlight() error {
 		}
 		c.setWriteTrafficSecret(hs.suite, QUICEncryptionLevelHandshake, c.u.lateSecret)
 		c.u.lateSecret = nil
+	} else if c.uWrites().LateCCS {
+		if err := hs.uPlainChangeCipherSpec(); err != nil {
+			return err
+		}
 	}
 	return c.uCCSApart()
+}
+
+// uPlainChangeCipherSpec sends the compatibility ChangeCipherSpec, which
+// TLS 1.3 never encrypts, after the handshake keys are installed.
+func (hs *clientHandshakeStateTLS13) uPlainChangeCipherSpec() error {
+	c := hs.c
+	if c.quic != nil || hs.sentDummyCCS {
+		return nil
+	}
+	hs.sentDummyCCS = true
+	c.out.Lock()
+	defer c.out.Unlock()
+	_, err := c.write([]byte{byte(recordTypeChangeCipherSpec), 3, 3, 0, 1, 1})
+	return err
 }
 func (c *Conn) uKeyExchangeApart() error { return c.uWriteApart(c.uWrites().KeyExchangeApart) }
 

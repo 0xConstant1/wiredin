@@ -212,3 +212,17 @@ func TestNoKeyingMaterialUnderStackRenegotiation(t *testing.T) {
 		t.Fatal("keying material exported on a connection that renegotiates")
 	}
 }
+
+func TestRenegAppDataBounded(t *testing.T) {
+	c := &Conn{u: &uState{stack: OpenSSL3(), renegHello: true}}
+	if c.uKeepRenegAppData(nil) {
+		t.Error("kept an empty record, which Go's useless-record limit should see")
+	}
+	rec := make([]byte, maxPlaintext)
+	n := 0
+	for ; n < 1000 && c.uKeepRenegAppData(rec); n++ {
+	}
+	if n*maxPlaintext > uMaxRenegData || n == 0 {
+		t.Errorf("kept %d records, %d bytes, cap %d", n, n*maxPlaintext, uMaxRenegData)
+	}
+}

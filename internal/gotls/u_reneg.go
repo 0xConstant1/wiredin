@@ -178,11 +178,14 @@ func (c *Conn) uRefuseRenegotiation() error {
 	return err
 }
 
+const uMaxRenegData = 1 << 20
+
 // uKeepRenegAppData keeps application data that arrives between a
-// renegotiation hello and the ServerHello, where the stack does. c.in is
-// locked.
+// renegotiation hello and the ServerHello, where the stack does, up to
+// uMaxRenegData bytes. Empty records are left to Go. c.in is locked.
 func (c *Conn) uKeepRenegAppData(data []byte) bool {
-	if c.u == nil || !c.u.renegHello || !c.u.stack.RenegAppData || c.isHandshakeComplete.Load() {
+	if c.u == nil || !c.u.renegHello || !c.u.stack.RenegAppData || c.isHandshakeComplete.Load() ||
+		len(data) == 0 || len(c.u.renegData)+len(data) > uMaxRenegData {
 		return false
 	}
 	c.u.renegData = append(c.u.renegData, data...)

@@ -74,6 +74,9 @@ type WriteShaping struct {
 	HRRCCS           HRRCCSMode
 	CCSApart         bool // the TLS 1.3 compatibility ChangeCipherSpec in a write of its own
 	KeyExchangeApart bool // the TLS 1.2 ClientKeyExchange flight before ChangeCipherSpec
+	// LateCCS holds the TLS 1.3 compatibility ChangeCipherSpec until the
+	// client's second flight, as BoringSSL and NSS do.
+	LateCCS bool
 	// LateClientKeys holds the TLS 1.3 compatibility ChangeCipherSpec and
 	// the client's handshake keys until its second flight, as OpenSSL does:
 	// alerts before it go in the clear.
@@ -122,7 +125,7 @@ func BoringSSL() Stack {
 	return Stack{
 		Alerts:        AlertMap{FailureUnofferedSuite: 47},
 		Renegotiation: RenegBoringSSL,
-		Writes:        WriteShaping{HRRCCS: HRRCCSWithHello, LateClientKeys: true},
+		Writes:        WriteShaping{HRRCCS: HRRCCSWithHello, LateCCS: true},
 		Resumption:    ResumePerHostPort,
 		NoCloseNotify: true,
 	}
@@ -134,7 +137,7 @@ func NSS() Stack {
 		Alerts:         AlertMap{FailureUnofferedSuite: 47},
 		Renegotiation:  RenegNSS,
 		HRRCookieAfter: extensionSignatureAlgorithms,
-		Writes:         WriteShaping{HRRCCS: HRRCCSWithHello, LateClientKeys: true},
+		Writes:         WriteShaping{HRRCCS: HRRCCSWithHello, LateCCS: true},
 		Resumption:     ResumePerHostPort,
 		RenegAppData:   true,
 	}

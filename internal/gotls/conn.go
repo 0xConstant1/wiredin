@@ -1188,6 +1188,9 @@ func (c *Conn) unmarshalHandshakeMessage(data []byte, transcript transcriptHash)
 	default:
 		return nil, c.in.setErrorLocked(c.sendAlert(alertUnexpectedMessage))
 	}
+	if c.in.err != nil { // [wiredin]
+		return nil, c.in.err // [wiredin]
+	} // [wiredin]
 
 	// The handshake message unmarshalers
 	// expect to be able to keep references to data,
