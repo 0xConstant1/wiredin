@@ -2,10 +2,15 @@
 
 ## Supported Versions
 
-We will only maintain one branch which is the master branch. Unless otherwise requested, no security patches will be applied to older Major/Minor versions. 
+Only the latest release gets security fixes. Fixes to Go's `crypto/tls` reach
+wiredin through `wiredin-sync`, in a release that follows Go's.
 
 ## Reporting a Vulnerability
 
-For a vulnerability of low to no severity, which causing no threats to security, you may report it openly to us by [opening an issue](https://github.com/refraction-networking/utls/issues/new)
+Please report vulnerabilities privately through
+[GitHub's security advisories](https://github.com/0xConstant1/wiredin/security/advisories/new),
+not in a public issue.
 
-If the vulnerability you are reporting inflicts some security impact, please [do so privately](https://github.com/refraction-networking/utls/security/advisories/new).
+A vulnerability in Go's own `crypto/tls` code (the files in `internal/gotls`
+without a `u_` prefix) belongs to the Go team: report it as described in
+[Go's security policy](https://go.dev/doc/security/policy).
