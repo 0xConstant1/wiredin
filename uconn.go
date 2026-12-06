@@ -30,7 +30,6 @@ type UConn struct {
 //
 // The profile decides cipher suites, groups, ALPN and versions: config's CipherSuites,
 // CurvePreferences, NextProtos, MinVersion and MaxVersion are ignored.
-// GetClientCertificate receives a CertificateRequestInfo whose Context returns nil.
 func UClient(conn net.Conn, config *tls.Config, p Profile, opts ...Option) (*UConn, error) {
 	if config == nil {
 		config = &tls.Config{}
@@ -55,6 +54,9 @@ func UClient(conn net.Conn, config *tls.Config, p Profile, opts ...Option) (*UCo
 		c.USetSessionID(func(random, raw []byte, ecdhFn func(*ecdh.PublicKey) ([]byte, error)) ([]byte, error) {
 			return f(HelloInfo{Random: random, Raw: raw, ecdh: ecdhFn})
 		})
+	}
+	if len(o.schemes) > 0 {
+		c.USetServerSchemes(fromStdSchemes(o.schemes))
 	}
 	return &UConn{conn: c}, nil
 }
@@ -100,7 +102,7 @@ func mirrorConfig(config *tls.Config, spec *ClientHelloSpec, stack Stack, remote
 	if err != nil {
 		return nil, o, err
 	}
-	if err := o.apply(config, g); err != nil {
+	if err := o.apply(config, spec, g); err != nil {
 		return nil, o, err
 	}
 	return g, o, nil
@@ -152,8 +154,7 @@ func (c *UConn) PeerApplicationSettings() []byte {
 }
 func (c *UConn) VerifyHostname(host string) error { return c.conn.VerifyHostname(host) }
 
-// ConnectionState returns the connection's state. Its ExportKeyingMaterial cannot work
-// and panics; use UConn.ExportKeyingMaterial. PeerCertificates[0].PublicKey can hold a
+// ConnectionState returns the connection's state. PeerCertificates[0].PublicKey can hold a
 // type crypto/x509 does not export for RSA-PSS and brainpool leaves.
 func (c *UConn) ConnectionState() tls.ConnectionState {
 	return convertState(c.conn.ConnectionState())

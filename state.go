@@ -9,7 +9,7 @@ import (
 )
 
 func convertState(s gotls.ConnectionState) tls.ConnectionState {
-	return tls.ConnectionState{
+	out := tls.ConnectionState{
 		Version:                     s.Version,
 		HandshakeComplete:           s.HandshakeComplete,
 		DidResume:                   s.DidResume,
@@ -27,6 +27,8 @@ func convertState(s gotls.ConnectionState) tls.ConnectionState {
 		HelloRetryRequest:           s.HelloRetryRequest,
 		LocalCertificate:            s.LocalCertificate,
 	}
+	setUnexported(&out, "ekm", s.ExportKeyingMaterial)
+	return out
 }
 
 type stdError struct {

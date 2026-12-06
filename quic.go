@@ -50,6 +50,9 @@ func QUICClient(config *tls.QUICConfig, p Profile, opts ...Option) (*QUICConn, e
 	if o.sessionID != nil {
 		return nil, errors.New("wiredin: QUIC hellos have no session ID")
 	}
+	if o.schemes != nil {
+		return nil, errors.New("wiredin: QUIC does not take WithServerSchemes")
+	}
 	q := gotls.UQUICClient(&gotls.QUICConfig{TLSConfig: g, EnableSessionEvents: config.EnableSessionEvents}, spec, p.Stack)
 	return &QUICConn{conn: q, stored: map[*tls.SessionState]*gotls.SessionState{}}, nil
 }

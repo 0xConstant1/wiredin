@@ -189,6 +189,9 @@ func TestSessionIDHookErrors(t *testing.T) {
 	if _, err := QUICClient(q, ChromeQUIC(), WithSessionID(func(HelloInfo) ([]byte, error) { return nil, nil })); err == nil {
 		t.Error("QUICClient took WithSessionID")
 	}
+	if _, err := QUICClient(q, ChromeQUIC(), WithServerSchemes(tls.Ed25519)); err == nil {
+		t.Error("QUICClient took WithServerSchemes")
+	}
 
 	list, keys := echKeys(t, "public.example", 1)
 	ep := echPeer(t, keys, nil)

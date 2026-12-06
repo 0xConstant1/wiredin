@@ -166,6 +166,13 @@ conn, err := wiredin.Dial("tcp", addr, cfg, p,
   cannot be combined with resumption or ECH.
 - `UConn.HandshakeHellos()` returns the ClientHello and ServerHello messages
   while the handshake runs, for the verification callbacks.
+- `WithServerSchemes(schemes...)` lets the server sign a TLS 1.3 handshake
+  with schemes the hello doesn't offer. A REALITY client needs
+  `WithServerSchemes(tls.Ed25519)`: REALITY's server signs with Ed25519,
+  which browser hellos don't offer and wiredin otherwise refuses, as browsers
+  do. `conformance/reality` runs these options against Xray's REALITY server.
+- `WithSession(s)` offers the session `s` instead of what
+  `Config.ClientSessionCache` holds; new tickets still go to the cache.
 
 ## record_size_limit and delegated credentials
 

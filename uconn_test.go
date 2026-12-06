@@ -2,6 +2,7 @@ package wiredin
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -41,6 +42,9 @@ func TestUConnHandshake(t *testing.T) {
 	if !bytes.Equal(ekm, want) {
 		t.Fatal("exported keying material differs from the peer's")
 	}
+	if got, err := st.ExportKeyingMaterial("EXPORTER-test", nil, 32); err != nil || !bytes.Equal(got, want) {
+		t.Fatalf("ConnectionState().ExportKeyingMaterial: %x, %v", got, err)
+	}
 }
 
 func clientCert(t *testing.T) tls.Certificate {
@@ -61,15 +65,30 @@ func TestGetClientCertificate(t *testing.T) {
 	cert := clientCert(t)
 	cfg := p.ClientConfig()
 	var schemes []tls.SignatureScheme
+	type key struct{}
+	var seen any
 	cfg.GetClientCertificate = func(cri *tls.CertificateRequestInfo) (*tls.Certificate, error) {
 		schemes = cri.SignatureSchemes
+		if ctx := cri.Context(); ctx != nil {
+			seen = ctx.Value(key{})
+		}
 		return &cert, nil
 	}
-	c, err := dialPeer(t, p, cfg, tls13Profile())
+	nc, err := net.Dial("tcp", p.Addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := UClient(nc, cfg, tls13Profile())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer c.Close()
+	if err := c.HandshakeContext(context.WithValue(context.Background(), key{}, "v")); err != nil {
+		t.Fatal(err)
+	}
+	if seen != "v" {
+		t.Errorf("CertificateRequestInfo.Context carried %v, not the handshake's context", seen)
+	}
 	echo(t, c)
 	if len(schemes) == 0 {
 		t.Error("callback saw no signature schemes")

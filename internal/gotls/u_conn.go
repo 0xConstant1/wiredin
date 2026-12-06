@@ -30,6 +30,7 @@ type uState struct {
 	falseStart                   uFalseStart
 	sessionID                    USessionIDFunc
 	clientHello, serverHello     []byte // the handshake's, while it runs
+	serverSchemes                []SignatureScheme
 }
 
 // UClient is Client with the ClientHello rendered from spec.

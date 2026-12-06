@@ -15,6 +15,8 @@ type options struct {
 	skipTime   bool
 	frag       *Fragmentation
 	sessionID  func(HelloInfo) ([]byte, error)
+	schemes    []tls.SignatureScheme
+	session    *tls.ClientSessionState
 }
 
 // HelloInfo is the ClientHello a WithSessionID function chooses the session ID for.
@@ -35,6 +37,34 @@ func (h HelloInfo) ECDH(peer *ecdh.PublicKey) ([]byte, error) { return h.ecdh(pe
 // QUICClient rejects it.
 func WithSessionID(f func(HelloInfo) ([]byte, error)) Option {
 	return func(o *options) { o.sessionID = f }
+}
+
+// WithServerSchemes lets the server sign a TLS 1.3 handshake with these
+// schemes too, though the hello does not offer them: REALITY's server signs
+// with Ed25519, which no browser offers. QUICClient rejects it.
+func WithServerSchemes(schemes ...tls.SignatureScheme) Option {
+	return func(o *options) { o.schemes = schemes }
+}
+
+// WithSession has the connection offer s, whatever Config.ClientSessionCache
+// holds for the server; tickets the server sends still go to the cache. The
+// profile's hello must be able to offer a session: a pre_shared_key
+// extension, or a session_ticket one below TLS 1.3.
+func WithSession(s *tls.ClientSessionState) Option {
+	return func(o *options) { o.session = s }
+}
+
+// injectedSession answers every lookup with one session.
+type injectedSession struct {
+	s    *tls.ClientSessionState
+	next tls.ClientSessionCache
+}
+
+func (c injectedSession) Get(string) (*tls.ClientSessionState, bool) { return c.s, true }
+func (c injectedSession) Put(key string, cs *tls.ClientSessionState) {
+	if c.next != nil {
+		c.next.Put(key, cs)
+	}
 }
 
 // Fragmentation splits the ClientHello. RecordSize splits the message into
@@ -70,9 +100,21 @@ func WithSkipTimeVerify() Option {
 	return func(o *options) { o.skipTime = true }
 }
 
-func (o *options) apply(config *tls.Config, g *gotls.Config) error {
+func (o *options) apply(config *tls.Config, spec *ClientHelloSpec, g *gotls.Config) error {
 	if f := o.frag; f != nil && (f.RecordSize < 0 || f.SegmentSize < 0 || f.Delay < 0) {
 		return errors.New("wiredin: Fragmentation has a negative value")
+	}
+	if o.session != nil {
+		if config.SessionTicketsDisabled {
+			return errors.New("wiredin: WithSession with SessionTicketsDisabled")
+		}
+		_, max := gotls.SpecVersions(spec)
+		if !hasExtension[*PreSharedKeyExtension](spec) && (max >= tls.VersionTLS13 || !hasExtension[*SessionTicketExtension](spec)) {
+			return errors.New("wiredin: WithSession needs a hello that can offer a session")
+		}
+		sc, _ := g.ClientSessionCache.(sessionCache)
+		sc.std = injectedSession{s: o.session, next: config.ClientSessionCache}
+		g.ClientSessionCache = sc
 	}
 	if o.verifyName == "" && !o.skipTime || config.InsecureSkipVerify {
 		return nil

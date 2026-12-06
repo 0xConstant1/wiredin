@@ -192,3 +192,75 @@ func TestResumeLenientCertificate(t *testing.T) {
 		}
 	}
 }
+
+type lastCache struct {
+	tls.ClientSessionCache
+	last *tls.ClientSessionState
+	puts int
+}
+
+func (c *lastCache) Put(key string, cs *tls.ClientSessionState) {
+	if cs != nil {
+		c.last, c.puts = cs, c.puts+1
+	}
+	c.ClientSessionCache.Put(key, cs)
+}
+
+func TestWithSession(t *testing.T) {
+	p := testpeer.Start(t, nil)
+	saved := &lastCache{ClientSessionCache: tls.NewLRUClientSessionCache(1)}
+	cfg := p.ClientConfig()
+	cfg.ClientSessionCache = saved
+	c, err := dialPeer(t, p, cfg, tls13Profile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	echo(t, c)
+	c.Close()
+	if saved.last == nil {
+		t.Fatal("no session to inject")
+	}
+
+	// With no cache at all, the injected session is offered.
+	c, err = dialPeer(t, p, p.ClientConfig(), tls13Profile(), WithSession(saved.last))
+	if err != nil {
+		t.Fatal(err)
+	}
+	echo(t, c)
+	if !c.ConnectionState().DidResume {
+		t.Error("did not resume the injected session")
+	}
+	c.Close()
+
+	// The injected session wins over the cache's, and new tickets still reach the cache.
+	other := &lastCache{ClientSessionCache: emptyCache{}}
+	cfg = p.ClientConfig()
+	cfg.ClientSessionCache = other
+	c, err = dialPeer(t, p, cfg, tls13Profile(), WithSession(saved.last))
+	if err != nil {
+		t.Fatal(err)
+	}
+	echo(t, c)
+	if !c.ConnectionState().DidResume || other.puts == 0 {
+		t.Errorf("resumed %v, %d tickets stored", c.ConnectionState().DidResume, other.puts)
+	}
+	c.Close()
+}
+
+func TestWithSessionErrors(t *testing.T) {
+	p := testpeer.Start(t, nil)
+	noPSK := testProfile(func() *ClientHelloSpec {
+		s := testSpec(tls.VersionTLS13)
+		s.Extensions = s.Extensions[:len(s.Extensions)-1]
+		return s
+	})
+	cs := &tls.ClientSessionState{}
+	if _, err := UClient(nil, p.ClientConfig(), noPSK, WithSession(cs)); err == nil {
+		t.Error("took a session for a hello that cannot offer one")
+	}
+	cfg := p.ClientConfig()
+	cfg.SessionTicketsDisabled = true
+	if _, err := UClient(nil, cfg, tls13Profile(), WithSession(cs)); err == nil {
+		t.Error("took a session with SessionTicketsDisabled")
+	}
+}

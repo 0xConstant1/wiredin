@@ -1,6 +1,7 @@
 package wiredin
 
 import (
+	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
@@ -52,5 +53,23 @@ func TestConvertErrorAlert(t *testing.T) {
 	}
 	if convertError(io.EOF) != io.EOF {
 		t.Fatal("plain errors must pass through unchanged")
+	}
+}
+
+func TestUnexportedFields(t *testing.T) {
+	var st tls.ConnectionState
+	if !setUnexported(&st, "ekm", func(string, []byte, int) ([]byte, error) { return []byte{1}, nil }) {
+		t.Fatal("crypto/tls.ConnectionState has no ekm field of the exporter's type")
+	}
+	if b, _ := st.ExportKeyingMaterial("", nil, 1); len(b) != 1 {
+		t.Fatal("the exporter set is not the one ConnectionState calls")
+	}
+	type key struct{}
+	var cri tls.CertificateRequestInfo
+	if !setUnexported(&cri, "ctx", context.Context(context.WithValue(context.Background(), key{}, 1))) || cri.Context().Value(key{}) != 1 {
+		t.Fatal("crypto/tls.CertificateRequestInfo has no ctx field that Context returns")
+	}
+	if setUnexported(&cri, "ctx", "not a context") {
+		t.Fatal("set a field of another type")
 	}
 }

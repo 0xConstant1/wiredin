@@ -89,11 +89,13 @@ func convertConfig(c *tls.Config, spec *ClientHelloSpec, stack Stack, remote net
 	}
 	if get := c.GetClientCertificate; get != nil {
 		g.GetClientCertificate = func(cri *gotls.CertificateRequestInfo) (*gotls.Certificate, error) {
-			cert, err := get(&tls.CertificateRequestInfo{
+			std := &tls.CertificateRequestInfo{
 				AcceptableCAs:    cri.AcceptableCAs,
 				SignatureSchemes: toStdSchemes(cri.SignatureSchemes),
 				Version:          cri.Version,
-			})
+			}
+			setUnexported(std, "ctx", cri.Context())
+			cert, err := get(std)
 			if err != nil || cert == nil {
 				return nil, err
 			}
@@ -124,6 +126,14 @@ func toStdSchemes(in []gotls.SignatureScheme) []tls.SignatureScheme {
 	out := make([]tls.SignatureScheme, len(in))
 	for i, s := range in {
 		out[i] = tls.SignatureScheme(s)
+	}
+	return out
+}
+
+func fromStdSchemes(in []tls.SignatureScheme) []gotls.SignatureScheme {
+	out := make([]gotls.SignatureScheme, len(in))
+	for i, s := range in {
+		out[i] = gotls.SignatureScheme(s)
 	}
 	return out
 }
