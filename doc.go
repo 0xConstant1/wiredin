@@ -27,7 +27,8 @@
 // BoringSSL (Chrome's) and NSS (Firefox's).
 //
 // Chrome, Edge, Firefox and Safari return profiles that hello as those
-// browsers do, ChromeQUIC as Chrome does over QUIC. ParseClientHello turns a captured hello into a spec,
+// browsers do, Android as Android apps on the platform's TLS do, and
+// ChromeQUIC as Chrome does over QUIC. ParseClientHello turns a captured hello into a spec,
 // MarshalSpecJSON and UnmarshalSpecJSON keep specs and profiles as versioned
 // JSON, and Randomized draws a hello shape from a Seed. A Roller dials with
 // the first of several profiles that works and remembers it per address. JA3

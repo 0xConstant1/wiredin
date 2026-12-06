@@ -65,8 +65,11 @@ return a `*wiredin.UConn`, which is a `net.Conn` with the methods of
 `ClientSessionCache`, `NextProtos` and the rest work as usual, while the
 profile decides what the hello offers.
 
-Presets: `Chrome()`, `Edge()`, `Firefox()`, `Safari()` and `ChromeQUIC()`.
-Chrome's extensions are shuffled per connection as Chrome does.
+Presets: `Chrome()`, `Edge()`, `Firefox()`, `Safari()`, `Android()` and
+`ChromeQUIC()`. Chrome's extensions are shuffled per connection as Chrome
+does. Chrome on Android sends the same hello as `Chrome()`, and every iOS
+browser sends Safari's; `Android()` is Android apps on the platform's TLS,
+such as OkHttp.
 
 ### Your own hello
 

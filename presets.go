@@ -156,8 +156,8 @@ func firefoxSpec() *ClientHelloSpec {
 	}
 }
 
-// Safari returns Safari 26.3's hello, as v1 of this module recorded it,
-// with BoringSSL's stack; Safari itself is unmeasured.
+// Safari returns Safari 26's hello, as captured on iOS, where every browser
+// sends it, with BoringSSL's stack; Safari's behaviour is unmeasured.
 func Safari() Profile {
 	return Profile{Name: "safari", Spec: safariSpec, Stack: BoringSSL()}
 }
@@ -198,6 +198,50 @@ func safariSpec() *ClientHelloSpec {
 			&SupportedVersionsExtension{Versions: []uint16{GREASE, tls.VersionTLS13, tls.VersionTLS12}},
 			&CompressCertificateExtension{Algorithms: []CertCompressionAlgo{CertCompressionZlib}},
 			&GREASEExtension{},
+			&PreSharedKeyExtension{},
+		},
+	}
+}
+
+// Android returns the hello of Android apps that use the platform's TLS
+// (Conscrypt), as OkHttp does, captured on a current Android phone. Conscrypt
+// is BoringSSL, so the stack is BoringSSL's without Chrome's own False Start
+// and chain rule; Conscrypt's behaviour is unmeasured.
+func Android() Profile {
+	stack := BoringSSL()
+	stack.FalseStart, stack.RejectBrainpoolChain = false, false
+	return Profile{Name: "android", Spec: androidSpec, Stack: stack}
+}
+
+func androidSpec() *ClientHelloSpec {
+	return &ClientHelloSpec{
+		CipherSuites: []uint16{
+			tls.TLS_AES_128_GCM_SHA256, tls.TLS_AES_256_GCM_SHA384, tls.TLS_CHACHA20_POLY1305_SHA256,
+			tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+			tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+			tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256, tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+			tls.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA, tls.TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA,
+			tls.TLS_RSA_WITH_AES_128_GCM_SHA256, tls.TLS_RSA_WITH_AES_256_GCM_SHA384,
+			tls.TLS_RSA_WITH_AES_128_CBC_SHA, tls.TLS_RSA_WITH_AES_256_CBC_SHA,
+		},
+		CompressionMethods: []uint8{0},
+		Extensions: []Extension{
+			&SNIExtension{},
+			&ExtendedMasterSecretExtension{},
+			&RenegotiationInfoExtension{},
+			&SupportedCurvesExtension{Curves: []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256, tls.CurveP384}},
+			&SupportedPointsExtension{Formats: []uint8{0}},
+			&SessionTicketExtension{},
+			&ALPNExtension{Protocols: []string{"h2", "http/1.1"}},
+			&StatusRequestExtension{},
+			&SignatureAlgorithmsExtension{Schemes: []tls.SignatureScheme{
+				tls.ECDSAWithP256AndSHA256, tls.PSSWithSHA256, tls.PKCS1WithSHA256,
+				tls.ECDSAWithP384AndSHA384, tls.PSSWithSHA384, tls.PKCS1WithSHA384,
+				tls.PSSWithSHA512, tls.PKCS1WithSHA512, tls.PKCS1WithSHA1,
+			}},
+			&KeyShareExtension{Groups: []tls.CurveID{tls.X25519MLKEM768, tls.X25519}},
+			&PSKKeyExchangeModesExtension{Modes: []uint8{1}},
+			&SupportedVersionsExtension{Versions: []uint16{tls.VersionTLS13, tls.VersionTLS12}},
 			&PreSharedKeyExtension{},
 		},
 	}

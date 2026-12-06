@@ -54,17 +54,22 @@ func sortedByID(exts []Extension) []Extension {
 }
 
 func TestPresetsMatchCaptures(t *testing.T) {
+	const phoneHost = "192-168-1-40.sslip.io" // where the phones' hellos went
 	for _, c := range []struct {
 		p        Profile
 		capture  string
+		host     string
 		shuffled bool
 	}{
-		{Chrome(), "chrome158.hex", true},
-		{Edge(), "edge158.hex", true},
-		{Firefox(), "firefox161.hex", false},
+		{Chrome(), "chrome158.hex", "localhost", true},
+		{Chrome(), "chrome-android.hex", phoneHost, true},
+		{Edge(), "edge158.hex", "localhost", true},
+		{Firefox(), "firefox161.hex", "localhost", false},
+		{Safari(), "safari-ios.hex", phoneHost, false},
+		{Android(), "../stacks/android-okhttp.hex", phoneHost, false},
 	} {
 		capMsg := readCapture(t, c.capture)
-		gotMsg := captureHello(t, c.p, "localhost")
+		gotMsg := captureHello(t, c.p, c.host)
 		want, got := parsed(t, capMsg), parsed(t, gotMsg)
 		wantECH, gotECH := echPayload(want), echPayload(got)
 		var lengths []uint16
@@ -73,7 +78,7 @@ func TestPresetsMatchCaptures(t *testing.T) {
 				lengths = x.PayloadLengths
 			}
 		}
-		if !slices.Contains(lengths, uint16(wantECH)) || !slices.Contains(lengths, uint16(gotECH)) {
+		if (lengths != nil || wantECH != 0) && (!slices.Contains(lengths, uint16(wantECH)) || !slices.Contains(lengths, uint16(gotECH))) {
 			t.Errorf("%s: ECH payloads %d (capture) and %d not among %v", c.p.Name, wantECH, gotECH, lengths)
 		}
 		if len(gotMsg)-gotECH != len(capMsg)-wantECH {
@@ -95,7 +100,7 @@ func TestPresetsMatchCaptures(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			gj, _ := MarshalSpecJSON(got)
 			wj, _ := MarshalSpecJSON(want)
-			t.Errorf("%s: hello\n%s\nwant\n%s", c.p.Name, gj, wj)
+			t.Errorf("%s (%s): hello\n%s\nwant\n%s", c.p.Name, c.capture, gj, wj)
 		}
 	}
 }
@@ -116,7 +121,7 @@ func TestPresetsShuffle(t *testing.T) {
 
 func TestPresetsHandshake(t *testing.T) {
 	p := testpeer.Start(t, func(c *tls.Config) { c.NextProtos = []string{"h2", "http/1.1"} })
-	for _, prof := range []Profile{Chrome(), Edge(), Firefox(), Safari()} {
+	for _, prof := range []Profile{Chrome(), Edge(), Firefox(), Safari(), Android()} {
 		c, err := dialPeer(t, p, nil, prof)
 		if err != nil {
 			t.Errorf("%s: %v", prof.Name, err)
@@ -143,7 +148,7 @@ func TestSafariSpec(t *testing.T) {
 }
 
 func TestPresetNames(t *testing.T) {
-	for want, p := range map[string]Profile{"chrome": Chrome(), "edge": Edge(), "firefox": Firefox(), "safari": Safari()} {
+	for want, p := range map[string]Profile{"chrome": Chrome(), "edge": Edge(), "firefox": Firefox(), "safari": Safari(), "android": Android()} {
 		if p.Name != want {
 			t.Errorf("preset named %q, want %q", p.Name, want)
 		}
@@ -155,6 +160,11 @@ func TestPresetNames(t *testing.T) {
 	}
 	if !reflect.DeepEqual(Firefox().Stack, NSS()) {
 		t.Error("firefox stack differs from NSS()")
+	}
+	want := BoringSSL()
+	want.FalseStart, want.RejectBrainpoolChain = false, false
+	if !reflect.DeepEqual(Android().Stack, want) {
+		t.Error("android stack is not BoringSSL() without Chrome's False Start and chain rule")
 	}
 }
 
