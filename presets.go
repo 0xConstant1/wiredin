@@ -68,6 +68,43 @@ func chromiumSpec(trustAnchors bool) *ClientHelloSpec {
 	}
 }
 
+// ChromeQUIC returns Chrome 158's hello over QUIC, as captured on Windows,
+// with its extensions shuffled per connection and a BoringSSL stack. Use it
+// with QUICClient; the transport parameters come from SetTransportParameters.
+func ChromeQUIC() Profile {
+	return Profile{Name: "chrome-quic", Spec: chromeQUICSpec, Stack: BoringSSL()}
+}
+
+func chromeQUICSpec() *ClientHelloSpec {
+	exts := ShuffleChromeExtensions([]Extension{
+		&SNIExtension{},
+		&SupportedCurvesExtension{Curves: []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256, tls.CurveP384}},
+		&ALPNExtension{Protocols: []string{"h3"}},
+		&SignatureAlgorithmsExtension{Schemes: []tls.SignatureScheme{
+			tls.ECDSAWithP256AndSHA256, tls.PSSWithSHA256, tls.PKCS1WithSHA256,
+			tls.ECDSAWithP384AndSHA384, tls.PSSWithSHA384, tls.PKCS1WithSHA384,
+			tls.PSSWithSHA512, tls.PKCS1WithSHA512, tls.PKCS1WithSHA1,
+		}},
+		&KeyShareExtension{Groups: []tls.CurveID{tls.X25519MLKEM768, tls.X25519}},
+		&PSKKeyExchangeModesExtension{Modes: []uint8{1}},
+		&SupportedVersionsExtension{Versions: []uint16{tls.VersionTLS13}},
+		&CompressCertificateExtension{Algorithms: []CertCompressionAlgo{CertCompressionBrotli}},
+		&ApplicationSettingsExtension{Protocols: []string{"h3"}},
+		&GREASEECHExtension{
+			CipherSuites:   []HPKESymmetricCipherSuite{{KDF: 1, AEAD: 1}},
+			PayloadLengths: []uint16{128, 160, 192, 224},
+		},
+		&QUICTransportParametersExtension{},
+		&EarlyDataExtension{},
+		&GenericExtension{ID: 0xca34, Data: chromeTrustAnchors},
+	})
+	return &ClientHelloSpec{
+		CipherSuites:       []uint16{tls.TLS_AES_128_GCM_SHA256, tls.TLS_AES_256_GCM_SHA384, tls.TLS_CHACHA20_POLY1305_SHA256},
+		CompressionMethods: []uint8{0},
+		Extensions:         append(exts, &PreSharedKeyExtension{}),
+	}
+}
+
 // Firefox returns Firefox 161's hello, as captured on Windows, with Go's
 // stack behaviour.
 func Firefox() Profile {

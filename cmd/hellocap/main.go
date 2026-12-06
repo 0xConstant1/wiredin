@@ -1,8 +1,12 @@
 // Command hellocap records the first ClientHello sent to it, as hex records,
-// and prints its JA3 and JA4.
+// and prints its JA3 and JA4. With -quic it decrypts QUIC v1 Initial packets
+// instead and writes the bare ClientHello message.
 //
 //	go run ./cmd/hellocap -out testdata/browsers/chrome.hex
 //	chrome --headless=new --user-data-dir=<temp> https://localhost:8443/
+//
+//	go run ./cmd/hellocap -quic -addr :8443 -out testdata/browsers/chrome-quic.hex
+//	chrome --user-data-dir=<temp> --enable-quic --origin-to-force-quic-on=localhost:8443 https://localhost:8443/
 package main
 
 import (
@@ -22,7 +26,23 @@ import (
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8443", "address to listen on")
 	out := flag.String("out", "hello.hex", "file to write")
+	quic := flag.Bool("quic", false, "capture a QUIC Initial instead")
 	flag.Parse()
+	if *quic {
+		pc, err := listenQUIC(*addr)
+		if err != nil {
+			log.Fatal(err)
+		}
+		msg, err := captureQUIC(pc)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := os.WriteFile(*out, []byte(hex.EncodeToString(msg)+"\n"), 0o644); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("%d bytes\n", len(msg))
+		return
+	}
 	ln, err := net.Listen("tcp", *addr)
 	if err != nil {
 		log.Fatal(err)

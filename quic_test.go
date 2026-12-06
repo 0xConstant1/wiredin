@@ -3,6 +3,9 @@ package wiredin
 import (
 	"context"
 	"crypto/tls"
+	"encoding/hex"
+	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -244,5 +247,85 @@ func TestQUICStoredMapPruned(t *testing.T) {
 	q.Close()
 	if len(q.stored) != 0 {
 		t.Error("Close kept stored states")
+	}
+}
+
+// quicHello returns the ClientHello a QUIC client of p sends.
+func quicHello(t *testing.T, p Profile) []byte {
+	t.Helper()
+	cli, err := QUICClient(&tls.QUICConfig{TLSConfig: &tls.Config{ServerName: "localhost"}}, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cli.Close()
+	cli.SetTransportParameters([]byte{1, 2, 3})
+	if err := cli.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for e := cli.NextEvent(); e.Kind != tls.QUICNoEvent; e = cli.NextEvent() {
+		if e.Kind == tls.QUICWriteData && e.Level == tls.QUICEncryptionLevelInitial {
+			return e.Data
+		}
+	}
+	t.Fatal("no ClientHello")
+	return nil
+}
+
+func TestChromeQUICMatchesCapture(t *testing.T) {
+	b, err := os.ReadFile("testdata/browsers/chrome158-quic.hex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := hex.DecodeString(strings.TrimSpace(string(b)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, got := parsed(t, raw), parsed(t, quicHello(t, ChromeQUIC()))
+	wantECH, gotECH := echPayload(want), echPayload(got)
+	for _, n := range []int{wantECH, gotECH} {
+		if !slices.Contains([]int{128, 160, 192, 224}, n) {
+			t.Errorf("ECH payload %d", n)
+		}
+	}
+	want.Extensions, got.Extensions = sortedByID(want.Extensions), sortedByID(got.Extensions)
+	if !reflect.DeepEqual(got, want) {
+		gj, _ := MarshalSpecJSON(got)
+		wj, _ := MarshalSpecJSON(want)
+		t.Errorf("hello\n%s\nwant\n%s", gj, wj)
+	}
+}
+
+func TestChromeQUICHandshake(t *testing.T) {
+	p, srvConfig := quicServer(t)
+	cli, err := QUICClient(quicClientConfig(p), ChromeQUIC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cli.Close()
+	srv := tls.QUICServer(&tls.QUICConfig{TLSConfig: srvConfig})
+	defer srv.Close()
+	quicPair(t, cli, srv, nil)
+	if got := cli.ConnectionState().NegotiatedProtocol; got != "h3" {
+		t.Errorf("ALPN %q", got)
+	}
+}
+
+func TestChromeQUICNeedsTransportParameters(t *testing.T) {
+	cli, err := QUICClient(&tls.QUICConfig{TLSConfig: &tls.Config{ServerName: "localhost"}}, ChromeQUIC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cli.Close()
+	if err := cli.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	e := cli.NextEvent()
+	if e.Kind != tls.QUICTransportParametersRequired {
+		t.Fatalf("first event %v, want QUICTransportParametersRequired", e.Kind)
+	}
+	for e := cli.NextEvent(); e.Kind != tls.QUICNoEvent; e = cli.NextEvent() {
+		if e.Kind == tls.QUICWriteData {
+			t.Fatal("sent a ClientHello without transport parameters")
+		}
 	}
 }
