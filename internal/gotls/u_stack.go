@@ -27,6 +27,9 @@ type Stack struct {
 	// full TLS 1.2 handshake, before the server's Finished, when ALPN was
 	// negotiated and the suite is ECDHE with an AEAD (RFC 7918).
 	FalseStart bool
+	// RejectBrainpoolChain fails the handshake without an alert when any
+	// certificate the server sends has a brainpool key, as Chrome does.
+	RejectBrainpoolChain bool
 }
 
 // ResumePolicy is which sessions a connection may resume.
@@ -127,12 +130,13 @@ func SunJSSE25() Stack {
 // BoringSSL is Chrome's, measured.
 func BoringSSL() Stack {
 	return Stack{
-		Alerts:        AlertMap{FailureUnofferedSuite: 47},
-		Renegotiation: RenegBoringSSL,
-		Writes:        WriteShaping{HRRCCS: HRRCCSWithHello, LateCCS: true},
-		Resumption:    ResumePerHostPort,
-		NoCloseNotify: true,
-		FalseStart:    true,
+		Alerts:               AlertMap{FailureUnofferedSuite: 47},
+		Renegotiation:        RenegBoringSSL,
+		Writes:               WriteShaping{HRRCCS: HRRCCSWithHello, LateCCS: true},
+		Resumption:           ResumePerHostPort,
+		NoCloseNotify:        true,
+		FalseStart:           true,
+		RejectBrainpoolChain: true,
 	}
 }
 

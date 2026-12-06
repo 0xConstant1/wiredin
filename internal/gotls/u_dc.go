@@ -120,6 +120,9 @@ func (c *Conn) uServerCertificate(data []byte) {
 		return
 	}
 	c.u.dc = nil
+	if c.uRejectChain(data) {
+		return
+	}
 	if c.vers != VersionTLS13 {
 		return
 	}

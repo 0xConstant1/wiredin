@@ -50,12 +50,13 @@ func TestBrowserStacks(t *testing.T) {
 		want Stack
 	}{
 		{"BoringSSL", BoringSSL(), Stack{
-			Alerts:        AlertMap{FailureUnofferedSuite: 47},
-			Renegotiation: RenegBoringSSL,
-			Writes:        WriteShaping{HRRCCS: HRRCCSWithHello, LateCCS: true},
-			Resumption:    ResumePerHostPort,
-			NoCloseNotify: true,
-			FalseStart:    true,
+			Alerts:               AlertMap{FailureUnofferedSuite: 47},
+			Renegotiation:        RenegBoringSSL,
+			Writes:               WriteShaping{HRRCCS: HRRCCSWithHello, LateCCS: true},
+			Resumption:           ResumePerHostPort,
+			NoCloseNotify:        true,
+			FalseStart:           true,
+			RejectBrainpoolChain: true,
 		}},
 		{"NSS", NSS(), Stack{
 			Alerts:         AlertMap{FailureUnofferedSuite: 47},

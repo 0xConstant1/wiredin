@@ -87,6 +87,9 @@ func (c *Conn) uCompressedCertificate(data []byte, transcript transcriptHash) (h
 	}
 	msg := append([]byte{typeCertificate, byte(n >> 16), byte(n >> 8), byte(n)}, body...)
 	c.uServerCertificate(msg)
+	if c.in.err != nil {
+		return nil, c.in.err
+	}
 	m := new(certificateMsgTLS13)
 	if !m.unmarshal(msg) {
 		return nil, c.in.setErrorLocked(c.sendAlert(alertDecodeError))
