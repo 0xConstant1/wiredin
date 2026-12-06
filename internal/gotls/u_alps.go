@@ -52,32 +52,24 @@ func (c *Conn) uALPS() *ApplicationSettingsExtension {
 	return nil
 }
 
-// uServerEncryptedExtensions keeps the server's ALPS settings from a raw
-// EncryptedExtensions; malformed messages are left to Go's parser.
+// uServerEncryptedExtensions keeps the server's ALPS settings and
+// record_size_limit from a raw EncryptedExtensions; malformed messages are
+// left to Go's parser.
 func (c *Conn) uServerEncryptedExtensions(data []byte) {
-	e := c.uALPS()
-	if e == nil {
+	if c.u == nil {
 		return
 	}
-	c.u.alps = nil
-	s := cryptobyte.String(data[4:])
-	var exts cryptobyte.String
-	if !s.ReadUint16LengthPrefixed(&exts) {
+	exts, ok := uExtMap(cryptobyte.String(data[4:]))
+	if !ok {
 		return
 	}
-	for !exts.Empty() {
-		var id uint16
-		var body cryptobyte.String
-		if !exts.ReadUint16(&id) || !exts.ReadUint16LengthPrefixed(&body) {
-			return
-		}
-		if id == e.ExtensionID() {
+	if e := c.uALPS(); e != nil {
+		c.u.alps = nil
+		if body, ok := exts[e.ExtensionID()]; ok {
 			c.u.alps = bytes.Clone(body)
-			if c.u.alps == nil {
-				c.u.alps = []byte{}
-			}
 		}
 	}
+	c.uNegotiateRecordSizeLimit(exts[uExtensionRecordSizeLimit])
 }
 
 type uClientEncryptedExtensionsMsg struct {

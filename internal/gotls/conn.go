@@ -696,7 +696,7 @@ func (c *Conn) readRecordOrCCS(expectChangeCipherSpec bool) error {
 	if err != nil {
 		return c.in.setErrorLocked(c.sendAlert(err.(alert)))
 	}
-	if len(data) > maxPlaintext {
+	if len(data) > maxPlaintext || c.uRecordOverflow(len(data)) { // [wiredin]
 		return c.in.setErrorLocked(c.sendAlert(alertRecordOverflow))
 	}
 
@@ -1014,7 +1014,7 @@ func (c *Conn) writeRecordLocked(typ recordType, data []byte) (int, error) {
 	var n int
 	for len(data) > 0 {
 		m := len(data)
-		if maxPayload := c.maxPayloadSizeForWrite(typ); m > maxPayload {
+		if maxPayload := c.uMaxPayload(typ, data, c.maxPayloadSizeForWrite(typ)); m > maxPayload { // [wiredin]
 			m = maxPayload
 		}
 
@@ -1137,6 +1137,7 @@ func (c *Conn) unmarshalHandshakeMessage(data []byte, transcript transcriptHash)
 		m = new(clientHelloMsg)
 	case typeServerHello:
 		m = new(serverHelloMsg)
+		c.uServerHelloExtensions(data) // [wiredin]
 	case typeNewSessionTicket:
 		if c.vers == VersionTLS13 {
 			m = new(newSessionTicketMsgTLS13)

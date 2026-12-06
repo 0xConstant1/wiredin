@@ -31,6 +31,9 @@ func QUICClient(config *tls.QUICConfig, p Profile, opts ...Option) (*QUICConn, e
 	if err != nil {
 		return nil, err
 	}
+	if hasExtension[*RecordSizeLimitExtension](spec) {
+		return nil, errors.New("wiredin: QUIC does not use record_size_limit (RFC 9001 section 8.4)")
+	}
 	if !hasExtension[*QUICTransportParametersExtension](spec) {
 		return nil, errors.New("wiredin: a QUIC profile needs a QUICTransportParametersExtension")
 	}

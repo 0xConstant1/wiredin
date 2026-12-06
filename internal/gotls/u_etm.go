@@ -6,33 +6,14 @@ import (
 	"crypto/subtle"
 	"io"
 	"slices"
-
-	"golang.org/x/crypto/cryptobyte"
 )
 
 const uExtensionEncryptThenMAC uint16 = 22
 
 func serverHelloHasExtension(raw []byte, ext uint16) bool {
-	s := cryptobyte.String(raw)
-	var sid cryptobyte.String
-	var exts cryptobyte.String
-	if !s.Skip(4+2+32) || !s.ReadUint8LengthPrefixed(&sid) || !s.Skip(3) {
-		return false
-	}
-	if s.Empty() || !s.ReadUint16LengthPrefixed(&exts) {
-		return false
-	}
-	for !exts.Empty() {
-		var typ uint16
-		var body cryptobyte.String
-		if !exts.ReadUint16(&typ) || !exts.ReadUint16LengthPrefixed(&body) {
-			return false
-		}
-		if typ == ext {
-			return true
-		}
-	}
-	return false
+	exts, ok := uServerHelloExts(raw)
+	_, has := exts[ext]
+	return ok && has
 }
 
 // uUseEncryptThenMAC reports whether the spec offered encrypt_then_mac, the

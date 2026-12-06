@@ -37,6 +37,9 @@ func (s *ClientHelloSpec) Validate() error {
 		if a, ok := e.(*ApplicationSettingsExtension); ok && a.CodePoint != 0 && a.CodePoint != uExtensionALPS && a.CodePoint != uExtensionALPSOld {
 			return fmt.Errorf("tls: spec extension %T has code point %d; ALPS uses %d or %d", e, a.CodePoint, uExtensionALPS, uExtensionALPSOld)
 		}
+		if r, ok := e.(*RecordSizeLimitExtension); ok && r.Limit < 64 {
+			return fmt.Errorf("tls: spec extension %T has limit %d, below 64", e, r.Limit)
+		}
 		if _, ok := e.(*GREASEExtension); ok {
 			if greaseExts++; greaseExts > 2 {
 				return errors.New("tls: spec has more than two GREASE extensions")
@@ -158,4 +161,5 @@ var negotiatedIDs = map[uint16]string{
 	extensionEncryptedClientHello:    "GREASEECHExtension",
 	extensionQUICTransportParameters: "QUICTransportParametersExtension",
 	extensionEarlyData:               "EarlyDataExtension",
+	uExtensionRecordSizeLimit:        "RecordSizeLimitExtension",
 }

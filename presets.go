@@ -71,9 +71,8 @@ func chromiumSpec(trustAnchors bool) *ClientHelloSpec {
 // Firefox returns Firefox 161's hello, as captured on Windows, with Go's
 // stack behaviour.
 //
-// delegated_credentials and record_size_limit are sent as Firefox sends them
-// but not acted on: a server's delegated credential is not accepted and its
-// record size limit is not honoured.
+// delegated_credentials is sent as Firefox sends it but not acted on: a
+// server's delegated credential is not accepted.
 func Firefox() Profile {
 	return Profile{Name: "firefox", Spec: firefoxSpec}
 }
@@ -110,7 +109,7 @@ func firefoxSpec() *ClientHelloSpec {
 				tls.ECDSAWithSHA1, tls.PKCS1WithSHA1,
 			}},
 			&PSKKeyExchangeModesExtension{Modes: []uint8{1}},
-			&GenericExtension{ID: 28, Data: []byte{0x40, 0x01}},
+			&RecordSizeLimitExtension{Limit: 0x4001},
 			&CompressCertificateExtension{Algorithms: []CertCompressionAlgo{CertCompressionZlib, CertCompressionBrotli, CertCompressionZstd}},
 			&GREASEECHExtension{
 				CipherSuites:   []HPKESymmetricCipherSuite{{KDF: 1, AEAD: 1}},

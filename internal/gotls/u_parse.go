@@ -188,6 +188,12 @@ func uParseExtension(id uint16, data cryptobyte.String, greases *int) (Extension
 		e = &SCTExtension{}
 	case uExtensionEncryptThenMAC:
 		e = &EncryptThenMACExtension{}
+	case uExtensionRecordSizeLimit:
+		x := &RecordSizeLimitExtension{}
+		if !data.ReadUint16(&x.Limit) || !data.Empty() {
+			return nil, errMalformedHello
+		}
+		e = x
 	case extensionExtendedMasterSecret:
 		e = &ExtendedMasterSecretExtension{}
 	case uExtensionPostHandshakeAuth:

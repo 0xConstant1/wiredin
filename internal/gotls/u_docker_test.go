@@ -109,3 +109,38 @@ func exchange(t *testing.T, s *dockerServer, c *Conn, r *bufio.Reader, token str
 	}
 	return nil
 }
+
+// dockerGnuTLSServer is gnutls-serv in echo mode.
+func dockerGnuTLSServer(t *testing.T, args ...string) *dockerServer {
+	t.Helper()
+	const image = "review-gnutls"
+	if exec.Command("docker", "image", "inspect", image).Run() != nil {
+		t.Skipf("docker image %s not available", image)
+	}
+	port := freePort(t)
+	name := "wiredin-test-" + strconv.Itoa(port)
+	script := "openssl req -x509 -nodes -days 1 -subj /CN=peer.test -newkey rsa:2048 -keyout /tmp/k.pem -out /tmp/c.pem 2>/dev/null && " +
+		"exec gnutls-serv --echo -p 4433 --x509certfile /tmp/c.pem --x509keyfile /tmp/k.pem " + strings.Join(args, " ")
+	cmd := exec.Command("docker", "run", "--rm", "--name", name,
+		"-p", "127.0.0.1:"+strconv.Itoa(port)+":4433", "--entrypoint", "sh", image, "-c", script)
+	cmd.Env = append(os.Environ(), "MSYS_NO_PATHCONV=1")
+	log := new(syncLog)
+	cmd.Stdout, cmd.Stderr = log, log
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		exec.Command("docker", "rm", "-f", name).Run()
+		cmd.Wait()
+		if t.Failed() {
+			t.Logf("gnutls-serv output:\n%s", log.String())
+		}
+	})
+	for deadline := time.Now().Add(60 * time.Second); !strings.Contains(log.String(), "listening"); time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("gnutls-serv did not start:\n%s", log.String())
+		}
+	}
+	time.Sleep(200 * time.Millisecond)
+	return &dockerServer{addr: "127.0.0.1:" + strconv.Itoa(port), log: log}
+}

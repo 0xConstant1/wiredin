@@ -35,3 +35,5 @@ conn.go Conn.unmarshalHandshakeMessage
 conn.go Conn.Close
 handshake_client.go clientHandshakeState.pickCipherSuite
 ticket.go ParseSessionState
+conn.go Conn.readRecordOrCCS
+conn.go Conn.writeRecordLocked

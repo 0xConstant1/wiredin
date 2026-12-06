@@ -38,6 +38,7 @@ type extJSON struct {
 	HPKESuites     []hpkeJSON        `json:"hpke_suites,omitempty"`
 	PayloadLengths []uint16          `json:"payload_lengths,omitempty"`
 	CodePoint      uint16            `json:"code_point,omitempty"`
+	Limit          uint16            `json:"limit,omitempty"`
 }
 
 type hpkeJSON struct {
@@ -210,6 +211,8 @@ func extToJSON(e Extension) (extJSON, error) {
 		x.Modes = ints(e.Modes)
 	case *CompressCertificateExtension:
 		x.Algorithms = names(certAlgNames, e.Algorithms)
+	case *RecordSizeLimitExtension:
+		x.Limit = e.Limit
 	case *GREASEECHExtension:
 		for _, s := range e.CipherSuites {
 			x.HPKESuites = append(x.HPKESuites, hpkeJSON{s.KDF, s.AEAD})
@@ -265,6 +268,8 @@ func typedExtension(id uint16) (Extension, bool) {
 		return &ExtendedMasterSecretExtension{}, true
 	case 27:
 		return &CompressCertificateExtension{}, true
+	case 28:
+		return &RecordSizeLimitExtension{}, true
 	case 35:
 		return &SessionTicketExtension{}, true
 	case 41:
@@ -427,6 +432,9 @@ func fillExtension(e Extension, x extJSON, use func(...string)) (Extension, erro
 	case *CompressCertificateExtension:
 		use("algorithms")
 		e.Algorithms, err = values[CertCompressionAlgo](certAlgNames, x.Algorithms, "certificate compression algorithm")
+	case *RecordSizeLimitExtension:
+		use("limit")
+		e.Limit = x.Limit
 	case *GREASEECHExtension:
 		use("hpke_suites", "payload_lengths")
 		for _, s := range x.HPKESuites {

@@ -48,3 +48,16 @@ func uUnusableGroupAlert(g CurveID) alert {
 	}
 	return alertInternalError
 }
+
+// uFail sends a and fails the connection with msg. c.in is locked.
+func (c *Conn) uFail(a alert, msg string) {
+	c.in.setErrorLocked(&uAlertError{alert: c.sendAlert(a), msg: msg})
+}
+
+type uAlertError struct {
+	alert error
+	msg   string
+}
+
+func (e *uAlertError) Error() string { return e.msg }
+func (e *uAlertError) Unwrap() error { return e.alert }

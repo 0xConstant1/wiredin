@@ -9,15 +9,17 @@ import (
 )
 
 type uState struct {
-	spec     *ClientHelloSpec
-	keys     map[CurveID]*keySharePrivateKeys
-	stack    Stack
-	pha      *uPHA
-	reneg    *uRenegSession
-	alps     []byte           // the server's ALPS settings, nil if it sent none
-	base     *ClientHelloSpec // the spec as given, before renegotiation and GREASE
-	protocol string           // the first handshake's ALPN protocol
-	ech      bool             // the hello is split into inner and outer
+	spec  *ClientHelloSpec
+	keys  map[CurveID]*keySharePrivateKeys
+	stack Stack
+	pha   *uPHA
+	reneg *uRenegSession
+	alps  []byte // the server's ALPS settings, nil if it sent none
+	// record_size_limit: ours and the server's, both 0 unless negotiated
+	recordLimit, peerRecordLimit uint16
+	base                         *ClientHelloSpec      // the spec as given, before renegotiation and GREASE
+	protocol                     string                // the first handshake's ALPN protocol
+	ech                          bool                  // the hello is split into inner and outer
 }
 
 // UClient is Client with the ClientHello rendered from spec.
