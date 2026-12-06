@@ -125,7 +125,7 @@ func (hs *clientHandshakeStateTLS13) handshake() error {
 	if err := hs.processServerHello(); err != nil {
 		return err
 	}
-	if err := hs.sendDummyChangeCipherSpec(); err != nil {
+	if err := hs.uSendDummyChangeCipherSpec(); err != nil { // [wiredin]
 		return err
 	}
 	if err := hs.establishHandshakeKeys(); err != nil {
@@ -140,7 +140,7 @@ func (hs *clientHandshakeStateTLS13) handshake() error {
 	if err := hs.readServerFinished(); err != nil {
 		return err
 	}
-	if err := c.uCCSApart(); err != nil { // [wiredin]
+	if err := hs.uSecondFlight(); err != nil { // [wiredin]
 		return err // [wiredin]
 	} // [wiredin]
 	if err := hs.uSendClientEncryptedExtensions(); err != nil { // [wiredin]
@@ -501,7 +501,7 @@ func (hs *clientHandshakeStateTLS13) establishHandshakeKeys() error {
 	handshakeSecret := earlySecret.HandshakeSecret(sharedKey)
 
 	clientSecret := handshakeSecret.ClientHandshakeTrafficSecret(hs.transcript)
-	c.setWriteTrafficSecret(hs.suite, QUICEncryptionLevelHandshake, clientSecret)
+	hs.uSetClientHandshakeSecret(clientSecret) // [wiredin]
 	serverSecret := handshakeSecret.ServerHandshakeTrafficSecret(hs.transcript)
 	if err := c.setReadTrafficSecret(hs.suite, QUICEncryptionLevelHandshake, serverSecret, false); err != nil {
 		return err

@@ -58,6 +58,7 @@ func (c *Conn) uServerHelloExtensions(data []byte) {
 	if c.u == nil {
 		return
 	}
+	c.u.renegHello = false
 	exts, ok := uServerHelloExts(data)
 	if !ok {
 		return

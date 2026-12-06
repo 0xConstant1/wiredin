@@ -75,6 +75,10 @@ func (c *Conn) uRenegMode() RenegMode {
 }
 
 func (c *Conn) uRememberSession(hs *clientHandshakeState) {
+	if c.u != nil && c.u.renegData != nil {
+		c.input.Reset(c.u.renegData)
+		c.u.renegData = nil
+	}
 	if c.uRenegMode() == RenegGo {
 		return
 	}
@@ -127,6 +131,7 @@ func (c *Conn) uRenegotiationSession(hello *clientHelloMsg) (*SessionState, erro
 	if mode == RenegGo || c.handshakes == 0 {
 		return nil, nil
 	}
+	c.u.renegHello = true
 	ticket, sid, offered, err := uRenegotiationOffer(mode, c.u.reneg, c.config.rand())
 	if err != nil {
 		return nil, err
@@ -158,4 +163,15 @@ func (c *Conn) uRefuseRenegotiation() error {
 	defer c.out.Unlock()
 	_, err := c.writeRecordLocked(recordTypeAlert, []byte{alertLevelWarning, byte(alertNoRenegotiation)})
 	return err
+}
+
+// uKeepRenegAppData keeps application data that arrives between a
+// renegotiation hello and the ServerHello, where the stack does. c.in is
+// locked.
+func (c *Conn) uKeepRenegAppData(data []byte) bool {
+	if c.u == nil || !c.u.renegHello || !c.u.stack.RenegAppData || c.isHandshakeComplete.Load() {
+		return false
+	}
+	c.u.renegData = append(c.u.renegData, data...)
+	return true
 }

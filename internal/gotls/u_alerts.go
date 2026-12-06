@@ -34,9 +34,21 @@ func (c *Conn) uHandshakeFailed(err error) {
 	if sent {
 		return
 	}
-	if a, ok := c.u.stack.Alerts[FailureHandshakeEOF]; ok {
+	kind := FailureHandshakeEOF
+	if c.u.peerClosed {
+		kind = FailureCloseNotifyInHandshake
+	}
+	if a, ok := c.u.stack.Alerts[kind]; ok {
 		c.sendAlert(alert(a))
 	}
+}
+
+// uPeerClosed is the error for the server's close_notify.
+func (c *Conn) uPeerClosed() error {
+	if c.u != nil {
+		c.u.peerClosed = true
+	}
+	return io.EOF
 }
 
 // uUnusableGroupAlert is the alert for a ServerHello key share in a group we

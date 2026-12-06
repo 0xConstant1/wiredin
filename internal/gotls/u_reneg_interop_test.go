@@ -42,6 +42,76 @@ func renegotiate(t *testing.T, s *dockerServer, r *bufio.Reader) {
 	}
 }
 
+// renegotiateInterleaved has s send a HelloRequest and then "headers" before
+// c reads either, as lab port 8466 does, then "body" once the renegotiation
+// is done. It returns the lines c read, or the error that stopped it.
+func renegotiateInterleaved(t *testing.T, s *dockerServer, r *bufio.Reader) ([]string, error) {
+	t.Helper()
+	s.send(t, "r")
+	if !s.log.waitFor("HelloRequest") {
+		t.Fatal("s_server sent no HelloRequest")
+	}
+	n := strings.Count(s.log.String(), ">>> ")
+	s.send(t, "headers")
+	for deadline := time.Now().Add(10 * time.Second); strings.Count(s.log.String(), ">>> ") == n; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("s_server did not write the headers")
+		}
+	}
+	var lines []string
+	l, err := r.ReadString('\n')
+	if err != nil {
+		return lines, err
+	}
+	lines = append(lines, l)
+	for deadline := time.Now().Add(20 * time.Second); strings.Count(s.log.String(), ", Finished") < 4; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the renegotiation did not finish")
+		}
+	}
+	s.send(t, "body")
+	l, err = r.ReadString('\n')
+	if err != nil {
+		return lines, err
+	}
+	return append(lines, l), nil
+}
+
+func TestRenegInterleavedAppData(t *testing.T) {
+	for _, m := range []struct {
+		name  string
+		stack Stack
+		ok    bool
+	}{{"OpenSSL3", OpenSSL3(), true}, {"SunJSSE25", SunJSSE25(), true}, {"dotNet", dotNetLike(), false}, {"Go", Stack{}, false}} {
+		t.Run(m.name, func(t *testing.T) {
+			s := dockerOpenSSLServer(t, "-tls1_2")
+			c, r := dialDocker(t, s, renegSpec(t), m.stack, &Config{Renegotiation: RenegotiateFreelyAsClient, ClientSessionCache: NewLRUClientSessionCache(4)})
+			if err := exchange(t, s, c, r, "before-reneg"); err != nil {
+				t.Fatal(err)
+			}
+			lines, err := renegotiateInterleaved(t, s, r)
+			if !m.ok {
+				if err == nil {
+					t.Fatalf("read %q through an interleaved renegotiation", lines)
+				}
+				if !s.log.waitFor("unexpected_message") {
+					t.Fatal("no unexpected_message alert reached s_server")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("after %q: %v", lines, err)
+			}
+			if !slices.Equal(lines, []string{"headers\n", "body\n"}) {
+				t.Errorf("read %q", lines)
+			}
+			if c.handshakes != 2 {
+				t.Errorf("%d handshakes", c.handshakes)
+			}
+		})
+	}
+}
+
 func renegSpec(t *testing.T) *ClientHelloSpec {
 	spec := handshakeSpec(t, VersionTLS12)
 	spec.Extensions = append(spec.Extensions, &SessionTicketExtension{})

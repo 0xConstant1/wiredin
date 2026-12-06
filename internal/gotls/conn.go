@@ -727,7 +727,7 @@ func (c *Conn) readRecordOrCCS(expectChangeCipherSpec bool) error {
 			return c.in.setErrorLocked(c.sendAlert(alertUnexpectedMessage))
 		}
 		if alert(data[1]) == alertCloseNotify {
-			return c.in.setErrorLocked(io.EOF)
+			return c.in.setErrorLocked(c.uPeerClosed()) // [wiredin]
 		}
 		if c.vers == VersionTLS13 {
 			// TLS 1.3 removed warning-level alerts except for alertUserCanceled
@@ -775,6 +775,9 @@ func (c *Conn) readRecordOrCCS(expectChangeCipherSpec bool) error {
 		}
 
 	case recordTypeApplicationData:
+		if c.uKeepRenegAppData(data) { // [wiredin]
+			return nil // [wiredin]
+		} // [wiredin]
 		if !handshakeComplete || expectChangeCipherSpec {
 			return c.in.setErrorLocked(c.sendAlert(alertUnexpectedMessage))
 		}

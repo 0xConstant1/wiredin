@@ -19,7 +19,45 @@ func (hs *clientHandshakeStateTLS13) uHRRChangeCipherSpec() error {
 	return hs.sendDummyChangeCipherSpec()
 }
 
-func (c *Conn) uCCSApart() error         { return c.uWriteApart(c.uWrites().CCSApart) }
+func (c *Conn) uCCSApart() error { return c.uWriteApart(c.uWrites().CCSApart) }
+
+// uSendDummyChangeCipherSpec sends the compatibility ChangeCipherSpec after
+// the ServerHello, in a write of its own where the stack does, or leaves it
+// for the second flight.
+func (hs *clientHandshakeStateTLS13) uSendDummyChangeCipherSpec() error {
+	if hs.c.uWrites().LateClientKeys {
+		return nil
+	}
+	if err := hs.sendDummyChangeCipherSpec(); err != nil {
+		return err
+	}
+	return hs.c.uCCSApart()
+}
+
+// uSetClientHandshakeSecret installs the client's handshake keys, or holds
+// them for the second flight so alerts before it go in the clear.
+func (hs *clientHandshakeStateTLS13) uSetClientHandshakeSecret(secret []byte) {
+	c := hs.c
+	if c.quic == nil && c.uWrites().LateClientKeys {
+		c.u.lateSecret = secret
+		return
+	}
+	c.setWriteTrafficSecret(hs.suite, QUICEncryptionLevelHandshake, secret)
+}
+
+// uSecondFlight readies the client's second flight: the held
+// ChangeCipherSpec and keys, and the writes before it.
+func (hs *clientHandshakeStateTLS13) uSecondFlight() error {
+	c := hs.c
+	if c.u != nil && c.u.lateSecret != nil {
+		if err := hs.sendDummyChangeCipherSpec(); err != nil {
+			return err
+		}
+		c.setWriteTrafficSecret(hs.suite, QUICEncryptionLevelHandshake, c.u.lateSecret)
+		c.u.lateSecret = nil
+	}
+	return c.uCCSApart()
+}
 func (c *Conn) uKeyExchangeApart() error { return c.uWriteApart(c.uWrites().KeyExchangeApart) }
 
 // uWriteApart writes out what is buffered and keeps buffering.

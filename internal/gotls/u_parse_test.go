@@ -61,6 +61,9 @@ func TestParseCaptures(t *testing.T) {
 		t.Fatal("no captures")
 	}
 	for _, f := range files {
+		if strings.HasSuffix(f, "-quic.hex") {
+			continue // TCP renders no transport parameters; the QUIC preset test covers it
+		}
 		t.Run(filepath.Base(f), func(t *testing.T) { checkReparse(t, helloMsg(readHex(t, f)), "localhost") })
 	}
 }

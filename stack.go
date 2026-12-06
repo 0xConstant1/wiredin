@@ -21,6 +21,8 @@ const (
 	FailureHandshakeEOF         = gotls.FailureHandshakeEOF
 	FailureKeyExchangeSignature = gotls.FailureKeyExchangeSignature
 	FailureUnofferedSuite       = gotls.FailureUnofferedSuite
+	// FailureCloseNotifyInHandshake: unmapped, no alert; 0 answers with close_notify.
+	FailureCloseNotifyInHandshake = gotls.FailureCloseNotifyInHandshake
 
 	RenegGo      = gotls.RenegGo
 	RenegOpenSSL = gotls.RenegOpenSSL

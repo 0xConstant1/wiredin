@@ -19,6 +19,10 @@ type Stack struct {
 	Writes                 WriteShaping
 	Resumption             ResumePolicy
 	NoCloseNotify          bool // Close shuts the connection without close_notify
+	// RenegAppData keeps application data that arrives between a
+	// renegotiation ClientHello and the ServerHello, for Read after the
+	// renegotiation. Unset, it fails the connection as Go does.
+	RenegAppData bool
 }
 
 // ResumePolicy is which sessions a connection may resume.
@@ -39,6 +43,9 @@ const (
 	FailureHandshakeEOF         // the server closed mid-handshake
 	FailureKeyExchangeSignature // a bad ServerKeyExchange signature
 	FailureUnofferedSuite       // the server chose a cipher suite the client did not offer
+	// The server sent close_notify mid-handshake. Unmapped, the client
+	// sends no alert; 0 answers with close_notify.
+	FailureCloseNotifyInHandshake
 )
 
 type AlertMap map[FailureKind]uint8
@@ -65,6 +72,10 @@ type WriteShaping struct {
 	HRRCCS           HRRCCSMode
 	CCSApart         bool // the TLS 1.3 compatibility ChangeCipherSpec in a write of its own
 	KeyExchangeApart bool // the TLS 1.2 ClientKeyExchange flight before ChangeCipherSpec
+	// LateClientKeys holds the TLS 1.3 compatibility ChangeCipherSpec and
+	// the client's handshake keys until its second flight, as OpenSSL does:
+	// alerts before it go in the clear.
+	LateClientKeys bool
 }
 
 // HRRCCSMode is where the compatibility ChangeCipherSpec goes after a HelloRetryRequest.
@@ -83,8 +94,9 @@ func OpenSSL3() Stack {
 		Renegotiation:  RenegOpenSSL,
 		HRRCookieAfter: extensionKeyShare,
 		DHEMinBits:     2048, DHEMaxBits: 10000,
-		Writes:        WriteShaping{HRRCCS: HRRCCSWithHello},
+		Writes:        WriteShaping{HRRCCS: HRRCCSWithHello, LateClientKeys: true},
 		NoCloseNotify: true,
+		RenegAppData:  true,
 	}
 }
 
@@ -92,13 +104,14 @@ func OpenSSL3() Stack {
 func SunJSSE25() Stack {
 	return Stack{
 		Alerts: AlertMap{FailureDHEPrimeTooSmall: 47, FailureDHEPrimeTooLarge: 47,
-			FailureHandshakeEOF: 40, FailureUnofferedSuite: 47},
+			FailureHandshakeEOF: 40, FailureUnofferedSuite: 47, FailureCloseNotifyInHandshake: 0},
 		Renegotiation:  RenegSunJSSE,
 		HRRCookieAfter: extensionSupportedVersions,
 		DHEMinBits:     1024, DHEMaxBits: 8192,
-		SNI:        SNIRequiresDot,
-		Writes:     WriteShaping{HRRCCS: HRRCCSBeforeFinished, CCSApart: true, KeyExchangeApart: true},
-		Resumption: ResumePerHostPort,
+		SNI:          SNIRequiresDot,
+		Writes:       WriteShaping{HRRCCS: HRRCCSBeforeFinished, CCSApart: true, KeyExchangeApart: true},
+		Resumption:   ResumePerHostPort,
+		RenegAppData: true,
 	}
 }
 

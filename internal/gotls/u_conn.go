@@ -22,6 +22,10 @@ type uState struct {
 	base                         *ClientHelloSpec // the spec as given, before renegotiation and GREASE
 	protocol                     string           // the first handshake's ALPN protocol
 	ech                          bool             // the hello is split into inner and outer
+	renegHello                   bool             // a renegotiation hello awaits its ServerHello
+	renegData                    []byte           // application data kept across a renegotiation
+	peerClosed                   bool             // the server sent close_notify
+	lateSecret                   []byte           // the client handshake secret, held for the second flight
 }
 
 // UClient is Client with the ClientHello rendered from spec.
