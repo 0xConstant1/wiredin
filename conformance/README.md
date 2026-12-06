@@ -96,10 +96,10 @@ settings:
   wiredin client (a second fetch, preconnects, retries after a failed
   handshake); Firefox's second connection to 8461 resumes the first's
   session. Most baseline lines are these.
-- 8444: Chrome sends its request before the server's Finished, as TLS False
-  Start would; Go does not False Start.
-- 8449: Chrome rejects the chain that carries an unrelated brainpoolP256r1
-  certificate and closes without an alert; Go's x509 accepts it.
+- TLS False Start on 8446, 8454 and 8455. Chrome False Starts, but
+  its request leaves before the server's Finished only when it is ready
+  first, and on the lab's loopback that is a race: its two connections to
+  8444 differ. The profile writes as soon as it is asked to and wins it.
 - 8461: Chrome sometimes closes before answering the second HelloRequest;
   its own connections differ from run to run.
 
@@ -128,13 +128,8 @@ capture.
 ## What the ci baseline holds
 
 The stack profiles match their stack clients step for step on every probe
-except these:
+except this one:
 
-- `wiredin-dotnet 8466` (two lines, one difference): when the server
-  interleaves a HelloRequest with application data, .NET fails the
-  renegotiation after the server answers its new ClientHello and then sends
-  close_notify; the stack sends that close_notify as soon as it has sent the
-  new ClientHello, one flight early.
 - `wiredin-okhttp 8467`: whether the renegotiation's ChangeCipherSpec and
   Finished leave in one segment or two depends on how fast the server closes;
   OkHttp itself split them in one run of three. The two lines are the

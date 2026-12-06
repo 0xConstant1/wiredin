@@ -32,10 +32,10 @@ the same idea with different foundations:
 - **Behaviour beyond the hello.** A profile carries a `Stack`: which alert
   each failure sends, how handshake records are packed into socket writes,
   where the dummy ChangeCipherSpec goes, how renegotiation is answered, how
-  sessions are keyed for resumption, SNI rules, DHE bounds and whether
-  close_notify is sent. The built-in stacks (`OpenSSL3`, `SunJSSE25`,
-  `BoringSSL`, `NSS`) were measured against the real clients in
-  `conformance/`.
+  sessions are keyed for resumption, SNI rules, DHE bounds, TLS False Start,
+  which certificate chains are refused and whether close_notify is sent.
+  The built-in stacks (`OpenSSL3`, `SunJSSE25`, `BoringSSL`, `NSS`) were
+  measured against the real clients in `conformance/`.
 - **What the hello offers, the handshake can finish.** The algorithm tables
   cover what real clients offer and Go does not: X448 and the ffdhe groups,
   DHE_RSA and CBC-SHA256/384 suites, encrypt_then_mac, more signature
