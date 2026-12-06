@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"golang.org/x/crypto/cryptobyte"
+
+	gotls "github.com/0xConstant1/wiredin/internal/gotls"
 )
 
 var errFingerprintHello = errors.New("wiredin: malformed ClientHello")
@@ -35,23 +37,12 @@ func (h *wireHello) ext(id uint16) (cryptobyte.String, bool) {
 	return nil, false
 }
 
-func isGREASE(v uint16) bool { return v&0x0f0f == 0x0a0a && v>>8 == v&0xff }
-
 // parseWireHello reads raw, one or more handshake records or a bare
 // ClientHello message, keeping values as they are on the wire.
 func parseWireHello(raw []byte) (*wireHello, error) {
-	msg := raw
-	if len(raw) > 0 && raw[0] == 0x16 {
-		msg = nil
-		s := cryptobyte.String(raw)
-		for !s.Empty() {
-			var typ uint8
-			var frag cryptobyte.String
-			if !s.ReadUint8(&typ) || typ != 0x16 || !s.Skip(2) || !s.ReadUint16LengthPrefixed(&frag) {
-				return nil, errFingerprintHello
-			}
-			msg = append(msg, frag...)
-		}
+	msg, err := gotls.HelloMessage(raw)
+	if err != nil {
+		return nil, errFingerprintHello
 	}
 	s := cryptobyte.String(msg)
 	var typ uint8
@@ -84,7 +75,7 @@ func u16List(s cryptobyte.String) []uint16 {
 	var out []uint16
 	var v uint16
 	for s.ReadUint16(&v) {
-		if !isGREASE(v) {
+		if !gotls.IsGREASEValue(v) {
 			out = append(out, v)
 		}
 	}
@@ -118,7 +109,7 @@ func JA3(raw []byte) (string, error) {
 	}
 	var ids []uint16
 	for _, e := range h.exts {
-		if !isGREASE(e.id) {
+		if !gotls.IsGREASEValue(e.id) {
 			ids = append(ids, e.id)
 		}
 	}
@@ -178,7 +169,7 @@ func JA4(raw []byte) (string, error) {
 	}
 	var ids []uint16
 	for _, e := range h.exts {
-		if !isGREASE(e.id) {
+		if !gotls.IsGREASEValue(e.id) {
 			ids = append(ids, e.id)
 		}
 	}

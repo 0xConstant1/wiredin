@@ -311,3 +311,10 @@ func uParseExtension(id uint16, data cryptobyte.String, greases *int) (Extension
 	}
 	return e, nil
 }
+
+// IsGREASEValue reports whether v is one of the GREASE values of RFC 8701.
+func IsGREASEValue(v uint16) bool { return isGREASEValue(v) }
+
+// HelloMessage returns the handshake message in raw, one or more handshake
+// records or a bare message.
+func HelloMessage(raw []byte) ([]byte, error) { return uHelloMessage(raw) }

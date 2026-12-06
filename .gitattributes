@@ -1,3 +1,1 @@
-internal/gotls/** -text
-upstream/** text eol=lf
-*.sh text eol=lf
+*.go text eol=lf

@@ -31,6 +31,12 @@ func (s *ClientHelloSpec) Validate() error {
 		if name, ok := negotiatedIDs[id]; ok && !wired {
 			return fmt.Errorf("tls: spec extension %T carries extension %d, which needs %s", e, id, name)
 		}
+		if _, ok := e.(*GenericExtension); ok && isGREASEValue(id) {
+			return fmt.Errorf("tls: spec extension %T carries GREASE ID %#04x; use GREASEExtension", e, id)
+		}
+		if a, ok := e.(*ApplicationSettingsExtension); ok && a.CodePoint != 0 && a.CodePoint != uExtensionALPS && a.CodePoint != uExtensionALPSOld {
+			return fmt.Errorf("tls: spec extension %T has code point %d; ALPS uses %d or %d", e, a.CodePoint, uExtensionALPS, uExtensionALPSOld)
+		}
 		if _, ok := e.(*GREASEExtension); ok {
 			if greaseExts++; greaseExts > 2 {
 				return errors.New("tls: spec has more than two GREASE extensions")

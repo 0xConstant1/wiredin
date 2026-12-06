@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"net"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -60,5 +61,45 @@ func TestRollerStopsOnDialError(t *testing.T) {
 	}
 	if _, err := r.Dial(context.Background(), "tcp", "127.0.0.1:1", nil); err == nil || dials != 1 {
 		t.Errorf("err = %v after %d dials, want one failed dial", err, dials)
+	}
+}
+
+func TestRollerOptions(t *testing.T) {
+	p := testpeer.Start(t, nil)
+	cfg := p.ClientConfig()
+	cfg.ServerName = "example.com"
+	if _, err := NewRoller(Chrome()).Dial(context.Background(), "tcp", p.Addr, cfg); err == nil {
+		t.Fatal("dial verified a name the certificate lacks")
+	}
+	r := NewRoller(Chrome()).WithOptions(WithServerNameToVerify("peer.test"))
+	c, err := r.Dial(context.Background(), "tcp", p.Addr, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+}
+
+func TestRollerForgets(t *testing.T) {
+	r := NewRoller(Chrome())
+	for i := range rollerMaxAddrs + 1 {
+		r.remember("tcp 10.0.0.1:"+strconv.Itoa(i), 0)
+	}
+	if len(r.working) > rollerMaxAddrs {
+		t.Errorf("roller remembers %d addresses", len(r.working))
+	}
+
+	p := testpeer.Start(t, func(c *tls.Config) { c.MinVersion = tls.VersionTLS13 })
+	r = NewRoller(tls12Profile(), Chrome())
+	c, err := r.Dial(context.Background(), "tcp", p.Addr, p.ClientConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+	r.profiles[1] = tls12Profile()
+	if _, err := r.Dial(context.Background(), "tcp", p.Addr, p.ClientConfig()); err == nil {
+		t.Fatal("both TLS 1.2 profiles connected to a TLS 1.3 server")
+	}
+	if _, ok := r.working["tcp "+p.Addr]; ok {
+		t.Error("a failing profile is still remembered")
 	}
 }

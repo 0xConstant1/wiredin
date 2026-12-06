@@ -47,6 +47,12 @@ func TestValidate(t *testing.T) {
 			s.Extensions[3] = &KeyShareExtension{Groups: []stdtls.CurveID{stdtls.CurveP256}}
 		}, "KeyShareExtension"},
 		{"no suites", func(s *ClientHelloSpec) { s.CipherSuites = nil }, "CipherSuites"},
+		{"generic GREASE id", func(s *ClientHelloSpec) {
+			s.Extensions = append([]Extension{&GenericExtension{ID: 0x1a1a}}, s.Extensions...)
+		}, "GREASEExtension"},
+		{"odd ALPS code point", func(s *ClientHelloSpec) {
+			s.Extensions = append([]Extension{&ApplicationSettingsExtension{CodePoint: 17600}}, s.Extensions...)
+		}, "code point"},
 	}
 	for _, c := range cases {
 		s := validSpec()

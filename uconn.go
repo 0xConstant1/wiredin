@@ -114,7 +114,8 @@ func (c *UConn) OCSPResponse() []byte               { return c.conn.OCSPResponse
 func (c *UConn) VerifyHostname(host string) error   { return c.conn.VerifyHostname(host) }
 
 // ConnectionState returns the connection's state. Its ExportKeyingMaterial cannot work
-// and panics; use UConn.ExportKeyingMaterial.
+// and panics; use UConn.ExportKeyingMaterial. PeerCertificates[0].PublicKey can hold a
+// type crypto/x509 does not export for RSA-PSS and brainpool leaves.
 func (c *UConn) ConnectionState() tls.ConnectionState {
 	return convertState(c.conn.ConnectionState())
 }

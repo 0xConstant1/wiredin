@@ -38,7 +38,8 @@ const (
 	ResumeNever       = gotls.ResumeNever
 )
 
-// OpenSSL3 is OpenSSL 3's client (also .NET on Linux, Python, curl).
+// OpenSSL3 is OpenSSL 3's client (Python, curl). .NET on Linux uses OpenSSL but
+// differs in its DHE and EOF alerts.
 func OpenSSL3() Stack { return gotls.OpenSSL3() }
 
 // SunJSSE25 is the JDK 25 client.

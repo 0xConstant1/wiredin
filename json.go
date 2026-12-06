@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/0xConstant1/wiredin/dicttls"
 )
@@ -36,6 +37,7 @@ type extJSON struct {
 	Algorithms     []string          `json:"algorithms,omitempty"`
 	HPKESuites     []hpkeJSON        `json:"hpke_suites,omitempty"`
 	PayloadLengths []uint16          `json:"payload_lengths,omitempty"`
+	CodePoint      uint16            `json:"code_point,omitempty"`
 }
 
 type hpkeJSON struct {
@@ -150,6 +152,12 @@ func bytesOf(in []int) ([]uint8, error) {
 // MarshalSpecJSON writes s in the versioned JSON format, naming values as
 // IANA does and writing "0x…" for unnamed ones.
 func MarshalSpecJSON(s *ClientHelloSpec) ([]byte, error) {
+	if s == nil {
+		return nil, fmt.Errorf("wiredin: nil spec")
+	}
+	if err := s.Validate(); err != nil {
+		return nil, err
+	}
 	out := specJSON{Version: jsonVersion, CipherSuites: names(suiteNames, s.CipherSuites)}
 	if s.CompressionMethods != nil {
 		m := ints(s.CompressionMethods)
@@ -189,6 +197,7 @@ func extToJSON(e Extension) (extJSON, error) {
 		x.Protocols = e.Protocols
 	case *ApplicationSettingsExtension:
 		x.Protocols = e.Protocols
+		x.CodePoint = e.CodePoint
 		if e.Settings != nil {
 			x.Settings = map[string]string{}
 			for p, v := range e.Settings {
@@ -215,6 +224,16 @@ func extToJSON(e Extension) (extJSON, error) {
 		if _, wired := typedExtension(e.ExtensionID()); !wired {
 			d := hex.EncodeToString(e.ExtensionBody())
 			x.Data = &d
+		}
+	}
+	for _, p := range x.Protocols {
+		if !utf8.ValidString(p) {
+			return x, fmt.Errorf("wiredin: protocol %q is not valid UTF-8", p)
+		}
+	}
+	for p := range x.Settings {
+		if !utf8.ValidString(p) {
+			return x, fmt.Errorf("wiredin: protocol %q is not valid UTF-8", p)
 		}
 	}
 	return x, nil
@@ -286,6 +305,9 @@ func UnmarshalSpecJSON(b []byte) (*ClientHelloSpec, error) {
 	d.DisallowUnknownFields()
 	if err := d.Decode(&in); err != nil {
 		return nil, fmt.Errorf("wiredin: spec JSON: %w", err)
+	}
+	if d.More() {
+		return nil, fmt.Errorf("wiredin: spec JSON has data after the object")
 	}
 	if in.Version != jsonVersion {
 		return nil, fmt.Errorf("wiredin: spec JSON version %d, want %d", in.Version, jsonVersion)
@@ -383,7 +405,10 @@ func fillExtension(e Extension, x extJSON, use func(...string)) (Extension, erro
 		use("protocols")
 		e.Protocols = x.Protocols
 	case *ApplicationSettingsExtension:
-		use("protocols", "settings")
+		use("protocols", "settings", "code_point")
+		if x.CodePoint != 0 {
+			e.CodePoint = x.CodePoint
+		}
 		e.Protocols = x.Protocols
 		if x.Settings != nil {
 			e.Settings = map[string][]byte{}
@@ -443,6 +468,9 @@ func UnmarshalProfileJSON(b []byte) (Profile, error) {
 	d.DisallowUnknownFields()
 	if err := d.Decode(&in); err != nil {
 		return Profile{}, fmt.Errorf("wiredin: profile JSON: %w", err)
+	}
+	if d.More() {
+		return Profile{}, fmt.Errorf("wiredin: profile JSON has data after the object")
 	}
 	if in.Version != jsonVersion {
 		return Profile{}, fmt.Errorf("wiredin: profile JSON version %d, want %d", in.Version, jsonVersion)

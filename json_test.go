@@ -68,7 +68,6 @@ func everyExtensionSpec() *ClientHelloSpec {
 			&CookieExtension{},
 			&PaddingExtension{},
 			&GenericExtension{ID: 0xca34, Data: []byte{1, 2, 3}},
-			&GenericExtension{ID: 0x7a7a, Data: nil},
 			&GREASEExtension{},
 			&PreSharedKeyExtension{},
 		},
@@ -100,7 +99,7 @@ func TestJSONNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{`"version":1`, `"TLS_AES_128_GCM_SHA256"`, `"X25519MLKEM768"`, `"server_name"`,
-		`"GREASE"`, `"0x7777"`, `"trust_anchors"`, `"0x7a7a"`, `"ecdsa_secp256r1_sha256"`, `"brotli"`, `"TLS 1.3"`} {
+		`"GREASE"`, `"0x7777"`, `"trust_anchors"`, `"ecdsa_secp256r1_sha256"`, `"brotli"`, `"TLS 1.3"`} {
 		if !bytes.Contains(b, []byte(want)) {
 			t.Errorf("JSON lacks %s:\n%s", want, b)
 		}
@@ -135,10 +134,52 @@ func TestJSONErrors(t *testing.T) {
 		{`{"version":1,"cipher_suites":["TLS_AES_128_GCM_SHA256"],"extensions":[{"name":"frobnicate"}]}`, "frobnicate"},
 		{`{"version":1,"cipher_suites":["TLS_AES_128_GCM_SHA256"],"extensions":[{"name":"server_name","bogus":1}]}`, "bogus"},
 		{`{"version":1,"cipher_suites":["TLS_AES_128_GCM_SHA256"],"extensions":[{"name":"key_share","groups":["x25519"]}]}`, "does not offer"},
+		{`{"version":1,"cipher_suites":["TLS_AES_128_GCM_SHA256"],"extensions":[]} {}`, "after"},
 	} {
 		_, err := UnmarshalSpecJSON([]byte(c.json))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v, want it to mention %q", c.json, err, c.want)
+		}
+	}
+}
+
+func TestJSONMarshalErrors(t *testing.T) {
+	if _, err := MarshalSpecJSON(nil); err == nil {
+		t.Error("nil spec marshalled")
+	}
+	if _, err := MarshalProfileJSON(Profile{Spec: func() *ClientHelloSpec { return nil }}); err == nil {
+		t.Error("profile with a nil spec marshalled")
+	}
+	bad := &ClientHelloSpec{CipherSuites: []uint16{tls.TLS_AES_128_GCM_SHA256}, Extensions: []Extension{
+		&ALPNExtension{Protocols: []string{"\xff"}},
+	}}
+	if _, err := MarshalSpecJSON(bad); err == nil || !strings.Contains(err.Error(), "UTF-8") {
+		t.Errorf("non-UTF-8 ALPN: err = %v", err)
+	}
+	wired := &ClientHelloSpec{CipherSuites: []uint16{tls.TLS_AES_128_GCM_SHA256}, Extensions: []Extension{
+		&GenericExtension{ID: 5, Data: []byte{1, 0, 0, 0, 0}},
+	}}
+	if _, err := MarshalSpecJSON(wired); err == nil {
+		t.Error("generic extension with a wired ID marshalled")
+	}
+}
+
+func TestJSONALPSCodePoints(t *testing.T) {
+	for _, cp := range []uint16{0, 17513, 17613} {
+		s := &ClientHelloSpec{CipherSuites: []uint16{tls.TLS_AES_128_GCM_SHA256}, Extensions: []Extension{
+			&ALPNExtension{Protocols: []string{"h2"}},
+			&ApplicationSettingsExtension{CodePoint: cp, Protocols: []string{"h2"}},
+		}}
+		j, err := MarshalSpecJSON(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := UnmarshalSpecJSON(j)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, s) {
+			t.Errorf("code point %d: %s read back as %+v", cp, j, got.Extensions[1])
 		}
 	}
 }
