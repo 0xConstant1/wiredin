@@ -31,15 +31,24 @@ func helloMsg(raw []byte) []byte {
 	return raw
 }
 
-// checkReparse renders spec and checks that the result has msg's length,
-// extension order (GREASE normalized) and parses to the same spec.
-func checkReparse(t *testing.T, msg []byte, serverName string) {
+// checkReparse renders spec for the server name msg carries and checks that
+// the result has msg's length, extension order (GREASE normalized) and
+// parses to the same spec.
+func checkReparse(t *testing.T, msg []byte) {
 	t.Helper()
 	spec, err := ParseClientHello(msg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := captureHello(t, specClient(&Config{ServerName: serverName}, spec))
+	var m clientHelloMsg
+	if !m.unmarshal(msg) {
+		t.Fatal("malformed capture")
+	}
+	name := m.serverName
+	if name == "" {
+		name = "tlsprobe" // a name without a dot, which SunJSSE leaves out of SNI
+	}
+	got := captureHello(t, specClient(&Config{ServerName: name}, spec))
 	if len(got) != len(msg) {
 		t.Errorf("rendered %d bytes, captured %d", len(got), len(msg))
 	}
@@ -64,19 +73,19 @@ func TestParseCaptures(t *testing.T) {
 		if strings.HasSuffix(f, "-quic.hex") {
 			continue // TCP renders no transport parameters; the QUIC preset test covers it
 		}
-		t.Run(filepath.Base(f), func(t *testing.T) { checkReparse(t, helloMsg(readHex(t, f)), "localhost") })
+		t.Run(filepath.Base(f), func(t *testing.T) { checkReparse(t, helloMsg(readHex(t, f))) })
 	}
 }
 
-// TestParseStacks reparses .NET, OkHttp, Python and curl hellos captured by
-// the conformance lab, which dialed the host tlsprobe.
+// TestParseStacks reparses the .NET, OkHttp, Python and curl hellos the
+// conformance lab captured and the Android one.
 func TestParseStacks(t *testing.T) {
 	files, _ := filepath.Glob("../../testdata/stacks/*.hex")
-	if len(files) != 4 {
+	if len(files) < 5 {
 		t.Fatalf("%d captures", len(files))
 	}
 	for _, f := range files {
-		t.Run(filepath.Base(f), func(t *testing.T) { checkReparse(t, helloMsg(readHex(t, f)), "tlsprobe") })
+		t.Run(filepath.Base(f), func(t *testing.T) { checkReparse(t, helloMsg(readHex(t, f))) })
 	}
 }
 
