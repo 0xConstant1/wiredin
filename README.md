@@ -30,5 +30,15 @@ conn, err := wiredin.Dial("tcp", "example.com:443", &tls.Config{}, profile)
 The `Config` is a standard `crypto/tls.Config`; the profile decides what the
 ClientHello offers. The same profile is exercised by `example_test.go`.
 
-`conformance/` captures what real clients do on the wire and checks the
-profiles against them.
+Beyond the hello, a profile's `Stack` reproduces the client's behaviour:
+alerts, write shaping, renegotiation, SNI, resumption and close, measured for
+OpenSSL 3, SunJSSE, BoringSSL (Chrome) and NSS (Firefox). The package also
+has Chrome, Edge, Firefox, Safari and Chrome-over-QUIC presets, real and
+GREASE ECH, a QUIC client, ClientHello parsing and JSON specs, seeded
+randomized hellos, a roller, JA3/JA4, ClientHello fragmentation,
+record_size_limit, delegated credentials, and a record layer handoff. See
+`doc.go`.
+
+`conformance/` captures what real clients do on the wire, in three tiers
+(stack clients, real apps, real browsers), and checks the profiles against
+them.

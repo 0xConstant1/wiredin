@@ -11,8 +11,23 @@
 // QUICTransportParametersExtension; an EarlyDataExtension offers 0-RTT on
 // resumption.
 //
+// A RecordSizeLimitExtension negotiates record_size_limit (RFC 8449) and the
+// connection keeps to the limits both sides set. A
+// DelegatedCredentialsExtension accepts a server's delegated credential (RFC
+// 9345), verified against the certificate before it is used.
+//
+// WithFragmentation splits the ClientHello across records and socket writes.
+// Handoff stops a TLS 1.3 connection and returns its record layer state, and
+// TrafficKeys derives keys from its secrets, for a kernel or custom record
+// layer to carry on.
+//
+// A Profile's Stack is how the client behaves beyond its hello: alerts,
+// write shaping, renegotiation, SNI, DHE bounds, resumption and close. The
+// built-in stacks hold what conformance measured: OpenSSL3, SunJSSE25,
+// BoringSSL (Chrome's) and NSS (Firefox's).
+//
 // Chrome, Edge, Firefox and Safari return profiles that hello as those
-// browsers do. ParseClientHello turns a captured hello into a spec,
+// browsers do, ChromeQUIC as Chrome does over QUIC. ParseClientHello turns a captured hello into a spec,
 // MarshalSpecJSON and UnmarshalSpecJSON keep specs and profiles as versioned
 // JSON, and Randomized draws a hello shape from a Seed. A Roller dials with
 // the first of several profiles that works and remembers it per address. JA3
