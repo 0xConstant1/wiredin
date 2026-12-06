@@ -101,10 +101,15 @@ func uExtMap(s cryptobyte.String) (map[uint16][]byte, bool) {
 	return out, true
 }
 
-// uMaxPayload caps n, the payload of the next record of typ, at the server's
+// uMaxPayload caps n, the payload of the next record of typ with data still
+// to write, for ClientHello fragmentation and at the server's
 // record_size_limit once records are protected.
 func (c *Conn) uMaxPayload(typ recordType, data []byte, n int) int {
-	if c.u == nil || c.u.peerRecordLimit == 0 || c.out.cipher == nil {
+	if c.u == nil {
+		return n
+	}
+	n = c.uFragmentHello(typ, data, n)
+	if c.u.peerRecordLimit == 0 || c.out.cipher == nil {
 		return n
 	}
 	limit := int(c.u.peerRecordLimit)

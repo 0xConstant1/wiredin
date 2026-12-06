@@ -40,9 +40,12 @@ func QUICClient(config *tls.QUICConfig, p Profile, opts ...Option) (*QUICConn, e
 	if min, max := gotls.SpecVersions(spec); min != tls.VersionTLS13 || max != tls.VersionTLS13 {
 		return nil, errors.New("wiredin: a QUIC profile must offer TLS 1.3 only")
 	}
-	g, err := mirrorConfig(cfg, spec, p.Stack, nil, opts)
+	g, o, err := mirrorConfig(cfg, spec, p.Stack, nil, opts)
 	if err != nil {
 		return nil, err
+	}
+	if o.frag != nil {
+		return nil, errors.New("wiredin: QUIC does not take WithFragmentation")
 	}
 	q := gotls.UQUICClient(&gotls.QUICConfig{TLSConfig: g, EnableSessionEvents: config.EnableSessionEvents}, spec, p.Stack)
 	return &QUICConn{conn: q, stored: map[*tls.SessionState]*gotls.SessionState{}}, nil

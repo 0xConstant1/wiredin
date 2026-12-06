@@ -76,11 +76,20 @@ func bsslCerts(t *testing.T) (dir string, leaf *x509.Certificate, key crypto.Sig
 }
 
 func bsslDial(s *dockerServer, spec *ClientHelloSpec, stack Stack) (*Conn, error) {
+	return dockerDial(s, spec, stack, nil)
+}
+
+// dockerDial handshakes with s, after setup if it is not nil.
+func dockerDial(s *dockerServer, spec *ClientHelloSpec, stack Stack, setup func(*Conn)) (*Conn, error) {
 	nc, err := net.Dial("tcp", s.addr)
 	if err != nil {
 		return nil, err
 	}
-	c := UClientWithStack(nc, &Config{ServerName: "peer.test", InsecureSkipVerify: true}, spec, stack)
+	min, max := spec.versions()
+	c := UClientWithStack(nc, &Config{ServerName: "peer.test", InsecureSkipVerify: true, MinVersion: min, MaxVersion: max}, spec, stack)
+	if setup != nil {
+		setup(c)
+	}
 	c.SetDeadline(time.Now().Add(30 * time.Second))
 	if err := c.Handshake(); err != nil {
 		c.Close()

@@ -12,6 +12,22 @@ import (
 type options struct {
 	verifyName string
 	skipTime   bool
+	frag       *Fragmentation
+}
+
+// Fragmentation splits the ClientHello. RecordSize splits the message into
+// handshake records of at most that many payload bytes; SegmentSize splits
+// each socket write that carries ClientHello bytes into writes of at most
+// that many bytes, Delay apart. Zero turns either off. Both hellos of a
+// HelloRetryRequest are split; nothing else is.
+type Fragmentation struct {
+	RecordSize, SegmentSize int
+	Delay                   time.Duration
+}
+
+// WithFragmentation splits the ClientHello as f says. QUICClient rejects it.
+func WithFragmentation(f Fragmentation) Option {
+	return func(o *options) { o.frag = &f }
 }
 
 // Option adjusts a UConn.
@@ -33,6 +49,9 @@ func WithSkipTimeVerify() Option {
 }
 
 func (o *options) apply(config *tls.Config, g *gotls.Config) error {
+	if f := o.frag; f != nil && (f.RecordSize < 0 || f.SegmentSize < 0 || f.Delay < 0) {
+		return errors.New("wiredin: Fragmentation has a negative value")
+	}
 	if o.verifyName == "" && !o.skipTime || config.InsecureSkipVerify {
 		return nil
 	}

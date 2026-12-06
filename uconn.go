@@ -40,11 +40,15 @@ func UClient(conn net.Conn, config *tls.Config, p Profile, opts ...Option) (*UCo
 	if conn != nil {
 		remote = conn.RemoteAddr()
 	}
-	g, err := mirrorConfig(config, spec, p.Stack, remote, opts)
+	g, o, err := mirrorConfig(config, spec, p.Stack, remote, opts)
 	if err != nil {
 		return nil, err
 	}
-	return &UConn{conn: gotls.UClientWithStack(conn, g, spec, p.Stack)}, nil
+	c := gotls.UClientWithStack(conn, g, spec, p.Stack)
+	if f := o.frag; f != nil {
+		c.USetFragmentation(f.RecordSize, f.SegmentSize, f.Delay)
+	}
+	return &UConn{conn: c}, nil
 }
 
 func profileSpec(config *tls.Config, p Profile) (*ClientHelloSpec, error) {
@@ -71,19 +75,19 @@ func hasExtension[T Extension](spec *ClientHelloSpec) bool {
 	})
 }
 
-func mirrorConfig(config *tls.Config, spec *ClientHelloSpec, stack Stack, remote net.Addr, opts []Option) (*gotls.Config, error) {
+func mirrorConfig(config *tls.Config, spec *ClientHelloSpec, stack Stack, remote net.Addr, opts []Option) (*gotls.Config, options, error) {
 	var o options
 	for _, opt := range opts {
 		opt(&o)
 	}
 	g, err := convertConfig(config, spec, stack, remote)
 	if err != nil {
-		return nil, err
+		return nil, o, err
 	}
 	if err := o.apply(config, g); err != nil {
-		return nil, err
+		return nil, o, err
 	}
-	return g, nil
+	return g, o, nil
 }
 
 func (c *UConn) Handshake() error { return convertError(c.conn.Handshake()) }

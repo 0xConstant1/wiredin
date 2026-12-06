@@ -959,7 +959,7 @@ func (c *Conn) write(data []byte) (int, error) {
 		return len(data), nil
 	}
 
-	n, err := c.conn.Write(data)
+	n, err := c.uWrite(data) // [wiredin]
 	c.bytesSent += int64(n)
 	return n, err
 }
@@ -969,7 +969,7 @@ func (c *Conn) flush() (int, error) {
 		return 0, nil
 	}
 
-	n, err := c.conn.Write(c.sendBuf)
+	n, err := c.uWrite(c.sendBuf) // [wiredin]
 	c.bytesSent += int64(n)
 	c.sendBuf = nil
 	c.buffering = false
