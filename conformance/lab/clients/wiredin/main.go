@@ -1,0 +1,176 @@
+// wiredinclient fetches each URL with a wiredin preset or a captured stack profile,
+// one client per process: wiredinclient PROFILE TAG SLEEP URL... Connections are
+// pooled across the URLs and share one session cache, except for oneShot
+// profiles; HTTP/2 when ALPN picks it, else HTTP/1.1.
+package main
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"strconv"
+	"sync"
+	"time"
+
+	wiredin "github.com/0xConstant1/wiredin"
+	"golang.org/x/net/http2"
+)
+
+// transport sends each request on a pooled HTTP/2 connection when the host
+// negotiated h2, else through an HTTP/1.1 transport that takes the
+// connection already dialled.
+type transport struct {
+	cfg     *tls.Config
+	profile wiredin.Profile
+	h1      *http.Transport
+	h2      *http2.Transport
+	mu      sync.Mutex
+	h2conns map[string]*http2.ClientConn
+	spare   map[string]net.Conn // an h1 connection dialled to learn ALPN
+	h1hosts map[string]bool
+}
+
+func (t *transport) dial(ctx context.Context, addr string) (*wiredin.UConn, error) {
+	nc, err := (&net.Dialer{}).DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+	cfg := t.cfg.Clone()
+	cfg.ServerName, _, _ = net.SplitHostPort(addr)
+	c, err := wiredin.UClient(nc, cfg, t.profile)
+	if err == nil {
+		err = c.HandshakeContext(ctx)
+	}
+	if err != nil {
+		nc.Close()
+		return nil, err
+	}
+	return c, nil
+}
+
+func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
+	addr := req.URL.Host
+	if req.URL.Port() == "" {
+		addr = net.JoinHostPort(addr, "443")
+	}
+	t.mu.Lock()
+	cc, h1 := t.h2conns[addr], t.h1hosts[addr]
+	t.mu.Unlock()
+	if cc != nil && cc.CanTakeNewRequest() {
+		return cc.RoundTrip(req)
+	}
+	if h1 {
+		return t.h1.RoundTrip(req)
+	}
+	c, err := t.dial(req.Context(), addr)
+	if err != nil {
+		return nil, err
+	}
+	if c.ConnectionState().NegotiatedProtocol == "h2" {
+		cc, err := t.h2.NewClientConn(c)
+		if err != nil {
+			c.Close()
+			return nil, err
+		}
+		t.mu.Lock()
+		t.h2conns[addr] = cc
+		t.mu.Unlock()
+		return cc.RoundTrip(req)
+	}
+	t.mu.Lock()
+	t.spare[addr], t.h1hosts[addr] = c, true
+	t.mu.Unlock()
+	return t.h1.RoundTrip(req)
+}
+
+func (t *transport) close() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, cc := range t.h2conns {
+		cc.Close()
+	}
+	t.h1.CloseIdleConnections()
+}
+
+func main() {
+	name, tag := os.Args[1], os.Args[2]
+	sleep, _ := strconv.Atoi(os.Args[3])
+	p, ok := profiles[name]
+	if !ok {
+		panic("unknown profile " + name)
+	}
+	pool := x509.NewCertPool()
+	pem, _ := os.ReadFile("/certs/ca.pem")
+	pool.AppendCertsFromPEM(pem)
+	newClient := func() (*transport, *http.Client) {
+		t := newTransport(&tls.Config{RootCAs: pool, ClientSessionCache: tls.NewLRUClientSessionCache(8)}, p())
+		t.h1.DisableKeepAlives = name == "python"
+		return t, &http.Client{Transport: t, Timeout: 20 * time.Second}
+	}
+	t, client := newClient()
+	for i, raw := range os.Args[4:] {
+		if oneShot[name] && i > 0 {
+			t, client = newClient()
+		}
+		out := map[string]any{"client": "wiredin", "profile": name, "test": tag, "url": raw}
+		req, _ := http.NewRequest("GET", raw, nil)
+		req.Header.Set("User-Agent", fmt.Sprintf("lab/wiredin-%s/%s", name, tag))
+		resp, err := client.Do(req)
+		if err == nil {
+			_, err = io.Copy(io.Discard, resp.Body)
+			resp.Body.Close()
+			out["proto"], out["status"] = resp.Proto, resp.StatusCode
+		}
+		out["ok"] = err == nil
+		if err != nil {
+			out["error"] = err.Error()
+		}
+		line, _ := json.Marshal(out)
+		fmt.Println(string(line))
+		if oneShot[name] {
+			t.close()
+		}
+	}
+	time.Sleep(time.Duration(sleep) * time.Second)
+	if !oneShot[name] && !leaveOpen[name] {
+		t.close()
+	}
+}
+
+func newTransport(cfg *tls.Config, profile wiredin.Profile) *transport {
+	t := &transport{
+		cfg:     cfg,
+		profile: profile,
+		h2conns: map[string]*http2.ClientConn{},
+		spare:   map[string]net.Conn{},
+		h1hosts: map[string]bool{},
+	}
+	t.h1 = &http.Transport{DialTLSContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
+		t.mu.Lock()
+		c := t.spare[addr]
+		delete(t.spare, addr)
+		t.mu.Unlock()
+		if c != nil {
+			return c, nil
+		}
+		uc, err := t.dial(ctx, addr)
+		if err != nil {
+			return nil, err
+		}
+		if uc.ConnectionState().NegotiatedProtocol == "h2" {
+			uc.Close()
+			return nil, errors.New("h2 negotiated on an HTTP/1.1 connection")
+		}
+		return uc, nil
+	}}
+	// A zero http2.Transport is not ready for NewClientConn.
+	t.h2, _ = http2.ConfigureTransports(&http.Transport{})
+	return t
+}

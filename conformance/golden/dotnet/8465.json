@@ -1,0 +1,95 @@
+{
+	"client": "dotnet",
+	"port": 8465,
+	"conns": [
+		{
+			"start": "2026-12-06T14:42:30.083857Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1529,
+					"at": 24.029
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1524
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 1448,
+					"at": 25.288
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 1448,
+					"at": 25.291
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 524,
+					"at": 25.292
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 22,
+					"len": 3415
+				},
+				{
+					"dir": "s",
+					"kind": "hs",
+					"type": 2
+				},
+				{
+					"dir": "s",
+					"kind": "hs",
+					"type": 11
+				},
+				{
+					"dir": "s",
+					"kind": "hs",
+					"type": 12
+				},
+				{
+					"dir": "s",
+					"kind": "hs",
+					"type": 14
+				},
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 7,
+					"at": 30.834
+				},
+				{
+					"dir": "c",
+					"kind": "alert",
+					"type": 47,
+					"level": 2
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 31.751
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 32.892
+				}
+			],
+			"close": "s-fin"
+		}
+	]
+}

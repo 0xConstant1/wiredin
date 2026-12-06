@@ -1,0 +1,51 @@
+{
+	"client": "okhttp",
+	"port": 8453,
+	"conns": [
+		{
+			"start": "2026-12-06T14:42:36.766635Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 405,
+					"at": 150.504
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 400
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 7,
+					"at": 150.738
+				},
+				{
+					"dir": "s",
+					"kind": "alert",
+					"type": 40,
+					"level": 2
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 151.143
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 152.653
+				}
+			],
+			"close": "s-fin"
+		}
+	]
+}

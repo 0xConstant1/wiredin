@@ -1,0 +1,83 @@
+{
+	"client": "okhttp",
+	"port": 8464,
+	"conns": [
+		{
+			"start": "2026-12-06T14:42:39.363953Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 405,
+					"at": 122.136
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 400
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 1298,
+					"at": 123.254
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 22,
+					"len": 1293
+				},
+				{
+					"dir": "s",
+					"kind": "hs",
+					"type": 2
+				},
+				{
+					"dir": "s",
+					"kind": "hs",
+					"type": 11
+				},
+				{
+					"dir": "s",
+					"kind": "hs",
+					"type": 12
+				},
+				{
+					"dir": "s",
+					"kind": "hs",
+					"type": 14
+				},
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 7,
+					"at": 125.091
+				},
+				{
+					"dir": "c",
+					"kind": "alert",
+					"type": 47,
+					"level": 2
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 125.728
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 125.982
+				}
+			],
+			"close": "s-fin"
+		}
+	]
+}

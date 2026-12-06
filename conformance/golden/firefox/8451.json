@@ -1,0 +1,51 @@
+{
+	"client": "firefox",
+	"port": 8451,
+	"conns": [
+		{
+			"start": "2026-12-06T09:05:47.201484Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1886,
+					"at": 0.585
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1881
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 7,
+					"at": 0.884
+				},
+				{
+					"dir": "s",
+					"kind": "alert",
+					"type": 40,
+					"level": 2
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 1.102
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 1.375
+				}
+			],
+			"close": "c-fin"
+		}
+	]
+}

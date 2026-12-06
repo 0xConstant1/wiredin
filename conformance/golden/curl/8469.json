@@ -1,0 +1,72 @@
+{
+	"client": "curl",
+	"port": 8469,
+	"conns": [
+		{
+			"start": "2026-12-06T14:42:22.774922Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1555,
+					"at": 4.808
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1550
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 133,
+					"at": 5.064
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 22,
+					"len": 122
+				},
+				{
+					"dir": "s",
+					"kind": "hs",
+					"type": 2
+				},
+				{
+					"dir": "s",
+					"kind": "ccs"
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 5.136
+				},
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 7,
+					"at": 7.15
+				},
+				{
+					"dir": "c",
+					"kind": "alert",
+					"type": 50,
+					"level": 2
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 7.454
+				}
+			],
+			"close": "s-fin"
+		}
+	]
+}

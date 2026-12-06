@@ -1,0 +1,179 @@
+// Package transcript turns packet captures of probe connections into
+// per-client, per-probe transcripts of what each side sent.
+package transcript
+
+import (
+	"fmt"
+	"io"
+	"net/netip"
+	"sort"
+	"time"
+
+	"github.com/google/gopacket"
+	"github.com/google/gopacket/layers"
+	"github.com/google/gopacket/pcapgo"
+)
+
+type Event struct {
+	Dir   string  `json:"dir"`             // "c" client→server, "s" server→client
+	Kind  string  `json:"kind"`            // "write", "record", "enc", "hs", "alert", "ccs", "fin", "rst"
+	Type  int     `json:"type,omitempty"`  // record content type, handshake msg type, alert description
+	Level int     `json:"level,omitempty"` // alert level
+	Len   int     `json:"len,omitempty"`   // write payload or record length
+	At    float64 `json:"at,omitempty"`    // write/fin/rst: milliseconds since the connection started
+}
+
+type Conn struct {
+	Start  time.Time `json:"start"`
+	Events []Event   `json:"events"`
+	Close  string    `json:"close"` // "c-fin", "s-fin", "c-rst", "s-rst", "none"
+}
+
+type Transcript struct {
+	Client string `json:"client"`
+	Port   int    `json:"port"`
+	Conns  []Conn `json:"conns"`
+}
+
+type tuple struct {
+	a, b netip.AddrPort
+}
+
+type tracked struct {
+	name           string
+	client, server netip.AddrPort
+	conn           Conn
+	streams        [2]stream // 0 client→server, 1 server→client
+	parsers        [2]tlsParser
+	finished       [2]bool
+}
+
+// Who names the client at ip when a connection starts at at, or reports
+// that the connection is not from a known client.
+type Who func(ip string, at time.Time) (string, bool)
+
+// ByIP names clients by source IP alone.
+func ByIP(m map[string]string) Who {
+	return func(ip string, _ time.Time) (string, bool) {
+		name, ok := m[ip]
+		return name, ok
+	}
+}
+
+// Parse reads a pcap and returns one transcript per client and server port.
+// Connections who does not know are dropped and counted. A nil who keeps
+// every connection, named by IP.
+func Parse(r io.Reader, who Who) (ts []Transcript, dropped int, err error) {
+	pr, err := pcapgo.NewReader(r)
+	if err != nil {
+		return nil, 0, err
+	}
+	conns := map[tuple]*tracked{}
+	var order []*tracked
+	droppedKeys := map[tuple]bool{}
+	for {
+		data, ci, err := pr.ReadPacketData()
+		if err == io.EOF || err == io.ErrUnexpectedEOF {
+			break
+		}
+		if err != nil {
+			return nil, 0, err
+		}
+		pkt := gopacket.NewPacket(data, pr.LinkType(), gopacket.NoCopy)
+		tcp, _ := pkt.Layer(layers.LayerTypeTCP).(*layers.TCP)
+		nl := pkt.NetworkLayer()
+		if tcp == nil || nl == nil {
+			continue
+		}
+		srcIP, _ := netip.AddrFromSlice(nl.NetworkFlow().Src().Raw())
+		dstIP, _ := netip.AddrFromSlice(nl.NetworkFlow().Dst().Raw())
+		src := netip.AddrPortFrom(srcIP.Unmap(), uint16(tcp.SrcPort))
+		dst := netip.AddrPortFrom(dstIP.Unmap(), uint16(tcp.DstPort))
+		key := tuple{src, dst}
+		if src.Port() > dst.Port() || (src.Port() == dst.Port() && src.Addr().Less(dst.Addr())) {
+			key = tuple{dst, src}
+		}
+		if droppedKeys[key] {
+			continue
+		}
+		t := conns[key]
+		if t == nil {
+			client, server := src, dst
+			if tcp.SYN && tcp.ACK {
+				client, server = dst, src
+			} else if !tcp.SYN && src.Port() < dst.Port() {
+				// No SYN seen: the probe port is the lower one.
+				client, server = dst, src
+			}
+			name := client.Addr().String()
+			if who != nil {
+				n, ok := who(name, ci.Timestamp)
+				if !ok {
+					droppedKeys[key] = true
+					dropped++
+					continue
+				}
+				name = n
+			}
+			t = &tracked{name: name, client: client, server: server, conn: Conn{Start: ci.Timestamp, Close: "none"}}
+			cs := &connState{}
+			t.parsers[0] = tlsParser{dir: "c", conn: cs}
+			t.parsers[1] = tlsParser{dir: "s", conn: cs}
+			conns[key] = t
+			order = append(order, t)
+		}
+		t.packet(src == t.client, tcp, ci.Timestamp)
+	}
+	byKey := map[string]*Transcript{}
+	var keys []string
+	for _, t := range order {
+		name := t.name
+		k := fmt.Sprintf("%s\x00%05d", name, t.server.Port())
+		tr := byKey[k]
+		if tr == nil {
+			tr = &Transcript{Client: name, Port: int(t.server.Port())}
+			byKey[k] = tr
+			keys = append(keys, k)
+		}
+		tr.Conns = append(tr.Conns, t.conn)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		tr := byKey[k]
+		sort.SliceStable(tr.Conns, func(i, j int) bool { return tr.Conns[i].Start.Before(tr.Conns[j].Start) })
+		ts = append(ts, *tr)
+	}
+	return ts, dropped, nil
+}
+
+func (t *tracked) packet(fromClient bool, tcp *layers.TCP, at time.Time) {
+	d, dir := 1, "s"
+	if fromClient {
+		d, dir = 0, "c"
+	}
+	if tcp.SYN {
+		t.streams[d].syn(tcp.Seq)
+		return
+	}
+	ms := float64(at.Sub(t.conn.Start).Microseconds()) / 1000
+	if len(tcp.Payload) > 0 {
+		fresh, ready := t.streams[d].add(tcp.Seq, tcp.Payload)
+		if fresh {
+			t.conn.Events = append(t.conn.Events, Event{Dir: dir, Kind: "write", Len: len(tcp.Payload), At: ms})
+		}
+		if len(ready) > 0 {
+			t.conn.Events = append(t.conn.Events, t.parsers[d].feed(ready)...)
+		}
+	}
+	if (tcp.FIN || tcp.RST) && !t.finished[d] {
+		t.finished[d] = true
+		kind := "fin"
+		if tcp.RST {
+			kind = "rst"
+		}
+		t.conn.Events = append(t.conn.Events, Event{Dir: dir, Kind: kind, At: ms})
+		if t.conn.Close == "none" {
+			t.conn.Close = dir + "-" + kind
+		}
+	}
+}

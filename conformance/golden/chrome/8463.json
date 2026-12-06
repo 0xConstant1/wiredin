@@ -1,0 +1,566 @@
+{
+	"client": "chrome",
+	"port": 8463,
+	"conns": [
+		{
+			"start": "2026-12-06T09:04:48.381872Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1985,
+					"at": 0.35
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1980
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 1448,
+					"at": 2.508
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 22,
+					"len": 1210
+				},
+				{
+					"dir": "s",
+					"kind": "hs",
+					"type": 2
+				},
+				{
+					"dir": "s",
+					"kind": "ccs"
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 23
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 1011,
+					"at": 2.51
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 861
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 281
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 53
+				},
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 64,
+					"at": 5.613
+				},
+				{
+					"dir": "c",
+					"kind": "ccs"
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 23,
+					"len": 53
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 239,
+					"at": 5.911
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 234
+				},
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 675,
+					"at": 6.17
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 23,
+					"len": 670
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 239,
+					"at": 6.211
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 234
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 492,
+					"at": 64.415
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 487
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 64.941
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 24,
+					"at": 65.089
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 19
+				}
+			],
+			"close": "c-fin"
+		},
+		{
+			"start": "2026-12-06T09:04:48.382367Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1921,
+					"at": 0.211
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1916
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 1448,
+					"at": 2.041
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 22,
+					"len": 1210
+				},
+				{
+					"dir": "s",
+					"kind": "hs",
+					"type": 2
+				},
+				{
+					"dir": "s",
+					"kind": "ccs"
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 23
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 1011,
+					"at": 2.042
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 861
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 281
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 53
+				},
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 64,
+					"at": 5.3
+				},
+				{
+					"dir": "c",
+					"kind": "ccs"
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 23,
+					"len": 53
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 239,
+					"at": 5.529
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 234
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 239,
+					"at": 63.92
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 234
+				},
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 600,
+					"at": 90.722
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 23,
+					"len": 595
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 212,
+					"at": 90.995
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 207
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 91.353
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 24,
+					"at": 91.451
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 19
+				}
+			],
+			"close": "c-fin"
+		},
+		{
+			"start": "2026-12-06T09:04:48.482677Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 2256,
+					"at": 0.367
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 2251
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 1313,
+					"at": 1.637
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 22,
+					"len": 1216
+				},
+				{
+					"dir": "s",
+					"kind": "hs",
+					"type": 2
+				},
+				{
+					"dir": "s",
+					"kind": "ccs"
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 23
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 53
+				},
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 64,
+					"at": 1.874
+				},
+				{
+					"dir": "c",
+					"kind": "ccs"
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 23,
+					"len": 53
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 239,
+					"at": 2.067
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 234
+				},
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 675,
+					"at": 3.57
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 23,
+					"len": 670
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 492,
+					"at": 3.789
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 487
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 4.491
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 24,
+					"at": 4.62
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 19
+				}
+			],
+			"close": "c-fin"
+		},
+		{
+			"start": "2026-12-06T09:04:48.486458Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 2192,
+					"at": 0.641
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 2187
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 1313,
+					"at": 2.167
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 22,
+					"len": 1216
+				},
+				{
+					"dir": "s",
+					"kind": "hs",
+					"type": 2
+				},
+				{
+					"dir": "s",
+					"kind": "ccs"
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 23
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 53
+				},
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 64,
+					"at": 2.391
+				},
+				{
+					"dir": "c",
+					"kind": "ccs"
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 23,
+					"len": 53
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 239,
+					"at": 2.549
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 234
+				},
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 600,
+					"at": 16.462
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 23,
+					"len": 595
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 212,
+					"at": 16.763
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 207
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 17.226
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 24,
+					"at": 17.349
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 23,
+					"len": 19
+				}
+			],
+			"close": "c-fin"
+		}
+	]
+}

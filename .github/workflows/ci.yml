@@ -27,5 +27,8 @@ jobs:
         run: go test ./... -count=1
       - name: Race
         run: go test -race -short ./...
+      - name: Conformance tooling
+        working-directory: conformance
+        run: go test ./...
       - name: Check the mirror's hunks
         run: go run ./cmd/wiredin-sync check

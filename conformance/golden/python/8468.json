@@ -1,0 +1,61 @@
+{
+	"client": "python",
+	"port": 8468,
+	"conns": [
+		{
+			"start": "2026-12-06T14:42:28.797863Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1533,
+					"at": 0.987
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1528
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 61,
+					"at": 1.221
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 22,
+					"len": 49
+				},
+				{
+					"dir": "s",
+					"kind": "hs",
+					"type": 2
+				},
+				{
+					"dir": "s",
+					"kind": "alert",
+					"level": 1
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 1.543
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 2001.843
+				}
+			],
+			"close": "c-fin"
+		}
+	]
+}

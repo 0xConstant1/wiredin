@@ -1,0 +1,90 @@
+name: wiredin-lab
+services:
+  certgen:
+    image: alpine:3.22
+    command: sh -c "apk add -q openssl && sh /gen.sh"
+    volumes: [./certs/gen.sh:/gen.sh:ro, certs:/certs]
+
+  tlsprobe:
+    image: nginx:alpine
+    depends_on: { certgen: { condition: service_completed_successfully } }
+    volumes:
+      - ./tlsprobe/nginx.conf:/etc/nginx/nginx.conf:ro
+      - certs:/certs:ro
+      - ./results/tlsprobe:/var/log/nginx
+
+  pyprobe:
+    build: ./pyprobe
+    depends_on: { certgen: { condition: service_completed_successfully } }
+    volumes: [certs:/certs:ro, ./results/pyprobe:/logs]
+    # The cookie probe ends before any HTTP, so each client dials its own
+    # hostname (SNI) to be told apart. Dotted, as SunJSSE sends no SNI for
+    # a name without a dot.
+    networks: { default: { aliases: [cookie-python.lab, cookie-curl.lab, cookie-dotnet.lab, cookie-okhttp.lab, cookie-firefox.lab, cookie-chrome.lab, cookie-wiredin-python.lab, cookie-wiredin-curl.lab, cookie-wiredin-dotnet.lab, cookie-wiredin-okhttp.lab, cookie-wiredin-firefox.lab, cookie-wiredin-chrome.lab] } }
+
+  fakedhe:
+    build: ./fakedhe
+    depends_on: { certgen: { condition: service_completed_successfully } }
+    volumes: [certs:/certs:ro, ./results/fakedhe:/logs]
+
+  capture-tls:
+    build: ./capture
+    command: ["tls"]
+    network_mode: "service:tlsprobe"
+    cap_add: [NET_ADMIN, NET_RAW]
+    volumes: [./results/pcap:/pcap]
+
+  capture-py:
+    build: ./capture
+    command: ["py"]
+    network_mode: "service:pyprobe"
+    cap_add: [NET_ADMIN, NET_RAW]
+    volumes: [./results/pcap:/pcap]
+
+  capture-dhe:
+    build: ./capture
+    command: ["dhe"]
+    network_mode: "service:fakedhe"
+    cap_add: [NET_ADMIN, NET_RAW]
+    volumes: [./results/pcap:/pcap]
+
+  # Clients. Each runs the probe script once and exits.
+  dotnet:
+    build: ./clients/dotnet
+    profiles: [clients]
+    volumes: [certs:/certs:ro, ./results/clients:/out, ./results/ip:/ip, ./clients/tests.sh:/tests.sh:ro]
+
+  python:
+    build: ./clients/python
+    profiles: [clients]
+    environment: { SSL_CERT_FILE: /certs/ca.pem }
+    volumes: [certs:/certs:ro, ./results/clients:/out, ./results/ip:/ip, ./clients/tests.sh:/tests.sh:ro]
+
+  okhttp:
+    build: ./clients/okhttp
+    profiles: [clients]
+    volumes: [certs:/certs:ro, ./results/clients:/out, ./results/ip:/ip, ./clients/tests.sh:/tests.sh:ro]
+
+  # Browser tier: real Firefox and Chrome.
+  firefox:
+    build: ./clients/firefox
+    profiles: [browsers]
+    shm_size: 1gb
+    volumes: [certs:/certs:ro, ./results/clients:/out, ./results/ip:/ip, ./clients/tests.sh:/tests.sh:ro]
+
+  chrome:
+    build: ./clients/chrome
+    profiles: [browsers]
+    shm_size: 1gb
+    volumes: [certs:/certs:ro, ./results/clients:/out, ./results/ip:/ip, ./clients/tests.sh:/tests.sh:ro]
+
+  # This module's profiles: the browser presets and the captured stack profiles.
+  wiredin:
+    build:
+      context: ./clients/wiredin
+      additional_contexts: { wiredinsrc: "${WIREDIN_SRC:-../..}" }
+    profiles: [clients, browsers]
+    volumes: [certs:/certs:ro, ./results/clients:/out, ./results/ip:/ip, ./clients/tests.sh:/tests.sh:ro]
+
+volumes:
+  certs:

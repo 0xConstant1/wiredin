@@ -1,0 +1,31 @@
+# Sourced by each client's run.sh, which defines run() and C (its name, for
+# the cookie probe's hostname).
+T=https://tlsprobe P=https://pyprobe D=https://fakedhe
+run control      0 $T:8441/api?t=caps
+run x448-hrr     0 $T:8442/api?t=caps
+run hrr-resume   0 $T:8443/api?t=caps $T:8443/api?t=search $T:8443/api?t=search
+run tls12-c028   0 $T:8444/api?t=caps
+run ffdhe-hrr    0 $T:8445/api?t=caps
+# Round 2: other things the fake ClientHellos advertise.
+run tls12-x448      0 $T:8446/api?t=caps
+run tls12-sha224    0 $T:8447/api?t=caps
+run extra-negserial 0 $T:8448/api?t=caps
+run extra-brainpool 0 $T:8449/api?t=caps
+run leaf-rsapss     0 $T:8450/api?t=caps
+run leaf-ed448      0 $T:8451/api?t=caps
+run leaf-brainpool  0 $T:8452/api?t=caps
+run leaf-mldsa      0 $T:8453/api?t=caps
+run tls12-dhe-gcm   0 $T:8454/api?t=caps
+run tls12-dhe-cbc   0 $T:8455/api?t=caps
+run dhe-small       0 $D:8464/api?t=caps
+run dhe-large       0 $D:8465/api?t=caps
+run pha             0 $P:8460/api?t=caps
+run reneg           0 $P:8461/api?t=caps
+run pha-then-reneg  0 $P:8460/api?t=caps $P:8461/api?t=caps
+run resume          0 $P:8463/api?t=caps $P:8463/api?t=caps
+run reneg-interleave 0 $P:8466/api?t=caps
+run reneg-eof       0 $P:8467/api?t=caps
+run tls12-closenotify 0 $D:8468/api?t=caps
+run tls13-eof-after-sh 0 $D:8469/api?t=caps
+# Fingerprint only: every client "fails" here. Three tries to show the order is stable.
+run hrr-cookie      0 https://cookie-$C.lab:8462/ https://cookie-$C.lab:8462/ https://cookie-$C.lab:8462/

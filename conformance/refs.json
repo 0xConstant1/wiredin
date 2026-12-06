@@ -1,0 +1,8 @@
+{
+  "dotnet":  {"ci": "dotnet"},
+  "okhttp":  {"ci": "okhttp"},
+  "python":  {"ci": "python"},
+  "curl":    {"ci": "curl"},
+  "chrome":  {"browser": "chrome"},
+  "firefox": {"browser": "firefox"}
+}

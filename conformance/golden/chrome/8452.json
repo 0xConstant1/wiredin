@@ -1,0 +1,546 @@
+{
+	"client": "chrome",
+	"port": 8452,
+	"conns": [
+		{
+			"start": "2026-12-06T09:04:38.066509Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1954,
+					"at": 0.451
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1949
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 7,
+					"at": 0.765
+				},
+				{
+					"dir": "s",
+					"kind": "alert",
+					"type": 40,
+					"level": 2
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 1.04
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 1.203
+				}
+			],
+			"close": "c-fin"
+		},
+		{
+			"start": "2026-12-06T09:04:38.06715Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1986,
+					"at": 0.22
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1981
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 7,
+					"at": 0.774
+				},
+				{
+					"dir": "s",
+					"kind": "alert",
+					"type": 40,
+					"level": 2
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 0.898
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 1.103
+				}
+			],
+			"close": "c-fin"
+		},
+		{
+			"start": "2026-12-06T09:04:38.067641Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1954,
+					"at": 0.232
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1949
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 7,
+					"at": 0.803
+				},
+				{
+					"dir": "s",
+					"kind": "alert",
+					"type": 40,
+					"level": 2
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 0.949
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 1.085
+				}
+			],
+			"close": "c-fin"
+		},
+		{
+			"start": "2026-12-06T09:04:38.068148Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1922,
+					"at": 0.252
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1917
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 7,
+					"at": 0.752
+				},
+				{
+					"dir": "s",
+					"kind": "alert",
+					"type": 40,
+					"level": 2
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 0.929
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 1.12
+				}
+			],
+			"close": "c-fin"
+		},
+		{
+			"start": "2026-12-06T09:04:38.140999Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 2018,
+					"at": 0.488
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 2013
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 7,
+					"at": 0.997
+				},
+				{
+					"dir": "s",
+					"kind": "alert",
+					"type": 40,
+					"level": 2
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 1.174
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 1.539
+				}
+			],
+			"close": "c-fin"
+		},
+		{
+			"start": "2026-12-06T09:04:38.142791Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1954,
+					"at": 0.332
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1949
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 7,
+					"at": 0.694
+				},
+				{
+					"dir": "s",
+					"kind": "alert",
+					"type": 40,
+					"level": 2
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 0.875
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 1.268
+				}
+			],
+			"close": "c-fin"
+		},
+		{
+			"start": "2026-12-06T09:04:38.149378Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1922,
+					"at": 0.552
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1917
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 7,
+					"at": 0.984
+				},
+				{
+					"dir": "s",
+					"kind": "alert",
+					"type": 40,
+					"level": 2
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 1.148
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 1.55
+				}
+			],
+			"close": "c-fin"
+		},
+		{
+			"start": "2026-12-06T09:04:38.150714Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 2018,
+					"at": 0.392
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 2013
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 7,
+					"at": 0.858
+				},
+				{
+					"dir": "s",
+					"kind": "alert",
+					"type": 40,
+					"level": 2
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 1.082
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 1.247
+				}
+			],
+			"close": "c-fin"
+		},
+		{
+			"start": "2026-12-06T09:04:38.152425Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1986,
+					"at": 0.577
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1981
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 7,
+					"at": 0.935
+				},
+				{
+					"dir": "s",
+					"kind": "alert",
+					"type": 40,
+					"level": 2
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 1.019
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 2.458
+				}
+			],
+			"close": "c-fin"
+		},
+		{
+			"start": "2026-12-06T09:04:38.152622Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1954,
+					"at": 0.717
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1949
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 7,
+					"at": 2.722
+				},
+				{
+					"dir": "s",
+					"kind": "alert",
+					"type": 40,
+					"level": 2
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 2.851
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 3.149
+				}
+			],
+			"close": "c-fin"
+		},
+		{
+			"start": "2026-12-06T09:04:38.153561Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1954,
+					"at": 0.36
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1949
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 7,
+					"at": 2.613
+				},
+				{
+					"dir": "s",
+					"kind": "alert",
+					"type": 40,
+					"level": 2
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 2.792
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 3.028
+				}
+			],
+			"close": "c-fin"
+		},
+		{
+			"start": "2026-12-06T09:04:38.155707Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1954,
+					"at": 0.333
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1949
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 7,
+					"at": 1.192
+				},
+				{
+					"dir": "s",
+					"kind": "alert",
+					"type": 40,
+					"level": 2
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 1.476
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 1.879
+				}
+			],
+			"close": "c-fin"
+		}
+	]
+}
