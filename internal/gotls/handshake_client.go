@@ -622,6 +622,9 @@ func (hs *clientHandshakeState) handshake() error {
 			return err
 		}
 		c.clientFinishedIsFirst = true
+		if c.uFalseStart(hs) { // [wiredin]
+			return nil // [wiredin]
+		} // [wiredin]
 		if err := hs.readSessionTicket(); err != nil {
 			return err
 		}

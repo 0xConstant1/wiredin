@@ -26,6 +26,7 @@ type uState struct {
 	renegData                    []byte           // application data kept across a renegotiation
 	peerClosed                   bool             // the server sent close_notify
 	lateSecret                   []byte           // the client handshake secret, held for the second flight
+	falseStart                   uFalseStart
 }
 
 // UClient is Client with the ClientHello rendered from spec.

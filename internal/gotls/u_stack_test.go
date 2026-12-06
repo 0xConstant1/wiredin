@@ -55,6 +55,7 @@ func TestBrowserStacks(t *testing.T) {
 			Writes:        WriteShaping{HRRCCS: HRRCCSWithHello, LateCCS: true},
 			Resumption:    ResumePerHostPort,
 			NoCloseNotify: true,
+			FalseStart:    true,
 		}},
 		{"NSS", NSS(), Stack{
 			Alerts:         AlertMap{FailureUnofferedSuite: 47},

@@ -1402,6 +1402,9 @@ func (c *Conn) Read(b []byte) (int, error) {
 	if err := c.Handshake(); err != nil {
 		return 0, err
 	}
+	if err := c.uFinishFalseStart(); err != nil { // [wiredin]
+		return 0, err // [wiredin]
+	} // [wiredin]
 	if len(b) == 0 {
 		// Put this after Handshake, in case people were calling
 		// Read(nil) for the side effect of the Handshake.

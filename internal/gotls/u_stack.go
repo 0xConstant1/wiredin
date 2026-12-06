@@ -23,6 +23,10 @@ type Stack struct {
 	// renegotiation ClientHello and the ServerHello, for Read after the
 	// renegotiation. Unset, it fails the connection as Go does.
 	RenegAppData bool
+	// FalseStart sends application data after the client's Finished in a
+	// full TLS 1.2 handshake, before the server's Finished, when ALPN was
+	// negotiated and the suite is ECDHE with an AEAD (RFC 7918).
+	FalseStart bool
 }
 
 // ResumePolicy is which sessions a connection may resume.
@@ -128,6 +132,7 @@ func BoringSSL() Stack {
 		Writes:        WriteShaping{HRRCCS: HRRCCSWithHello, LateCCS: true},
 		Resumption:    ResumePerHostPort,
 		NoCloseNotify: true,
+		FalseStart:    true,
 	}
 }
 
