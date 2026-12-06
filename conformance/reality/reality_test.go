@@ -311,6 +311,16 @@ func TestREALITY(t *testing.T) {
 	}
 }
 
+func TestREALITYRandomized(t *testing.T) {
+	s := start(t, false)
+	for i := range 32 {
+		seed := wiredin.Seed{byte(i)}
+		if err := dial(t, s, wiredin.Randomized(seed, i%2 == 0), s.shortID, ed25519OK); err != nil {
+			t.Fatalf("seed %d: %v", i, err)
+		}
+	}
+}
+
 // TestREALITYFallback: a client REALITY does not authenticate reaches the
 // target, whose certificate fails the client's check.
 func TestREALITYFallback(t *testing.T) {

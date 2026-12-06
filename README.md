@@ -211,7 +211,8 @@ fp, err := wiredin.JA4(raw)                      // also wiredin.JA3, wiredin.JA
   same shape; GREASE stays GREASE and per-connection values are dropped.
 - `MarshalSpecJSON`/`UnmarshalSpecJSON` do the same for a bare spec.
 - `Randomized(seed, alpn)` draws a plausible hello shape from a `Seed`
-  (`NewSeed()`); the same seed gives the same shape.
+  (`NewSeed()`); the same seed gives the same shape. Every shape leads with
+  an X25519MLKEM768 key share, so it also suits REALITY.
 - `NewRoller(profiles...).Dial(ctx, "tcp", addr, cfg)` tries profiles until
   one completes a handshake and remembers the winner per address.
 - `wiredin.GREASE` in a spec list stands for the connection's GREASE value,

@@ -142,3 +142,22 @@ func TestRandomizedServerKinds(t *testing.T) {
 		}
 	}
 }
+
+// TestRandomizedHybridFirst: every shape leads its groups and key shares
+// with X25519MLKEM768, as browsers do and as REALITY's server requires.
+func TestRandomizedHybridFirst(t *testing.T) {
+	for i := range 256 {
+		var groups, shares []tls.CurveID
+		for _, e := range Randomized(seedOf(byte(i)), true).Spec().Extensions {
+			switch x := e.(type) {
+			case *SupportedCurvesExtension:
+				groups = x.Curves
+			case *KeyShareExtension:
+				shares = x.Groups
+			}
+		}
+		if len(groups) == 0 || groups[0] != tls.X25519MLKEM768 || len(shares) == 0 || shares[0] != tls.X25519MLKEM768 {
+			t.Fatalf("seed %d: groups %v, key shares %v", i, groups, shares)
+		}
+	}
+}

@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	mrand "math/rand/v2"
-	"slices"
 )
 
 // Seed picks one randomized hello shape.
@@ -18,8 +17,9 @@ func NewSeed() (Seed, error) {
 }
 
 // Randomized returns a profile whose hello shape is drawn from seed: the same
-// seed always gives the same shape. It always offers TLS 1.3 and offers h2
-// and http/1.1 by ALPN when alpn is set.
+// seed always gives the same shape. It always offers TLS 1.3, leads its
+// groups and key shares with X25519MLKEM768, and offers h2 and http/1.1 by
+// ALPN when alpn is set.
 func Randomized(seed Seed, alpn bool) Profile {
 	return Profile{Name: "randomized", Spec: func() *ClientHelloSpec { return randomSpec(seed, alpn) }}
 }
@@ -58,13 +58,19 @@ func randomSpec(seed Seed, alpn bool) *ClientHelloSpec {
 		}
 	}
 
-	allGroups := []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256, tls.CurveP384}
-	var groups []tls.CurveID
-	for _, i := range subset(len(allGroups)) {
-		groups = append(groups, allGroups[i])
+	// X25519MLKEM768 leads, as in every current browser; REALITY's server
+	// refuses a hello that puts another group's share before it.
+	groups := []tls.CurveID{tls.X25519MLKEM768}
+	others := []tls.CurveID{tls.X25519, tls.CurveP256, tls.CurveP384}
+	for _, i := range r.Perm(len(others))[:r.IntN(len(others)+1)] {
+		groups = append(groups, others[i])
 	}
-	if tls12 && slices.Equal(groups, []tls.CurveID{tls.X25519MLKEM768}) {
+	if tls12 && len(groups) == 1 {
 		groups = append(groups, tls.X25519)
+	}
+	shares := groups[:1]
+	if len(groups) > 1 && groups[1] == tls.X25519 && coin() {
+		shares = groups[:2]
 	}
 
 	schemes := []tls.SignatureScheme{tls.ECDSAWithP256AndSHA256, tls.ECDSAWithP384AndSHA384, tls.PSSWithSHA256, tls.PKCS1WithSHA256}
@@ -87,7 +93,7 @@ func randomSpec(seed Seed, alpn bool) *ClientHelloSpec {
 		&SupportedCurvesExtension{Curves: groups},
 		&SignatureAlgorithmsExtension{Schemes: schemes},
 		&SupportedVersionsExtension{Versions: versions},
-		&KeyShareExtension{Groups: groups[:1]},
+		&KeyShareExtension{Groups: shares},
 		&PSKKeyExchangeModesExtension{Modes: []uint8{1}},
 	}
 	if tls12 {
