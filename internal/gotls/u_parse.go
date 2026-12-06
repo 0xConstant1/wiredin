@@ -218,6 +218,10 @@ func uParseExtension(id uint16, data cryptobyte.String, greases *int) (Extension
 		x := &SignatureAlgorithmsCertExtension{}
 		x.Schemes, err = uParseList[stdtls.SignatureScheme](data, 2)
 		e = x
+	case uExtensionDelegatedCredentials:
+		x := &DelegatedCredentialsExtension{}
+		x.Schemes, err = uParseList[stdtls.SignatureScheme](data, 2)
+		e = x
 	case extensionALPN:
 		x := &ALPNExtension{}
 		x.Protocols, err = uParseStrings(data)

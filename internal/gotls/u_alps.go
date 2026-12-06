@@ -104,3 +104,12 @@ func (hs *clientHandshakeStateTLS13) uSendClientEncryptedExtensions() error {
 	_, err := c.writeHandshakeRecord(&uClientEncryptedExtensionsMsg{id: e.ExtensionID(), settings: e.Settings[c.clientProtocol]}, hs.transcript)
 	return err
 }
+
+// PeerApplicationSettings returns the server's ALPS settings, nil if it sent
+// none.
+func (c *Conn) PeerApplicationSettings() []byte {
+	if c.u == nil {
+		return nil
+	}
+	return bytes.Clone(c.u.alps)
+}

@@ -162,4 +162,5 @@ var negotiatedIDs = map[uint16]string{
 	extensionQUICTransportParameters: "QUICTransportParametersExtension",
 	extensionEarlyData:               "EarlyDataExtension",
 	uExtensionRecordSizeLimit:        "RecordSizeLimitExtension",
+	uExtensionDelegatedCredentials:   "DelegatedCredentialsExtension",
 }

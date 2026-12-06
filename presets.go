@@ -70,9 +70,6 @@ func chromiumSpec(trustAnchors bool) *ClientHelloSpec {
 
 // Firefox returns Firefox 161's hello, as captured on Windows, with Go's
 // stack behaviour.
-//
-// delegated_credentials is sent as Firefox sends it but not acted on: a
-// server's delegated credential is not accepted.
 func Firefox() Profile {
 	return Profile{Name: "firefox", Spec: firefoxSpec}
 }
@@ -98,7 +95,7 @@ func firefoxSpec() *ClientHelloSpec {
 			&SessionTicketExtension{},
 			&ALPNExtension{Protocols: []string{"h2", "http/1.1"}},
 			&StatusRequestExtension{},
-			&GenericExtension{ID: 34, Data: []byte{0x00, 0x08, 0x04, 0x03, 0x05, 0x03, 0x06, 0x03, 0x02, 0x03}},
+			&DelegatedCredentialsExtension{Schemes: []tls.SignatureScheme{tls.ECDSAWithP256AndSHA256, tls.ECDSAWithP384AndSHA384, tls.ECDSAWithP521AndSHA512, tls.ECDSAWithSHA1}},
 			&SCTExtension{},
 			&KeyShareExtension{Groups: []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256}},
 			&SupportedVersionsExtension{Versions: []uint16{tls.VersionTLS13, tls.VersionTLS12}},

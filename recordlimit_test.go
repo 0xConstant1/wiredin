@@ -28,15 +28,7 @@ func TestRecordSizeLimitJSON(t *testing.T) {
 	if !reflect.DeepEqual(got, s) {
 		t.Errorf("read back %#v", got.Extensions[0])
 	}
-	raw, err := os.ReadFile("testdata/browsers/firefox161.hex")
-	if err != nil {
-		t.Fatal(err)
-	}
-	hello, err := hex.DecodeString(strings.TrimSpace(string(raw)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, spec := range map[string]*ClientHelloSpec{"capture": must(ParseClientHello(hello)), "preset": Firefox().Spec()} {
+	for name, spec := range map[string]*ClientHelloSpec{"capture": must(ParseClientHello(firefoxCapture(t))), "preset": Firefox().Spec()} {
 		if !hasExtension[*RecordSizeLimitExtension](spec) {
 			t.Errorf("Firefox %s has no typed record_size_limit", name)
 		}
@@ -59,4 +51,17 @@ func TestQUICRejectsRecordSizeLimit(t *testing.T) {
 	if _, err := QUICClient(&tls.QUICConfig{}, p); err == nil || !strings.Contains(err.Error(), "record_size_limit") {
 		t.Errorf("err = %v", err)
 	}
+}
+
+func firefoxCapture(t *testing.T) []byte {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/browsers/firefox161.hex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hello, err := hex.DecodeString(strings.TrimSpace(string(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return hello
 }

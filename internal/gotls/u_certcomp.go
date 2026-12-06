@@ -85,8 +85,10 @@ func (c *Conn) uCompressedCertificate(data []byte, transcript transcriptHash) (h
 	if err != nil {
 		return nil, c.in.setErrorLocked(c.sendAlert(alertBadCertificate))
 	}
+	msg := append([]byte{typeCertificate, byte(n >> 16), byte(n >> 8), byte(n)}, body...)
+	c.uServerCertificate(msg)
 	m := new(certificateMsgTLS13)
-	if !m.unmarshal(append([]byte{typeCertificate, byte(n >> 16), byte(n >> 8), byte(n)}, body...)) {
+	if !m.unmarshal(msg) {
 		return nil, c.in.setErrorLocked(c.sendAlert(alertDecodeError))
 	}
 	if transcript != nil {

@@ -1145,6 +1145,7 @@ func (c *Conn) unmarshalHandshakeMessage(data []byte, transcript transcriptHash)
 			m = new(newSessionTicketMsg)
 		}
 	case typeCertificate:
+		c.uServerCertificate(data) // [wiredin]
 		if c.vers == VersionTLS13 {
 			m = new(certificateMsgTLS13)
 		} else {

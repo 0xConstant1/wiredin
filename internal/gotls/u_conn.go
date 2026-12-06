@@ -17,6 +17,7 @@ type uState struct {
 	alps  []byte // the server's ALPS settings, nil if it sent none
 	// record_size_limit: ours and the server's, both 0 unless negotiated
 	recordLimit, peerRecordLimit uint16
+	dc                           *uDelegatedCredential // the server's, TLS 1.3
 	base                         *ClientHelloSpec      // the spec as given, before renegotiation and GREASE
 	protocol                     string                // the first handshake's ALPN protocol
 	ech                          bool                  // the hello is split into inner and outer

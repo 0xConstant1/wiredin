@@ -27,6 +27,7 @@ type (
 	EncryptThenMACExtension          = gotls.EncryptThenMACExtension
 	PostHandshakeAuthExtension       = gotls.PostHandshakeAuthExtension
 	RecordSizeLimitExtension         = gotls.RecordSizeLimitExtension
+	DelegatedCredentialsExtension    = gotls.DelegatedCredentialsExtension
 	GenericExtension                 = gotls.GenericExtension
 	GREASEExtension                  = gotls.GREASEExtension
 	GREASEECHExtension               = gotls.GREASEECHExtension // real ECH when Config.EncryptedClientHelloConfigList is set

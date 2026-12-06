@@ -111,7 +111,16 @@ func (c *UConn) SetReadDeadline(t time.Time) error  { return c.conn.SetReadDeadl
 func (c *UConn) SetWriteDeadline(t time.Time) error { return c.conn.SetWriteDeadline(t) }
 func (c *UConn) NetConn() net.Conn                  { return c.conn.NetConn() }
 func (c *UConn) OCSPResponse() []byte               { return c.conn.OCSPResponse() }
-func (c *UConn) VerifyHostname(host string) error   { return c.conn.VerifyHostname(host) }
+
+// PeerApplicationSettings returns the server's ALPS settings, nil if it sent
+// none.
+func (c *UConn) PeerApplicationSettings() []byte {
+	if c.conn == nil {
+		return nil
+	}
+	return c.conn.PeerApplicationSettings()
+}
+func (c *UConn) VerifyHostname(host string) error { return c.conn.VerifyHostname(host) }
 
 // ConnectionState returns the connection's state. Its ExportKeyingMaterial cannot work
 // and panics; use UConn.ExportKeyingMaterial. PeerCertificates[0].PublicKey can hold a

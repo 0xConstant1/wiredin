@@ -194,6 +194,8 @@ func extToJSON(e Extension) (extJSON, error) {
 		x.Schemes = names(schemeNames, e.Schemes)
 	case *SignatureAlgorithmsCertExtension:
 		x.Schemes = names(schemeNames, e.Schemes)
+	case *DelegatedCredentialsExtension:
+		x.Schemes = names(schemeNames, e.Schemes)
 	case *ALPNExtension:
 		x.Protocols = e.Protocols
 	case *ApplicationSettingsExtension:
@@ -270,6 +272,8 @@ func typedExtension(id uint16) (Extension, bool) {
 		return &CompressCertificateExtension{}, true
 	case 28:
 		return &RecordSizeLimitExtension{}, true
+	case 34:
+		return &DelegatedCredentialsExtension{}, true
 	case 35:
 		return &SessionTicketExtension{}, true
 	case 41:
@@ -404,6 +408,9 @@ func fillExtension(e Extension, x extJSON, use func(...string)) (Extension, erro
 		use("schemes")
 		e.Schemes, err = values[tls.SignatureScheme](schemeNames, x.Schemes, "signature scheme")
 	case *SignatureAlgorithmsCertExtension:
+		use("schemes")
+		e.Schemes, err = values[tls.SignatureScheme](schemeNames, x.Schemes, "signature scheme")
+	case *DelegatedCredentialsExtension:
 		use("schemes")
 		e.Schemes, err = values[tls.SignatureScheme](schemeNames, x.Schemes, "signature scheme")
 	case *ALPNExtension:
