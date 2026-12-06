@@ -80,6 +80,7 @@ func capture(ln net.Listener) ([]byte, error) {
 		return nil, err
 	}
 	defer c.Close()
+	fmt.Println("from", c.RemoteAddr())
 	c.SetDeadline(time.Now().Add(10 * time.Second))
 	var raw, msg []byte
 	for len(msg) < 4 || len(msg) < 4+(int(msg[1])<<16|int(msg[2])<<8|int(msg[3])) {
