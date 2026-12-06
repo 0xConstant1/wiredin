@@ -34,3 +34,4 @@ conn.go Conn.connectionStateLocked
 conn.go Conn.unmarshalHandshakeMessage
 conn.go Conn.Close
 handshake_client.go clientHandshakeState.pickCipherSuite
+ticket.go ParseSessionState

@@ -234,7 +234,7 @@ func ParseSessionState(data []byte) (*SessionState, error) {
 		return nil, errors.New("tls: invalid session encoding")
 	}
 	for _, cert := range cert.Certificate {
-		c, err := globalCertCache.newCert(cert)
+		c, err := uSessionCert(cert) // [wiredin]
 		if err != nil {
 			return nil, err
 		}
@@ -264,7 +264,7 @@ func ParseSessionState(data []byte) (*SessionState, error) {
 			if !readUint24LengthPrefixed(&certList, &cert) {
 				return nil, errors.New("tls: invalid session encoding")
 			}
-			c, err := globalCertCache.newCert(cert)
+			c, err := uSessionCert(cert) // [wiredin]
 			if err != nil {
 				return nil, err
 			}

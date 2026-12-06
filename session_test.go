@@ -1,7 +1,11 @@
 package wiredin
 
 import (
+	"bytes"
 	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
+	"os"
 	"slices"
 	"testing"
 
@@ -122,6 +126,69 @@ func TestResumptionScope(t *testing.T) {
 		}
 		if c.policy == ResumeNever && cache.puts != 0 {
 			t.Errorf("ResumeNever stored %d sessions", cache.puts)
+		}
+	}
+}
+
+type statesCache struct {
+	tls.ClientSessionCache
+	extra [][][]byte
+}
+
+func (c *statesCache) Put(key string, cs *tls.ClientSessionState) {
+	if _, st, err := cs.ResumptionState(); err == nil && st != nil {
+		c.extra = append(c.extra, st.Extra)
+	}
+	c.ClientSessionCache.Put(key, cs)
+}
+
+func TestResumeLenientCertificate(t *testing.T) {
+	b, err := os.ReadFile("internal/gotls/testdata/uextra/negserial.pem")
+	if err != nil {
+		t.Fatal(err)
+	}
+	blk, _ := pem.Decode(b)
+	if blk == nil {
+		t.Fatal("negserial.pem")
+	}
+	for _, v := range []uint16{tls.VersionTLS13, tls.VersionTLS12} {
+		for _, lenient := range []bool{true, false} {
+			for _, insecure := range []bool{true, false} {
+				p := testpeer.Start(t, func(c *tls.Config) {
+					if lenient {
+						cert := c.Certificates[0]
+						cert.Certificate = append(slices.Clone(cert.Certificate), blk.Bytes)
+						c.Certificates = []tls.Certificate{cert}
+					}
+				})
+				cache := &statesCache{ClientSessionCache: tls.NewLRUClientSessionCache(4)}
+				cfg := p.ClientConfig()
+				cfg.InsecureSkipVerify = insecure
+				cfg.ClientSessionCache = cache
+				prof := testProfile(func() *ClientHelloSpec { return testSpec(v) })
+				var resumed bool
+				for range 2 {
+					c, err := dialPeer(t, p, cfg, prof)
+					if err != nil {
+						t.Fatal(err)
+					}
+					echo(t, c)
+					resumed = c.ConnectionState().DidResume
+					if resumed && !slices.ContainsFunc(c.ConnectionState().PeerCertificates, func(x *x509.Certificate) bool { return bytes.Equal(x.Raw, blk.Bytes) }) == lenient {
+						t.Errorf("%x lenient %v: resumed session lost the server's chain", v, lenient)
+					}
+					c.Close()
+				}
+				if !resumed {
+					t.Errorf("%x lenient %v insecure %v: did not resume", v, lenient, insecure)
+				}
+				for _, extra := range cache.extra {
+					tagged := len(extra) == 1 && bytes.HasPrefix(extra[0], []byte("wiredin-lenient-v1"))
+					if tagged != lenient || (!lenient && len(extra) != 0) {
+						t.Errorf("%x lenient %v: stored Extra %q", v, lenient, extra)
+					}
+				}
+			}
 		}
 	}
 }

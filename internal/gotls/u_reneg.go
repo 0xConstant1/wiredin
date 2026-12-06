@@ -2,9 +2,9 @@ package tls
 
 import (
 	"bytes"
-	"errors"
 	"crypto/sha256"
 	stdtls "crypto/tls"
+	"errors"
 	"io"
 	"slices"
 )

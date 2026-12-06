@@ -1,8 +1,16 @@
 package wiredin
 
 import (
+	"bytes"
+	"crypto/ed25519"
+	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"math/big"
 	"net"
+	"sync"
+	"time"
 
 	gotls "github.com/0xConstant1/wiredin/internal/gotls"
 )
@@ -25,6 +33,11 @@ func (s sessionCache) Get(key string) (*gotls.ClientSessionState, bool) {
 	b, err := state.Bytes()
 	if err != nil {
 		return nil, false
+	}
+	for _, e := range state.Extra {
+		if bytes.HasPrefix(e, []byte(lenientSessionTag)) {
+			b = e[len(lenientSessionTag):]
+		}
 	}
 	gs, err := gotls.ParseSessionState(b)
 	if err != nil {
@@ -52,13 +65,52 @@ func (s sessionCache) Put(key string, cs *gotls.ClientSessionState) {
 	}
 	ss, err := tls.ParseSessionState(b)
 	if err != nil {
-		return
+		if ss, err = lenientStandIn(state, b); err != nil {
+			return
+		}
 	}
 	out, err := tls.NewResumptionState(ticket, ss)
 	if err != nil {
 		return
 	}
 	s.std.Put(key+s.suffix, out)
+}
+
+// lenientSessionTag starts an Extra entry holding a whole mirror session
+// whose certificates crypto/tls cannot parse.
+const lenientSessionTag = "wiredin-lenient-v1"
+
+var placeholder = sync.OnceValues(func() (*x509.Certificate, error) {
+	pub, key, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		return nil, err
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: "wiredin lenient session placeholder"},
+		NotBefore:    time.Unix(0, 0),
+		NotAfter:     time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, pub, key)
+	if err != nil {
+		return nil, err
+	}
+	return x509.ParseCertificate(der)
+})
+
+// lenientStandIn is a crypto/tls session for a mirror session whose
+// certificates crypto/tls rejects: a placeholder chain, and the mirror
+// session's bytes in Extra.
+func lenientStandIn(state *gotls.SessionState, b []byte) (*tls.SessionState, error) {
+	cert, err := placeholder()
+	if err != nil {
+		return nil, err
+	}
+	sb, err := state.UWithPeerChain([]*x509.Certificate{cert}, append([]byte(lenientSessionTag), b...)).Bytes()
+	if err != nil {
+		return nil, err
+	}
+	return tls.ParseSessionState(sb)
 }
 
 // discardCache lets the mirror accept tickets it was offered without storing them.
