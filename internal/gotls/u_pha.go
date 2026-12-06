@@ -50,6 +50,11 @@ func (c *Conn) uPostHandshakeAuth() (ok bool, err error) {
 		return true, err
 	}
 	req := c.hand.Next(4 + n)
+	c.retryCount++
+	if c.retryCount > maxUselessRecords {
+		c.sendAlert(alertUnexpectedMessage)
+		return true, c.in.setErrorLocked(errors.New("tls: too many non-advancing records"))
+	}
 	s := cryptobyte.String(req[4:])
 	var context, exts cryptobyte.String
 	if !s.ReadUint8LengthPrefixed(&context) || len(context) == 0 ||
@@ -66,6 +71,13 @@ func (c *Conn) uPostHandshakeAuth() (ok bool, err error) {
 			return true, c.in.setErrorLocked(errors.New("tls: malformed post-handshake CertificateRequest extensions"))
 		}
 		seen[typ] = true
+		if typ == extensionSignatureAlgorithms {
+			var list cryptobyte.String
+			if !body.ReadUint16LengthPrefixed(&list) || len(list) == 0 || len(list)%2 != 0 || !body.Empty() {
+				c.sendAlert(alertDecodeError)
+				return true, c.in.setErrorLocked(errors.New("tls: malformed signature_algorithms in a post-handshake CertificateRequest"))
+			}
+		}
 	}
 	if !seen[extensionSignatureAlgorithms] {
 		c.sendAlert(alertMissingExtension)

@@ -482,7 +482,7 @@ func (hs *clientHandshakeStateTLS13) establishHandshakeKeys() error {
 
 	ke, err := keyExchangeForCurveID(hs.serverHello.serverShare.group)
 	if err != nil {
-		c.sendAlert(alertInternalError)
+		c.sendAlert(uUnusableGroupAlert(hs.serverHello.serverShare.group)) // [wiredin]
 		return err
 	}
 	hs.keyShareKeys = c.uKeyShareKeys(hs.serverHello.serverShare.group, hs.keyShareKeys) // [wiredin]

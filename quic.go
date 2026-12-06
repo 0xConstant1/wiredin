@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"slices"
 
 	gotls "github.com/0xConstant1/wiredin/internal/gotls"
 )
@@ -11,8 +12,9 @@ import (
 // QUICConn is the client side of a QUIC TLS handshake whose ClientHello
 // follows a Profile. It is used like tls.QUICConn.
 type QUICConn struct {
-	conn   *gotls.QUICConn
-	stored map[*tls.SessionState]*gotls.SessionState
+	conn        *gotls.QUICConn
+	stored      map[*tls.SessionState]*gotls.SessionState
+	storedOrder []*tls.SessionState
 	// The last resume event's state, whose EarlyData the caller may clear.
 	resume       *tls.SessionState
 	resumeMirror *gotls.SessionState
@@ -71,7 +73,7 @@ func (q *QUICConn) NextEvent() tls.QUICEvent {
 		out.SessionState = s
 		switch e.Kind {
 		case gotls.QUICStoreSession:
-			q.stored[s] = e.SessionState
+			q.store(s, e.SessionState)
 		case gotls.QUICResumeSession:
 			q.resume, q.resumeMirror = s, e.SessionState
 		}
@@ -102,6 +104,7 @@ func (q *QUICConn) StoreSession(s *tls.SessionState) error {
 		return errors.New("wiredin: StoreSession needs a SessionState from a QUICStoreSession event")
 	}
 	delete(q.stored, s)
+	q.storedOrder = slices.DeleteFunc(q.storedOrder, func(x *tls.SessionState) bool { return x == s })
 	g.EarlyData = s.EarlyData
 	return convertError(q.conn.StoreSession(g))
 }
@@ -110,4 +113,22 @@ func (q *QUICConn) ConnectionState() tls.ConnectionState {
 	return convertState(q.conn.ConnectionState())
 }
 
-func (q *QUICConn) Close() error { return convertError(q.conn.Close()) }
+func (q *QUICConn) Close() error {
+	clear(q.stored)
+	return convertError(q.conn.Close())
+}
+
+// quicMaxStored bounds the store events a QUICConn keeps for StoreSession.
+const quicMaxStored = 4
+
+// store keeps the mirror state behind a store event's session, dropping the
+// oldest beyond quicMaxStored: servers send few tickets, and callers store
+// them as the events come.
+func (q *QUICConn) store(s *tls.SessionState, g *gotls.SessionState) {
+	if len(q.storedOrder) == quicMaxStored {
+		delete(q.stored, q.storedOrder[0])
+		q.storedOrder = q.storedOrder[1:]
+	}
+	q.stored[s] = g
+	q.storedOrder = append(q.storedOrder, s)
+}

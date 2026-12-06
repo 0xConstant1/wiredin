@@ -150,7 +150,7 @@ func (c *Conn) makeClientHello() (*clientHelloMsg, *keySharePrivateKeys, *echCli
 		if err != nil {
 			return nil, nil, nil, errors.New("tls: internal error: supportsCurve accepted unimplemented curve")
 		}
-		keyShareKeys, hello.keyShares, err = ke.keyShares(config.rand())
+		keyShareKeys, hello.keyShares, err = c.uGoKeyShares(ke, config.rand()) // [wiredin]
 		if err != nil {
 			return nil, nil, nil, err
 		}

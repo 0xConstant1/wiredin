@@ -8,6 +8,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 type Setting struct{ name string }
@@ -21,11 +22,14 @@ func (s *Setting) Value() string  { return lookup(s.name) }
 func (s *Setting) String() string { return s.name + "=" + s.Value() }
 func (s *Setting) IncNonDefault() {}
 
-var (
-	mu       sync.Mutex
-	env      string
-	settings map[string]string
-)
+// snapshot is the settings parsed from one $GODEBUG value; lookups read it
+// without a lock and replace it when $GODEBUG changes.
+type settings struct {
+	env string
+	m   map[string]string
+}
+
+var snapshot atomic.Pointer[settings]
 
 var defaults = sync.OnceValue(func() string {
 	if bi, ok := debug.ReadBuildInfo(); ok {
@@ -40,15 +44,14 @@ var defaults = sync.OnceValue(func() string {
 
 func lookup(name string) string {
 	e := os.Getenv("GODEBUG")
-	mu.Lock()
-	defer mu.Unlock()
-	if settings == nil || e != env {
-		env = e
-		settings = map[string]string{}
-		parse(settings, defaults())
-		parse(settings, e)
+	cur := snapshot.Load()
+	if cur == nil || cur.env != e {
+		cur = &settings{env: e, m: map[string]string{}}
+		parse(cur.m, defaults())
+		parse(cur.m, e)
+		snapshot.Store(cur)
 	}
-	return settings[name]
+	return cur.m[name]
 }
 
 func parse(m map[string]string, s string) {

@@ -3,13 +3,18 @@ package wiredin
 import (
 	"bytes"
 	"crypto/ecdh"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
+	"math/big"
 	"net"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/0xConstant1/wiredin/testpeer"
 	"golang.org/x/crypto/cryptobyte"
@@ -92,14 +97,32 @@ func TestECHAccepted(t *testing.T) {
 func TestECHRejected(t *testing.T) {
 	list, _ := echKeys(t, "public.peer.test", 1)
 	retry, keys := echKeys(t, "public.peer.test", 2)
-	p := echPeer(t, keys, nil)
+	// The certificate names only the public name: checking it against the
+	// inner name would fail before the rejection is reported.
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		DNSNames:     []string{"public.peer.test"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, key.Public(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := echPeer(t, keys, func(c *tls.Config) {
+		c.Certificates = []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}
+	})
 	cfg := echConfig(p, list)
+	leaf, _ := x509.ParseCertificate(der)
+	cfg.RootCAs = x509.NewCertPool()
+	cfg.RootCAs.AddCert(leaf)
 	var verified []tls.ConnectionState
 	cfg.EncryptedClientHelloRejectionVerify = func(cs tls.ConnectionState) error {
 		verified = append(verified, cs)
 		return nil
 	}
-	_, err := dialPeer(t, p, cfg, chromeLikeProfile())
+	_, err = dialPeer(t, p, cfg, chromeLikeProfile())
 	rej, ok := errors.AsType[*tls.ECHRejectionError](err)
 	if !ok {
 		t.Fatalf("err = %v, want an ECHRejectionError", err)

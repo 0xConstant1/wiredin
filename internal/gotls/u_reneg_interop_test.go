@@ -3,6 +3,7 @@ package tls
 import (
 	"bufio"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -93,5 +94,46 @@ func TestRenegotiationRefusedByDefault(t *testing.T) {
 	}
 	if !s.log.waitFor("no_renegotiation") {
 		t.Fatal("no no_renegotiation alert reached s_server")
+	}
+}
+
+func TestRenegKeepsALPN(t *testing.T) {
+	s := dockerOpenSSLServer(t, "-tls1_2", "-alpn", "h2")
+	c, r := dialDocker(t, s, renegSpec(t), OpenSSL3(), &Config{ClientSessionCache: NewLRUClientSessionCache(4)})
+	if err := exchange(t, s, c, r, "before-reneg"); err != nil {
+		t.Fatal(err)
+	}
+	if p := c.ConnectionState().NegotiatedProtocol; p != "h2" {
+		t.Fatalf("first handshake negotiated %q", p)
+	}
+	renegotiate(t, s, r)
+	if p := c.ConnectionState().NegotiatedProtocol; p != "h2" {
+		t.Errorf("after the renegotiation NegotiatedProtocol is %q, want h2", p)
+	}
+}
+
+func TestRenegWithoutRenegotiationInfo(t *testing.T) {
+	s := dockerOpenSSLServer(t, "-tls1_2", "-legacy_renegotiation")
+	spec := renegSpec(t)
+	spec.Extensions = slices.DeleteFunc(spec.Extensions, func(e Extension) bool {
+		_, ok := e.(*RenegotiationInfoExtension)
+		return ok
+	})
+	c, r := dialDocker(t, s, spec, OpenSSL3(), &Config{ClientSessionCache: NewLRUClientSessionCache(4)})
+	if err := exchange(t, s, c, r, "before-reneg"); err != nil {
+		t.Fatal(err)
+	}
+	s.send(t, "r")
+	if !s.log.waitFor("HelloRequest") {
+		t.Fatal("s_server sent no HelloRequest")
+	}
+	// OpenSSL's server gives up on a client that declines; OpenSSL's client
+	// declines with this warning, not with a fatal error of its own.
+	go r.ReadString('\n')
+	if !s.log.waitFor("warning no_renegotiation") {
+		t.Error("no no_renegotiation warning reached s_server")
+	}
+	if c.handshakes != 1 {
+		t.Errorf("%d handshakes", c.handshakes)
 	}
 }

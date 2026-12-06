@@ -1289,7 +1289,7 @@ func (c *Conn) handleRenegotiation() error {
 
 	switch c.uRenegotiation() { // [wiredin]
 	case RenegotiateNever:
-		return c.sendAlert(alertNoRenegotiation)
+		return c.uRefuseRenegotiation() // [wiredin]
 	case RenegotiateOnceAsClient:
 		if c.handshakes > 1 {
 			return c.sendAlert(alertNoRenegotiation)

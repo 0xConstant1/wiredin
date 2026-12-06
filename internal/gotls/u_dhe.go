@@ -97,6 +97,10 @@ func (ka *dheKeyAgreement) processServerKeyExchange(config *Config, clientHello 
 	p = bytes.TrimLeft(p, "\x00")
 	g = bytes.TrimLeft(g, "\x00")
 	ys = bytes.TrimLeft(ys, "\x00")
+	// OpenSSL rejects a zero public value before it looks at the prime's size.
+	if len(ys) == 0 {
+		return errServerKeyExchange
+	}
 	minBits, maxBits := cmp.Or(ka.minBits, dheDefaultMinBits), cmp.Or(ka.maxBits, dheDefaultMaxBits)
 	if bits := bitLen(p); bits < minBits {
 		return &dheSizeError{bits, minBits, maxBits, cmp.Or(ka.tooSmallAlert, alertHandshakeFailure)}

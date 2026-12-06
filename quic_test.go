@@ -219,3 +219,30 @@ func TestQUICClientErrors(t *testing.T) {
 		t.Errorf("StoreSession err = %v", err)
 	}
 }
+
+func TestQUICStoredMapPruned(t *testing.T) {
+	q, err := QUICClient(&tls.QUICConfig{TLSConfig: &tls.Config{ServerName: "example.com"}}, quicProfile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var states []*tls.SessionState
+	for range quicMaxStored + 3 {
+		s := &tls.SessionState{}
+		states = append(states, s)
+		q.store(s, &gotls.SessionState{})
+	}
+	if len(q.stored) != quicMaxStored {
+		t.Errorf("kept %d states", len(q.stored))
+	}
+	if _, ok := q.stored[states[0]]; ok {
+		t.Error("kept the oldest state")
+	}
+	if _, ok := q.stored[states[len(states)-1]]; !ok {
+		t.Error("dropped the newest state")
+	}
+	q.stored = map[*tls.SessionState]*gotls.SessionState{states[0]: {}}
+	q.Close()
+	if len(q.stored) != 0 {
+		t.Error("Close kept stored states")
+	}
+}

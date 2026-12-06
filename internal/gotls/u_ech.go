@@ -97,8 +97,9 @@ func (u *uState) echView(m *clientHelloMsg, role uECHRole) (*clientHelloMsg, []E
 	if !hasCookie {
 		exts = append(exts, &CookieExtension{})
 	}
+	// BoringSSL's inner hello offers TLS 1.3 suites and GREASE only.
 	v.cipherSuites = slices.DeleteFunc(slices.Clone(m.cipherSuites), func(id uint16) bool {
-		return cipherSuiteByID(id) != nil
+		return cipherSuiteTLS13ByID(id) == nil && !isGREASEValue(id)
 	})
 	if role == uECHEncoded {
 		v.sessionId = nil

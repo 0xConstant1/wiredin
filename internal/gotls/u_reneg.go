@@ -2,6 +2,7 @@ package tls
 
 import (
 	"bytes"
+	"errors"
 	"crypto/sha256"
 	stdtls "crypto/tls"
 	"io"
@@ -23,7 +24,8 @@ var uOpenSSLRenegDrops = map[uint16]bool{
 }
 
 func uTLS13OnlyGroup(g stdtls.CurveID) bool {
-	return isTLS13OnlyKeyExchange(CurveID(g)) || isFFDHEGroup(CurveID(g)) || g>>8 == 0x02
+	return isTLS13OnlyKeyExchange(CurveID(g)) || isFFDHEGroup(CurveID(g)) || g>>8 == 0x02 ||
+		(g >= 0x1f && g <= 0x21) // brainpoolP256r1tls13 to brainpoolP512r1tls13
 }
 
 func uTLS13OnlyScheme(s stdtls.SignatureScheme) bool {
@@ -76,6 +78,12 @@ func (c *Conn) uRememberSession(hs *clientHandshakeState) {
 	if c.uRenegMode() == RenegGo {
 		return
 	}
+	// OpenSSL sends no ALPN when it renegotiates and keeps the first protocol.
+	if c.handshakes == 0 {
+		c.u.protocol = c.clientProtocol
+	} else if len(hs.hello.alpnProtocols) == 0 {
+		c.clientProtocol = c.u.protocol
+	}
 	s := c.sessionState()
 	s.secret = hs.masterSecret
 	s.ticket = hs.ticket
@@ -100,7 +108,9 @@ func uRenegotiationOffer(mode RenegMode, r *uRenegSession, rnd io.Reader) (ticke
 		sid = bytes.Clone(serverID)
 	case mode == RenegSunJSSE:
 		sid = make([]byte, 32)
-		_, err = io.ReadFull(rnd, sid)
+		if _, err = io.ReadFull(rnd, sid); err != nil {
+			err = errors.New("tls: short read from Rand: " + err.Error())
+		}
 	case len(ticket) > 0:
 		h := sha256.Sum256(ticket)
 		sid = h[:]
@@ -136,4 +146,16 @@ func (c *Conn) uRenegotiation() RenegotiationSupport {
 		return RenegotiateFreelyAsClient
 	}
 	return c.config.Renegotiation
+}
+
+// uRefuseRenegotiation answers a HelloRequest the client will not follow:
+// OpenSSL and SunJSSE send a warning and carry on, Go fails the connection.
+func (c *Conn) uRefuseRenegotiation() error {
+	if c.uRenegMode() == RenegGo {
+		return c.sendAlert(alertNoRenegotiation)
+	}
+	c.out.Lock()
+	defer c.out.Unlock()
+	_, err := c.writeRecordLocked(recordTypeAlert, []byte{alertLevelWarning, byte(alertNoRenegotiation)})
+	return err
 }

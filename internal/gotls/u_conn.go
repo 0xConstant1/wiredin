@@ -2,19 +2,22 @@ package tls
 
 import (
 	"fmt"
+	"io"
 	"net"
 	"slices"
 	"strings"
 )
 
 type uState struct {
-	spec  *ClientHelloSpec
-	keys  map[CurveID]*keySharePrivateKeys
-	stack Stack
-	pha   *uPHA
-	reneg *uRenegSession
-	alps  []byte // the server's ALPS settings, nil if it sent none
-	ech   bool   // the hello is split into inner and outer
+	spec     *ClientHelloSpec
+	keys     map[CurveID]*keySharePrivateKeys
+	stack    Stack
+	pha      *uPHA
+	reneg    *uRenegSession
+	alps     []byte           // the server's ALPS settings, nil if it sent none
+	base     *ClientHelloSpec // the spec as given, before renegotiation and GREASE
+	protocol string           // the first handshake's ALPN protocol
+	ech      bool             // the hello is split into inner and outer
 }
 
 // UClient is Client with the ClientHello rendered from spec.
@@ -28,19 +31,25 @@ func (c *Conn) uApply(hello *clientHelloMsg, keys **keySharePrivateKeys) error {
 	if c.u == nil {
 		return nil
 	}
-	if c.handshakes > 0 && c.u.stack.Renegotiation != RenegGo {
-		c.u.spec = uRenegotiationSpec(c.u.spec, c.u.stack.Renegotiation)
+	if c.u.base == nil {
+		c.u.base = c.u.spec
 	}
-	if err := c.u.spec.Validate(); err != nil {
+	spec := c.u.base
+	if c.handshakes > 0 && c.u.stack.Renegotiation != RenegGo {
+		spec = uRenegotiationSpec(spec, c.u.stack.Renegotiation)
+	}
+	if err := spec.Validate(); err != nil {
 		return err
 	}
-	if uSpecHasGREASE(c.u.spec) {
+	// Every handshake draws its own GREASE values, as BoringSSL does.
+	if uSpecHasGREASE(spec) {
 		g, err := uDrawGrease(c.config.rand())
 		if err != nil {
 			return err
 		}
-		c.u.spec = uGreaseSpec(c.u.spec, g)
+		spec = uGreaseSpec(spec, g)
 	}
+	c.u.spec = spec
 	s := c.u.spec
 	hello.ocspStapling = false
 	hello.supportedCurves = nil
@@ -141,4 +150,19 @@ func (c *Conn) uKeyShareKeys(group CurveID, fallback *keySharePrivateKeys) *keyS
 		return fallback
 	}
 	return c.u.keys[group]
+}
+
+// uTestGoKeyShares, when set, is called whenever Go's own key share is made.
+var uTestGoKeyShares func()
+
+// uGoKeyShares is ke.keyShares for a Conn without a spec; a spec's key shares
+// are made in uApply.
+func (c *Conn) uGoKeyShares(ke keyExchange, rand io.Reader) (*keySharePrivateKeys, []keyShare, error) {
+	if c.u != nil {
+		return nil, nil, nil
+	}
+	if uTestGoKeyShares != nil {
+		uTestGoKeyShares()
+	}
+	return ke.keyShares(rand)
 }
