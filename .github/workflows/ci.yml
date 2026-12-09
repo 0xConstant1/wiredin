@@ -84,17 +84,7 @@ jobs:
           cache-dependency-path: go.sum
       - name: No unlisted breaking API change since the last tag
         run: |
-          apidiff="go run golang.org/x/exp/cmd/apidiff@v0.0.0-20261206190424-7640f1e0f9bf"
           base=$(git describe --tags --abbrev=0 HEAD^)
           git worktree add -q "$RUNNER_TEMP/base" "$base"
-          (cd "$RUNNER_TEMP/base" && $apidiff -m -w "$RUNNER_TEMP/base.exp" github.com/0xConstant1/wiredin 2>/dev/null)
-          $apidiff -m -w "$RUNNER_TEMP/head.exp" github.com/0xConstant1/wiredin 2>/dev/null
-          echo "Changes since $base:"
-          $apidiff -m "$RUNNER_TEMP/base.exp" "$RUNNER_TEMP/head.exp" 2>/dev/null
-          $apidiff -m -incompatible "$RUNNER_TEMP/base.exp" "$RUNNER_TEMP/head.exp" 2>/dev/null |
-            grep '^- ' | grep -vxF -f <(grep -v '^#' .github/apibreaks.txt) > "$RUNNER_TEMP/breaks" || true
-          if [ -s "$RUNNER_TEMP/breaks" ]; then
-            echo "Breaking changes not listed in .github/apibreaks.txt:"
-            cat "$RUNNER_TEMP/breaks"
-            exit 1
-          fi
+          echo "API changes since $base:"
+          go run ./cmd/wiredin-api -base "$RUNNER_TEMP/base" -allow .github/apibreaks.txt
