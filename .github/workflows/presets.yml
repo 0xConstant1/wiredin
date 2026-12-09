@@ -1,6 +1,7 @@
 name: Preset freshness
 
-# Captures current Chrome, Edge and Firefox from fresh profiles and, when a hello
+# Captures current Chrome, Edge and Firefox (on Linux, from fresh profiles)
+# and Safari (on macOS, versioned by the macOS version) and, when a hello
 # changed or a new version sends a known one, opens (or updates) one pull
 # request with the preset. Findings that change no preset, and failures, go
 # to an issue.
@@ -19,7 +20,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  safari:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Capture Safari
+        run: go run ./cmd/wiredin-fresh capture -browser safari -exe /Applications/Safari.app -wait 20s -out "$RUNNER_TEMP/captures-safari"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: captures-safari
+          path: ${{ runner.temp }}/captures-safari
+          retention-days: 7
+
   presets:
+    needs: safari
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -34,6 +53,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+      - uses: actions/download-artifact@v8.0.2
+        continue-on-error: true
+        with:
+          name: captures-safari
+          path: ${{ runner.temp }}/captures-safari
       - name: Install Chrome, Edge and Firefox
         run: |
           curl -fsSL -o "$RUNNER_TEMP/chrome.deb" https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
@@ -53,13 +77,19 @@ jobs:
           summary="$RUNNER_TEMP/summary.md"
           : > "$summary"
           failed=""
-          for b in chrome edge firefox; do
+          for b in chrome edge firefox safari; do
             case $b in
               chrome) exe=google-chrome ;;
               edge) exe=microsoft-edge ;;
               firefox) exe="$RUNNER_TEMP/firefox/firefox" ;;
+              safari) exe="" ;;
             esac
-            if ! "$RUNNER_TEMP/wiredin-fresh" capture -browser "$b" -exe "$exe" -out "$RUNNER_TEMP/captures-$b"; then
+            if [ -z "$exe" ]; then
+              if [ ! -f "$RUNNER_TEMP/captures-$b/version.txt" ]; then
+                failed="$failed $b"
+                continue
+              fi
+            elif ! "$RUNNER_TEMP/wiredin-fresh" capture -browser "$b" -exe "$exe" -out "$RUNNER_TEMP/captures-$b"; then
               failed="$failed $b"
               continue
             fi
