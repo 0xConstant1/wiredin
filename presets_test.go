@@ -3,6 +3,7 @@ package wiredin
 import (
 	"crypto/tls"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"reflect"
@@ -55,20 +56,25 @@ func sortedByID(exts []Extension) []Extension {
 }
 
 func TestPresetsMatchCaptures(t *testing.T) {
-	const phoneHost = "192-168-1-40.sslip.io" // where the phones' hellos went
-	for _, c := range []struct {
-		p        Profile
-		capture  string
-		host     string
-		shuffled bool
-	}{
-		{Chrome(), "chrome158.hex", "localhost", true},
-		{Chrome(), "chrome-android.hex", phoneHost, true},
-		{Edge(), "edge158.hex", "localhost", true},
-		{Firefox(), "firefox161.hex", "localhost", false},
-		{Safari(), "safari-ios.hex", phoneHost, false},
-		{Android(), "../stacks/android-okhttp.hex", phoneHost, false},
-	} {
+	b, err := os.ReadFile("testdata/browsers/captures.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entries []struct{ File, Preset, Host string }
+	if err := json.Unmarshal(b, &entries); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		p, err := Preset(e.Preset)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := struct {
+			p        Profile
+			capture  string
+			host     string
+			shuffled bool
+		}{p, e.File, e.Host, p.Spec().ShuffleExtensions}
 		capMsg := readCapture(t, c.capture)
 		gotMsg := captureHello(t, c.p, c.host)
 		want, got := parsed(t, capMsg), parsed(t, gotMsg)

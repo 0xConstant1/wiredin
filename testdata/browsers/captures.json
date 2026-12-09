@@ -1,0 +1,9 @@
+[
+	{"file": "chrome158.hex", "preset": "chrome-158", "host": "localhost"},
+	{"file": "chrome159-linux.hex", "preset": "chrome-159", "host": "localhost"},
+	{"file": "chrome-android.hex", "preset": "chrome-158", "host": "192-168-1-40.sslip.io"},
+	{"file": "edge158.hex", "preset": "edge-158", "host": "localhost"},
+	{"file": "firefox161.hex", "preset": "firefox-161", "host": "localhost"},
+	{"file": "safari-ios.hex", "preset": "safari-26", "host": "192-168-1-40.sslip.io"},
+	{"file": "../stacks/android-okhttp.hex", "preset": "android-16", "host": "192-168-1-40.sslip.io"}
+]

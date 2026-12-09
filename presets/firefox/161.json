@@ -1,0 +1,147 @@
+{
+	"version": 2,
+	"name": "firefox",
+	"browser_versions": [
+		"161"
+	],
+	"spec": {
+		"version": 1,
+		"cipher_suites": [
+			"TLS_AES_128_GCM_SHA256",
+			"TLS_CHACHA20_POLY1305_SHA256",
+			"TLS_AES_256_GCM_SHA384",
+			"TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+			"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+			"TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+			"TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+			"TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+			"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+			"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+			"TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+			"TLS_RSA_WITH_AES_128_GCM_SHA256",
+			"TLS_RSA_WITH_AES_256_GCM_SHA384",
+			"TLS_RSA_WITH_AES_128_CBC_SHA",
+			"TLS_RSA_WITH_AES_256_CBC_SHA"
+		],
+		"compression_methods": [
+			0
+		],
+		"extensions": [
+			{
+				"name": "server_name"
+			},
+			{
+				"name": "extended_master_secret"
+			},
+			{
+				"name": "renegotiation_info"
+			},
+			{
+				"name": "supported_groups",
+				"groups": [
+					"X25519MLKEM768",
+					"x25519",
+					"secp256r1",
+					"secp384r1",
+					"secp521r1"
+				]
+			},
+			{
+				"name": "ec_point_formats",
+				"formats": [
+					0
+				]
+			},
+			{
+				"name": "session_ticket"
+			},
+			{
+				"name": "application_layer_protocol_negotiation",
+				"protocols": [
+					"h2",
+					"http/1.1"
+				]
+			},
+			{
+				"name": "status_request"
+			},
+			{
+				"name": "delegated_credentials",
+				"schemes": [
+					"ecdsa_secp256r1_sha256",
+					"ecdsa_secp384r1_sha384",
+					"ecdsa_secp521r1_sha512",
+					"ecdsa_sha1"
+				]
+			},
+			{
+				"name": "signed_certificate_timestamp"
+			},
+			{
+				"name": "key_share",
+				"groups": [
+					"X25519MLKEM768",
+					"x25519",
+					"secp256r1"
+				]
+			},
+			{
+				"name": "supported_versions",
+				"versions": [
+					"TLS 1.3",
+					"TLS 1.2"
+				]
+			},
+			{
+				"name": "signature_algorithms",
+				"schemes": [
+					"ecdsa_secp256r1_sha256",
+					"ecdsa_secp384r1_sha384",
+					"ecdsa_secp521r1_sha512",
+					"rsa_pss_rsae_sha256",
+					"rsa_pss_rsae_sha384",
+					"rsa_pss_rsae_sha512",
+					"rsa_pkcs1_sha256",
+					"rsa_pkcs1_sha384",
+					"rsa_pkcs1_sha512",
+					"ecdsa_sha1",
+					"rsa_pkcs1_sha1"
+				]
+			},
+			{
+				"name": "psk_key_exchange_modes",
+				"modes": [
+					1
+				]
+			},
+			{
+				"name": "record_size_limit",
+				"limit": 16385
+			},
+			{
+				"name": "compress_certificate",
+				"algorithms": [
+					"zlib",
+					"brotli",
+					"zstd"
+				]
+			},
+			{
+				"name": "encrypted_client_hello",
+				"hpke_suites": [
+					{
+						"kdf": 1,
+						"aead": 1
+					}
+				],
+				"payload_lengths": [
+					224
+				]
+			},
+			{
+				"name": "pre_shared_key"
+			}
+		]
+	},
+	"stack": "nss"
+}
