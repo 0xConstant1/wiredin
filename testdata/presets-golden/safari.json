@@ -1,0 +1,147 @@
+{
+	"Spec": {
+		"version": 1,
+		"cipher_suites": [
+			"GREASE",
+			"TLS_AES_256_GCM_SHA384",
+			"TLS_CHACHA20_POLY1305_SHA256",
+			"TLS_AES_128_GCM_SHA256",
+			"TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+			"TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+			"TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+			"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+			"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+			"TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+			"TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
+			"TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
+			"TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+			"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+			"TLS_RSA_WITH_AES_256_GCM_SHA384",
+			"TLS_RSA_WITH_AES_128_GCM_SHA256",
+			"TLS_RSA_WITH_AES_256_CBC_SHA",
+			"TLS_RSA_WITH_AES_128_CBC_SHA",
+			"TLS_ECDHE_ECDSA_WITH_3DES_EDE_CBC_SHA",
+			"TLS_ECDHE_RSA_WITH_3DES_EDE_CBC_SHA",
+			"TLS_RSA_WITH_3DES_EDE_CBC_SHA"
+		],
+		"compression_methods": [
+			0
+		],
+		"extensions": [
+			{
+				"name": "GREASE"
+			},
+			{
+				"name": "server_name"
+			},
+			{
+				"name": "extended_master_secret"
+			},
+			{
+				"name": "renegotiation_info"
+			},
+			{
+				"name": "supported_groups",
+				"groups": [
+					"GREASE",
+					"X25519MLKEM768",
+					"x25519",
+					"secp256r1",
+					"secp384r1",
+					"secp521r1"
+				]
+			},
+			{
+				"name": "ec_point_formats",
+				"formats": [
+					0
+				]
+			},
+			{
+				"name": "application_layer_protocol_negotiation",
+				"protocols": [
+					"h2",
+					"http/1.1"
+				]
+			},
+			{
+				"name": "status_request"
+			},
+			{
+				"name": "signature_algorithms",
+				"schemes": [
+					"ecdsa_secp256r1_sha256",
+					"rsa_pss_rsae_sha256",
+					"rsa_pkcs1_sha256",
+					"ecdsa_secp384r1_sha384",
+					"rsa_pss_rsae_sha384",
+					"rsa_pss_rsae_sha384",
+					"rsa_pkcs1_sha384",
+					"rsa_pss_rsae_sha512",
+					"rsa_pkcs1_sha512",
+					"rsa_pkcs1_sha1"
+				]
+			},
+			{
+				"name": "signed_certificate_timestamp"
+			},
+			{
+				"name": "key_share",
+				"groups": [
+					"GREASE",
+					"X25519MLKEM768",
+					"x25519"
+				]
+			},
+			{
+				"name": "psk_key_exchange_modes",
+				"modes": [
+					1
+				]
+			},
+			{
+				"name": "supported_versions",
+				"versions": [
+					"GREASE",
+					"TLS 1.3",
+					"TLS 1.2"
+				]
+			},
+			{
+				"name": "compress_certificate",
+				"algorithms": [
+					"zlib"
+				]
+			},
+			{
+				"name": "GREASE"
+			},
+			{
+				"name": "pre_shared_key"
+			}
+		]
+	},
+	"Stack": {
+		"Alerts": {
+			"5": 47
+		},
+		"Renegotiation": 3,
+		"HRRCookieAfter": 0,
+		"DHEMinBits": 0,
+		"DHEMaxBits": 0,
+		"SNI": 0,
+		"Writes": {
+			"HRRCCS": 1,
+			"CCSApart": false,
+			"KeyExchangeApart": false,
+			"LateCCS": true,
+			"LateClientKeys": false
+		},
+		"Resumption": 1,
+		"NoCloseNotify": true,
+		"RenegAppData": false,
+		"RenegAppDataAbort": false,
+		"FalseStart": true,
+		"RejectBrainpoolChain": true
+	}
+}
