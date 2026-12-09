@@ -26,7 +26,7 @@ func TestPresetsGolden(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !bytes.Equal(got, want) {
+		if !bytes.Equal(got, bytes.ReplaceAll(want, []byte("\r"), nil)) {
 			t.Errorf("%s differs from %s:\n%s", p.Name, path, got)
 		}
 	}
