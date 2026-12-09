@@ -127,6 +127,10 @@
 					{
 						"kdf": 1,
 						"aead": 1
+					},
+					{
+						"kdf": 1,
+						"aead": 3
 					}
 				],
 				"payload_lengths": [

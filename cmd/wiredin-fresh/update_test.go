@@ -265,7 +265,7 @@ func TestUpdateECHSuites(t *testing.T) {
 	chacha := withSpec(wiredin.Firefox(), func(s *wiredin.ClientHelloSpec) {
 		for _, e := range s.Extensions {
 			if x, ok := e.(*wiredin.GREASEECHExtension); ok {
-				x.CipherSuites = []wiredin.HPKESymmetricCipherSuite{{KDF: 1, AEAD: 3}}
+				x.CipherSuites = []wiredin.HPKESymmetricCipherSuite{{KDF: 1, AEAD: 2}}
 			}
 		}
 	})
@@ -273,7 +273,7 @@ func TestUpdateECHSuites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Outcome != "added" || !strings.Contains(r.Summary, "AEAD 3") {
+	if r.Outcome != "added" || !strings.Contains(r.Summary, "AEAD 2") {
 		t.Errorf("outcome %q summary:\n%s", r.Outcome, r.Summary)
 	}
 }

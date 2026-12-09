@@ -27,13 +27,13 @@ func readCapture(t *testing.T, name string) []byte {
 	return raw[5:]
 }
 
-// echPayload removes and returns the GREASE ECH payload length, which a
-// browser draws per connection.
+// echPayload removes and returns the GREASE ECH payload length, and removes
+// the cipher suite, which a browser draws per connection.
 func echPayload(s *ClientHelloSpec) int {
 	for _, e := range s.Extensions {
 		if x, ok := e.(*GREASEECHExtension); ok {
 			n := int(x.PayloadLengths[0])
-			x.PayloadLengths = nil
+			x.PayloadLengths, x.CipherSuites = nil, nil
 			return n
 		}
 	}
@@ -78,13 +78,21 @@ func TestPresetsMatchCaptures(t *testing.T) {
 		capMsg := readCapture(t, c.capture)
 		gotMsg := captureHello(t, c.p, c.host)
 		want, got := parsed(t, capMsg), parsed(t, gotMsg)
-		wantECH, gotECH := echPayload(want), echPayload(got)
 		var lengths []uint16
+		var suites []HPKESymmetricCipherSuite
 		for _, e := range c.p.Spec().Extensions {
 			if x, ok := e.(*GREASEECHExtension); ok {
-				lengths = x.PayloadLengths
+				lengths, suites = x.PayloadLengths, x.CipherSuites
 			}
 		}
+		for _, s := range []*ClientHelloSpec{want, got} {
+			for _, e := range s.Extensions {
+				if x, ok := e.(*GREASEECHExtension); ok && !slices.Contains(suites, x.CipherSuites[0]) {
+					t.Errorf("%s (%s): ECH suite %v not among %v", c.p.Name, c.capture, x.CipherSuites[0], suites)
+				}
+			}
+		}
+		wantECH, gotECH := echPayload(want), echPayload(got)
 		if (lengths != nil || wantECH != 0) && (!slices.Contains(lengths, uint16(wantECH)) || !slices.Contains(lengths, uint16(gotECH))) {
 			t.Errorf("%s: ECH payloads %d (capture) and %d not among %v", c.p.Name, wantECH, gotECH, lengths)
 		}
@@ -219,5 +227,21 @@ func TestShuffleAppliedPerConnection(t *testing.T) {
 	}
 	if len(orders) < 2 {
 		t.Error("20 Chrome connections share one extension order")
+	}
+}
+
+// TestFirefoxECHSuites: Firefox 161's GREASE ECH draws AES-128-GCM or
+// ChaCha20-Poly1305 per connection (11 and 7 of 18 lab hellos).
+func TestFirefoxECHSuites(t *testing.T) {
+	seen := map[uint16]bool{}
+	for range 40 {
+		for _, e := range parsed(t, captureHello(t, Firefox(), "localhost")).Extensions {
+			if x, ok := e.(*GREASEECHExtension); ok {
+				seen[x.CipherSuites[0].AEAD] = true
+			}
+		}
+	}
+	if !seen[1] || !seen[3] || len(seen) != 2 {
+		t.Errorf("Firefox GREASE ECH AEADs %v, want 1 and 3", seen)
 	}
 }
