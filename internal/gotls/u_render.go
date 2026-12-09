@@ -15,6 +15,7 @@ func (u *uState) marshal(m *clientHelloMsg, echInner bool) ([]byte, error) {
 		m, spec = u.echView(m, role)
 	}
 	pad := -1
+	var padding *PaddingExtension
 	hasCookie := false
 	cookieAfter := u.stack.HRRCookieAfter
 	for _, e := range spec {
@@ -23,9 +24,9 @@ func (u *uState) marshal(m *clientHelloMsg, echInner bool) ([]byte, error) {
 		}
 	}
 	for _, e := range spec {
-		switch e.(type) {
+		switch e := e.(type) {
 		case *PaddingExtension:
-			pad = len(exts)
+			pad, padding = len(exts), e
 			continue
 		case *CookieExtension:
 			hasCookie = true
@@ -53,7 +54,11 @@ func (u *uState) marshal(m *clientHelloMsg, echInner bool) ([]byte, error) {
 		for _, e := range exts {
 			n += len(e)
 		}
-		if l, ok := uPaddingLen(n); ok {
+		l, ok := padding.Length, padding.Length > 0
+		if !ok {
+			l, ok = uPaddingLen(n)
+		}
+		if ok {
 			var b cryptobyte.Builder
 			addExt(&b, uExtensionPadding, func(b *cryptobyte.Builder) { b.AddBytes(make([]byte, l)) })
 			p := b.BytesOrPanic()

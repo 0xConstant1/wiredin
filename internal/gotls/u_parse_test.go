@@ -137,6 +137,8 @@ func TestParseMalformed(t *testing.T) {
 	}
 }
 
+// TestParseUnreproducibleFields: a legacy version no spec sends is refused;
+// an empty session ID and padding BoringSSL's rule does not give are kept.
 func TestParseUnreproducibleFields(t *testing.T) {
 	msg := helloMsg(readHex(t, "../../testdata/browsers/firefox161.hex"))
 	relen := func(out []byte) []byte {
@@ -155,10 +157,47 @@ func TestParseUnreproducibleFields(t *testing.T) {
 	padded := slices.Clone(msg)
 	n := len(msg) - extsStart - 2 + 7
 	padded[extsStart], padded[extsStart+1] = byte(n>>8), byte(n)
+	emptyPad := relen(append(slices.Clone(padded), 0, 21, 0, 0))
 	padded = relen(append(padded, 0, 21, 0, 3, 0, 0, 0))
-	for name, raw := range map[string][]byte{"legacy version": oldVersion, "empty session ID": noSID, "padding": padded} {
+	emptyPad[extsStart], emptyPad[extsStart+1] = byte((n-3)>>8), byte(n-3)
+	for name, raw := range map[string][]byte{"legacy version": oldVersion, "empty padding": emptyPad} {
 		if _, err := ParseClientHello(raw); err == nil {
 			t.Errorf("%s: parsed", name)
 		}
+	}
+	if spec, err := ParseClientHello(noSID); err != nil || !spec.NoSessionID {
+		t.Errorf("empty session ID: NoSessionID not set (%v)", err)
+	}
+	spec, err := ParseClientHello(padded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, ok := spec.Extensions[len(spec.Extensions)-1].(*PaddingExtension); !ok || p.Length != 3 {
+		t.Errorf("3 bytes of padding parsed as %#v", spec.Extensions[len(spec.Extensions)-1])
+	}
+}
+
+// TestParseFixedPaddingAndNoSessionID: a hello whose padding BoringSSL's
+// rule does not give, or with no session ID, parses to a spec that sends it.
+func TestParseFixedPaddingAndNoSessionID(t *testing.T) {
+	spec := &ClientHelloSpec{
+		CipherSuites: []uint16{TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256},
+		Extensions:   []Extension{&SNIExtension{}, &PaddingExtension{Length: 77}},
+		NoSessionID:  true,
+	}
+	msg := captureHello(t, specClient(&Config{ServerName: "x", MaxVersion: VersionTLS12}, spec))
+	got, err := ParseClientHello(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.NoSessionID {
+		t.Error("NoSessionID not parsed")
+	}
+	if p, ok := got.Extensions[len(got.Extensions)-1].(*PaddingExtension); !ok || p.Length != 77 {
+		t.Errorf("padding parsed as %#v", got.Extensions[len(got.Extensions)-1])
+	}
+	again := captureHello(t, specClient(&Config{ServerName: "x", MaxVersion: VersionTLS12}, got))
+	if len(again) != len(msg) {
+		t.Errorf("the parsed spec renders %d bytes, the hello is %d", len(again), len(msg))
 	}
 }

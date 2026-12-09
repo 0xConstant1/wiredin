@@ -66,6 +66,9 @@ func (c *Conn) uApply(hello *clientHelloMsg, keys **keySharePrivateKeys) error {
 	}
 	c.u.spec = spec
 	s := c.u.spec
+	if s.NoSessionID {
+		hello.sessionId = nil
+	}
 	if c.u.random != nil && c.handshakes == 0 {
 		copy(hello.random, c.u.random)
 	}

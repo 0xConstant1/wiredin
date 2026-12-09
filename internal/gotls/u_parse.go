@@ -33,6 +33,7 @@ func ParseClientHello(raw []byte) (*ClientHelloSpec, error) {
 	}
 	spec := &ClientHelloSpec{CompressionMethods: bytes.Clone(comp)}
 	padding := -1
+	var padExt *PaddingExtension
 	if spec.CipherSuites, err = uParseList[uint16](suites, 0); err != nil {
 		return nil, err
 	}
@@ -54,6 +55,7 @@ func ParseClientHello(raw []byte) (*ClientHelloSpec, error) {
 			}
 			if id == uExtensionPadding {
 				padding = len(data)
+				padExt, _ = e.(*PaddingExtension)
 			}
 			spec.Extensions = append(spec.Extensions, e)
 		}
@@ -61,7 +63,15 @@ func ParseClientHello(raw []byte) (*ClientHelloSpec, error) {
 	if err := spec.Validate(); err != nil {
 		return nil, err
 	}
-	if err := uReproducible(spec, vers, len(sid), len(msg), padding); err != nil {
+	if padding >= 0 {
+		if want, ok := uPaddingLen(len(msg) - 4 - padding); !ok || want != padding {
+			if padding == 0 {
+				return nil, errors.New("tls: ClientHello has an empty padding extension, which a spec cannot send")
+			}
+			padExt.Length = padding
+		}
+	}
+	if err := uReproducible(spec, vers, len(sid)); err != nil {
 		return nil, err
 	}
 	return spec, nil
@@ -69,7 +79,7 @@ func ParseClientHello(raw []byte) (*ClientHelloSpec, error) {
 
 // uReproducible reports hello fields a spec has no say in that differ from
 // what rendering the spec would send.
-func uReproducible(spec *ClientHelloSpec, vers uint16, sidLen, msgLen, padding int) error {
+func uReproducible(spec *ClientHelloSpec, vers uint16, sidLen int) error {
 	_, maxVers := spec.versions()
 	if want := min(maxVers, VersionTLS12); vers != want {
 		return fmt.Errorf("tls: ClientHello legacy version %#04x, a spec sends %#04x", vers, want)
@@ -78,13 +88,12 @@ func uReproducible(spec *ClientHelloSpec, vers uint16, sidLen, msgLen, padding i
 	if slices.ContainsFunc(spec.Extensions, func(e Extension) bool { _, ok := e.(*QUICTransportParametersExtension); return ok }) {
 		wantSID = 0
 	}
+	if sidLen == 0 && wantSID == 32 {
+		spec.NoSessionID = true
+		return nil
+	}
 	if sidLen != wantSID {
 		return fmt.Errorf("tls: ClientHello session ID is %d bytes, a spec sends %d", sidLen, wantSID)
-	}
-	if padding >= 0 {
-		if want, ok := uPaddingLen(msgLen - 4 - padding); !ok || want != padding {
-			return fmt.Errorf("tls: ClientHello padding is %d bytes, which BoringSSL's rule does not give", padding)
-		}
 	}
 	return nil
 }

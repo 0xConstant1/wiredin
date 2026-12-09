@@ -99,6 +99,11 @@ The spec can offer anything in the package's constants, including the ones
 `wiredin.MLDSA44/65/87`, `wiredin.TLS_DHE_RSA_WITH_AES_128_GCM_SHA256`,
 `wiredin.TLS_RSA_WITH_AES_256_CBC_SHA256` and others.
 
+`PaddingExtension{}` pads as BoringSSL does; `PaddingExtension{Length: n}`
+sends `n` zero bytes. `NoSessionID: true` sends an empty session ID, except
+when offering a TLS 1.2 session ticket, whose resumption the server signals
+by echoing the session ID. `ParseClientHello` keeps both from a capture.
+
 ### Stacks
 
 ```go

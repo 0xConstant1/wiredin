@@ -49,7 +49,12 @@ type ALPNExtension struct{ Protocols []string }
 func (*ALPNExtension) ExtensionID() uint16 { return extensionALPN }
 
 // PaddingExtension pads the hello the way BoringSSL does.
-type PaddingExtension struct{}
+// PaddingExtension pads the hello with Length zero bytes, or as BoringSSL
+// does when Length is 0: up to 512 bytes when the hello is between 256 and
+// 511 bytes long.
+type PaddingExtension struct {
+	Length int
+}
 
 func (*PaddingExtension) ExtensionID() uint16 { return uExtensionPadding }
 

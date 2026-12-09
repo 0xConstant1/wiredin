@@ -272,3 +272,35 @@ func TestRenderSNIRequiresDot(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderFixedPadding(t *testing.T) {
+	for _, length := range []int{1, 300, 1000} {
+		spec := &ClientHelloSpec{
+			CipherSuites: []uint16{TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256},
+			Extensions:   []Extension{&SNIExtension{}, &PaddingExtension{Length: length}},
+		}
+		msg := captureHello(t, specClient(&Config{ServerName: "x", MaxVersion: VersionTLS12}, spec))
+		exts := parseExts(t, msg)
+		if got := exts[len(exts)-1]; got.id != uExtensionPadding || len(got.body) != length {
+			t.Errorf("Length %d: last extension %d of %d bytes", length, got.id, len(got.body))
+		}
+	}
+	for _, length := range []int{-1, 0x10000} {
+		spec := &ClientHelloSpec{CipherSuites: []uint16{TLS_AES_128_GCM_SHA256}, Extensions: []Extension{&PaddingExtension{Length: length}}}
+		if spec.Validate() == nil {
+			t.Errorf("Length %d validated", length)
+		}
+	}
+}
+
+func TestRenderNoSessionID(t *testing.T) {
+	spec := &ClientHelloSpec{
+		CipherSuites: []uint16{TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256},
+		Extensions:   []Extension{&SNIExtension{}},
+		NoSessionID:  true,
+	}
+	msg := captureHello(t, specClient(&Config{ServerName: "x", MaxVersion: VersionTLS12}, spec))
+	if sidLen := msg[4+2+32]; sidLen != 0 {
+		t.Fatalf("session ID of %d bytes", sidLen)
+	}
+}

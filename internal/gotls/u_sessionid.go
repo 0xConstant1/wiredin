@@ -3,6 +3,7 @@ package tls
 import (
 	"crypto/ecdh"
 	"errors"
+	"io"
 	"slices"
 )
 
@@ -20,6 +21,13 @@ func (c *Conn) USetSessionID(f USessionIDFunc) {
 // must offer neither a session nor ECH: their binders and outer hello cover
 // the session ID.
 func (c *Conn) uSessionID(hello *clientHelloMsg, session *SessionState, ech *echClientContext) error {
+	// A TLS 1.2 server echoes the session ID to say it resumed a ticket.
+	if c.u != nil && len(hello.sessionTicket) > 0 && len(hello.sessionId) == 0 && c.quic == nil {
+		hello.sessionId = make([]byte, 32)
+		if _, err := io.ReadFull(c.config.rand(), hello.sessionId); err != nil {
+			return err
+		}
+	}
 	if c.u == nil || c.u.sessionID == nil || c.handshakes > 0 {
 		return nil
 	}

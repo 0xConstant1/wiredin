@@ -11,6 +11,10 @@ type ClientHelloSpec struct {
 	CipherSuites       []uint16
 	CompressionMethods []uint8 // nil means {0}
 	Extensions         []Extension
+	// NoSessionID sends an empty legacy_session_id where Go sends 32 random
+	// bytes, except with a TLS 1.2 session ticket, whose resumption the
+	// server signals by echoing the session ID.
+	NoSessionID bool
 }
 
 func (s *ClientHelloSpec) Validate() error {
@@ -36,6 +40,9 @@ func (s *ClientHelloSpec) Validate() error {
 		}
 		if a, ok := e.(*ApplicationSettingsExtension); ok && a.CodePoint != 0 && a.CodePoint != uExtensionALPS && a.CodePoint != uExtensionALPSOld {
 			return fmt.Errorf("tls: spec extension %T has code point %d; ALPS uses %d or %d", e, a.CodePoint, uExtensionALPS, uExtensionALPSOld)
+		}
+		if p, ok := e.(*PaddingExtension); ok && (p.Length < 0 || p.Length > 0xffff) {
+			return fmt.Errorf("tls: spec extension %T has length %d, outside 0 to 65535", e, p.Length)
 		}
 		if r, ok := e.(*RecordSizeLimitExtension); ok && r.Limit < 64 {
 			return fmt.Errorf("tls: spec extension %T has limit %d, below 64", e, r.Limit)

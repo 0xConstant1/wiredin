@@ -114,6 +114,9 @@ func (o *options) apply(config *tls.Config, spec *ClientHelloSpec, g *gotls.Conf
 	if f := o.frag; f != nil && (f.RecordSize < 0 || f.SegmentSize < 0 || f.Delay < 0) {
 		return errors.New("wiredin: Fragmentation has a negative value")
 	}
+	if o.sessionID != nil && spec.NoSessionID {
+		return errors.New("wiredin: WithSessionID needs a session ID, and the spec sets NoSessionID")
+	}
 	if o.random != nil {
 		if len(o.random) != 32 {
 			return fmt.Errorf("wiredin: WithClientRandom needs 32 bytes, not %d", len(o.random))

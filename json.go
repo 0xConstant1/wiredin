@@ -22,6 +22,7 @@ type specJSON struct {
 	CipherSuites       []string          `json:"cipher_suites"`
 	CompressionMethods *[]int            `json:"compression_methods,omitempty"`
 	Extensions         []json.RawMessage `json:"extensions"`
+	NoSessionID        bool              `json:"no_session_id,omitempty"`
 }
 
 type extJSON struct {
@@ -39,6 +40,7 @@ type extJSON struct {
 	PayloadLengths []uint16          `json:"payload_lengths,omitempty"`
 	CodePoint      uint16            `json:"code_point,omitempty"`
 	Limit          uint16            `json:"limit,omitempty"`
+	Length         int               `json:"length,omitempty"`
 }
 
 type hpkeJSON struct {
@@ -159,7 +161,7 @@ func MarshalSpecJSON(s *ClientHelloSpec) ([]byte, error) {
 	if err := s.Validate(); err != nil {
 		return nil, err
 	}
-	out := specJSON{Version: jsonVersion, CipherSuites: names(suiteNames, s.CipherSuites)}
+	out := specJSON{Version: jsonVersion, CipherSuites: names(suiteNames, s.CipherSuites), NoSessionID: s.NoSessionID}
 	if s.CompressionMethods != nil {
 		m := ints(s.CompressionMethods)
 		out.CompressionMethods = &m
@@ -215,6 +217,8 @@ func extToJSON(e Extension) (extJSON, error) {
 		x.Algorithms = names(certAlgNames, e.Algorithms)
 	case *RecordSizeLimitExtension:
 		x.Limit = e.Limit
+	case *PaddingExtension:
+		x.Length = e.Length
 	case *GREASEECHExtension:
 		for _, s := range e.CipherSuites {
 			x.HPKESuites = append(x.HPKESuites, hpkeJSON{s.KDF, s.AEAD})
@@ -321,7 +325,7 @@ func UnmarshalSpecJSON(b []byte) (*ClientHelloSpec, error) {
 	if in.Version != jsonVersion {
 		return nil, fmt.Errorf("wiredin: spec JSON version %d, want %d", in.Version, jsonVersion)
 	}
-	s := &ClientHelloSpec{}
+	s := &ClientHelloSpec{NoSessionID: in.NoSessionID}
 	var err error
 	if s.CipherSuites, err = values[uint16](suiteNames, in.CipherSuites, "cipher suite"); err != nil {
 		return nil, err
@@ -442,6 +446,9 @@ func fillExtension(e Extension, x extJSON, use func(...string)) (Extension, erro
 	case *RecordSizeLimitExtension:
 		use("limit")
 		e.Limit = x.Limit
+	case *PaddingExtension:
+		use("length")
+		e.Length = x.Length
 	case *GREASEECHExtension:
 		use("hpke_suites", "payload_lengths")
 		for _, s := range x.HPKESuites {
