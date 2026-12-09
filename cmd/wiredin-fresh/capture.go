@@ -1,11 +1,19 @@
 package main
 
 import (
+	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
 	"net"
 	"os"
 	"os/exec"
@@ -48,6 +56,10 @@ func Capture(o CaptureOptions) (int, error) {
 	if err := os.WriteFile(filepath.Join(o.Out, "version.txt"), []byte(full+"\n"), 0o644); err != nil {
 		return 0, err
 	}
+	cert, err := selfSigned()
+	if err != nil {
+		return 0, err
+	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return 0, err
@@ -69,12 +81,14 @@ func Capture(o CaptureOptions) (int, error) {
 				defer wg.Done()
 				defer c.Close()
 				raw, err := readHello(c)
-				p := phase.Load().(string)
-				if err != nil || p == "" {
+				if err != nil {
 					return
 				}
-				name := fmt.Sprintf("%s-%03d.hex", p, n.Add(1))
-				os.WriteFile(filepath.Join(o.Out, name), []byte(hex.EncodeToString(raw)+"\n"), 0o644)
+				if p := phase.Load().(string); p != "" {
+					name := fmt.Sprintf("%s-%03d.hex", p, n.Add(1))
+					os.WriteFile(filepath.Join(o.Out, name), []byte(hex.EncodeToString(raw)+"\n"), 0o644)
+				}
+				answer(c, raw, cert)
 			}()
 		}
 	}()
@@ -160,4 +174,39 @@ func readHello(c net.Conn) ([]byte, error) {
 		msg = append(msg, frag...)
 	}
 	return raw, nil
+}
+
+// answer completes the handshake with a certificate the browser does not
+// trust, so that it sees a certificate error, as on a real site, rather
+// than a dropped connection, which Firefox retries with a reduced hello.
+func answer(c net.Conn, hello []byte, cert tls.Certificate) {
+	tc := tls.Server(&replayConn{c, io.MultiReader(bytes.NewReader(hello), c)}, &tls.Config{Certificates: []tls.Certificate{cert}})
+	tc.SetDeadline(time.Now().Add(5 * time.Second))
+	tc.Handshake()
+}
+
+type replayConn struct {
+	net.Conn
+	r io.Reader
+}
+
+func (c *replayConn) Read(b []byte) (int, error) { return c.r.Read(b) }
+
+func selfSigned() (tls.Certificate, error) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: "localhost"},
+		DNSNames:     []string{"localhost"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}, nil
 }

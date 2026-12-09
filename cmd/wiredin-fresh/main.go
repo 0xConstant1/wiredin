@@ -32,7 +32,7 @@ func run(args []string, out io.Writer) int {
 	case "capture":
 		exe := fs.String("exe", "", "the browser to run")
 		dir := fs.String("out", "", "where to write the captures")
-		profiles := fs.Int("profiles", 3, "fresh profiles to capture from")
+		profiles := fs.Int("profiles", 6, "fresh profiles to capture from")
 		wait := fs.Duration("wait", 12*time.Second, "how long each capture launch runs")
 		warmup := fs.Duration("warmup", 40*time.Second, "how long Chrome's first launch runs to fetch its experiment seed")
 		if err := fs.Parse(args[1:]); err != nil {
