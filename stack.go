@@ -1,6 +1,10 @@
 package wiredin
 
-import gotls "github.com/0xConstant1/wiredin/internal/gotls"
+import (
+	"reflect"
+
+	gotls "github.com/0xConstant1/wiredin/internal/gotls"
+)
 
 // Stack is how a client stack behaves beyond its ClientHello: alerts, write
 // shaping, renegotiation, SNI and DHE bounds. The zero Stack is Go's behaviour.
@@ -56,3 +60,35 @@ func BoringSSL() Stack { return gotls.BoringSSL() }
 
 // NSS is Firefox's, measured.
 func NSS() Stack { return gotls.NSS() }
+
+func conscrypt() Stack {
+	s := BoringSSL()
+	s.FalseStart, s.RejectBrainpoolChain = false, false
+	return s
+}
+
+var namedStacks = []struct {
+	name  string
+	stack func() Stack
+}{
+	{"boringssl", BoringSSL}, {"nss", NSS}, {"conscrypt", conscrypt},
+	{"openssl3", OpenSSL3}, {"sunjsse25", SunJSSE25}, {"go", func() Stack { return Stack{} }},
+}
+
+func stackByName(name string) (Stack, bool) {
+	for _, n := range namedStacks {
+		if n.name == name {
+			return n.stack(), true
+		}
+	}
+	return Stack{}, false
+}
+
+func stackName(s Stack) (string, bool) {
+	for _, n := range namedStacks {
+		if reflect.DeepEqual(n.stack(), s) {
+			return n.name, true
+		}
+	}
+	return "", false
+}

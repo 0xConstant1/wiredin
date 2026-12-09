@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"crypto/tls"
 	"encoding/hex"
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -198,5 +200,67 @@ func TestSpecJSONShuffle(t *testing.T) {
 	}
 	if !s.ShuffleExtensions {
 		t.Error("shuffle_extensions lost in the round trip")
+	}
+}
+
+func TestProfileJSONVersion1(t *testing.T) {
+	spec, err := MarshalSpecJSON(everyExtensionSpec())
+	if err != nil {
+		t.Fatal(err)
+	}
+	stack, _ := json.Marshal(NSS())
+	doc := fmt.Sprintf(`{"version":1,"name":"old","spec":%s,"stack":%s}`, spec, stack)
+	p, err := UnmarshalProfileJSON([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Name != "old" || !reflect.DeepEqual(p.Stack, NSS()) || p.Version != "" {
+		t.Errorf("v1 profile %q %q stack %#v", p.Name, p.Version, p.Stack)
+	}
+}
+
+func TestProfileJSONNamedStack(t *testing.T) {
+	conscrypt := BoringSSL()
+	conscrypt.FalseStart, conscrypt.RejectBrainpoolChain = false, false
+	for name, stack := range map[string]Stack{"boringssl": BoringSSL(), "nss": NSS(), "conscrypt": conscrypt, "openssl3": OpenSSL3(), "sunjsse25": SunJSSE25(), "go": {}} {
+		b, err := MarshalProfileJSON(Profile{Name: "x", Version: "161", Spec: everyExtensionSpec, Stack: stack})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), `"stack":"`+name+`"`) || !strings.Contains(string(b), `"browser_versions":["161"]`) {
+			t.Errorf("%s: %s", name, b)
+		}
+		p, err := UnmarshalProfileJSON(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(p.Stack, stack) || p.Version != "161" {
+			t.Errorf("%s: round trip gave version %q stack %#v", name, p.Version, p.Stack)
+		}
+	}
+}
+
+func TestProfileJSONNewestVersion(t *testing.T) {
+	spec, _ := MarshalSpecJSON(everyExtensionSpec())
+	p, err := UnmarshalProfileJSON([]byte(fmt.Sprintf(`{"version":2,"name":"x","browser_versions":["9","10"],"spec":%s,"stack":"nss"}`, spec)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Version != "10" {
+		t.Errorf("Version %q, want 10", p.Version)
+	}
+	if _, err := UnmarshalProfileJSON([]byte(fmt.Sprintf(`{"version":2,"name":"x","spec":%s,"stack":"bogus"}`, spec))); err == nil {
+		t.Error("unknown stack name accepted")
+	}
+}
+
+func TestCompareVersions(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		want int
+	}{{"9", "10", -1}, {"10", "9", 1}, {"26", "26.1", -1}, {"158", "158", 0}, {"161.0.2", "161.0.10", -1}} {
+		if got := compareVersions(c.a, c.b); got != c.want {
+			t.Errorf("compareVersions(%q, %q) = %d, want %d", c.a, c.b, got, c.want)
+		}
 	}
 }

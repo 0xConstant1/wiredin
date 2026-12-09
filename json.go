@@ -463,15 +463,21 @@ func fillExtension(e Extension, x extJSON, use func(...string)) (Extension, erro
 	return e, nil
 }
 
+// The profile format's version: 2 adds browser versions and named stacks.
+const profileJSONVersion = 2
+
 type profileJSON struct {
-	Version int             `json:"version"`
-	Name    string          `json:"name"`
-	Spec    json.RawMessage `json:"spec"`
-	Stack   Stack           `json:"stack"`
+	Version         int             `json:"version"`
+	Name            string          `json:"name"`
+	BrowserVersions []string        `json:"browser_versions,omitempty"`
+	Captured        []string        `json:"captured,omitempty"`
+	Spec            json.RawMessage `json:"spec"`
+	Stack           json.RawMessage `json:"stack"`
 }
 
-// MarshalProfileJSON writes p's name, stack and one spec from p.Spec; a
-// profile that shuffles its extensions is written in that call's order.
+// MarshalProfileJSON writes p's name, version, stack and spec. A stack equal
+// to a named one (boringssl, nss, conscrypt, openssl3, sunjsse25, go) is
+// written as its name.
 func MarshalProfileJSON(p Profile) ([]byte, error) {
 	if p.Spec == nil {
 		return nil, fmt.Errorf("wiredin: profile has no Spec")
@@ -480,34 +486,132 @@ func MarshalProfileJSON(p Profile) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(profileJSON{Version: jsonVersion, Name: p.Name, Spec: spec, Stack: p.Stack})
+	stack, err := marshalStack(p.Stack)
+	if err != nil {
+		return nil, err
+	}
+	out := profileJSON{Version: profileJSONVersion, Name: p.Name, Spec: spec, Stack: stack}
+	if p.Version != "" {
+		out.BrowserVersions = []string{p.Version}
+	}
+	return json.Marshal(out)
 }
 
-// UnmarshalProfileJSON reads a profile written by MarshalProfileJSON; its
-// Spec returns a fresh copy of the spec on every call.
+// UnmarshalProfileJSON reads a profile written by MarshalProfileJSON, or by
+// an earlier version of it; its Spec returns a fresh copy of the spec on
+// every call, and its Version is the newest browser version listed.
 func UnmarshalProfileJSON(b []byte) (Profile, error) {
+	f, err := unmarshalProfileFile(b)
+	if err != nil {
+		return Profile{}, err
+	}
+	return f.profile(""), nil
+}
+
+// profileFile is a decoded profile document with every version it lists.
+type profileFile struct {
+	name     string
+	versions []string
+	captured []string
+	spec     json.RawMessage
+	stack    Stack
+	stackRef string
+}
+
+func unmarshalProfileFile(b []byte) (profileFile, error) {
 	var in profileJSON
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
 	if err := d.Decode(&in); err != nil {
-		return Profile{}, fmt.Errorf("wiredin: profile JSON: %w", err)
+		return profileFile{}, fmt.Errorf("wiredin: profile JSON: %w", err)
 	}
 	if d.More() {
-		return Profile{}, fmt.Errorf("wiredin: profile JSON has data after the object")
+		return profileFile{}, fmt.Errorf("wiredin: profile JSON has data after the object")
 	}
-	if in.Version != jsonVersion {
-		return Profile{}, fmt.Errorf("wiredin: profile JSON version %d, want %d", in.Version, jsonVersion)
+	if in.Version != 1 && in.Version != profileJSONVersion {
+		return profileFile{}, fmt.Errorf("wiredin: profile JSON version %d, want %d", in.Version, profileJSONVersion)
 	}
 	if _, err := UnmarshalSpecJSON(in.Spec); err != nil {
-		return Profile{}, err
+		return profileFile{}, err
 	}
-	spec := in.Spec
+	f := profileFile{name: in.Name, versions: in.BrowserVersions, captured: in.Captured, spec: in.Spec}
+	var name string
+	if in.Version > 1 && json.Unmarshal(in.Stack, &name) == nil {
+		stack, ok := stackByName(name)
+		if !ok {
+			return profileFile{}, fmt.Errorf("wiredin: profile JSON: unknown stack %q", name)
+		}
+		f.stack, f.stackRef = stack, name
+	} else if err := json.Unmarshal(in.Stack, &f.stack); err != nil {
+		return profileFile{}, fmt.Errorf("wiredin: profile JSON stack: %w", err)
+	}
+	for _, v := range f.versions {
+		if v == "" || strings.Contains(v, "-") {
+			return profileFile{}, fmt.Errorf("wiredin: profile JSON: browser version %q", v)
+		}
+	}
+	return f, nil
+}
+
+// profile returns the file's profile as version v, or its newest version.
+func (f profileFile) profile(v string) Profile {
+	if v == "" {
+		v = f.newest()
+	}
+	spec := f.spec
 	return Profile{
-		Name:  in.Name,
-		Stack: in.Stack,
+		Name:    f.name,
+		Version: v,
+		Stack:   f.stack,
 		Spec: func() *ClientHelloSpec {
 			s, _ := UnmarshalSpecJSON(spec)
 			return s
 		},
-	}, nil
+	}
+}
+
+func (f profileFile) newest() string {
+	var v string
+	for _, x := range f.versions {
+		if v == "" || compareVersions(x, v) > 0 {
+			v = x
+		}
+	}
+	return v
+}
+
+// compareVersions orders dotted versions numerically part by part; a part
+// that is not a number compares as text.
+func compareVersions(a, b string) int {
+	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(pa) || i < len(pb); i++ {
+		if i >= len(pa) {
+			return -1
+		}
+		if i >= len(pb) {
+			return 1
+		}
+		x, errx := strconv.Atoi(pa[i])
+		y, erry := strconv.Atoi(pb[i])
+		if errx != nil || erry != nil {
+			if c := strings.Compare(pa[i], pb[i]); c != 0 {
+				return c
+			}
+			continue
+		}
+		if x != y {
+			if x < y {
+				return -1
+			}
+			return 1
+		}
+	}
+	return 0
+}
+
+func marshalStack(s Stack) (json.RawMessage, error) {
+	if name, ok := stackName(s); ok {
+		return json.Marshal(name)
+	}
+	return json.Marshal(s)
 }

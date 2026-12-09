@@ -15,9 +15,11 @@ import (
 
 // Profile is a client stack to pass for.
 type Profile struct {
-	Name  string
-	Spec  func() *ClientHelloSpec // called once per connection
-	Stack Stack
+	Name string
+	// Version is the browser version the profile matches, if it has one.
+	Version string
+	Spec    func() *ClientHelloSpec // called once per connection
+	Stack   Stack
 }
 
 // UConn is a TLS client connection whose ClientHello follows a Profile.
