@@ -277,3 +277,18 @@ func TestUpdateECHSuites(t *testing.T) {
 		t.Errorf("outcome %q summary:\n%s", r.Outcome, r.Summary)
 	}
 }
+
+func TestUpdateDetailTitle(t *testing.T) {
+	repo := repoFixture(t)
+	dir := capturesFixture(t, "160.0.1.2", 20, wiredin.Chrome())
+	if err := os.WriteFile(filepath.Join(dir, "detail.txt"), []byte("Chrome 160.0.1.2 on Linux\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Update(repo, "chrome", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(r.Summary, "### Chrome 160.0.1.2 on Linux\n\n") {
+		t.Errorf("summary %q", r.Summary)
+	}
+}

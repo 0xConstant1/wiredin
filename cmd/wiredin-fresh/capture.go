@@ -39,7 +39,10 @@ var versionRE = regexp.MustCompile(`\d+(\.\d+)+`)
 // Chrome first runs once per profile to fetch its experiment seed; that
 // launch's hellos are dropped. Safari, which has neither a headless mode nor
 // profiles, is opened in the background and quit after each launch; its Exe
-// is the app bundle.
+// is the app bundle. Safari's TLS comes with the operating system, so its
+// captures are versioned by the macOS version, which Safari's version
+// matches when it ships with that macOS (Safari 26 with macOS and iOS 26);
+// detail.txt records both.
 func Capture(o CaptureOptions) (int, error) {
 	args, ok := browserArgs[o.Browser]
 	if !ok && o.Browser != "safari" || o.Exe == "" || o.Out == "" || o.Profiles < 1 {
@@ -53,15 +56,21 @@ func Capture(o CaptureOptions) (int, error) {
 	}
 	vc := exec.Command(o.Exe, "--version")
 	if o.Browser == "safari" {
-		vc = exec.Command("defaults", "read", filepath.Join(o.Exe, "Contents", "Info"), "CFBundleShortVersionString")
+		vc = exec.Command("sw_vers", "-productVersion")
 	}
-	v, err := vc.Output()
+	full, err := versionOf(vc)
 	if err != nil {
-		return 0, fmt.Errorf("%s version: %w", o.Exe, err)
+		return 0, err
 	}
-	full := versionRE.FindString(string(v))
-	if full == "" {
-		return 0, fmt.Errorf("no version in %q", v)
+	if o.Browser == "safari" {
+		sv, err := versionOf(exec.Command("defaults", "read", filepath.Join(o.Exe, "Contents", "Info"), "CFBundleShortVersionString"))
+		if err != nil {
+			return 0, err
+		}
+		detail := fmt.Sprintf("Safari %s on macOS %s\n", sv, full)
+		if err := os.WriteFile(filepath.Join(o.Out, "detail.txt"), []byte(detail), 0o644); err != nil {
+			return 0, err
+		}
 	}
 	if err := os.WriteFile(filepath.Join(o.Out, "version.txt"), []byte(full+"\n"), 0o644); err != nil {
 		return 0, err
@@ -166,6 +175,18 @@ func launch(exe string, args []string, d time.Duration) {
 			<-done
 		}
 	}
+}
+
+func versionOf(cmd *exec.Cmd) (string, error) {
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", cmd, err)
+	}
+	v := versionRE.FindString(string(out))
+	if v == "" {
+		return "", fmt.Errorf("no version in %q", out)
+	}
+	return v, nil
 }
 
 // launchSafari opens url in Safari for d, then quits it, which also ends

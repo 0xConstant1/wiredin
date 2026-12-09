@@ -54,6 +54,9 @@ func Update(repo, browser, dir string) (Result, error) {
 	}
 	major := strings.SplitN(full, ".", 2)[0]
 	title := fmt.Sprintf("### %s %s\n\n", name, full)
+	if d, err := os.ReadFile(filepath.Join(dir, "detail.txt")); err == nil {
+		title = fmt.Sprintf("### %s\n\n", strings.TrimSpace(string(d)))
+	}
 	d, err := derive(hellos)
 	if err != nil {
 		return Result{}, err
