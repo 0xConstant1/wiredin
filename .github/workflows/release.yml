@@ -1,0 +1,76 @@
+name: Release
+
+# Run it from the Actions tab to release main. It also runs when a merge
+# touches presets/, and releases then only if every unreleased commit is a
+# preset update.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["presets/**"]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Find the last release
+        id: last
+        run: echo "tag=$(git describe --tags --abbrev=0 --match 'v*')" >> "$GITHUB_OUTPUT"
+      - name: Release preset updates only on their own
+        id: gate
+        if: github.event_name == 'push'
+        run: |
+          if go run ./cmd/wiredin-release presets-only -from "${{ steps.last.outputs.tag }}"; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "release=false" >> "$GITHUB_OUTPUT"
+          pr=$(gh pr list --state merged --search "${{ github.sha }}" --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr comment "$pr" --body "Merged. Other unreleased work is on \`main\`, so this preset update ships with the next release (Actions → Release → Run workflow)."
+          fi
+      - name: Work out the version
+        id: next
+        if: github.event_name == 'workflow_dispatch' || steps.gate.outputs.release == 'true'
+        run: |
+          set +e
+          v=$(go run ./cmd/wiredin-release next -from "${{ steps.last.outputs.tag }}")
+          code=$?
+          set -e
+          if [ "$code" -eq 3 ]; then
+            echo "Nothing to release since ${{ steps.last.outputs.tag }}."
+            exit 0
+          fi
+          [ "$code" -eq 0 ]
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Test
+        if: steps.next.outputs.version != ''
+        run: go test ./...
+      - name: Tag and publish
+        if: steps.next.outputs.version != ''
+        run: |
+          v="${{ steps.next.outputs.version }}"
+          go run ./cmd/wiredin-release notes -from "${{ steps.last.outputs.tag }}" > "$RUNNER_TEMP/notes.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$v" -m "$v"
+          git push origin "refs/tags/$v"
+          gh release create "$v" --title "$v" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
+          curl -fsS "https://proxy.golang.org/github.com/0x!constant1/wiredin/@v/$v.info" || true
