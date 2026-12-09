@@ -1,0 +1,163 @@
+package main
+
+import (
+	"encoding/binary"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+// CaptureOptions says which browser to run and how.
+type CaptureOptions struct {
+	Browser, Exe, Out string
+	Profiles          int
+	Wait, Warmup      time.Duration
+}
+
+var versionRE = regexp.MustCompile(`\d+(\.\d+)+`)
+
+// Capture runs the browser headless with fresh profiles against a local
+// listener and writes every ClientHello it sends, and its version, to Out.
+// Chrome first runs once per profile to fetch its experiment seed; that
+// launch's hellos are dropped.
+func Capture(o CaptureOptions) (int, error) {
+	args, ok := browserArgs[o.Browser]
+	if !ok || o.Exe == "" || o.Out == "" || o.Profiles < 1 {
+		return 0, errors.New("capture needs -browser chrome|edge|firefox, -exe, -out and -profiles")
+	}
+	if err := os.MkdirAll(o.Out, 0o755); err != nil {
+		return 0, err
+	}
+	v, err := exec.Command(o.Exe, "--version").Output()
+	if err != nil {
+		return 0, fmt.Errorf("%s --version: %w", o.Exe, err)
+	}
+	full := versionRE.FindString(string(v))
+	if full == "" {
+		return 0, fmt.Errorf("no version in %q", v)
+	}
+	if err := os.WriteFile(filepath.Join(o.Out, "version.txt"), []byte(full+"\n"), 0o644); err != nil {
+		return 0, err
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return 0, err
+	}
+	defer ln.Close()
+	url := fmt.Sprintf("https://localhost:%d/", ln.Addr().(*net.TCPAddr).Port)
+	var phase atomic.Value
+	phase.Store("")
+	var n atomic.Int32
+	var wg sync.WaitGroup
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				defer c.Close()
+				raw, err := readHello(c)
+				p := phase.Load().(string)
+				if err != nil || p == "" {
+					return
+				}
+				name := fmt.Sprintf("%s-%03d.hex", p, n.Add(1))
+				os.WriteFile(filepath.Join(o.Out, name), []byte(hex.EncodeToString(raw)+"\n"), 0o644)
+			}()
+		}
+	}()
+	for i := 1; i <= o.Profiles; i++ {
+		dir, err := os.MkdirTemp("", "wiredin-fresh-")
+		if err != nil {
+			return 0, err
+		}
+		defer os.RemoveAll(dir)
+		if o.Browser != "firefox" && o.Warmup > 0 {
+			launch(o.Exe, args(dir, url), o.Warmup)
+			if _, err := os.Stat(filepath.Join(dir, "VariationsSeedV2")); o.Browser == "chrome" && err != nil {
+				return 0, errors.New("Chrome did not fetch its experiment seed during the warm-up launch")
+			}
+		}
+		phase.Store(fmt.Sprintf("p%d", i))
+		launch(o.Exe, args(dir, url), o.Wait)
+		time.Sleep(time.Second)
+		phase.Store("")
+	}
+	ln.Close()
+	wg.Wait()
+	if int(n.Load()) < o.Profiles {
+		return int(n.Load()), fmt.Errorf("only %d hellos from %d profiles", n.Load(), o.Profiles)
+	}
+	return int(n.Load()), nil
+}
+
+var browserArgs = map[string]func(profile, url string) []string{
+	"chrome": chromiumArgs,
+	"edge":   chromiumArgs,
+	"firefox": func(profile, url string) []string {
+		return []string{"--headless", "--no-remote", "--profile", profile, url}
+	},
+}
+
+func chromiumArgs(profile, url string) []string {
+	return []string{"--headless=new", "--no-sandbox", "--no-first-run", "--no-default-browser-check", "--user-data-dir=" + profile, url}
+}
+
+// launch runs the browser for d, then stops it and every process it started.
+func launch(exe string, args []string, d time.Duration) {
+	cmd := exec.Command(exe, args...)
+	setGroup(cmd)
+	if err := cmd.Start(); err != nil {
+		return
+	}
+	done := make(chan struct{})
+	go func() {
+		cmd.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(d):
+		stopGroup(cmd, false)
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			stopGroup(cmd, true)
+			<-done
+		}
+	}
+}
+
+// readHello reads TLS records until they hold a whole handshake message.
+func readHello(c net.Conn) ([]byte, error) {
+	c.SetDeadline(time.Now().Add(5 * time.Second))
+	var raw, msg []byte
+	for len(msg) < 4 || len(msg) < 4+(int(msg[1])<<16|int(msg[2])<<8|int(msg[3])) {
+		hdr := make([]byte, 5)
+		if _, err := io.ReadFull(c, hdr); err != nil {
+			return nil, err
+		}
+		if hdr[0] != 0x16 {
+			return nil, errors.New("not a handshake record")
+		}
+		frag := make([]byte, binary.BigEndian.Uint16(hdr[3:]))
+		if _, err := io.ReadFull(c, frag); err != nil {
+			return nil, err
+		}
+		raw = append(append(raw, hdr...), frag...)
+		msg = append(msg, frag...)
+	}
+	return raw, nil
+}
