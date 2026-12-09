@@ -1,0 +1,133 @@
+name: Preset freshness
+
+# Captures current Chrome and Firefox from fresh profiles and, when a hello
+# changed or a new version sends a known one, opens (or updates) one pull
+# request with the preset. Findings that change no preset, and failures, go
+# to an issue.
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: presets
+  cancel-in-progress: false
+
+jobs:
+  presets:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE: ${{ github.event.repository.default_branch }}
+      BRANCH: presets/update
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Install Chrome and Firefox
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/chrome.deb" https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+          sudo apt-get install -y "$RUNNER_TEMP/chrome.deb"
+          ff=$(curl -fsSL https://product-details.mozilla.org/1.0/firefox_versions.json | jq -r .LATEST_FIREFOX_VERSION)
+          curl -fsSL "https://archive.mozilla.org/pub/firefox/releases/$ff/linux-x86_64/en-US/firefox-$ff.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+      - name: Capture and update the presets
+        id: update
+        run: |
+          go build -o "$RUNNER_TEMP/wiredin-fresh" ./cmd/wiredin-fresh
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH" "origin/$BASE"
+          summary="$RUNNER_TEMP/summary.md"
+          : > "$summary"
+          failed=""
+          for b in chrome firefox; do
+            case $b in
+              chrome) exe=google-chrome ;;
+              firefox) exe="$RUNNER_TEMP/firefox/firefox" ;;
+            esac
+            if ! "$RUNNER_TEMP/wiredin-fresh" capture -browser "$b" -exe "$exe" -out "$RUNNER_TEMP/captures-$b"; then
+              failed="$failed $b"
+              continue
+            fi
+            if ! out=$("$RUNNER_TEMP/wiredin-fresh" update -browser "$b" -captures "$RUNNER_TEMP/captures-$b" -summary "$summary"); then
+              echo "$out"
+              failed="$failed $b"
+              continue
+            fi
+            echo "$out"
+            subject=$(echo "$out" | sed -n 's/^subject=//p')
+            if [ -n "$subject" ]; then
+              git add presets testdata/browsers
+              git commit -q -m "$subject"
+            fi
+          done
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+          echo "commits=$(git rev-list --count "origin/$BASE..HEAD")" >> "$GITHUB_OUTPUT"
+      - name: Test the updated presets
+        id: test
+        if: steps.update.outputs.commits != '0'
+        run: |
+          if go test ./... > "$RUNNER_TEMP/test.log" 2>&1; then
+            echo "result=passed" >> "$GITHUB_OUTPUT"
+          else
+            echo "result=failed" >> "$GITHUB_OUTPUT"
+          fi
+          tail -n 40 "$RUNNER_TEMP/test.log"
+      - name: Open or update the pull request
+        if: steps.update.outputs.commits != '0'
+        run: |
+          git push --force origin "$BRANCH"
+          subjects=$(git log --reverse --format=%s "origin/$BASE..HEAD")
+          if [ "$(echo "$subjects" | wc -l)" -eq 1 ]; then
+            title="$subjects"
+          else
+            type=chore
+            echo "$subjects" | grep -q '^feat' && type=feat
+            title="$type(presets): $(echo "$subjects" | sed 's/^[a-z]*(presets): //' | paste -sd ';' - | sed 's/;/; /g')"
+          fi
+          {
+            cat "$RUNNER_TEMP/summary.md"
+            echo
+            echo "Tests on this branch: **${{ steps.test.outputs.result }}** ([run]($RUN_URL)). Pull requests opened by this workflow do not start CI."
+            echo
+            echo "Merging releases this automatically, unless other unreleased work is on \`$BASE\`."
+          } > "$RUNNER_TEMP/body.md"
+          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base "$BASE" --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi
+      - name: Report findings that changed no preset
+        if: steps.update.outputs.commits == '0'
+        run: |
+          [ -s "$RUNNER_TEMP/summary.md" ] || exit 0
+          title="Preset freshness needs a look"
+          n=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --body-file "$RUNNER_TEMP/summary.md"
+          else
+            gh issue create --title "$title" --body-file "$RUNNER_TEMP/summary.md"
+          fi
+      - name: Report failures
+        if: failure() || steps.update.outputs.failed != ''
+        run: |
+          title="Preset freshness failed"
+          body="Run $RUN_URL failed (browsers:${{ steps.update.outputs.failed }})."
+          n=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
+          exit 1
