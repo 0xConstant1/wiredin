@@ -23,6 +23,7 @@ type specJSON struct {
 	CompressionMethods *[]int            `json:"compression_methods,omitempty"`
 	Extensions         []json.RawMessage `json:"extensions"`
 	NoSessionID        bool              `json:"no_session_id,omitempty"`
+	ShuffleExtensions  bool              `json:"shuffle_extensions,omitempty"`
 }
 
 type extJSON struct {
@@ -161,7 +162,7 @@ func MarshalSpecJSON(s *ClientHelloSpec) ([]byte, error) {
 	if err := s.Validate(); err != nil {
 		return nil, err
 	}
-	out := specJSON{Version: jsonVersion, CipherSuites: names(suiteNames, s.CipherSuites), NoSessionID: s.NoSessionID}
+	out := specJSON{Version: jsonVersion, CipherSuites: names(suiteNames, s.CipherSuites), NoSessionID: s.NoSessionID, ShuffleExtensions: s.ShuffleExtensions}
 	if s.CompressionMethods != nil {
 		m := ints(s.CompressionMethods)
 		out.CompressionMethods = &m
@@ -325,7 +326,7 @@ func UnmarshalSpecJSON(b []byte) (*ClientHelloSpec, error) {
 	if in.Version != jsonVersion {
 		return nil, fmt.Errorf("wiredin: spec JSON version %d, want %d", in.Version, jsonVersion)
 	}
-	s := &ClientHelloSpec{NoSessionID: in.NoSessionID}
+	s := &ClientHelloSpec{NoSessionID: in.NoSessionID, ShuffleExtensions: in.ShuffleExtensions}
 	var err error
 	if s.CipherSuites, err = values[uint16](suiteNames, in.CipherSuites, "cipher suite"); err != nil {
 		return nil, err

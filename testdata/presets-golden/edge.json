@@ -142,7 +142,8 @@
 			{
 				"name": "pre_shared_key"
 			}
-		]
+		],
+		"shuffle_extensions": true
 	},
 	"Stack": {
 		"Alerts": {

@@ -50,7 +50,6 @@ func chromiumSpec(trustAnchors bool) *ClientHelloSpec {
 	if trustAnchors {
 		exts = append(exts, &GenericExtension{ID: 0xca34, Data: chromeTrustAnchors})
 	}
-	exts = ShuffleChromeExtensions(exts)
 	exts = append([]Extension{&GREASEExtension{}}, exts...)
 	exts = append(exts, &GREASEExtension{}, &PreSharedKeyExtension{})
 	return &ClientHelloSpec{
@@ -66,6 +65,7 @@ func chromiumSpec(trustAnchors bool) *ClientHelloSpec {
 		},
 		CompressionMethods: []uint8{0},
 		Extensions:         exts,
+		ShuffleExtensions:  true,
 	}
 }
 
@@ -77,7 +77,7 @@ func ChromeQUIC() Profile {
 }
 
 func chromeQUICSpec() *ClientHelloSpec {
-	exts := ShuffleChromeExtensions([]Extension{
+	exts := []Extension{
 		&SNIExtension{},
 		&SupportedCurvesExtension{Curves: []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256, tls.CurveP384}},
 		&ALPNExtension{Protocols: []string{"h3"}},
@@ -99,11 +99,12 @@ func chromeQUICSpec() *ClientHelloSpec {
 		&EarlyDataExtension{},
 		&GenericExtension{ID: 0xca34, Data: chromeTrustAnchors},
 		&CookieExtension{},
-	})
+	}
 	return &ClientHelloSpec{
 		CipherSuites:       []uint16{tls.TLS_AES_128_GCM_SHA256, tls.TLS_AES_256_GCM_SHA384, tls.TLS_CHACHA20_POLY1305_SHA256},
 		CompressionMethods: []uint8{0},
 		Extensions:         append(exts, &PreSharedKeyExtension{}),
+		ShuffleExtensions:  true,
 	}
 }
 

@@ -3,6 +3,7 @@ package wiredin
 import (
 	"crypto/tls"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"reflect"
 	"slices"
@@ -173,7 +174,7 @@ func TestPresetNames(t *testing.T) {
 func TestChromeCookiePermuted(t *testing.T) {
 	at := map[int]bool{}
 	for range 20 {
-		exts := Chrome().Spec().Extensions
+		exts := ShuffleChromeExtensions(Chrome().Spec().Extensions)
 		i := slices.IndexFunc(exts, func(e Extension) bool { _, ok := e.(*CookieExtension); return ok })
 		if i <= 0 || i >= len(exts)-2 {
 			t.Fatalf("cookie at %d of %d extensions", i, len(exts))
@@ -182,5 +183,35 @@ func TestChromeCookiePermuted(t *testing.T) {
 	}
 	if len(at) < 2 {
 		t.Error("20 Chrome hellos place the cookie alike")
+	}
+}
+
+func TestShuffleAppliedPerConnection(t *testing.T) {
+	idsOf := func(exts []Extension) string {
+		var ids []uint16
+		for _, e := range exts {
+			ids = append(ids, e.ExtensionID())
+		}
+		return fmt.Sprint(ids)
+	}
+	first := idsOf(Chrome().Spec().Extensions)
+	for range 20 {
+		if got := idsOf(Chrome().Spec().Extensions); got != first {
+			t.Fatal("Chrome().Spec() changes its extension order between calls")
+		}
+	}
+	if !Chrome().Spec().ShuffleExtensions || !ChromeQUIC().Spec().ShuffleExtensions || !Edge().Spec().ShuffleExtensions {
+		t.Error("Chromium presets do not declare the shuffle")
+	}
+	orders := map[string]bool{}
+	for range 20 {
+		exts := parsed(t, captureHello(t, Chrome(), "localhost")).Extensions
+		if _, ok := exts[0].(*GREASEExtension); !ok {
+			t.Fatalf("first extension %T", exts[0])
+		}
+		orders[idsOf(exts)] = true
+	}
+	if len(orders) < 2 {
+		t.Error("20 Chrome connections share one extension order")
 	}
 }

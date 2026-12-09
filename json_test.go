@@ -183,3 +183,20 @@ func TestJSONALPSCodePoints(t *testing.T) {
 		}
 	}
 }
+
+func TestSpecJSONShuffle(t *testing.T) {
+	b, err := MarshalSpecJSON(Chrome().Spec())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"shuffle_extensions":true`) {
+		t.Fatalf("no shuffle_extensions in %s", b)
+	}
+	s, err := UnmarshalSpecJSON(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.ShuffleExtensions {
+		t.Error("shuffle_extensions lost in the round trip")
+	}
+}

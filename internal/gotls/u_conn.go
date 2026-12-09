@@ -47,6 +47,11 @@ func (c *Conn) uApply(hello *clientHelloMsg, keys **keySharePrivateKeys) error {
 	}
 	if c.u.base == nil {
 		c.u.base = c.u.spec
+		if s := c.u.spec; s.ShuffleExtensions {
+			shuffled := *s
+			shuffled.Extensions = ShuffleChromeExtensions(s.Extensions)
+			c.u.base = &shuffled
+		}
 	}
 	spec := c.u.base
 	if err := spec.Validate(); err != nil {

@@ -15,6 +15,10 @@ type ClientHelloSpec struct {
 	// bytes, except with a TLS 1.2 session ticket, whose resumption the
 	// server signals by echoing the session ID.
 	NoSessionID bool
+	// ShuffleExtensions sends the extensions in a new random order on each
+	// connection, as Chrome does, keeping GREASE, padding and pre_shared_key
+	// in place.
+	ShuffleExtensions bool
 }
 
 func (s *ClientHelloSpec) Validate() error {
