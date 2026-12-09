@@ -9,6 +9,7 @@ import (
 	"crypto/x509/pkix"
 	"math/big"
 	"net"
+	"slices"
 	"sync"
 	"time"
 
@@ -43,6 +44,9 @@ func (s sessionCache) Get(key string) (*gotls.ClientSessionState, bool) {
 	if err != nil {
 		return nil, false
 	}
+	if i := slices.IndexFunc(gs.Extra, isCertlessTag); i >= 0 {
+		gs = gs.UWithoutPeerChain(slices.Delete(slices.Clone(gs.Extra), i, i+1))
+	}
 	out, err := gotls.NewResumptionState(ticket, gs)
 	if err != nil {
 		return nil, false
@@ -57,6 +61,12 @@ func (s sessionCache) Put(key string, cs *gotls.ClientSessionState) {
 	}
 	ticket, state, err := cs.ResumptionState()
 	if err != nil || state == nil {
+		return
+	}
+	if !state.UHasPeerChain() {
+		if out, err := certlessStandIn(ticket, state); err == nil {
+			s.std.Put(key+s.suffix, out)
+		}
 		return
 	}
 	b, err := state.Bytes()
@@ -111,6 +121,31 @@ func lenientStandIn(state *gotls.SessionState, b []byte) (*tls.SessionState, err
 		return nil, err
 	}
 	return tls.ParseSessionState(sb)
+}
+
+// certlessSessionTag is the Extra entry of a crypto/tls session standing in
+// for a mirror session with no certificates, which crypto/tls cannot hold:
+// one made from its parts, or one resumed from such a session.
+const certlessSessionTag = "wiredin-certless-v1"
+
+func isCertlessTag(e []byte) bool { return string(e) == certlessSessionTag }
+
+// certlessStandIn is a crypto/tls session for state, which has no
+// certificates: a placeholder chain, dropped again when the mirror loads it.
+func certlessStandIn(ticket []byte, state *gotls.SessionState) (*tls.ClientSessionState, error) {
+	cert, err := placeholder()
+	if err != nil {
+		return nil, err
+	}
+	b, err := state.UWithPeerChain([]*x509.Certificate{cert}, []byte(certlessSessionTag)).Bytes()
+	if err != nil {
+		return nil, err
+	}
+	ss, err := tls.ParseSessionState(b)
+	if err != nil {
+		return nil, err
+	}
+	return tls.NewResumptionState(ticket, ss)
 }
 
 // discardCache lets the mirror accept tickets it was offered without storing them.

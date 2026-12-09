@@ -17,3 +17,8 @@ func (c *Conn) uServerSchemes(offered []SignatureScheme) []SignatureScheme {
 	}
 	return append(slices.Clip(offered), c.u.serverSchemes...)
 }
+
+// USetClientRandom has the first handshake's ClientHello carry random.
+func (c *Conn) USetClientRandom(random []byte) {
+	c.u.random = slices.Clone(random)
+}

@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	"fmt"
 	"time"
 
 	gotls "github.com/0xConstant1/wiredin/internal/gotls"
@@ -17,6 +18,7 @@ type options struct {
 	sessionID  func(HelloInfo) ([]byte, error)
 	schemes    []tls.SignatureScheme
 	session    *tls.ClientSessionState
+	random     []byte
 }
 
 // HelloInfo is the ClientHello a WithSessionID function chooses the session ID for.
@@ -44,6 +46,14 @@ func WithSessionID(f func(HelloInfo) ([]byte, error)) Option {
 // with Ed25519, which no browser offers. QUICClient rejects it.
 func WithServerSchemes(schemes ...tls.SignatureScheme) Option {
 	return func(o *options) { o.schemes = schemes }
+}
+
+// WithClientRandom has the ClientHello carry random, which must be 32 bytes,
+// in place of one drawn from Config.Rand; a HelloRetryRequest's second hello
+// keeps it, a renegotiation draws its own. It cannot be combined with ECH,
+// whose outer hello draws its own random. QUICClient rejects it.
+func WithClientRandom(random []byte) Option {
+	return func(o *options) { o.random = random }
 }
 
 // WithSession has the connection offer s, whatever Config.ClientSessionCache
@@ -103,6 +113,14 @@ func WithSkipTimeVerify() Option {
 func (o *options) apply(config *tls.Config, spec *ClientHelloSpec, g *gotls.Config) error {
 	if f := o.frag; f != nil && (f.RecordSize < 0 || f.SegmentSize < 0 || f.Delay < 0) {
 		return errors.New("wiredin: Fragmentation has a negative value")
+	}
+	if o.random != nil {
+		if len(o.random) != 32 {
+			return fmt.Errorf("wiredin: WithClientRandom needs 32 bytes, not %d", len(o.random))
+		}
+		if config.EncryptedClientHelloConfigList != nil {
+			return errors.New("wiredin: WithClientRandom cannot be combined with ECH")
+		}
 	}
 	if o.session != nil {
 		if config.SessionTicketsDisabled {

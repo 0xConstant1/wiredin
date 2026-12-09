@@ -173,6 +173,11 @@ conn, err := wiredin.Dial("tcp", addr, cfg, p,
   do. `conformance/reality` runs these options against Xray's REALITY server.
 - `WithSession(s)` offers the session `s` instead of what
   `Config.ClientSessionCache` holds; new tickets still go to the cache.
+- `NewSession(SessionParams{...})` makes a session from its parts (ticket or
+  PSK identity, version, cipher suite, secret), for one a client shares with
+  a server out of band. It holds no certificates, so resuming it checks none.
+- `WithClientRandom(r)` sends the 32 bytes `r` as the ClientHello's random,
+  as protocols that signal in the random need.
 
 ## record_size_limit and delegated credentials
 

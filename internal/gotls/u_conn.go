@@ -31,6 +31,7 @@ type uState struct {
 	sessionID                    USessionIDFunc
 	clientHello, serverHello     []byte // the handshake's, while it runs
 	serverSchemes                []SignatureScheme
+	random                       []byte // the first handshake's client random, if the caller chose it
 }
 
 // UClient is Client with the ClientHello rendered from spec.
@@ -65,6 +66,9 @@ func (c *Conn) uApply(hello *clientHelloMsg, keys **keySharePrivateKeys) error {
 	}
 	c.u.spec = spec
 	s := c.u.spec
+	if c.u.random != nil && c.handshakes == 0 {
+		copy(hello.random, c.u.random)
+	}
 	hello.ocspStapling = false
 	hello.supportedCurves = nil
 	hello.supportedPoints = nil

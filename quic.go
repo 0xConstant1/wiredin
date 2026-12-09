@@ -50,6 +50,9 @@ func QUICClient(config *tls.QUICConfig, p Profile, opts ...Option) (*QUICConn, e
 	if o.sessionID != nil {
 		return nil, errors.New("wiredin: QUIC hellos have no session ID")
 	}
+	if o.random != nil {
+		return nil, errors.New("wiredin: QUIC does not take WithClientRandom")
+	}
 	if o.schemes != nil {
 		return nil, errors.New("wiredin: QUIC does not take WithServerSchemes")
 	}

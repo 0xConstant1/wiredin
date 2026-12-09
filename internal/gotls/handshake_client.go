@@ -413,12 +413,12 @@ func (c *Conn) loadSession(hello *clientHelloMsg) (
 		return nil, nil, nil, nil
 	}
 
-	if c.config.time().After(session.peerCertificates[0].NotAfter) {
+	if session.UHasPeerChain() && c.config.time().After(session.peerCertificates[0].NotAfter) { // [wiredin]
 		// Expired certificate, delete the entry.
 		c.config.ClientSessionCache.Put(cacheKey, nil)
 		return nil, nil, nil, nil
 	}
-	if !c.config.InsecureSkipVerify {
+	if !c.config.InsecureSkipVerify && session.UHasPeerChain() { // [wiredin]
 		if len(session.verifiedChains) == 0 {
 			// The original connection had InsecureSkipVerify, while this doesn't.
 			return nil, nil, nil, nil

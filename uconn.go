@@ -55,6 +55,9 @@ func UClient(conn net.Conn, config *tls.Config, p Profile, opts ...Option) (*UCo
 			return f(HelloInfo{Random: random, Raw: raw, ecdh: ecdhFn})
 		})
 	}
+	if o.random != nil {
+		c.USetClientRandom(o.random)
+	}
 	if len(o.schemes) > 0 {
 		c.USetServerSchemes(fromStdSchemes(o.schemes))
 	}

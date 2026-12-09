@@ -26,3 +26,24 @@ func (s *SessionState) UWithPeerChain(chain []*x509.Certificate, extra []byte) *
 	out.Extra = append(slices.Clone(s.Extra), extra)
 	return &out
 }
+
+// UNewSessionState returns a session made from its parts, with no
+// certificates: one the caller shares with a server rather than one a
+// handshake made. useBy and ageAdd are for TLS 1.3 client sessions.
+func UNewSessionState(isClient bool, version, suite uint16, secret []byte, ems bool, createdAt, useBy uint64, ageAdd uint32) *SessionState {
+	return &SessionState{
+		isClient: isClient, version: version, cipherSuite: suite, secret: slices.Clone(secret),
+		extMasterSecret: ems, createdAt: createdAt, useBy: useBy, ageAdd: ageAdd,
+	}
+}
+
+// UHasPeerChain reports whether s carries the server's certificates.
+func (s *SessionState) UHasPeerChain() bool { return len(s.peerCertificates) > 0 }
+
+// UWithoutPeerChain returns a copy of s with no certificates and with Extra
+// as given.
+func (s *SessionState) UWithoutPeerChain(extra [][]byte) *SessionState {
+	out := *s
+	out.peerCertificates, out.verifiedChains, out.Extra = nil, nil, extra
+	return &out
+}
