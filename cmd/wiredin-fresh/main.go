@@ -33,13 +33,27 @@ func run(args []string, out io.Writer) int {
 		exe := fs.String("exe", "", "the browser to run")
 		dir := fs.String("out", "", "where to write the captures")
 		host := fs.String("host", "localhost", "the name the browser connects to; it must resolve to 127.0.0.1")
-		profiles := fs.Int("profiles", 6, "fresh profiles to capture from")
+		profiles := fs.Int("profiles", 0, "fresh profiles to capture from (default 6 for Chrome and Edge, whose experiments vary by profile, 2 otherwise)")
+		tabs := fs.Int("tabs", 0, "addresses each launch opens, one connection each (default 1 for Chrome and Edge, 4 otherwise)")
 		wait := fs.Duration("wait", 12*time.Second, "how long each capture launch runs")
 		warmup := fs.Duration("warmup", 40*time.Second, "how long Chrome's first launch runs to fetch its experiment seed")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
-		n, err := Capture(CaptureOptions{Browser: *browser, Exe: *exe, Out: *dir, Host: *host, Profiles: *profiles, Wait: *wait, Warmup: *warmup})
+		chromium := *browser == "chrome" || *browser == "edge"
+		if *profiles == 0 {
+			*profiles = 2
+			if chromium {
+				*profiles = 6
+			}
+		}
+		if *tabs == 0 {
+			*tabs = 4
+			if chromium {
+				*tabs = 1
+			}
+		}
+		n, err := Capture(CaptureOptions{Browser: *browser, Exe: *exe, Out: *dir, Host: *host, Profiles: *profiles, Tabs: *tabs, Wait: *wait, Warmup: *warmup})
 		if err != nil {
 			fmt.Fprintln(out, "error:", err)
 			return 1

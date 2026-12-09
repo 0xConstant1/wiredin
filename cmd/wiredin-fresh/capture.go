@@ -28,6 +28,7 @@ import (
 type CaptureOptions struct {
 	Browser, Exe, Out string
 	Host              string
+	Tabs              int
 	Profiles          int
 	Wait, Warmup      time.Duration
 }
@@ -79,38 +80,59 @@ func Capture(o CaptureOptions) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return 0, err
+	if o.Tabs < 1 {
+		o.Tabs = 1
 	}
-	defer ln.Close()
-	url := fmt.Sprintf("https://%s:%d/", o.Host, ln.Addr().(*net.TCPAddr).Port)
 	var phase atomic.Value
 	phase.Store("")
-	var n atomic.Int32
+	var n, inPhase atomic.Int32
+	var last atomic.Int64
 	var wg sync.WaitGroup
-	go func() {
-		for {
-			c, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				defer c.Close()
-				raw, err := readHello(c)
+	var urls []string
+	var lns []net.Listener
+	defer func() {
+		for _, ln := range lns {
+			ln.Close()
+		}
+	}()
+	for range o.Tabs {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			return 0, err
+		}
+		lns = append(lns, ln)
+		urls = append(urls, fmt.Sprintf("https://%s:%d/", o.Host, ln.Addr().(*net.TCPAddr).Port))
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				c, err := ln.Accept()
 				if err != nil {
 					return
 				}
-				if p := phase.Load().(string); p != "" {
-					name := fmt.Sprintf("%s-%03d.hex", p, n.Add(1))
-					os.WriteFile(filepath.Join(o.Out, name), []byte(hex.EncodeToString(raw)+"\n"), 0o644)
-				}
-				answer(c, raw, cert)
-			}()
-		}
-	}()
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					defer c.Close()
+					raw, err := readHello(c)
+					if err != nil {
+						return
+					}
+					if p := phase.Load().(string); p != "" {
+						name := fmt.Sprintf("%s-%03d.hex", p, n.Add(1))
+						os.WriteFile(filepath.Join(o.Out, name), []byte(hex.EncodeToString(raw)+"\n"), 0o644)
+						inPhase.Add(1)
+						last.Store(time.Now().UnixNano())
+					}
+					answer(c, raw, cert)
+				}()
+			}
+		}()
+	}
+	// A launch ends once its hellos have stopped for helloIdle.
+	quiet := func() bool {
+		return inPhase.Load() > 0 && time.Since(time.Unix(0, last.Load())) > helloIdle
+	}
 	for i := 1; i <= o.Profiles; i++ {
 		dir, err := os.MkdirTemp("", "wiredin-fresh-")
 		if err != nil {
@@ -118,21 +140,28 @@ func Capture(o CaptureOptions) (int, error) {
 		}
 		defer os.RemoveAll(dir)
 		if (o.Browser == "chrome" || o.Browser == "edge") && o.Warmup > 0 {
-			launch(o.Exe, args(dir, url), o.Warmup)
-			if _, err := os.Stat(filepath.Join(dir, "VariationsSeedV2")); o.Browser == "chrome" && err != nil {
+			seed := filepath.Join(dir, "VariationsSeedV2")
+			launch(o.Exe, args(dir, urls), o.Warmup, func() bool {
+				_, err := os.Stat(seed)
+				return err == nil
+			})
+			if _, err := os.Stat(seed); o.Browser == "chrome" && err != nil {
 				return 0, errors.New("Chrome did not fetch its experiment seed during the warm-up launch")
 			}
 		}
+		inPhase.Store(0)
 		phase.Store(fmt.Sprintf("p%d", i))
 		if o.Browser == "safari" {
-			launchSafari(o.Exe, url, o.Wait)
+			launchSafari(o.Exe, urls, o.Wait, quiet)
 		} else {
-			launch(o.Exe, args(dir, url), o.Wait)
+			launch(o.Exe, args(dir, urls), o.Wait, quiet)
 		}
 		time.Sleep(time.Second)
 		phase.Store("")
 	}
-	ln.Close()
+	for _, ln := range lns {
+		ln.Close()
+	}
 	wg.Wait()
 	if int(n.Load()) < o.Profiles {
 		return int(n.Load()), fmt.Errorf("only %d hellos from %d profiles", n.Load(), o.Profiles)
@@ -140,39 +169,62 @@ func Capture(o CaptureOptions) (int, error) {
 	return int(n.Load()), nil
 }
 
-var browserArgs = map[string]func(profile, url string) []string{
+// helloIdle is how long a launch waits after its last hello before it ends.
+const helloIdle = 3 * time.Second
+
+var browserArgs = map[string]func(profile string, urls []string) []string{
 	"chrome": chromiumArgs,
 	"edge":   chromiumArgs,
-	"firefox": func(profile, url string) []string {
-		return []string{"--headless", "--no-remote", "--profile", profile, url}
+	"firefox": func(profile string, urls []string) []string {
+		return append([]string{"--headless", "--no-remote", "--profile", profile}, urls...)
 	},
 }
 
-func chromiumArgs(profile, url string) []string {
-	return []string{"--headless=new", "--no-sandbox", "--no-first-run", "--no-default-browser-check", "--user-data-dir=" + profile, url}
+func chromiumArgs(profile string, urls []string) []string {
+	return append([]string{"--headless=new", "--no-sandbox", "--no-first-run", "--no-default-browser-check", "--user-data-dir=" + profile}, urls...)
 }
 
-// launch runs the browser for d, then stops it and every process it started.
-func launch(exe string, args []string, d time.Duration) {
+// launch runs the browser until done reports true or d passes, then stops
+// it and every process it started.
+func launch(exe string, args []string, d time.Duration, done func() bool) {
 	cmd := exec.Command(exe, args...)
 	setGroup(cmd)
 	if err := cmd.Start(); err != nil {
 		return
 	}
-	done := make(chan struct{})
+	exited := make(chan struct{})
 	go func() {
 		cmd.Wait()
-		close(done)
+		close(exited)
 	}()
+	if waitFor(exited, d, done) {
+		return
+	}
+	stopGroup(cmd, false)
 	select {
-	case <-done:
-	case <-time.After(d):
-		stopGroup(cmd, false)
+	case <-exited:
+	case <-time.After(5 * time.Second):
+		stopGroup(cmd, true)
+		<-exited
+	}
+}
+
+// waitFor waits until exited closes (true), or done reports true or d
+// passes (false).
+func waitFor(exited <-chan struct{}, d time.Duration, done func() bool) bool {
+	deadline := time.After(d)
+	tick := time.NewTicker(250 * time.Millisecond)
+	defer tick.Stop()
+	for {
 		select {
-		case <-done:
-		case <-time.After(5 * time.Second):
-			stopGroup(cmd, true)
-			<-done
+		case <-exited:
+			return true
+		case <-deadline:
+			return false
+		case <-tick.C:
+			if done() {
+				return false
+			}
 		}
 	}
 }
@@ -189,13 +241,14 @@ func versionOf(cmd *exec.Cmd) (string, error) {
 	return v, nil
 }
 
-// launchSafari opens url in Safari for d, then quits it, which also ends
-// the networking process that holds its connections.
-func launchSafari(app, url string, d time.Duration) {
-	if exec.Command("open", "-g", "-a", app, url).Run() != nil {
+// launchSafari opens the urls in Safari until done reports true or d
+// passes, then quits it, which also ends the networking process that holds
+// its connections.
+func launchSafari(app string, urls []string, d time.Duration, done func() bool) {
+	if exec.Command("open", append([]string{"-g", "-a", app}, urls...)...).Run() != nil {
 		return
 	}
-	time.Sleep(d)
+	waitFor(nil, d, done)
 	exec.Command("osascript", "-e", `quit app "Safari"`).Run()
 	time.Sleep(2 * time.Second)
 	exec.Command("pkill", "-x", "Safari").Run()

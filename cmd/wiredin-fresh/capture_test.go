@@ -68,3 +68,29 @@ func TestCapture(t *testing.T) {
 		t.Errorf("update of the captures: %q", r.Outcome)
 	}
 }
+
+func TestCaptureEndsEarly(t *testing.T) {
+	t.Setenv("WIREDIN_FRESH_FAKE", "1")
+	start := time.Now()
+	n, err := Capture(CaptureOptions{Browser: "chrome", Exe: os.Args[0], Out: t.TempDir(), Profiles: 2, Wait: time.Minute, Warmup: time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 6 {
+		t.Errorf("%d hellos, want 6", n)
+	}
+	if d := time.Since(start); d > time.Minute {
+		t.Errorf("took %v; the warm-up should end once the seed is saved and each launch once its hellos stop", d)
+	}
+}
+
+func TestCaptureTabs(t *testing.T) {
+	t.Setenv("WIREDIN_FRESH_FAKE", "1")
+	n, err := Capture(CaptureOptions{Browser: "firefox", Exe: os.Args[0], Out: t.TempDir(), Profiles: 1, Tabs: 3, Wait: 5 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 9 {
+		t.Errorf("%d hellos, want 9 (three connections to each of three addresses)", n)
+	}
+}
