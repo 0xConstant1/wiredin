@@ -35,7 +35,7 @@ type Result struct {
 	Summary string // markdown for the pull request
 }
 
-var displayNames = map[string]string{"chrome": "Chrome", "edge": "Edge", "firefox": "Firefox"}
+var displayNames = map[string]string{"chrome": "Chrome", "edge": "Edge", "firefox": "Firefox", "safari": "Safari"}
 
 // Update compares the hellos captured in dir with browser's presets in repo
 // and adds the version to a preset, writes a new preset, or reports.

@@ -27,6 +27,7 @@ import (
 // CaptureOptions says which browser to run and how.
 type CaptureOptions struct {
 	Browser, Exe, Out string
+	Host              string
 	Profiles          int
 	Wait, Warmup      time.Duration
 }
@@ -36,18 +37,27 @@ var versionRE = regexp.MustCompile(`\d+(\.\d+)+`)
 // Capture runs the browser headless with fresh profiles against a local
 // listener and writes every ClientHello it sends, and its version, to Out.
 // Chrome first runs once per profile to fetch its experiment seed; that
-// launch's hellos are dropped.
+// launch's hellos are dropped. Safari, which has neither a headless mode nor
+// profiles, is opened in the background and quit after each launch; its Exe
+// is the app bundle.
 func Capture(o CaptureOptions) (int, error) {
 	args, ok := browserArgs[o.Browser]
-	if !ok || o.Exe == "" || o.Out == "" || o.Profiles < 1 {
-		return 0, errors.New("capture needs -browser chrome|edge|firefox, -exe, -out and -profiles")
+	if !ok && o.Browser != "safari" || o.Exe == "" || o.Out == "" || o.Profiles < 1 {
+		return 0, errors.New("capture needs -browser chrome|edge|firefox|safari, -exe, -out and -profiles")
+	}
+	if o.Host == "" {
+		o.Host = "localhost"
 	}
 	if err := os.MkdirAll(o.Out, 0o755); err != nil {
 		return 0, err
 	}
-	v, err := exec.Command(o.Exe, "--version").Output()
+	vc := exec.Command(o.Exe, "--version")
+	if o.Browser == "safari" {
+		vc = exec.Command("defaults", "read", filepath.Join(o.Exe, "Contents", "Info"), "CFBundleShortVersionString")
+	}
+	v, err := vc.Output()
 	if err != nil {
-		return 0, fmt.Errorf("%s --version: %w", o.Exe, err)
+		return 0, fmt.Errorf("%s version: %w", o.Exe, err)
 	}
 	full := versionRE.FindString(string(v))
 	if full == "" {
@@ -65,7 +75,7 @@ func Capture(o CaptureOptions) (int, error) {
 		return 0, err
 	}
 	defer ln.Close()
-	url := fmt.Sprintf("https://localhost:%d/", ln.Addr().(*net.TCPAddr).Port)
+	url := fmt.Sprintf("https://%s:%d/", o.Host, ln.Addr().(*net.TCPAddr).Port)
 	var phase atomic.Value
 	phase.Store("")
 	var n atomic.Int32
@@ -98,14 +108,18 @@ func Capture(o CaptureOptions) (int, error) {
 			return 0, err
 		}
 		defer os.RemoveAll(dir)
-		if o.Browser != "firefox" && o.Warmup > 0 {
+		if (o.Browser == "chrome" || o.Browser == "edge") && o.Warmup > 0 {
 			launch(o.Exe, args(dir, url), o.Warmup)
 			if _, err := os.Stat(filepath.Join(dir, "VariationsSeedV2")); o.Browser == "chrome" && err != nil {
 				return 0, errors.New("Chrome did not fetch its experiment seed during the warm-up launch")
 			}
 		}
 		phase.Store(fmt.Sprintf("p%d", i))
-		launch(o.Exe, args(dir, url), o.Wait)
+		if o.Browser == "safari" {
+			launchSafari(o.Exe, url, o.Wait)
+		} else {
+			launch(o.Exe, args(dir, url), o.Wait)
+		}
 		time.Sleep(time.Second)
 		phase.Store("")
 	}
@@ -152,6 +166,18 @@ func launch(exe string, args []string, d time.Duration) {
 			<-done
 		}
 	}
+}
+
+// launchSafari opens url in Safari for d, then quits it, which also ends
+// the networking process that holds its connections.
+func launchSafari(app, url string, d time.Duration) {
+	if exec.Command("open", "-g", "-a", app, url).Run() != nil {
+		return
+	}
+	time.Sleep(d)
+	exec.Command("osascript", "-e", `quit app "Safari"`).Run()
+	time.Sleep(2 * time.Second)
+	exec.Command("pkill", "-x", "Safari").Run()
 }
 
 // readHello reads TLS records until they hold a whole handshake message.
