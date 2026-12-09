@@ -49,6 +49,11 @@ the same idea with different foundations:
   captured hellos; the conformance lab runs real clients, apps and
   headless browsers against over twenty probe servers and checks the
   profiles against them step for step.
+- **Fresh presets you can pin.** A weekly job captures current Chrome and
+  Firefox and opens a pull request when a hello changes; merging it
+  releases. `Preset("chrome-158")` pins a version, so an app that copies
+  other layers from one browser version (HTTP/2 settings, headers) keeps its
+  TLS in step.
 
 ## Dialing
 
@@ -70,6 +75,22 @@ Presets: `Chrome()`, `Edge()`, `Firefox()`, `Safari()`, `Android()` and
 does. Chrome on Android sends the same hello as `Chrome()`, and every iOS
 browser sends Safari's; `Android()` is Android apps on the platform's TLS,
 such as OkHttp.
+
+Each preset function returns the newest captured version of its browser,
+so upgrading wiredin can change what it sends; `Profile.Version` says which
+version it is. To keep one version, pin it:
+
+```go
+p, err := wiredin.Preset("chrome-158")     // Chrome 158, in every future release
+p, err = wiredin.Preset("chrome")          // the newest, same as Chrome()
+versions := wiredin.PresetVersions("chrome") // ["158", "159", ...], oldest first
+```
+
+A pinned preset sends the same hello in every release (spec, ALPN and
+stack), except to correct a capture that did not match the browser, which
+the release notes call out. Pins are major versions and are never removed.
+Versions that send the same hello share one capture: `chrome-159` is
+`chrome-158`'s hello with `Version` 159.
 
 ### Your own hello
 
@@ -225,8 +246,13 @@ fp, err := wiredin.JA4(raw)                      // also wiredin.JA3, wiredin.JA
   an X25519MLKEM768 key share, so it also suits REALITY.
 - `NewRoller(profiles...).Dial(ctx, "tcp", addr, cfg)` tries profiles until
   one completes a handshake and remembers the winner per address.
-- `wiredin.GREASE` in a spec list stands for the connection's GREASE value,
-  and `ShuffleChromeExtensions` orders extensions as Chrome does.
+- `wiredin.GREASE` in a spec list stands for the connection's GREASE value.
+  A spec with `ShuffleExtensions` set sends its extensions in a new order on
+  each connection, as Chrome does; `ShuffleChromeExtensions` shuffles a list
+  once.
+- Profile JSON names its stack (`"boringssl"`, `"nss"`, ...) when it is a
+  built-in one and lists the browser versions it matches; the presets are
+  stored this way in `presets/`.
 - `cmd/hellocap` listens for a client, saves its first ClientHello as hex
   and prints JA3 and JA4; `-quic` decrypts a QUIC Initial instead.
 
@@ -238,6 +264,34 @@ OkHttp, Python, curl, Prowlarr, NZBHydra2, NZBGet, Chrome and Firefox. Every
 connection is captured and reduced to a transcript of records, writes,
 alerts and closes, and the profiles are diffed against the real clients
 step for step. See [conformance/README.md](conformance/README.md).
+
+## Preset updates and releases
+
+Every Monday the `Preset freshness` workflow installs current Google Chrome
+and Firefox on Linux (desktop Chrome sends the same hello on every
+platform; Chrome for Testing does not), captures about twenty hellos from
+three fresh profiles each with `cmd/wiredin-fresh`, and compares them with
+the presets:
+
+- a new version with a known hello is added to that preset's versions;
+- a changed hello becomes a new preset file, with its capture and a diff,
+  and the previous version stays pinnable;
+- captures that disagree (a rollout in progress), or a point release that
+  changes a pinned major, change nothing and are reported in an issue.
+
+Changes go to one pull request, updated in place. Merging it runs the
+`Release` workflow, which tags and publishes a release when every unreleased
+commit is a preset update; otherwise the preset waits for the next release.
+`Release` can also be run by hand from the Actions tab: it picks the
+version from the commit subjects (`feat` raises the minor version, anything
+else the patch), runs the tests, tags, and writes the release notes,
+including a table of preset changes.
+
+```
+go run ./cmd/wiredin-fresh capture -browser chrome -exe google-chrome -out caps
+go run ./cmd/wiredin-fresh update -browser chrome -captures caps
+go run ./cmd/wiredin-release notes -from v0.4.0
+```
 
 ## Keeping up with Go
 
