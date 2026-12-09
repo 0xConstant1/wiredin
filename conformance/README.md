@@ -61,7 +61,10 @@ and compares them.
 `refs.json` names each profile's reference client per tier. The `ci` tier
 pairs each stack profile with its stack client; the `browser` tier holds real
 Firefox 161 and Chrome 158 (headless, under Selenium, a fresh profile per
-test) as references for the browser presets. `diff` compares
+test) as references for the browser presets. The goldens were recorded with
+Chrome for Testing 158; the Chrome image now installs Google Chrome stable,
+since Chrome for Testing sends an extra extension (0x12e0) that Chrome does
+not, so a rebuilt lab runs whatever Chrome is current. `diff` compares
 `wiredin-<profile>` (`-prefix` changes that) with the reference's goldens.
 
 ## Running
