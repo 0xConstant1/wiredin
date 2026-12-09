@@ -49,8 +49,8 @@ the same idea with different foundations:
   captured hellos; the conformance lab runs real clients, apps and
   headless browsers against over twenty probe servers and checks the
   profiles against them step for step.
-- **Fresh presets you can pin.** A weekly job captures current Chrome and
-  Firefox and opens a pull request when a hello changes; merging it
+- **Fresh presets you can pin.** A weekly job captures current Chrome, Edge
+  and Firefox and opens a pull request when a hello changes; merging it
   releases. `Preset("chrome-158")` pins a version, so an app that copies
   other layers from one browser version (HTTP/2 settings, headers) keeps its
   TLS in step.
@@ -267,10 +267,10 @@ step for step. See [conformance/README.md](conformance/README.md).
 
 ## Preset updates and releases
 
-Every Monday the `Preset freshness` workflow installs current Google Chrome
-and Firefox on Linux (desktop Chrome sends the same hello on every
-platform; Chrome for Testing does not), captures about twenty hellos from
-three fresh profiles each with `cmd/wiredin-fresh`, and compares them with
+Every Monday the `Preset freshness` workflow installs current Google Chrome,
+Microsoft Edge and Firefox on Linux (desktop Chrome and Edge send the same
+hello on every platform; Chrome for Testing does not), captures about twenty hellos from
+six fresh profiles each with `cmd/wiredin-fresh`, and compares them with
 the presets:
 
 - a new version with a known hello is added to that preset's versions;

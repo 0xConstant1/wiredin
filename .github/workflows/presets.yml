@@ -1,6 +1,6 @@
 name: Preset freshness
 
-# Captures current Chrome and Firefox from fresh profiles and, when a hello
+# Captures current Chrome, Edge and Firefox from fresh profiles and, when a hello
 # changed or a new version sends a known one, opens (or updates) one pull
 # request with the preset. Findings that change no preset, and failures, go
 # to an issue.
@@ -34,10 +34,13 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      - name: Install Chrome and Firefox
+      - name: Install Chrome, Edge and Firefox
         run: |
           curl -fsSL -o "$RUNNER_TEMP/chrome.deb" https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
           sudo apt-get install -y "$RUNNER_TEMP/chrome.deb"
+          curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor | sudo tee /usr/share/keyrings/microsoft-edge.gpg > /dev/null
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-edge.gpg] https://packages.microsoft.com/repos/edge stable main" | sudo tee /etc/apt/sources.list.d/microsoft-edge.list
+          sudo apt-get update && sudo apt-get install -y microsoft-edge-stable
           ff=$(curl -fsSL https://product-details.mozilla.org/1.0/firefox_versions.json | jq -r .LATEST_FIREFOX_VERSION)
           curl -fsSL "https://archive.mozilla.org/pub/firefox/releases/$ff/linux-x86_64/en-US/firefox-$ff.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
       - name: Capture and update the presets
@@ -50,9 +53,10 @@ jobs:
           summary="$RUNNER_TEMP/summary.md"
           : > "$summary"
           failed=""
-          for b in chrome firefox; do
+          for b in chrome edge firefox; do
             case $b in
               chrome) exe=google-chrome ;;
+              edge) exe=microsoft-edge ;;
               firefox) exe="$RUNNER_TEMP/firefox/firefox" ;;
             esac
             if ! "$RUNNER_TEMP/wiredin-fresh" capture -browser "$b" -exe "$exe" -out "$RUNNER_TEMP/captures-$b"; then
