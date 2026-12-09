@@ -269,9 +269,11 @@ step for step. See [conformance/README.md](conformance/README.md).
 
 Every Monday the `Preset freshness` workflow installs current Google Chrome,
 Microsoft Edge and Firefox on Linux (desktop Chrome and Edge send the same
-hello on every platform; Chrome for Testing does not) and captures about
-twenty hellos from six fresh profiles each with `cmd/wiredin-fresh`. It
-also captures Safari on GitHub's newest macOS runner. Safari's TLS comes
+hello on every platform; Chrome for Testing does not) and captures
+hellos from fresh profiles with `cmd/wiredin-fresh`: six profiles for
+Chrome and Edge, whose experiments are assigned per profile, and two
+launches that each open four addresses for Firefox. It also captures
+Safari on GitHub's newest macOS runner; each browser runs in its own job. Safari's TLS comes
 with the operating system, so Safari presets are numbered by Apple's OS
 version (`safari-26` is Safari on macOS and iOS 26, which send the same
 hello), and a new Safari pin appears when the runner moves to a new macOS.

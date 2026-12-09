@@ -1,10 +1,11 @@
 name: Preset freshness
 
 # Captures current Chrome, Edge and Firefox (on Linux, from fresh profiles)
-# and Safari (on macOS, versioned by the macOS version) and, when a hello
-# changed or a new version sends a known one, opens (or updates) one pull
-# request with the preset. Findings that change no preset, and failures, go
-# to an issue.
+# and Safari (on macOS, versioned by the macOS version), each in its own job
+# at the same time. The presets job then compares the captures and, when a
+# hello changed or a new version sends a known one, opens (or updates) one
+# pull request with the preset. Findings that change no preset, and
+# failures, go to an issue.
 on:
   schedule:
     - cron: "0 5 * * 1"
@@ -20,24 +21,50 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  safari:
-    runs-on: macos-latest
+  capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chrome, os: ubuntu-latest, exe: google-chrome }
+          - { browser: edge, os: ubuntu-latest, exe: microsoft-edge }
+          - { browser: firefox, os: ubuntu-latest, exe: firefox/firefox }
+          - { browser: safari, os: macos-latest, exe: /Applications/Safari.app }
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-go@v7.0.0
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      - name: Capture Safari
-        run: go run ./cmd/wiredin-fresh capture -browser safari -exe /Applications/Safari.app -wait 20s -out "$RUNNER_TEMP/captures-safari"
+      - name: Install ${{ matrix.browser }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          case ${{ matrix.browser }} in
+            chrome)
+              curl -fsSL -o chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+              sudo apt-get install -y ./chrome.deb ;;
+            edge)
+              curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor | sudo tee /usr/share/keyrings/microsoft-edge.gpg > /dev/null
+              echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-edge.gpg] https://packages.microsoft.com/repos/edge stable main" | sudo tee /etc/apt/sources.list.d/microsoft-edge.list
+              sudo apt-get update && sudo apt-get install -y microsoft-edge-stable ;;
+            firefox)
+              ff=$(curl -fsSL https://product-details.mozilla.org/1.0/firefox_versions.json | jq -r .LATEST_FIREFOX_VERSION)
+              curl -fsSL "https://archive.mozilla.org/pub/firefox/releases/$ff/linux-x86_64/en-US/firefox-$ff.tar.xz" | tar -xJ ;;
+          esac
+      - name: Capture ${{ matrix.browser }}
+        run: |
+          exe="${{ matrix.exe }}"
+          [ "${{ matrix.browser }}" = firefox ] && exe="$RUNNER_TEMP/$exe"
+          go run ./cmd/wiredin-fresh capture -browser ${{ matrix.browser }} -exe "$exe" -out "$RUNNER_TEMP/captures-${{ matrix.browser }}"
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: captures-safari
-          path: ${{ runner.temp }}/captures-safari
+          name: captures-${{ matrix.browser }}
+          path: ${{ runner.temp }}/captures-${{ matrix.browser }}
           retention-days: 7
 
   presets:
-    needs: safari
+    needs: capture
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     env:
@@ -56,18 +83,9 @@ jobs:
       - uses: actions/download-artifact@v8.0.2
         continue-on-error: true
         with:
-          name: captures-safari
-          path: ${{ runner.temp }}/captures-safari
-      - name: Install Chrome, Edge and Firefox
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/chrome.deb" https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
-          sudo apt-get install -y "$RUNNER_TEMP/chrome.deb"
-          curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor | sudo tee /usr/share/keyrings/microsoft-edge.gpg > /dev/null
-          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-edge.gpg] https://packages.microsoft.com/repos/edge stable main" | sudo tee /etc/apt/sources.list.d/microsoft-edge.list
-          sudo apt-get update && sudo apt-get install -y microsoft-edge-stable
-          ff=$(curl -fsSL https://product-details.mozilla.org/1.0/firefox_versions.json | jq -r .LATEST_FIREFOX_VERSION)
-          curl -fsSL "https://archive.mozilla.org/pub/firefox/releases/$ff/linux-x86_64/en-US/firefox-$ff.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
-      - name: Capture and update the presets
+          pattern: captures-*
+          path: ${{ runner.temp }}
+      - name: Update the presets from the captures
         id: update
         run: |
           go build -o "$RUNNER_TEMP/wiredin-fresh" ./cmd/wiredin-fresh
@@ -78,21 +96,11 @@ jobs:
           : > "$summary"
           failed=""
           for b in chrome edge firefox safari; do
-            case $b in
-              chrome) exe=google-chrome ;;
-              edge) exe=microsoft-edge ;;
-              firefox) exe="$RUNNER_TEMP/firefox/firefox" ;;
-              safari) exe="" ;;
-            esac
-            if [ -z "$exe" ]; then
-              if [ ! -f "$RUNNER_TEMP/captures-$b/version.txt" ]; then
-                failed="$failed $b"
-                continue
-              fi
-            elif ! "$RUNNER_TEMP/wiredin-fresh" capture -browser "$b" -exe "$exe" -out "$RUNNER_TEMP/captures-$b"; then
+            if [ ! -f "$RUNNER_TEMP/captures-$b/version.txt" ]; then
               failed="$failed $b"
               continue
             fi
+            size=$(wc -c < "$summary")
             if ! out=$("$RUNNER_TEMP/wiredin-fresh" update -browser "$b" -captures "$RUNNER_TEMP/captures-$b" -summary "$summary"); then
               echo "$out"
               failed="$failed $b"
@@ -101,7 +109,19 @@ jobs:
             echo "$out"
             subject=$(echo "$out" | sed -n 's/^subject=//p')
             if [ -n "$subject" ]; then
-              git add presets testdata/browsers
+              if grep -q '^outcome=new' <<< "$out"; then
+                go test -run TestPresetsGolden -update-golden . > /dev/null
+                if [ -n "$(git diff --name-only testdata/presets-golden)" ]; then
+                  echo "a pinned preset's snapshot changed"
+                  git diff --stat testdata/presets-golden
+                  failed="$failed $b"
+                  git checkout -- presets testdata
+                  git clean -fdq presets testdata
+                  truncate -s "$size" "$summary"
+                  continue
+                fi
+              fi
+              git add presets testdata/browsers testdata/presets-golden
               git commit -q -m "$subject"
             fi
           done
