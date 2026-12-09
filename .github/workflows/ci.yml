@@ -58,6 +58,20 @@ jobs:
             GOOS=${t%/*} GOARCH=${t#*/} go build $pkgs
           done
 
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Fuzz the hello parsers and the JSON loader
+        run: |
+          for f in FuzzParseClientHello FuzzUnmarshalSpecJSON; do
+            go test -run='^$' -fuzz="^$f\$" -fuzztime=45s -fuzzminimizetime=5s .
+          done
+
   api:
     runs-on: ubuntu-latest
     steps:
