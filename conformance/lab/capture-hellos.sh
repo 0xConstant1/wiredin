@@ -8,9 +8,9 @@ cd "$(dirname "$0")"
 P="--profile clients --profile hellos"
 docker compose $P down -v --remove-orphans >/dev/null 2>&1 || true
 rm -rf results/hellos && mkdir -p results/hellos results/clients results/ip
-docker compose $P build hellocap dotnet dotnet6 okhttp python nzbget
+docker compose $P build hellocap dotnet dotnet6 okhttp python openssl
 docker compose $P up -d hellocap
-for c in dotnet dotnet6 okhttp python nzbget; do
+for c in dotnet dotnet6 okhttp python openssl; do
   docker compose $P run --rm -T -e LAB_HELLOS=1 $c > results/clients/$c.hellos.log 2>&1
 done
 docker compose $P run --rm -T -e LAB_HELLOS=1 -e LAB_CLIENT=curl python > results/clients/curl.hellos.log 2>&1

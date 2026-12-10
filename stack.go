@@ -67,12 +67,39 @@ func conscrypt() Stack {
 	return s
 }
 
+// dotNet is .NET's HttpClient on Linux, measured in the conformance lab:
+// OpenSSL 3 without an alert when the server closes mid-handshake, and
+// abandoning a renegotiation that application data interleaves. .NET 10
+// resumes sessions; the server-name key is OpenSSL3's, unmeasured.
+func dotNet() Stack {
+	s := OpenSSL3()
+	delete(s.Alerts, FailureHandshakeEOF)
+	s.RenegAppData, s.RenegAppDataAbort = false, true
+	return s
+}
+
+// dotNet6 is dotNet without resumption: .NET 6 on Linux offers no session.
+func dotNet6() Stack {
+	s := dotNet()
+	s.Resumption = ResumeNever
+	return s
+}
+
+// urllib is Python's urllib with no context: a new OpenSSL context per
+// request, so it never resumes, and no close_notify.
+func urllib() Stack {
+	s := OpenSSL3()
+	s.Resumption = ResumeNever
+	return s
+}
+
 var namedStacks = []struct {
 	name  string
 	stack func() Stack
 }{
 	{"boringssl", BoringSSL}, {"nss", NSS}, {"conscrypt", conscrypt},
 	{"openssl3", OpenSSL3}, {"sunjsse25", SunJSSE25}, {"go", func() Stack { return Stack{} }},
+	{"dotnet", dotNet}, {"dotnet6", dotNet6}, {"urllib", urllib},
 }
 
 func stackByName(name string) (Stack, bool) {

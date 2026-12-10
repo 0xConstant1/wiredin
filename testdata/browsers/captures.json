@@ -5,5 +5,10 @@
 	{"file": "edge158.hex", "preset": "edge-158", "host": "localhost"},
 	{"file": "firefox161.hex", "preset": "firefox-161", "host": "localhost"},
 	{"file": "safari-ios.hex", "preset": "safari-26", "host": "192-168-1-40.sslip.io"},
-	{"file": "../stacks/android-okhttp.hex", "preset": "android-16", "host": "192-168-1-40.sslip.io"}
+	{"file": "../stacks/android-okhttp.hex", "preset": "android-16", "host": "192-168-1-40.sslip.io"},
+	{"file": "../stacks/dotnet10.hex", "preset": "dotnet-10", "host": "hello-dotnet.lab"},
+	{"file": "../stacks/dotnet6.hex", "preset": "dotnet-6", "host": "hello-dotnet6.lab"},
+	{"file": "../stacks/okhttp4.11-jdk25.hex", "preset": "okhttp-jvm-25", "host": "hello-okhttp.lab"},
+	{"file": "../stacks/python3.14.hex", "preset": "python-urllib-3.14", "host": "hello-python.lab"},
+	{"file": "../stacks/openssl3.5.hex", "preset": "openssl-3.5", "host": "hello-openssl.lab"}
 ]

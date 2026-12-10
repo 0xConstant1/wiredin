@@ -1,7 +1,7 @@
-echo "$(hostname -i | cut -d" " -f1) $(date +%s)" > /ip/nzbget.txt
-IP=/ip/nzbget.txt
-C=nzbget
-run() { /client "$@" >> /out/nzbget.jsonl 2>>/out/nzbget.stderr; }
+echo "$(hostname -i | cut -d" " -f1) $(date +%s)" > /ip/openssl.txt
+IP=/ip/openssl.txt
+C=openssl
+run() { /client "$@" >> /out/openssl.jsonl 2>>/out/openssl.stderr; }
 . /tests.sh
 echo "end $(date +%s)" >> $IP
-echo nzbget done
+echo openssl done

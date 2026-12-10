@@ -508,8 +508,8 @@ type profileJSON struct {
 }
 
 // MarshalProfileJSON writes p's name, version, stack and spec. A stack equal
-// to a named one (boringssl, nss, conscrypt, openssl3, sunjsse25, go) is
-// written as its name.
+// to a named one (boringssl, nss, conscrypt, openssl3, sunjsse25, go, dotnet,
+// dotnet6, urllib) is written as its name.
 func MarshalProfileJSON(p Profile) ([]byte, error) {
 	if p.Spec == nil {
 		return nil, fmt.Errorf("wiredin: profile has no Spec")

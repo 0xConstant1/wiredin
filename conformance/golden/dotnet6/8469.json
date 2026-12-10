@@ -1,0 +1,60 @@
+{
+	"client": "dotnet6",
+	"port": 8469,
+	"conns": [
+		{
+			"start": "2026-12-10T16:25:05.198626Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1520,
+					"at": 26.081
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1515
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 133,
+					"at": 26.253
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 22,
+					"len": 122
+				},
+				{
+					"dir": "s",
+					"kind": "hs",
+					"type": 2
+				},
+				{
+					"dir": "s",
+					"kind": "ccs"
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 26.329
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 34.484
+				}
+			],
+			"close": "s-fin"
+		}
+	]
+}

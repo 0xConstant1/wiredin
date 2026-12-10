@@ -3,6 +3,8 @@
   "okhttp":  {"ci": "okhttp"},
   "python":  {"ci": "python"},
   "curl":    {"ci": "curl"},
+  "dotnet6": {"ci": "dotnet6"},
+  "openssl": {"ci": "openssl"},
   "chrome":  {"browser": "chrome"},
   "firefox": {"browser": "firefox"}
 }

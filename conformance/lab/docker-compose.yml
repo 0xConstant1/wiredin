@@ -20,7 +20,7 @@ services:
     # The cookie probe ends before any HTTP, so each client dials its own
     # hostname (SNI) to be told apart. Dotted, as SunJSSE sends no SNI for
     # a name without a dot.
-    networks: { default: { aliases: [cookie-python.lab, cookie-curl.lab, cookie-dotnet.lab, cookie-okhttp.lab, cookie-firefox.lab, cookie-chrome.lab, cookie-wiredin-python.lab, cookie-wiredin-curl.lab, cookie-wiredin-dotnet.lab, cookie-wiredin-okhttp.lab, cookie-wiredin-firefox.lab, cookie-wiredin-chrome.lab] } }
+    networks: { default: { aliases: [cookie-python.lab, cookie-curl.lab, cookie-dotnet.lab, cookie-okhttp.lab, cookie-dotnet6.lab, cookie-openssl.lab, cookie-firefox.lab, cookie-chrome.lab, cookie-wiredin-python.lab, cookie-wiredin-curl.lab, cookie-wiredin-dotnet.lab, cookie-wiredin-dotnet6.lab, cookie-wiredin-openssl.lab, cookie-wiredin-okhttp.lab, cookie-wiredin-firefox.lab, cookie-wiredin-chrome.lab] } }
 
   fakedhe:
     build: ./fakedhe
@@ -56,7 +56,7 @@ services:
     profiles: [hellos]
     depends_on: { certgen: { condition: service_completed_successfully } }
     volumes: [certs:/certs:ro, ./results/hellos:/out]
-    networks: { default: { aliases: [hello-dotnet.lab, hello-dotnet6.lab, hello-okhttp.lab, hello-python.lab, hello-curl.lab, hello-nzbget.lab] } }
+    networks: { default: { aliases: [hello-dotnet.lab, hello-dotnet6.lab, hello-okhttp.lab, hello-python.lab, hello-curl.lab, hello-openssl.lab] } }
 
   # Clients. Each runs the probe script once and exits.
   dotnet:
@@ -73,8 +73,8 @@ services:
     environment: { LAB_NAME: dotnet6 }
     volumes: [certs:/certs:ro, ./results/clients:/out, ./results/ip:/ip, ./clients/tests.sh:/tests.sh:ro]
 
-  nzbget:
-    build: ./clients/nzbget
+  openssl:
+    build: ./clients/openssl
     profiles: [clients]
     volumes: [certs:/certs:ro, ./results/clients:/out, ./results/ip:/ip, ./clients/tests.sh:/tests.sh:ro]
 

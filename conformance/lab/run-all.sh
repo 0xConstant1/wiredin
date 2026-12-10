@@ -11,11 +11,11 @@ docker compose $ALL build
 docker compose up -d tlsprobe pyprobe fakedhe
 docker compose up -d capture-tls capture-py capture-dhe
 sleep 2
-for c in dotnet dotnet6 python okhttp nzbget; do
+for c in dotnet dotnet6 python okhttp openssl; do
   docker compose --profile clients run --rm -T $c > results/clients/$c.run.log 2>&1 &
 done
 docker compose --profile clients run --rm -T -e LAB_CLIENT=curl python > results/clients/curl.run.log 2>&1 &
-for p in dotnet okhttp python curl firefox chrome; do
+for p in dotnet dotnet6 okhttp python openssl curl firefox chrome; do
   docker compose --profile clients run --rm -T -e LAB_PROFILE=$p wiredin > results/clients/wiredin-$p.run.log 2>&1 &
 done
 for b in firefox chrome; do

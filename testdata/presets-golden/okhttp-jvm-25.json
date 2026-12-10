@@ -1,0 +1,307 @@
+{
+	"Spec": {
+		"version": 1,
+		"cipher_suites": [
+			"TLS_AES_256_GCM_SHA384",
+			"TLS_AES_128_GCM_SHA256",
+			"TLS_CHACHA20_POLY1305_SHA256",
+			"TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+			"TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+			"TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+			"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+			"TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+			"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+			"TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+			"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA"
+		],
+		"compression_methods": [
+			0
+		],
+		"extensions": [
+			{
+				"name": "server_name"
+			},
+			{
+				"name": "status_request"
+			},
+			{
+				"name": "supported_groups",
+				"groups": [
+					"x25519",
+					"secp256r1",
+					"secp384r1",
+					"secp521r1",
+					"x448",
+					"ffdhe2048",
+					"ffdhe3072",
+					"ffdhe4096",
+					"ffdhe6144",
+					"ffdhe8192"
+				]
+			},
+			{
+				"name": "ec_point_formats",
+				"formats": [
+					0
+				]
+			},
+			{
+				"name": "application_layer_protocol_negotiation",
+				"protocols": [
+					"h2",
+					"http/1.1"
+				]
+			},
+			{
+				"name": "status_request_v2",
+				"data": "000702000400000000"
+			},
+			{
+				"name": "extended_master_secret"
+			},
+			{
+				"name": "session_ticket"
+			},
+			{
+				"name": "signature_algorithms",
+				"schemes": [
+					"ecdsa_secp256r1_sha256",
+					"ecdsa_secp384r1_sha384",
+					"ecdsa_secp521r1_sha512",
+					"ed25519",
+					"ed448",
+					"rsa_pss_rsae_sha256",
+					"rsa_pss_rsae_sha384",
+					"rsa_pss_rsae_sha512",
+					"rsa_pss_pss_sha256",
+					"rsa_pss_pss_sha384",
+					"rsa_pss_pss_sha512",
+					"rsa_pkcs1_sha256",
+					"rsa_pkcs1_sha384",
+					"rsa_pkcs1_sha512",
+					"0x0402",
+					"0x0303",
+					"0x0301",
+					"0x0302"
+				]
+			},
+			{
+				"name": "supported_versions",
+				"versions": [
+					"TLS 1.3",
+					"TLS 1.2"
+				]
+			},
+			{
+				"name": "psk_key_exchange_modes",
+				"modes": [
+					1
+				]
+			},
+			{
+				"name": "signature_algorithms_cert",
+				"schemes": [
+					"ecdsa_secp256r1_sha256",
+					"ecdsa_secp384r1_sha384",
+					"ecdsa_secp521r1_sha512",
+					"ed25519",
+					"ed448",
+					"rsa_pss_rsae_sha256",
+					"rsa_pss_rsae_sha384",
+					"rsa_pss_rsae_sha512",
+					"rsa_pss_pss_sha256",
+					"rsa_pss_pss_sha384",
+					"rsa_pss_pss_sha512",
+					"rsa_pkcs1_sha256",
+					"rsa_pkcs1_sha384",
+					"rsa_pkcs1_sha512",
+					"0x0402",
+					"0x0303",
+					"0x0301",
+					"0x0302",
+					"ecdsa_sha1",
+					"rsa_pkcs1_sha1",
+					"0x0202"
+				]
+			},
+			{
+				"name": "key_share",
+				"groups": [
+					"x25519",
+					"secp256r1"
+				]
+			},
+			{
+				"name": "renegotiation_info"
+			},
+			{
+				"name": "pre_shared_key"
+			}
+		]
+	},
+	"Hello": {
+		"version": 1,
+		"cipher_suites": [
+			"TLS_AES_256_GCM_SHA384",
+			"TLS_AES_128_GCM_SHA256",
+			"TLS_CHACHA20_POLY1305_SHA256",
+			"TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+			"TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+			"TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+			"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+			"TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+			"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+			"TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+			"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA"
+		],
+		"compression_methods": [
+			0
+		],
+		"extensions": [
+			{
+				"name": "server_name"
+			},
+			{
+				"name": "status_request"
+			},
+			{
+				"name": "supported_groups",
+				"groups": [
+					"x25519",
+					"secp256r1",
+					"secp384r1",
+					"secp521r1",
+					"x448",
+					"ffdhe2048",
+					"ffdhe3072",
+					"ffdhe4096",
+					"ffdhe6144",
+					"ffdhe8192"
+				]
+			},
+			{
+				"name": "ec_point_formats",
+				"formats": [
+					0
+				]
+			},
+			{
+				"name": "application_layer_protocol_negotiation",
+				"protocols": [
+					"h2",
+					"http/1.1"
+				]
+			},
+			{
+				"name": "status_request_v2",
+				"data": "000702000400000000"
+			},
+			{
+				"name": "extended_master_secret"
+			},
+			{
+				"name": "session_ticket"
+			},
+			{
+				"name": "signature_algorithms",
+				"schemes": [
+					"ecdsa_secp256r1_sha256",
+					"ecdsa_secp384r1_sha384",
+					"ecdsa_secp521r1_sha512",
+					"ed25519",
+					"ed448",
+					"rsa_pss_rsae_sha256",
+					"rsa_pss_rsae_sha384",
+					"rsa_pss_rsae_sha512",
+					"rsa_pss_pss_sha256",
+					"rsa_pss_pss_sha384",
+					"rsa_pss_pss_sha512",
+					"rsa_pkcs1_sha256",
+					"rsa_pkcs1_sha384",
+					"rsa_pkcs1_sha512",
+					"0x0402",
+					"0x0303",
+					"0x0301",
+					"0x0302"
+				]
+			},
+			{
+				"name": "supported_versions",
+				"versions": [
+					"TLS 1.3",
+					"TLS 1.2"
+				]
+			},
+			{
+				"name": "psk_key_exchange_modes",
+				"modes": [
+					1
+				]
+			},
+			{
+				"name": "signature_algorithms_cert",
+				"schemes": [
+					"ecdsa_secp256r1_sha256",
+					"ecdsa_secp384r1_sha384",
+					"ecdsa_secp521r1_sha512",
+					"ed25519",
+					"ed448",
+					"rsa_pss_rsae_sha256",
+					"rsa_pss_rsae_sha384",
+					"rsa_pss_rsae_sha512",
+					"rsa_pss_pss_sha256",
+					"rsa_pss_pss_sha384",
+					"rsa_pss_pss_sha512",
+					"rsa_pkcs1_sha256",
+					"rsa_pkcs1_sha384",
+					"rsa_pkcs1_sha512",
+					"0x0402",
+					"0x0303",
+					"0x0301",
+					"0x0302",
+					"ecdsa_sha1",
+					"rsa_pkcs1_sha1",
+					"0x0202"
+				]
+			},
+			{
+				"name": "key_share",
+				"groups": [
+					"x25519",
+					"secp256r1"
+				]
+			},
+			{
+				"name": "renegotiation_info"
+			}
+		]
+	},
+	"Stack": {
+		"Alerts": {
+			"1": 47,
+			"2": 47,
+			"3": 40,
+			"5": 47,
+			"6": 0
+		},
+		"Renegotiation": 2,
+		"HRRCookieAfter": 43,
+		"DHEMinBits": 1024,
+		"DHEMaxBits": 8192,
+		"SNI": 1,
+		"HelloRecordVersion": 771,
+		"Writes": {
+			"HRRCCS": 2,
+			"CCSApart": true,
+			"KeyExchangeApart": true,
+			"LateCCS": false,
+			"LateClientKeys": false
+		},
+		"Resumption": 1,
+		"NoCloseNotify": false,
+		"RenegAppData": true,
+		"RenegAppDataAbort": false,
+		"FalseStart": false,
+		"RejectBrainpoolChain": false
+	}
+}

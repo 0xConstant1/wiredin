@@ -77,7 +77,7 @@ func TestParseCaptures(t *testing.T) {
 	}
 }
 
-// TestParseStacks reparses the .NET, OkHttp, Python, NZBGet and curl hellos
+// TestParseStacks reparses the .NET, OkHttp, Python, OpenSSL and curl hellos
 // the conformance lab captured and the Android one.
 func TestParseStacks(t *testing.T) {
 	files, _ := filepath.Glob("../../testdata/stacks/*.hex")

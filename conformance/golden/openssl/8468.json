@@ -1,0 +1,61 @@
+{
+	"client": "openssl",
+	"port": 8468,
+	"conns": [
+		{
+			"start": "2026-12-10T16:25:08.825356Z",
+			"events": [
+				{
+					"dir": "c",
+					"kind": "write",
+					"len": 1540,
+					"at": 6.48
+				},
+				{
+					"dir": "c",
+					"kind": "record",
+					"type": 22,
+					"len": 1535
+				},
+				{
+					"dir": "c",
+					"kind": "hs",
+					"type": 1
+				},
+				{
+					"dir": "s",
+					"kind": "write",
+					"len": 61,
+					"at": 6.807
+				},
+				{
+					"dir": "s",
+					"kind": "record",
+					"type": 22,
+					"len": 49
+				},
+				{
+					"dir": "s",
+					"kind": "hs",
+					"type": 2
+				},
+				{
+					"dir": "s",
+					"kind": "alert",
+					"level": 1
+				},
+				{
+					"dir": "c",
+					"kind": "fin",
+					"at": 8.439
+				},
+				{
+					"dir": "s",
+					"kind": "fin",
+					"at": 2007.707
+				}
+			],
+			"close": "c-fin"
+		}
+	]
+}

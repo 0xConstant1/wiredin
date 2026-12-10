@@ -10,7 +10,7 @@ RUN sed -i "s|<TargetFramework>[^<]*<|<TargetFramework>${TFM}<|" lab.csproj && \
     dotnet publish -c Release -r linux-musl-x64 --self-contained -o /app
 
 FROM alpine:3.24
-RUN apk add --no-cache ca-certificates icu-libs krb5-libs libgcc libstdc++
+RUN apk add -U --upgrade --no-cache ca-certificates icu-libs krb5-libs libgcc libstdc++
 COPY --from=build /app /app
 COPY run.sh /run.sh
 ENTRYPOINT ["sh", "/run.sh"]

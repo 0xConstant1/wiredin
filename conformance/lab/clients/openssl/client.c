@@ -1,6 +1,6 @@
-// NZBGet's TLS client: the OpenSSL calls of nzbget's TlsSocket::Start, in
-// its order, with no cipher override (NZBGet's default), then one HTTP/1.0
-// request and SSL_shutdown as TlsSocket::Close. client TAG SLEEP URL...
+// A plain OpenSSL client: a context per connection with OpenSSL's defaults
+// and the server name, one HTTP/1.0 request read until the server closes,
+// then SSL_shutdown. client TAG SLEEP URL...
 #include <netdb.h>
 #include <openssl/err.h>
 #include <openssl/ssl.h>
@@ -11,7 +11,7 @@
 #include <unistd.h>
 
 static void result(const char *tag, const char *url, int ok, const char *detail) {
-	printf("{\"client\":\"nzbget\",\"test\":\"%s\",\"url\":\"%s\",\"ok\":%s,\"detail\":\"%s\"}\n",
+	printf("{\"client\":\"openssl\",\"test\":\"%s\",\"url\":\"%s\",\"ok\":%s,\"detail\":\"%s\"}\n",
 	       tag, url, ok ? "true" : "false", detail);
 	fflush(stdout);
 }
@@ -51,7 +51,7 @@ static void fetch(const char *tag, const char *url) {
 		result(tag, url, 0, err);
 	} else {
 		char req[1400], buf[4096], status[64] = "";
-		snprintf(req, sizeof req, "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: lab/nzbget/%s\r\n\r\n", path, host, tag);
+		snprintf(req, sizeof req, "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: lab/openssl/%s\r\n\r\n", path, host, tag);
 		SSL_write(ssl, req, strlen(req));
 		int n, got = 0;
 		while ((n = SSL_read(ssl, buf, sizeof buf - 1)) > 0) {

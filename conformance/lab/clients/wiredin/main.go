@@ -1,7 +1,8 @@
 // wiredinclient fetches each URL with a wiredin preset or a captured stack profile,
 // one client per process: wiredinclient PROFILE TAG SLEEP URL... Connections are
 // pooled across the URLs and share one session cache, except for oneShot
-// profiles; HTTP/2 when ALPN picks it, else HTTP/1.1.
+// profiles; HTTP/2 when ALPN picks it, else HTTP/1.1. openssl makes its
+// reference client's HTTP/1.0 request.
 package main
 
 import (
@@ -14,8 +15,10 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -90,6 +93,28 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return t.h1.RoundTrip(req)
 }
 
+// get10 fetches raw as the openssl reference client does: one HTTP/1.0
+// request, the response read until the server closes, then Close. It
+// returns the status line.
+func (t *transport) get10(ctx context.Context, raw, ua string) (string, error) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", err
+	}
+	c, err := t.dial(ctx, u.Host)
+	if err != nil {
+		return "", err
+	}
+	defer c.Close()
+	fmt.Fprintf(c, "GET %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: %s\r\n\r\n", u.RequestURI(), u.Hostname(), ua)
+	resp, _ := io.ReadAll(c) // to the server's close, as SSL_read until it fails
+	status, _, _ := strings.Cut(string(resp), "\r\n")
+	if status == "" {
+		return "", errors.New("no response")
+	}
+	return status, nil
+}
+
 func (t *transport) close() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -120,8 +145,19 @@ func main() {
 			t, client = newClient()
 		}
 		out := map[string]any{"client": "wiredin", "profile": name, "test": tag, "url": raw}
+		ua := fmt.Sprintf("lab/wiredin-%s/%s", name, tag)
+		if name == "openssl" {
+			status, err := t.get10(context.Background(), raw, ua)
+			out["ok"], out["status"] = err == nil, status
+			if err != nil {
+				out["error"] = err.Error()
+			}
+			line, _ := json.Marshal(out)
+			fmt.Println(string(line))
+			continue
+		}
 		req, _ := http.NewRequest("GET", raw, nil)
-		req.Header.Set("User-Agent", fmt.Sprintf("lab/wiredin-%s/%s", name, tag))
+		req.Header.Set("User-Agent", ua)
 		resp, err := client.Do(req)
 		if err == nil {
 			_, err = io.Copy(io.Discard, resp.Body)

@@ -75,6 +75,25 @@ the release notes call out. Pins are major versions and are never removed.
 Versions that send the same hello share one capture: `chrome-159` is
 `chrome-158`'s hello with `Version` 159.
 
+Apps' HTTP stacks have presets too, by name only, each captured from a
+client on the runtime and OpenSSL its app ships (see Conformance), with the
+stack measured against it:
+
+| Preset | Client | Captured on | Resumes |
+|---|---|---|---|
+| `dotnet-10` | .NET HttpClient (Radarr, Prowlarr) | .NET 10.0.15, OpenSSL 3.5.10 | yes |
+| `dotnet-6` | .NET HttpClient (Sonarr 4) | .NET 6.0.13, OpenSSL 3.5.10 | no |
+| `okhttp-jvm-25` | OkHttp 4.11 on the JDK (NZBHydra2) | JDK 25.0.3, GraalVM native image | yes |
+| `python-urllib-3.14` | urllib with no context (SABnzbd) | Python 3.14.11, OpenSSL 3.5.10 | no |
+| `openssl-3.5` | OpenSSL's default client | OpenSSL 3.5.10 | with a session cache |
+
+.NET drops ALPN for an origin once it has answered without h2;
+`WithALPN()` with no protocols sends that hello.
+
+`openssl-3.5` is any program that sets nothing on its OpenSSL context but
+the server name; what such a program does around the hello, such as never
+resuming, goes in `Profile.Stack`.
+
 ### Your own hello
 
 ```go
@@ -250,7 +269,7 @@ fp, err := wiredin.JA4(raw)                      // also wiredin.JA3, wiredin.JA
 `conformance/` is a Docker Compose lab of probe servers (nginx/OpenSSL,
 Python, HTTP/2 and hand-written misbehaving servers) and real clients: Chrome,
 Firefox, and the HTTP stacks of Radarr, Prowlarr and Sonarr (.NET 10 and 6),
-NZBHydra2 (OkHttp on GraalVM), SABnzbd (Python), NZBGet and curl, each on
+NZBHydra2 (OkHttp on GraalVM), SABnzbd (Python), plain OpenSSL and curl, each on
 the runtime and OpenSSL its app's image runs. Every
 connection is captured and reduced to a transcript of records, writes,
 alerts and closes, and the profiles are diffed against the real clients

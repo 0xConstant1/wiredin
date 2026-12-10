@@ -245,3 +245,64 @@ func TestFirefoxECHSuites(t *testing.T) {
 		t.Errorf("Firefox GREASE ECH AEADs %v, want 1 and 3", seen)
 	}
 }
+
+// TestStackPresets checks that each stack preset finishes a TLS 1.3
+// handshake on the protocol its client offers, and resumes only where the
+// client does: .NET 10, OkHttp and OpenSSL with a session cache offer the
+// last session, .NET 6 and urllib never do.
+func TestStackPresets(t *testing.T) {
+	p := testpeer.Start(t, func(c *tls.Config) { c.NextProtos = []string{"h2", "http/1.1"} })
+	for _, c := range []struct {
+		name, alpn string
+		resumes    bool
+	}{
+		{"dotnet-10", "h2", true},
+		{"dotnet-6", "h2", false},
+		{"okhttp-jvm-25", "h2", true},
+		{"python-urllib-3.14", "http/1.1", false},
+		{"openssl-3.5", "", true},
+	} {
+		prof, err := Preset(c.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		conn, err := dialPeer(t, p, nil, prof)
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if st := conn.ConnectionState(); st.Version != tls.VersionTLS13 || st.NegotiatedProtocol != c.alpn {
+			t.Errorf("%s: version %x, ALPN %q", c.name, st.Version, st.NegotiatedProtocol)
+		}
+		echo(t, conn)
+		conn.Close()
+		if got := resumes(t, p, tls.NewLRUClientSessionCache(4), prof); got != c.resumes {
+			t.Errorf("%s: resumed %v", c.name, got)
+		}
+	}
+}
+
+// TestStackPresetsResumedOrder checks that the presets of clients that resume
+// put pre_shared_key where their resumed captures do: last.
+func TestStackPresetsResumedOrder(t *testing.T) {
+	for name, capture := range map[string]string{"dotnet-10": "dotnet10.hex", "okhttp-jvm-25": "okhttp4.11-jdk25.hex"} {
+		prof, err := Preset(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got, want []uint16
+		for _, e := range parsed(t, readCapture(t, "../stacks/resumed/"+capture)).Extensions {
+			want = append(want, e.ExtensionID())
+		}
+		for _, e := range prof.Spec().Extensions {
+			// .NET's resumed capture lacks ALPN, which .NET drops for an
+			// origin that answered without h2; compare the rest.
+			if _, alpn := e.(*ALPNExtension); !alpn || slices.Contains(want, 16) {
+				got = append(got, e.ExtensionID())
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: extensions %v, resumed capture %v", name, got, want)
+		}
+	}
+}

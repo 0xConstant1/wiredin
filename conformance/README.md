@@ -19,24 +19,31 @@ and compares them.
   - `okhttp`: OkHttp 4.11 compiled by GraalVM 25.1 native-image (JDK 25.0.3),
     as NZBHydra2's core;
   - `python`: urllib on Alpine 3.24's Python 3.14, as SABnzbd;
-  - `nzbget`: the OpenSSL calls of NZBGet's `TlsSocket`, in C;
+  - `openssl`: a C client on OpenSSL's defaults, reading an HTTP/1.0
+    response until the server closes;
   - `curl`: curl on the same OpenSSL.
 - Browsers: real Firefox and Chrome under Selenium.
 - `wiredin-<profile>` (`lab/clients/wiredin`), built from this checkout (`WIREDIN_SRC`,
   by default this repository), one container per profile:
   - `chrome` and `firefox`: the `Chrome()` and `Firefox()` presets;
-  - `dotnet`, `okhttp`, `python` and `curl`: the ClientHello each stack
-    client sent to the control probe (`lab/clients/wiredin/hellos`, read with
-    `ParseClientHello`) on its stack: `OpenSSL3()` with .NET's two
-    differences, `SunJSSE25()`, `OpenSSL3()` without resumption, and that
-    with close_notify. Like the reference clients, python and curl take a
-    fresh connection per URL and dotnet and okhttp exit with their pooled
-    connections open.
+  - `dotnet`, `dotnet6`, `okhttp` and `python`: the `dotnet-10`, `dotnet-6`,
+    `okhttp-jvm-25` and `python-urllib-3.14` presets;
+  - `openssl`: the `openssl-3.5` preset without resumption, with
+    close_notify, making the reference client's HTTP/1.0 request;
+  - `curl`: the ClientHello curl sent to the control probe
+    (`lab/clients/wiredin/hellos`, read with `ParseClientHello`) on
+    `OpenSSL3()` without resumption, with close_notify.
+
+  Like the reference clients, python, openssl and curl take a fresh connection
+  per URL and dotnet, dotnet6 and okhttp exit with their pooled connections
+  open.
 - `capture-*` sidecars run tcpdump in each probe server's network namespace
   with segmentation offloads off, so each TCP segment is one socket write.
 - Each client writes `results/ip/<name>.txt`: its address and start time, and
   an `end` line when it finishes. Docker reuses the addresses of exited
-  containers, so connections are attributed by address and time.
+  containers, so connections are attributed by address and time: to the
+  client whose span holds the connection, else to one within a second of
+  it.
 
 ## Probes
 
@@ -101,7 +108,7 @@ answers as `hello-<client>.lab` with a certificate the lab CA signs, gives
 each connection tickets and one HTTP/1.1 response and closes. Each client
 makes two requests, so `hello-<client>.lab-1.hex` is its first hello and
 `-2.hex` its next, which offers the first one's session where the client
-resumes (.NET 10 and OkHttp; not .NET 6, Python, NZBGet or curl). The copies
+resumes (.NET 10 and OkHttp; not .NET 6, Python, plain OpenSSL or curl). The copies
 in `testdata/stacks` (first hellos) and `testdata/stacks/resumed` are named
 by runtime version, so a version bump adds files.
 
