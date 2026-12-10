@@ -54,6 +54,9 @@ the same idea with different foundations:
   releases. `Preset("chrome-158")` pins a version, so an app that copies
   other layers from one browser version (HTTP/2 settings, headers) keeps its
   TLS in step.
+- **Faster handshakes.** In workloads modelled on Xray, Psiphon and HTTP
+  impersonation, TLS 1.3 dials are 2-12% faster than uTLS v1.8.3 (p < 0.01)
+  with up to 29% fewer allocations. Data transfer is on par.
 
 ## Dialing
 
