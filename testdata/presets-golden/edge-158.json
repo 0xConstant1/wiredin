@@ -290,6 +290,7 @@
 		"DHEMinBits": 0,
 		"DHEMaxBits": 0,
 		"SNI": 0,
+		"HelloRecordVersion": 0,
 		"Writes": {
 			"HRRCCS": 1,
 			"CCSApart": false,

@@ -31,10 +31,11 @@ func TestBuiltinStacks(t *testing.T) {
 			Renegotiation:  RenegSunJSSE,
 			HRRCookieAfter: 0x002b,
 			DHEMinBits:     1024, DHEMaxBits: 8192,
-			SNI:          SNIRequiresDot,
-			Writes:       WriteShaping{HRRCCS: HRRCCSBeforeFinished, CCSApart: true, KeyExchangeApart: true},
-			Resumption:   ResumePerHostPort,
-			RenegAppData: true,
+			SNI:                SNIRequiresDot,
+			HelloRecordVersion: VersionTLS12,
+			Writes:             WriteShaping{HRRCCS: HRRCCSBeforeFinished, CCSApart: true, KeyExchangeApart: true},
+			Resumption:         ResumePerHostPort,
+			RenegAppData:       true,
 		}},
 	} {
 		if !reflect.DeepEqual(c.got, c.want) {

@@ -158,3 +158,34 @@ func TestFragmentationErrors(t *testing.T) {
 		t.Errorf("QUIC: err = %v", err)
 	}
 }
+
+// TestHelloRecordVersion checks that a stack's HelloRecordVersion goes in
+// every record of the first flight, fragmented or not, and that the zero
+// Stack sends TLS 1.0 there, as Go.
+func TestHelloRecordVersion(t *testing.T) {
+	p := testpeer.Start(t, nil)
+	jsse := Profile{Name: "jsse", Spec: Chrome().Spec, Stack: SunJSSE25()}
+	for _, c := range []struct {
+		name string
+		prof Profile
+		opts []Option
+		want uint16
+	}{
+		{"Go", Profile{Name: "go", Spec: Chrome().Spec}, nil, tls.VersionTLS10},
+		{"SunJSSE25", jsse, nil, tls.VersionTLS12},
+		{"SunJSSE25 fragmented", jsse, []Option{WithFragmentation(Fragmentation{RecordSize: 100})}, tls.VersionTLS12},
+	} {
+		_, wc := dialRecorded(t, p, c.prof, c.opts...)
+		_, stream := wc.all()
+		hello := 0
+		for s := stream; len(s) >= 5 && s[0] == 22; s = s[5+(int(s[3])<<8|int(s[4])):] {
+			if v := uint16(s[1])<<8 | uint16(s[2]); v != c.want {
+				t.Errorf("%s: record %d has version %#04x, want %#04x", c.name, hello, v, c.want)
+			}
+			hello++
+		}
+		if hello == 0 || (c.opts != nil) != (hello > 1) {
+			t.Errorf("%s: %d hello records", c.name, hello)
+		}
+	}
+}

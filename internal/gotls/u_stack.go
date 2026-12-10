@@ -16,9 +16,13 @@ type Stack struct {
 	HRRCookieAfter         uint16
 	DHEMinBits, DHEMaxBits int // 0: OpenSSL's 2048 and 10000
 	SNI                    SNIPolicy
-	Writes                 WriteShaping
-	Resumption             ResumePolicy
-	NoCloseNotify          bool // Close shuts the connection without close_notify
+	// HelloRecordVersion is the version in the records sent before the
+	// server picks one, such as the ClientHello's. 0 sends TLS 1.0, as Go,
+	// browsers and OpenSSL do.
+	HelloRecordVersion uint16
+	Writes             WriteShaping
+	Resumption         ResumePolicy
+	NoCloseNotify      bool // Close shuts the connection without close_notify
 	// RenegAppData keeps application data that arrives between a
 	// renegotiation ClientHello and the ServerHello, for Read after the
 	// renegotiation. Unset, it fails the connection as Go does.
@@ -124,10 +128,11 @@ func SunJSSE25() Stack {
 		Renegotiation:  RenegSunJSSE,
 		HRRCookieAfter: extensionSupportedVersions,
 		DHEMinBits:     1024, DHEMaxBits: 8192,
-		SNI:          SNIRequiresDot,
-		Writes:       WriteShaping{HRRCCS: HRRCCSBeforeFinished, CCSApart: true, KeyExchangeApart: true},
-		Resumption:   ResumePerHostPort,
-		RenegAppData: true,
+		SNI:                SNIRequiresDot,
+		HelloRecordVersion: VersionTLS12,
+		Writes:             WriteShaping{HRRCCS: HRRCCSBeforeFinished, CCSApart: true, KeyExchangeApart: true},
+		Resumption:         ResumePerHostPort,
+		RenegAppData:       true,
 	}
 }
 

@@ -52,6 +52,7 @@ func uWholeClientHello(data []byte) bool {
 // uWrite writes b to the socket, in segments while it carries ClientHello
 // bytes.
 func (c *Conn) uWrite(b []byte) (int, error) {
+	c.uHelloRecordVersion(b)
 	if c.u == nil || !c.u.frag.pending || c.u.frag.segment <= 0 {
 		return c.conn.Write(b)
 	}
@@ -72,4 +73,17 @@ func (c *Conn) uWrite(b []byte) (int, error) {
 		b = b[m:]
 	}
 	return n, nil
+}
+
+// uHelloRecordVersion puts the stack's HelloRecordVersion in the headers of
+// b's records, which are whole, while no version is negotiated.
+func (c *Conn) uHelloRecordVersion(b []byte) {
+	if c.u == nil || c.u.stack.HelloRecordVersion == 0 || c.vers != 0 || c.quic != nil {
+		return
+	}
+	v := c.u.stack.HelloRecordVersion
+	for len(b) >= recordHeaderLen {
+		b[1], b[2] = byte(v>>8), byte(v)
+		b = b[min(len(b), recordHeaderLen+(int(b[3])<<8|int(b[4]))):]
+	}
 }

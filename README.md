@@ -17,10 +17,11 @@ go get github.com/0xConstant1/wiredin
 ## What this fork changes from uTLS
 
 - **Behaviour beyond the hello.** A profile carries a `Stack`: which alert
-  each failure sends, how handshake records are packed into socket writes,
-  where the dummy ChangeCipherSpec goes, how renegotiation is answered, how
-  sessions are keyed for resumption, SNI rules, DHE bounds, TLS False Start,
-  which certificate chains are refused and whether close_notify is sent.
+  each failure sends, the ClientHello's record version, how handshake records
+  are packed into socket writes, where the dummy ChangeCipherSpec goes, how
+  renegotiation is answered, how sessions are keyed for resumption, SNI
+  rules, DHE bounds, TLS False Start, which certificate chains are refused
+  and whether close_notify is sent.
   Built-ins: `OpenSSL3`, `SunJSSE25`, `BoringSSL`, `NSS`.
 - **Handshakes that finish what the hello offers.** A server that picks
   X448, an ffdhe group, a DHE_RSA or AES-256-CBC-SHA256/384 suite,
