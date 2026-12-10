@@ -96,7 +96,7 @@ func TestNotes(t *testing.T) {
 		"## Fixes\n\n- presets: correct Chrome 158\n- remove Gone\n",
 		"| Chrome | 159 | 160 | 160 |",
 		"| Firefox | 161 | 162 | 162 |",
-		"Corrected pins: `chrome/158.json`",
+		"Corrected pins: `chrome-158`, `chrome-159`.",
 		"## Breaking changes\n\n- field Spec.Gone int\n",
 	} {
 		if !strings.Contains(got, want) {
@@ -106,5 +106,31 @@ func TestNotes(t *testing.T) {
 	subjects, err := Subjects(dir, "v0.4.0", "HEAD")
 	if err != nil || len(subjects) != 4 {
 		t.Errorf("subjects %q, %v", subjects, err)
+	}
+}
+
+// TestRenderHellos checks that every preset renders at HEAD, the same way
+// twice, so that only a real change marks a pin corrected.
+func TestRenderHellos(t *testing.T) {
+	_, _, files, err := presetsAt("../..", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pins []string
+	for pin := range files {
+		pins = append(pins, pin)
+	}
+	first, err := renderHellos("../..", "HEAD", pins)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := renderHellos("../..", "HEAD", pins)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, pin := range pins {
+		if first[pin] == "" || first[pin] != again[pin] {
+			t.Errorf("%s renders %d then %d bytes, differently", pin, len(first[pin]), len(again[pin]))
+		}
 	}
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
 	"regexp"
 	"slices"
@@ -151,38 +152,42 @@ type presetDoc struct {
 	BrowserVersions []string `json:"browser_versions"`
 }
 
-// presetsAt reads every preset file at rev: path to content and versions.
-func presetsAt(repo, rev string) (map[string]string, map[string][]string, error) {
+// presetsAt reads every preset file at rev: each file's content, each
+// browser's versions and the file each pin ("chrome-158") comes from.
+func presetsAt(repo, rev string) (content map[string]string, versions map[string][]string, files map[string]string, err error) {
 	out, err := gitOut(repo, "ls-tree", "-r", "--name-only", rev, "presets")
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	content, versions := map[string]string{}, map[string][]string{}
+	content, versions, files = map[string]string{}, map[string][]string{}, map[string]string{}
 	for _, p := range strings.Fields(out) {
 		if !strings.HasSuffix(p, ".json") {
 			continue
 		}
 		c, err := gitOut(repo, "show", rev+":"+p)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		var d presetDoc
 		if err := json.Unmarshal([]byte(c), &d); err != nil {
-			return nil, nil, fmt.Errorf("%s at %s: %w", p, rev, err)
+			return nil, nil, nil, fmt.Errorf("%s at %s: %w", p, rev, err)
 		}
 		content[p] = c
 		browser := strings.Split(p, "/")[1]
 		versions[browser] = append(versions[browser], d.BrowserVersions...)
+		for _, v := range d.BrowserVersions {
+			files[browser+"-"+v] = p
+		}
 	}
-	return content, versions, nil
+	return content, versions, files, nil
 }
 
 func presetNotes(repo, from, to string) (string, error) {
-	oldC, oldV, err := presetsAt(repo, from)
+	oldC, oldV, oldF, err := presetsAt(repo, from)
 	if err != nil {
 		return "", err
 	}
-	newC, newV, err := presetsAt(repo, to)
+	newC, newV, newF, err := presetsAt(repo, to)
 	if err != nil {
 		return "", err
 	}
@@ -212,12 +217,33 @@ func presetNotes(repo, from, to string) (string, error) {
 		}
 		rows = append(rows, fmt.Sprintf("| %s | %s | %s | %s |", name, before, after, strings.Join(added, ", ")))
 	}
-	for p, c := range newC {
-		if old, ok := oldC[p]; ok && old != c {
-			corrected = append(corrected, "`"+strings.TrimPrefix(p, "presets/")+"`")
+	// A pin is corrected when the hello it sends changed, whether its file or
+	// the code did; where either release cannot render it, when its file did.
+	var pins []string
+	for pin := range newF {
+		if _, ok := oldF[pin]; ok {
+			pins = append(pins, pin)
 		}
 	}
-	slices.Sort(corrected)
+	slices.SortFunc(pins, comparePins)
+	oldH, errOld := renderHellos(repo, from, pins)
+	newH, errNew := renderHellos(repo, to, pins)
+	for _, err := range []error{errOld, errNew} {
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "comparing preset files instead of hellos:", err)
+		}
+	}
+	for _, pin := range pins {
+		o, okOld := oldH[pin]
+		n, okNew := newH[pin]
+		changed := o != n
+		if errOld != nil || errNew != nil || !okOld || !okNew {
+			changed = withoutVersions(oldC[oldF[pin]]) != withoutVersions(newC[newF[pin]])
+		}
+		if changed {
+			corrected = append(corrected, "`"+pin+"`")
+		}
+	}
 	if len(rows) == 0 && len(corrected) == 0 {
 		return "", nil
 	}
@@ -231,6 +257,27 @@ func presetNotes(repo, from, to string) (string, error) {
 		fmt.Fprintf(&b, "Corrected pins: %s. These presets now match their browser more closely; apps pinned to them send the corrected hello.\n\n", strings.Join(corrected, ", "))
 	}
 	return b.String(), nil
+}
+
+// withoutVersions is a preset file without its browser versions, which do
+// not change the hello.
+func withoutVersions(file string) string {
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(file), &m); err != nil {
+		return file
+	}
+	delete(m, "browser_versions")
+	b, _ := json.Marshal(m)
+	return string(b)
+}
+
+// comparePins orders pins by browser, then version.
+func comparePins(a, b string) int {
+	i, j := strings.LastIndexByte(a, '-'), strings.LastIndexByte(b, '-')
+	if c := strings.Compare(a[:i], b[:j]); c != 0 {
+		return c
+	}
+	return compareVersions(a[i+1:], b[j+1:])
 }
 
 func newest(vs []string) string {
