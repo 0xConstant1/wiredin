@@ -181,6 +181,10 @@ func TestLoadClientsIntervals(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("10.0.0.2 100\nend 200\n"), 0o644)
 	os.WriteFile(filepath.Join(dir, "b.txt"), []byte("10.0.0.2 300\n"), 0o644)
 	os.WriteFile(filepath.Join(dir, "app.txt"), []byte("10.0.0.6\n"), 0o644)
+	// c ends in second 404 and chrome, sorted first, starts in 405 on the
+	// same address: their slack overlaps, their seconds do not.
+	os.WriteFile(filepath.Join(dir, "c.txt"), []byte("10.0.0.13 401\nend 404\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "chrome.txt"), []byte("10.0.0.13 405\nend 430\n"), 0o644)
 	who, err := loadClients(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -196,6 +200,9 @@ func TestLoadClientsIntervals(t *testing.T) {
 		{"10.0.0.2", 250, "", false},
 		{"10.0.0.2", 5000, "b", true},
 		{"10.0.0.6", 1, "app", true},
+		{"10.0.0.13", 404, "c", true},
+		{"10.0.0.13", 405, "chrome", true},
+		{"10.0.0.13", 400, "c", true},
 		{"10.0.0.9", 150, "", false},
 	} {
 		got, ok := who(c.ip, time.Unix(c.at, 0))

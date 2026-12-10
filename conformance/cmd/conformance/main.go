@@ -274,8 +274,11 @@ type span struct {
 
 // loadClients reads results/ip: one file per client, "<ip> [<start unix>]"
 // and an optional "end <unix>" line. Docker reuses the addresses of exited
-// containers, so a client owns its address only between start and end, with
-// a second of slack each side.
+// containers, so a client owns its address only between start and end. The
+// times are whole seconds, rounded down, so a client's connections fall in
+// [start, end+1s); a connection in no such span goes to one that holds it
+// with a second of slack each side. Two clients one after the other on an
+// address overlap only in their slack.
 func loadClients(dir string) (transcript.Who, error) {
 	files, _ := filepath.Glob(filepath.Join(dir, "*.txt"))
 	if len(files) == 0 {
@@ -298,7 +301,7 @@ func loadClients(dir string) (transcript.Who, error) {
 			default:
 				ip = fs[0]
 				if len(fs) == 2 {
-					s.start = unix(fs[1]).Add(-time.Second)
+					s.start = unix(fs[1])
 				}
 			}
 		}
@@ -308,9 +311,11 @@ func loadClients(dir string) (transcript.Who, error) {
 		spans[ip] = append(spans[ip], s)
 	}
 	return func(ip string, at time.Time) (string, bool) {
-		for _, s := range spans[ip] {
-			if (s.start.IsZero() || !at.Before(s.start)) && (s.end.IsZero() || !at.After(s.end)) {
-				return s.name, true
+		for _, slack := range []time.Duration{0, time.Second} {
+			for _, s := range spans[ip] {
+				if (s.start.IsZero() || !at.Before(s.start.Add(-slack))) && (s.end.IsZero() || at.Before(s.end.Add(slack))) {
+					return s.name, true
+				}
 			}
 		}
 		return "", false
