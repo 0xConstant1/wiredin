@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -314,18 +315,56 @@ func typedExtension(id uint16) (Extension, bool) {
 // UnmarshalSpecJSON reads a spec written by MarshalSpecJSON or by hand and
 // validates it.
 func UnmarshalSpecJSON(b []byte) (*ClientHelloSpec, error) {
+	_, s, err := decodeSpecJSON(b)
+	return s, err
+}
+
+// specTemplate is decoded and validated spec JSON, from which spec builds a
+// fresh spec on each call.
+type specTemplate struct {
+	in   specJSON
+	exts []extJSON
+}
+
+// decodeSpecJSON returns b's template and the validated spec it builds.
+func decodeSpecJSON(b []byte) (specTemplate, *ClientHelloSpec, error) {
 	var in specJSON
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
 	if err := d.Decode(&in); err != nil {
-		return nil, fmt.Errorf("wiredin: spec JSON: %w", err)
+		return specTemplate{}, nil, fmt.Errorf("wiredin: spec JSON: %w", err)
 	}
 	if d.More() {
-		return nil, fmt.Errorf("wiredin: spec JSON has data after the object")
+		return specTemplate{}, nil, fmt.Errorf("wiredin: spec JSON has data after the object")
 	}
 	if in.Version != jsonVersion {
-		return nil, fmt.Errorf("wiredin: spec JSON version %d, want %d", in.Version, jsonVersion)
+		return specTemplate{}, nil, fmt.Errorf("wiredin: spec JSON version %d, want %d", in.Version, jsonVersion)
 	}
+	t := specTemplate{in: in, exts: make([]extJSON, len(in.Extensions))}
+	for i, raw := range in.Extensions {
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &fields); err != nil {
+			return specTemplate{}, nil, fmt.Errorf("wiredin: spec JSON extension: %w", err)
+		}
+		if err := json.Unmarshal(raw, &t.exts[i]); err != nil {
+			return specTemplate{}, nil, fmt.Errorf("wiredin: spec JSON extension: %w", err)
+		}
+		if _, err := t.exts[i].extension(fields); err != nil {
+			return specTemplate{}, nil, err
+		}
+	}
+	s, err := t.spec()
+	if err == nil {
+		err = s.Validate()
+	}
+	if err != nil {
+		return specTemplate{}, nil, err
+	}
+	return t, s, nil
+}
+
+func (t specTemplate) spec() (*ClientHelloSpec, error) {
+	in := t.in
 	s := &ClientHelloSpec{NoSessionID: in.NoSessionID, ShuffleExtensions: in.ShuffleExtensions}
 	var err error
 	if s.CipherSuites, err = values[uint16](suiteNames, in.CipherSuites, "cipher suite"); err != nil {
@@ -339,28 +378,18 @@ func UnmarshalSpecJSON(b []byte) (*ClientHelloSpec, error) {
 			s.CompressionMethods = []uint8{}
 		}
 	}
-	for _, raw := range in.Extensions {
-		e, err := extFromJSON(raw)
-		if err != nil {
+	s.Extensions = make([]Extension, len(t.exts))
+	for i, x := range t.exts {
+		if s.Extensions[i], err = x.extension(nil); err != nil {
 			return nil, err
 		}
-		s.Extensions = append(s.Extensions, e)
-	}
-	if err := s.Validate(); err != nil {
-		return nil, err
 	}
 	return s, nil
 }
 
-func extFromJSON(raw json.RawMessage) (Extension, error) {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fields); err != nil {
-		return nil, fmt.Errorf("wiredin: spec JSON extension: %w", err)
-	}
-	var x extJSON
-	if err := json.Unmarshal(raw, &x); err != nil {
-		return nil, fmt.Errorf("wiredin: spec JSON extension: %w", err)
-	}
+// extension builds a fresh extension from x, and fails if fields holds a key
+// that its type does not use.
+func (x extJSON) extension(fields map[string]json.RawMessage) (Extension, error) {
 	used := map[string]bool{"name": true}
 	use := func(keys ...string) {
 		for _, k := range keys {
@@ -420,13 +449,13 @@ func fillExtension(e Extension, x extJSON, use func(...string)) (Extension, erro
 		e.Schemes, err = values[tls.SignatureScheme](schemeNames, x.Schemes, "signature scheme")
 	case *ALPNExtension:
 		use("protocols")
-		e.Protocols = x.Protocols
+		e.Protocols = slices.Clone(x.Protocols)
 	case *ApplicationSettingsExtension:
 		use("protocols", "settings", "code_point")
 		if x.CodePoint != 0 {
 			e.CodePoint = x.CodePoint
 		}
-		e.Protocols = x.Protocols
+		e.Protocols = slices.Clone(x.Protocols)
 		if x.Settings != nil {
 			e.Settings = map[string][]byte{}
 			for p, v := range x.Settings {
@@ -455,7 +484,7 @@ func fillExtension(e Extension, x extJSON, use func(...string)) (Extension, erro
 		for _, s := range x.HPKESuites {
 			e.CipherSuites = append(e.CipherSuites, HPKESymmetricCipherSuite{KDF: s.KDF, AEAD: s.AEAD})
 		}
-		e.PayloadLengths = x.PayloadLengths
+		e.PayloadLengths = slices.Clone(x.PayloadLengths)
 	}
 	if err != nil {
 		return nil, err
@@ -513,7 +542,7 @@ type profileFile struct {
 	name     string
 	versions []string
 	captured []string
-	spec     json.RawMessage
+	spec     specTemplate
 	stack    Stack
 	stackRef string
 }
@@ -531,10 +560,11 @@ func unmarshalProfileFile(b []byte) (profileFile, error) {
 	if in.Version != 1 && in.Version != profileJSONVersion {
 		return profileFile{}, fmt.Errorf("wiredin: profile JSON version %d, want %d", in.Version, profileJSONVersion)
 	}
-	if _, err := UnmarshalSpecJSON(in.Spec); err != nil {
+	spec, _, err := decodeSpecJSON(in.Spec)
+	if err != nil {
 		return profileFile{}, err
 	}
-	f := profileFile{name: in.Name, versions: in.BrowserVersions, captured: in.Captured, spec: in.Spec}
+	f := profileFile{name: in.Name, versions: in.BrowserVersions, captured: in.Captured, spec: spec}
 	var name string
 	if in.Version > 1 && json.Unmarshal(in.Stack, &name) == nil {
 		stack, ok := stackByName(name)
@@ -564,7 +594,7 @@ func (f profileFile) profile(v string) Profile {
 		Version: v,
 		Stack:   f.stack,
 		Spec: func() *ClientHelloSpec {
-			s, _ := UnmarshalSpecJSON(spec)
+			s, _ := spec.spec()
 			return s
 		},
 	}

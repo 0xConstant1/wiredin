@@ -126,6 +126,36 @@ func TestProfileJSON(t *testing.T) {
 	if a == c || !reflect.DeepEqual(a, everyExtensionSpec()) || !reflect.DeepEqual(a, c) {
 		t.Error("Spec does not return equal fresh copies of the spec")
 	}
+	scribble(reflect.ValueOf(a))
+	if !reflect.DeepEqual(got.Spec(), everyExtensionSpec()) {
+		t.Error("changing one Spec result changed the next")
+	}
+}
+
+// scribble overwrites every element of every slice and map value reachable
+// from v.
+func scribble(v reflect.Value) {
+	switch v.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		if !v.IsNil() {
+			scribble(v.Elem())
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			scribble(v.Field(i))
+		}
+	case reflect.Map:
+		for it := v.MapRange(); it.Next(); {
+			scribble(it.Value())
+		}
+	case reflect.Slice:
+		for i := range v.Len() {
+			if e := v.Index(i); e.CanSet() {
+				scribble(e)
+				e.SetZero()
+			}
+		}
+	}
 }
 
 func TestJSONErrors(t *testing.T) {
