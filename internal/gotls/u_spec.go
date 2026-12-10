@@ -1,7 +1,6 @@
 package tls
 
 import (
-	stdtls "crypto/tls"
 	"errors"
 	"fmt"
 	"slices"
@@ -25,7 +24,7 @@ func (s *ClientHelloSpec) Validate() error {
 	if len(s.CipherSuites) == 0 {
 		return errors.New("tls: spec has no CipherSuites")
 	}
-	seen := map[uint16]bool{}
+	var seen [1 << 16 / 64]uint64 // a bit per extension ID
 	greaseExts := 0
 	var curves *SupportedCurvesExtension
 	var shares *KeyShareExtension
@@ -36,8 +35,10 @@ func (s *ClientHelloSpec) Validate() error {
 			return fmt.Errorf("tls: spec extension %T has no body", e)
 		}
 		id := e.ExtensionID()
-		if name, ok := negotiatedIDs[id]; ok && !wired {
-			return fmt.Errorf("tls: spec extension %T carries extension %d, which needs %s", e, id, name)
+		if !wired {
+			if name, ok := negotiatedIDs[id]; ok {
+				return fmt.Errorf("tls: spec extension %T carries extension %d, which needs %s", e, id, name)
+			}
 		}
 		if _, ok := e.(*GenericExtension); ok && isGREASEValue(id) {
 			return fmt.Errorf("tls: spec extension %T carries GREASE ID %#04x; use GREASEExtension", e, id)
@@ -57,10 +58,10 @@ func (s *ClientHelloSpec) Validate() error {
 			}
 			continue
 		}
-		if seen[id] && !isGREASEValue(id) {
+		if seen[id/64]&(1<<(id%64)) != 0 && !isGREASEValue(id) {
 			return fmt.Errorf("tls: spec extension %T duplicates extension %d", e, id)
 		}
-		seen[id] = true
+		seen[id/64] |= 1 << (id % 64)
 		switch e := e.(type) {
 		case *PreSharedKeyExtension:
 			if i != len(s.Extensions)-1 {
@@ -90,12 +91,10 @@ func (s *ClientHelloSpec) Validate() error {
 		}
 	}
 	if shares != nil {
-		seenGroup := map[stdtls.CurveID]bool{}
-		for _, g := range shares.Groups {
-			if seenGroup[g] {
+		for i, g := range shares.Groups {
+			if slices.Contains(shares.Groups[:i], g) {
 				return fmt.Errorf("tls: spec extension %T shares group %v twice", shares, g)
 			}
-			seenGroup[g] = true
 			if curves == nil || !slices.Contains(curves.Curves, g) {
 				return fmt.Errorf("tls: spec extension %T shares group %v that SupportedCurvesExtension does not offer", shares, g)
 			}
