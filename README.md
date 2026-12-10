@@ -120,7 +120,7 @@ plain struct, so you can start from a built-in and change fields:
 
 ```go
 s := wiredin.OpenSSL3()
-s.NoCloseNotify = true
+s.NoCloseNotify = false // an app that does send close_notify
 ```
 
 Under a built-in stack the client renegotiates whenever the server supports
