@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"os/exec"
 	"regexp"
 	"slices"
@@ -152,45 +151,68 @@ type presetDoc struct {
 	BrowserVersions []string `json:"browser_versions"`
 }
 
-// presetsAt reads every preset file at rev: each file's content, each
-// browser's versions and the file each pin ("chrome-158") comes from.
-func presetsAt(repo, rev string) (content map[string]string, versions map[string][]string, files map[string]string, err error) {
+// presets is every preset file at a commit.
+type presets struct {
+	versions map[string][]string // by browser
+	// By pin ("chrome-158"): the hello and stack its snapshot in
+	// testdata/presets-golden records, "" if it has none.
+	snapshot map[string]string
+}
+
+// presetsAt reads every preset file at rev.
+func presetsAt(repo, rev string) (presets, error) {
 	out, err := gitOut(repo, "ls-tree", "-r", "--name-only", rev, "presets")
 	if err != nil {
-		return nil, nil, nil, err
+		return presets{}, err
 	}
-	content, versions, files = map[string]string{}, map[string][]string{}, map[string]string{}
+	ps := presets{versions: map[string][]string{}, snapshot: map[string]string{}}
 	for _, p := range strings.Fields(out) {
 		if !strings.HasSuffix(p, ".json") {
 			continue
 		}
 		c, err := gitOut(repo, "show", rev+":"+p)
 		if err != nil {
-			return nil, nil, nil, err
+			return presets{}, err
 		}
 		var d presetDoc
-		if err := json.Unmarshal([]byte(c), &d); err != nil {
-			return nil, nil, nil, fmt.Errorf("%s at %s: %w", p, rev, err)
+		if err := json.Unmarshal([]byte(c), &d); err != nil || len(d.BrowserVersions) == 0 {
+			return presets{}, fmt.Errorf("%s at %s: no browser versions (%v)", p, rev, err)
 		}
-		content[p] = c
 		browser := strings.Split(p, "/")[1]
-		versions[browser] = append(versions[browser], d.BrowserVersions...)
+		ps.versions[browser] = append(ps.versions[browser], d.BrowserVersions...)
+		snapshot := ""
+		oldest := slices.MinFunc(d.BrowserVersions, compareVersions)
+		if s, err := gitOut(repo, "show", rev+":testdata/presets-golden/"+browser+"-"+oldest+".json"); err == nil {
+			snapshot = helloAndStack(s)
+		}
 		for _, v := range d.BrowserVersions {
-			files[browser+"-"+v] = p
+			ps.snapshot[browser+"-"+v] = snapshot
 		}
 	}
-	return content, versions, files, nil
+	return ps, nil
+}
+
+// helloAndStack is the Hello and Stack of a snapshot, or "" if it records no
+// hello.
+func helloAndStack(snapshot string) string {
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(snapshot), &m); err != nil || m["Hello"] == nil {
+		return ""
+	}
+	b, _ := json.Marshal(map[string]json.RawMessage{"Hello": m["Hello"], "Stack": m["Stack"]})
+	return string(b)
 }
 
 func presetNotes(repo, from, to string) (string, error) {
-	oldC, oldV, oldF, err := presetsAt(repo, from)
+	old, err := presetsAt(repo, from)
 	if err != nil {
 		return "", err
 	}
-	newC, newV, newF, err := presetsAt(repo, to)
+	now, err := presetsAt(repo, to)
 	if err != nil {
 		return "", err
 	}
+	oldV, newV := old.versions, now.versions
 	var rows, corrected []string
 	browsers := make([]string, 0, len(newV))
 	for k := range newV {
@@ -217,34 +239,20 @@ func presetNotes(repo, from, to string) (string, error) {
 		}
 		rows = append(rows, fmt.Sprintf("| %s | %s | %s | %s |", name, before, after, strings.Join(added, ", ")))
 	}
-	// A pin is corrected when the hello it sends changed, whether its file or
-	// the code did; where either release cannot render it, when its file did.
-	var pins []string
-	for pin := range newF {
-		if _, ok := oldF[pin]; ok {
-			pins = append(pins, pin)
+	// A pin is corrected when the hello or stack its snapshot records
+	// changed. A pin either release has no snapshot of is not compared.
+	var unknown []string
+	for pin, n := range now.snapshot {
+		o, ok := old.snapshot[pin]
+		switch {
+		case !ok:
+		case o == "" || n == "":
+			unknown = append(unknown, pin)
+		case o != n:
+			corrected = append(corrected, pin)
 		}
 	}
-	slices.SortFunc(pins, comparePins)
-	oldH, errOld := renderHellos(repo, from, pins)
-	newH, errNew := renderHellos(repo, to, pins)
-	for _, err := range []error{errOld, errNew} {
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "comparing preset files instead of hellos:", err)
-		}
-	}
-	for _, pin := range pins {
-		o, okOld := oldH[pin]
-		n, okNew := newH[pin]
-		changed := o != n
-		if errOld != nil || errNew != nil || !okOld || !okNew {
-			changed = withoutVersions(oldC[oldF[pin]]) != withoutVersions(newC[newF[pin]])
-		}
-		if changed {
-			corrected = append(corrected, "`"+pin+"`")
-		}
-	}
-	if len(rows) == 0 && len(corrected) == 0 {
+	if len(rows) == 0 && len(corrected) == 0 && len(unknown) == 0 {
 		return "", nil
 	}
 	var b strings.Builder
@@ -254,21 +262,22 @@ func presetNotes(repo, from, to string) (string, error) {
 		b.WriteString(strings.Join(rows, "\n") + "\n\n")
 	}
 	if len(corrected) > 0 {
-		fmt.Fprintf(&b, "Corrected pins: %s. These presets now match their browser more closely; apps pinned to them send the corrected hello.\n\n", strings.Join(corrected, ", "))
+		fmt.Fprintf(&b, "Corrected pins: %s. These presets now match their browser more closely; apps pinned to them send the corrected hello.\n\n", pinList(corrected))
+	}
+	if len(unknown) > 0 {
+		fmt.Fprintf(&b, "Not compared, as %s has no snapshot of their hello: %s.\n\n", from, pinList(unknown))
 	}
 	return b.String(), nil
 }
 
-// withoutVersions is a preset file without its browser versions, which do
-// not change the hello.
-func withoutVersions(file string) string {
-	var m map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(file), &m); err != nil {
-		return file
+// pinList is pins in order, each in backticks.
+func pinList(pins []string) string {
+	slices.SortFunc(pins, comparePins)
+	quoted := make([]string, len(pins))
+	for i, p := range pins {
+		quoted[i] = "`" + p + "`"
 	}
-	delete(m, "browser_versions")
-	b, _ := json.Marshal(m)
-	return string(b)
+	return strings.Join(quoted, ", ")
 }
 
 // comparePins orders pins by browser, then version.

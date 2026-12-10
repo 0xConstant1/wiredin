@@ -96,7 +96,7 @@ func TestNotes(t *testing.T) {
 		"## Fixes\n\n- presets: correct Chrome 158\n- remove Gone\n",
 		"| Chrome | 159 | 160 | 160 |",
 		"| Firefox | 161 | 162 | 162 |",
-		"Corrected pins: `chrome-158`, `chrome-159`.",
+		"Not compared, as v0.4.0 has no snapshot of their hello: `chrome-158`, `chrome-159`, `firefox-161`.",
 		"## Breaking changes\n\n- field Spec.Gone int\n",
 	} {
 		if !strings.Contains(got, want) {
@@ -109,28 +109,40 @@ func TestNotes(t *testing.T) {
 	}
 }
 
-// TestRenderHellos checks that every preset renders at HEAD, the same way
-// twice, so that only a real change marks a pin corrected.
-func TestRenderHellos(t *testing.T) {
-	_, _, files, err := presetsAt("../..", "HEAD")
+func snapshot(hello string) string {
+	return `{"Spec": {}, "Hello": {"h": "` + hello + `"}, "Stack": {}}`
+}
+
+// TestNotesSnapshots checks that a pin is corrected when the hello its
+// snapshot records changes, not when only its preset file does, and that a
+// pin without snapshots is not compared.
+func TestNotesSnapshots(t *testing.T) {
+	dir := t.TempDir()
+	git(t, dir, "init", "-q")
+	write(t, dir, "presets/chrome/158.json", preset("chrome", "158", "159"))
+	write(t, dir, "testdata/presets-golden/chrome-158.json", snapshot("a"))
+	write(t, dir, "presets/firefox/161.json", preset("firefox", "161"))
+	write(t, dir, "testdata/presets-golden/firefox-161.json", snapshot("b"))
+	write(t, dir, "presets/safari/26.json", preset("safari", "26"))
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "feat: start")
+	git(t, dir, "tag", "v0.4.0")
+	// The code changes Chrome's hello; Firefox's file changes, its hello does
+	// not; Safari, without snapshots, changes its file.
+	write(t, dir, "testdata/presets-golden/chrome-158.json", snapshot("a2"))
+	write(t, dir, "presets/firefox/161.json", strings.Replace(preset("firefox", "161"), `"spec":{}`, `"spec":{"x":1}`, 1))
+	write(t, dir, "presets/safari/26.json", strings.Replace(preset("safari", "26"), "boringssl", "nss", 1))
+	git(t, dir, "commit", "-q", "-am", "fix: a")
+	got, err := Notes(dir, "v0.4.0", "HEAD")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var pins []string
-	for pin := range files {
-		pins = append(pins, pin)
-	}
-	first, err := renderHellos("../..", "HEAD", pins)
-	if err != nil {
-		t.Fatal(err)
-	}
-	again, err := renderHellos("../..", "HEAD", pins)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, pin := range pins {
-		if first[pin] == "" || first[pin] != again[pin] {
-			t.Errorf("%s renders %d then %d bytes, differently", pin, len(first[pin]), len(again[pin]))
+	for _, want := range []string{
+		"Corrected pins: `chrome-158`, `chrome-159`. ",
+		"Not compared, as v0.4.0 has no snapshot of their hello: `safari-26`.",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("notes lack %q:\n%s", want, got)
 		}
 	}
 }

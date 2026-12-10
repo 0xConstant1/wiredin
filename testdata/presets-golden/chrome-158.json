@@ -149,6 +149,146 @@
 		],
 		"shuffle_extensions": true
 	},
+	"Hello": {
+		"version": 1,
+		"cipher_suites": [
+			"GREASE",
+			"TLS_AES_128_GCM_SHA256",
+			"TLS_AES_256_GCM_SHA384",
+			"TLS_CHACHA20_POLY1305_SHA256",
+			"TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+			"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+			"TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+			"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+			"TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+			"TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+			"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
+			"TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
+			"TLS_RSA_WITH_AES_128_GCM_SHA256",
+			"TLS_RSA_WITH_AES_256_GCM_SHA384",
+			"TLS_RSA_WITH_AES_128_CBC_SHA",
+			"TLS_RSA_WITH_AES_256_CBC_SHA"
+		],
+		"compression_methods": [
+			0
+		],
+		"extensions": [
+			{
+				"name": "GREASE"
+			},
+			{
+				"name": "server_name"
+			},
+			{
+				"name": "status_request"
+			},
+			{
+				"name": "supported_groups",
+				"groups": [
+					"GREASE",
+					"X25519MLKEM768",
+					"x25519",
+					"secp256r1",
+					"secp384r1"
+				]
+			},
+			{
+				"name": "ec_point_formats",
+				"formats": [
+					0
+				]
+			},
+			{
+				"name": "signature_algorithms",
+				"schemes": [
+					"GREASE",
+					"mldsa44",
+					"mldsa65",
+					"mldsa87",
+					"ecdsa_secp256r1_sha256",
+					"rsa_pss_rsae_sha256",
+					"rsa_pkcs1_sha256",
+					"ecdsa_secp384r1_sha384",
+					"rsa_pss_rsae_sha384",
+					"rsa_pkcs1_sha384",
+					"rsa_pss_rsae_sha512",
+					"rsa_pkcs1_sha512"
+				]
+			},
+			{
+				"name": "application_layer_protocol_negotiation",
+				"protocols": [
+					"h2",
+					"http/1.1"
+				]
+			},
+			{
+				"name": "signed_certificate_timestamp"
+			},
+			{
+				"name": "extended_master_secret"
+			},
+			{
+				"name": "compress_certificate",
+				"algorithms": [
+					"brotli"
+				]
+			},
+			{
+				"name": "session_ticket"
+			},
+			{
+				"name": "supported_versions",
+				"versions": [
+					"GREASE",
+					"TLS 1.3",
+					"TLS 1.2"
+				]
+			},
+			{
+				"name": "psk_key_exchange_modes",
+				"modes": [
+					1
+				]
+			},
+			{
+				"name": "key_share",
+				"groups": [
+					"GREASE",
+					"X25519MLKEM768",
+					"x25519"
+				]
+			},
+			{
+				"name": "application_settings_new",
+				"protocols": [
+					"h2"
+				]
+			},
+			{
+				"name": "trust_anchors",
+				"data": "00b80582df1302010582df1302060582df13020d0582df13020e0582df13020f0582df1302120582df1302130582df13021408839a648c9b2d010708839a648c9b2d010808839a648c9b2d010908839a648c9b2d010a08839a648c9b2d010b08839a648c9b2d010c08839a648c9b2d010d08839a648c9b2d011208839a648c9b2d011304d679090104d679090404d679090504d679090604d679090704d679090804d679090a04d679090b04d679090c04d679090d04d679090f"
+			},
+			{
+				"name": "encrypted_client_hello",
+				"hpke_suites": [
+					{
+						"kdf": 1,
+						"aead": 1
+					}
+				],
+				"payload_lengths": [
+					1
+				]
+			},
+			{
+				"name": "renegotiation_info"
+			},
+			{
+				"name": "GREASE"
+			}
+		]
+	},
 	"Stack": {
 		"Alerts": {
 			"5": 47

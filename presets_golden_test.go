@@ -2,6 +2,8 @@ package wiredin
 
 import (
 	"bytes"
+	"context"
+	"crypto/tls"
 	"encoding/json"
 	"flag"
 	"os"
@@ -11,9 +13,11 @@ import (
 
 var updateGolden = flag.Bool("update-golden", false, "rewrite testdata/presets-golden")
 
-// TestPresetsGolden pins every preset file's spec and stack, so that a
-// pinned version keeps sending what it sent. A new preset file needs its
-// snapshot written with -update-golden.
+// TestPresetsGolden pins every preset file's spec, stack and the hello it
+// sends, so that a pinned version keeps sending what it sent, whether a
+// preset file or the code changes. A new preset file needs its snapshot
+// written with -update-golden; wiredin-release diffs the snapshots between
+// releases to list the pins whose hello changed.
 func TestPresetsGolden(t *testing.T) {
 	for browser, files := range presetFiles() {
 		for _, f := range files {
@@ -50,12 +54,63 @@ func goldenPreset(t *testing.T, p Profile) []byte {
 	}
 	out, err := json.MarshalIndent(struct {
 		Spec  json.RawMessage
+		Hello json.RawMessage
 		Stack Stack
-	}{spec, p.Stack}, "", "\t")
+	}{spec, goldenHello(t, p), p.Stack}, "", "\t")
 	if err != nil {
 		t.Fatal(err)
 	}
 	return append(out, '\n')
+}
+
+// goldenHello is the first ClientHello p sends, parsed back, with
+// placeholders for the GREASE ECH payload length and cipher suite each
+// connection draws.
+func goldenHello(t *testing.T, p Profile) json.RawMessage {
+	t.Helper()
+	var msg []byte
+	if hasExtension[*QUICTransportParametersExtension](p.Spec()) {
+		msg = captureQUICHello(t, p)
+	} else {
+		msg = captureHello(t, p, "example.com")
+	}
+	s, err := ParseClientHello(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range s.Extensions {
+		if x, ok := e.(*GREASEECHExtension); ok {
+			x.PayloadLengths, x.CipherSuites = []uint16{1}, []HPKESymmetricCipherSuite{{KDF: 1, AEAD: 1}}
+		}
+	}
+	if p.Spec().ShuffleExtensions {
+		s.Extensions = sortShuffled(s.Extensions)
+	}
+	b, err := MarshalSpecJSON(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func captureQUICHello(t *testing.T, p Profile) []byte {
+	t.Helper()
+	q, err := QUICClient(&tls.QUICConfig{TLSConfig: &tls.Config{ServerName: "example.com"}}, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Close()
+	q.SetTransportParameters([]byte{0x01, 0x02, 0x67, 0x10}) // max_idle_timeout 10000
+	if err := q.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for e := q.NextEvent(); e.Kind != tls.QUICNoEvent; e = q.NextEvent() {
+		if e.Kind == tls.QUICWriteData {
+			return e.Data
+		}
+	}
+	t.Fatal("no ClientHello")
+	return nil
 }
 
 // sortShuffled orders the extensions Chrome shuffles by ID, leaving GREASE,

@@ -277,8 +277,11 @@ commit is a preset update; otherwise the preset waits for the next release.
 `Release` can also be run by hand from the Actions tab: it picks the
 version from the commit subjects (`feat` raises the minor version, anything
 else the patch), runs the tests, tags, and writes the release notes,
-including a table of preset changes and the pins whose hello changed, found
-by rendering each pin with both releases' code.
+including a table of preset changes and the pins whose hello changed.
+`testdata/presets-golden` holds the hello each pin sends, so a change to it,
+from a capture or from code, fails the tests until the snapshot is updated
+(`go test -run TestPresetsGolden -update-golden`), and the release notes
+compare the snapshots of the two releases.
 
 ```
 go run ./cmd/wiredin-fresh capture -browser chrome -exe google-chrome -out caps
