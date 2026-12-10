@@ -103,6 +103,9 @@ func (c *Conn) uApply(hello *clientHelloMsg, keys **keySharePrivateKeys) error {
 		case *KeyShareExtension:
 			shares = e
 		case *GREASEECHExtension:
+			if c.config.EncryptedClientHelloConfigList != nil {
+				break // makeClientHello replaces it with the real extension
+			}
 			ech, err := uGreaseECH(e, c.config.rand())
 			if err != nil {
 				return err
