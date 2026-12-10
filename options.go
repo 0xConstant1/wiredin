@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	gotls "github.com/0xConstant1/wiredin/internal/gotls"
@@ -19,6 +20,7 @@ type options struct {
 	schemes    []tls.SignatureScheme
 	session    *tls.ClientSessionState
 	random     []byte
+	alpn       []string
 }
 
 // HelloInfo is the ClientHello a WithSessionID function chooses the session ID for.
@@ -90,6 +92,58 @@ type Fragmentation struct {
 // WithFragmentation splits the ClientHello as f says. QUICClient rejects it.
 func WithFragmentation(f Fragmentation) Option {
 	return func(o *options) { o.frag = &f }
+}
+
+// WithALPN offers protos in the hello's ALPN extension in place of the
+// profile's, as a browser does for a WebSocket or an HTTP/1.1-only fetch.
+// ALPS keeps only the protocols still offered, and goes when none is. The
+// profile's hello must offer ALPN.
+func WithALPN(protos ...string) Option {
+	return func(o *options) { o.alpn = slices.Clone(protos) }
+}
+
+// setALPN puts o.alpn in spec, which is the connection's own.
+func (o *options) setALPN(spec *ClientHelloSpec) error {
+	if o.alpn == nil {
+		return nil
+	}
+	if len(o.alpn) == 0 || slices.Contains(o.alpn, "") {
+		return errors.New("wiredin: WithALPN needs non-empty protocols")
+	}
+	if !hasExtension[*ALPNExtension](spec) {
+		return errors.New("wiredin: WithALPN needs a hello that offers ALPN")
+	}
+	exts := make([]Extension, 0, len(spec.Extensions))
+	for _, e := range spec.Extensions {
+		switch e := e.(type) {
+		case *ALPNExtension:
+			exts = append(exts, &ALPNExtension{Protocols: slices.Clone(o.alpn)})
+			continue
+		case *ApplicationSettingsExtension:
+			kept := &ApplicationSettingsExtension{CodePoint: e.CodePoint}
+			for _, p := range e.Protocols {
+				if slices.Contains(o.alpn, p) {
+					kept.Protocols = append(kept.Protocols, p)
+				}
+			}
+			if len(kept.Protocols) == 0 {
+				continue
+			}
+			for p, s := range e.Settings {
+				if slices.Contains(kept.Protocols, p) {
+					if kept.Settings == nil {
+						kept.Settings = map[string][]byte{}
+					}
+					kept.Settings[p] = s
+				}
+			}
+			exts = append(exts, kept)
+			continue
+		}
+		exts = append(exts, e)
+	}
+	spec.Extensions = exts
+	return nil
 }
 
 // Option adjusts a UConn.

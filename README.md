@@ -48,8 +48,9 @@ conn, err := wiredin.Dial("tcp", "example.com:443", &tls.Config{}, wiredin.Chrom
 `Dial`, `DialContext` and `UClient` (over a `net.Conn` you already have)
 return a `*wiredin.UConn`, which is a `net.Conn` with the methods of
 `*tls.Conn`. The `tls.Config` is the standard one: `ServerName`, `RootCAs`,
-`ClientSessionCache`, `NextProtos` and the rest work as usual, while the
-profile decides what the hello offers.
+`ClientSessionCache` and the rest work as usual, while the profile decides
+what the hello offers, so `CipherSuites`, `CurvePreferences`, `NextProtos`
+and the versions are ignored.
 
 Presets: `Chrome()`, `Edge()`, `Firefox()`, `Safari()`, `Android()` and
 `ChromeQUIC()`. Chrome's extensions are shuffled per connection as Chrome
@@ -162,6 +163,10 @@ conn, err := wiredin.Dial("tcp", addr, cfg, p,
 - `WithFragmentation` splits the ClientHello into handshake records of at
   most `RecordSize` bytes and the socket writes carrying it into writes of
   at most `SegmentSize` bytes, `Delay` apart. Zero turns either off.
+- `WithALPN(protos...)` offers these ALPN protocols in place of the
+  profile's, as a browser does for a WebSocket (`WithALPN("http/1.1")`).
+  Without it, presets offer `h2`, and an HTTP/1.1 client gets an HTTP/2
+  server.
 - `WithServerNameToVerify(name)` sends `Config.ServerName` in SNI but
   verifies the certificate for `name`.
 - `WithSkipTimeVerify()` verifies the chain as of the leaf's expiry instead

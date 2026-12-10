@@ -31,7 +31,8 @@ type UConn struct {
 // UClient returns a client over conn that hellos like p.
 //
 // The profile decides cipher suites, groups, ALPN and versions: config's CipherSuites,
-// CurvePreferences, NextProtos, MinVersion and MaxVersion are ignored.
+// CurvePreferences, NextProtos, MinVersion and MaxVersion are ignored. WithALPN
+// changes the ALPN protocols.
 func UClient(conn net.Conn, config *tls.Config, p Profile, opts ...Option) (*UConn, error) {
 	if config == nil {
 		config = &tls.Config{}
@@ -102,6 +103,9 @@ func mirrorConfig(config *tls.Config, spec *ClientHelloSpec, stack Stack, remote
 	var o options
 	for _, opt := range opts {
 		opt(&o)
+	}
+	if err := o.setALPN(spec); err != nil {
+		return nil, o, err
 	}
 	g, err := convertConfig(config, spec, stack, remote)
 	if err != nil {
