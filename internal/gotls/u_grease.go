@@ -4,7 +4,7 @@ import (
 	"crypto/rand"
 	stdtls "crypto/tls"
 	"io"
-	"math/big"
+	mrand "math/rand/v2"
 	"slices"
 )
 
@@ -123,13 +123,10 @@ func ShuffleChromeExtensions(exts []Extension) []Extension {
 			idx = append(idx, i)
 		}
 	}
-	for i := len(idx) - 1; i > 0; i-- {
-		j, err := rand.Int(rand.Reader, big.NewInt(int64(i+1)))
-		if err != nil {
-			panic(err)
-		}
-		k := int(j.Int64())
-		out[idx[i]], out[idx[k]] = out[idx[k]], out[idx[i]]
-	}
+	var seed [32]byte
+	rand.Read(seed[:])
+	mrand.New(mrand.NewChaCha8(seed)).Shuffle(len(idx), func(i, j int) {
+		out[idx[i]], out[idx[j]] = out[idx[j]], out[idx[i]]
+	})
 	return out
 }
