@@ -71,6 +71,66 @@ and compares them.
 | 8468 | `fakedhe`: a raw TLS 1.2 ServerHello, then close_notify; closes 2 s later |
 | 8469 | `fakedhe`: a raw TLS 1.3 ServerHello and ChangeCipherSpec, then FIN |
 
+## HTTP probes
+
+TLS hides HTTP from the pcaps, so `lab/httpprobe` (a Go program in this
+module, compose profile `http`) terminates TLS itself, with a certificate the
+lab CA signs for whatever name the client sends, and records what the client
+says on top of it. Each connection becomes one `transcript.HTTPConn` in
+`results/http/<server name>-<port>-<n>.json`, `n` counting handshakes per name
+and port; it also holds the client's address and accept time, for
+attribution by address as the pcaps are. `capture-http` records the same
+connections' TCP segments and TLS records into `results/pcap/http.pcap`.
+
+| port | probe |
+|---|---|
+| 8470 | h2: the script's requests answered plainly |
+| 8471 | h2, the server's SETTINGS 500 ms late |
+| 8472 | h2, `HEADER_TABLE_SIZE` 0, then 1024 just ahead of the first response's end |
+| 8473 | h2, GOAWAY naming the first stream just ahead of its response's end |
+| 8474 | h2, the first response's body without END_STREAM, then a 5-octet SETTINGS frame |
+| 8475 | h2, a PUSH_PROMISE for `/pushed` ahead of the first response |
+| 8476 | ALPN `http/1.1` only, `Connection: close` on each response |
+| 8477 | HTTP/1.1 keep-alive |
+| 8478 | h2 or HTTP/1.1, then idle until the client closes (the probe's cap is 10 minutes) |
+| 8479 | h2, RST_STREAM(REFUSED_STREAM) on the first stream, the second answered, the TCP connection dropped when the third opens |
+
+Every port answers HTTP/1.1 to a client that agrees on it, any method on any
+path, with `ok\n`, or 4 MiB for paths starting `/big`.
+
+```sh
+cd lab && docker compose --profile http up -d httpprobe capture-http
+```
+
+### HTTP steps
+
+`transcript.NormalizeHTTP` turns a record into steps. Settings, stream ids,
+frame order, priorities and HPACK representations are exact; the values of
+`:authority`, `host` and `user-agent` are masked as `*`.
+
+| step | meaning |
+|---|---|
+| `alpn:h2,http/1.1` | the ALPN list the hello offered; `alpn:-` none |
+| `s:settings 3=100` | the server's SETTINGS (id=value), placed among the client's frames by when it was written; `s:settings len=5` the malformed one |
+| `s:goaway last=1 NO_ERROR`, `s:rst s1 REFUSED_STREAM`, `s:push_promise s1 promised=2` | the other server frames a client reacts to |
+| `c:settings 1=65536,2=0,4=6291456,6=262144,grease` | the client's SETTINGS in wire order; GREASE ids (`0x?a?a`) are `grease` |
+| `c:wu s0 +15663105` | a WINDOW_UPDATE before any DATA reached that window |
+| `c:wu s7 used=50%` | refills in a run: the smallest increment as a share of the window (nearest 10%); `grow` when one exceeded the window |
+| `c:ping n=3 gap=<1s p=down` | a run's PINGs: count, longest gap (`<10ms`, `<100ms`, `<1s`, `<10s`, `>=10s`), payloads `zero`, `down`, `up` or `other`; `c:ping ack` an ACK |
+| `c:headers s1 end_stream end_headers dep=0 w=255 excl` | HEADERS with its flags and priority (weight as on the wire) |
+| `c:hf idx:2 :method=GET` | one HPACK representation: `idx`, `inc` (incremental indexing), `noidx`, `never`, with the table index of the field or its name; `h=n`, `h=v`, `h=nv` mark Huffman names and values; `c:hf size=0` a table size update |
+| `c:continuation s1 end_headers` | CONTINUATION; the block's fields follow the frame that ends it |
+| `c:data s5 len=1024 end_stream` | DATA |
+| `c:priority s3 dep=0 w=200` | PRIORITY |
+| `c:rst s3 CANCEL`, `c:goaway last=0 NO_ERROR debug=9` | RST_STREAM, GOAWAY (debug data length) |
+| `c:h1 GET /a HTTP/1.1`, `c:h1h Accept: */*`, `c:h1body chunked=1000,24` | an HTTP/1 request line, each header line as sent (` (lf)` without its CR), and the body's framing |
+| `close:close_notify idle=90s` | how it ended: `close_notify` or `fin` (the client), `reset`, `error`, `server` (the probe), `cap`, `shutdown`; `idle=` rounds the time since the last frame either side sent, when over a second |
+
+A run is the WINDOW_UPDATE and PING frames between two other steps: how many
+the client sends and where they fall follows how fast it reads, so a run
+keeps only its distinct shape. The client's SETTINGS ACK is dropped, since
+whether it leaves before the first request is a race in most clients.
+
 ## Tiers
 
 `refs.json` names each profile's reference client per tier. The `ci` tier

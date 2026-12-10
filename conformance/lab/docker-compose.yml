@@ -48,6 +48,22 @@ services:
     cap_add: [NET_ADMIN, NET_RAW]
     volumes: [./results/pcap:/pcap]
 
+  # Terminates TLS on 8470-8479 and records each HTTP/1 and HTTP/2
+  # connection's frames (results/http); see the README's HTTP probes.
+  httpprobe:
+    build: { context: .., dockerfile: lab/httpprobe/Dockerfile }
+    profiles: [http]
+    depends_on: { certgen: { condition: service_completed_successfully } }
+    volumes: [certs:/certs:ro, ./results/http:/out]
+
+  capture-http:
+    build: ./capture
+    command: ["http"]
+    profiles: [http]
+    network_mode: "service:httpprobe"
+    cap_add: [NET_ADMIN, NET_RAW]
+    volumes: [./results/pcap:/pcap]
+
   # Records every ClientHello sent to it, by server name (capture-hellos.sh).
   hellocap:
     build:
