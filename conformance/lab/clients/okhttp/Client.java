@@ -1,4 +1,5 @@
-// OkHttp 4.11 on JSSE: the stack NZBHydra2 runs on. Client TAG SLEEP URL...
+// OkHttp 4.11 on JSSE, configured as NZBHydra2 configures it: its default
+// protocols and suites, with the server verified against a CA. Client TAG SLEEP URL...
 import java.io.FileInputStream;
 import java.security.KeyStore;
 import java.security.cert.CertificateFactory;

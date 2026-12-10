@@ -248,8 +248,10 @@ fp, err := wiredin.JA4(raw)                      // also wiredin.JA3, wiredin.JA
 ## Conformance
 
 `conformance/` is a Docker Compose lab of probe servers (nginx/OpenSSL,
-Python, HTTP/2 and hand-written misbehaving servers) and real clients: .NET,
-OkHttp, Python, curl, Prowlarr, NZBHydra2, NZBGet, Chrome and Firefox. Every
+Python, HTTP/2 and hand-written misbehaving servers) and real clients: Chrome,
+Firefox, and the HTTP stacks of Radarr, Prowlarr and Sonarr (.NET 10 and 6),
+NZBHydra2 (OkHttp on GraalVM), SABnzbd (Python), NZBGet and curl, each on
+the runtime and OpenSSL its app's image runs. Every
 connection is captured and reduced to a transcript of records, writes,
 alerts and closes, and the profiles are diffed against the real clients
 step for step. See [conformance/README.md](conformance/README.md).

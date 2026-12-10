@@ -2,7 +2,7 @@ if [ "$LAB_CLIENT" != curl ]; then
 echo "$(hostname -i | cut -d" " -f1) $(date +%s)" > /ip/python.txt
 IP=/ip/python.txt
 C=python
-run() { python /client.py "$@" >> /out/python.jsonl 2>>/out/python.stderr; }
+run() { python3 /client.py "$@" >> /out/python.jsonl 2>>/out/python.stderr; }
 . /tests.sh
 echo "end $(date +%s)" >> $IP
 exit 0

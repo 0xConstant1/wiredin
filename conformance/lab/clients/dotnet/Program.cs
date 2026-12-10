@@ -1,4 +1,5 @@
-// .NET HttpClient on OpenSSL: the stack Prowlarr, Radarr and Sonarr run on.
+// .NET HttpClient on OpenSSL: the stack Prowlarr and Radarr (.NET 10) and
+// Sonarr 4 (.NET 6) run on, configured as their ManagedHttpDispatcher is.
 using System.Net;
 using System.Text.Json;
 
@@ -13,7 +14,7 @@ var client = new HttpClient(handler)
 };
 foreach (var url in args[2..])
 {
-    var o = new Dictionary<string, object> { ["client"] = "dotnet", ["test"] = tag, ["url"] = url };
+    var o = new Dictionary<string, object> { ["client"] = Environment.GetEnvironmentVariable("LAB_NAME") ?? "dotnet", ["test"] = tag, ["url"] = url };
     try
     {
         var req = new HttpRequestMessage(HttpMethod.Get, url) { Version = HttpVersion.Version20, VersionPolicy = HttpVersionPolicy.RequestVersionOrLower };

@@ -11,8 +11,16 @@ and compares them.
 - Probe servers (`lab/tlsprobe`, `lab/pyprobe`, `lab/fakedhe`), one probe per
   port: 8441–8455 nginx/OpenSSL, 8460–8467 Python, 8464–8465 and 8468–8469
   hand-built servers (see Probes).
-- Stack clients: `dotnet` (.NET HttpClient on OpenSSL), `okhttp` (OkHttp on
-  JSSE), `python` (urllib on OpenSSL), `curl` (OpenSSL).
+- Stack clients, each on the runtime and TLS library an app's linuxserver.io
+  image runs, configured as the app configures it:
+  - `dotnet`: .NET 10 HttpClient, self-contained on Alpine 3.24's OpenSSL
+    3.5, as Radarr and Prowlarr ship;
+  - `dotnet6`: the same on .NET 6, as Sonarr 4 ships;
+  - `okhttp`: OkHttp 4.11 compiled by GraalVM 25.1 native-image (JDK 25.0.3),
+    as NZBHydra2's core;
+  - `python`: urllib on Alpine 3.24's Python 3.14, as SABnzbd;
+  - `nzbget`: the OpenSSL calls of NZBGet's `TlsSocket`, in C;
+  - `curl`: curl on the same OpenSSL.
 - Browsers: real Firefox and Chrome under Selenium.
 - `wiredin-<profile>` (`lab/clients/wiredin`), built from this checkout (`WIREDIN_SRC`,
   by default this repository), one container per profile:
@@ -81,6 +89,21 @@ go run ./cmd/conformance diff -lab lab -tier browser -baseline baseline-browser.
 
 To refresh the goldens after a reference client changes:
 `go run ./cmd/conformance golden -lab lab -tier ci` (and `-tier browser`).
+
+## Capturing hellos
+
+```sh
+sh lab/capture-hellos.sh   # results in lab/results/hellos/
+```
+
+builds the stack clients and `hellocap` (`cmd/hellocap -serve`), which
+answers as `hello-<client>.lab` with a certificate the lab CA signs, gives
+each connection tickets and one HTTP/1.1 response and closes. Each client
+makes two requests, so `hello-<client>.lab-1.hex` is its first hello and
+`-2.hex` its next, which offers the first one's session where the client
+resumes (.NET 10 and OkHttp; not .NET 6, Python, NZBGet or curl). The copies
+in `testdata/stacks` (first hellos) and `testdata/stacks/resumed` are named
+by runtime version, so a version bump adds files.
 
 To see what is not stable between two runs, keep a copy of
 `lab/results/transcripts` and run

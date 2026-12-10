@@ -11,7 +11,7 @@ docker compose $ALL build
 docker compose up -d tlsprobe pyprobe fakedhe
 docker compose up -d capture-tls capture-py capture-dhe
 sleep 2
-for c in dotnet python okhttp; do
+for c in dotnet dotnet6 python okhttp nzbget; do
   docker compose --profile clients run --rm -T $c > results/clients/$c.run.log 2>&1 &
 done
 docker compose --profile clients run --rm -T -e LAB_CLIENT=curl python > results/clients/curl.run.log 2>&1 &

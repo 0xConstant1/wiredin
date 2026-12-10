@@ -1,6 +1,12 @@
 # Sourced by each client's run.sh, which defines run() and C (its name, for
 # the cookie probe's hostname).
 T=https://tlsprobe P=https://pyprobe D=https://fakedhe
+# capture-hellos.sh: two requests to hellocap, which closes after each, so
+# the second connection offers the first one's session.
+if [ -n "$LAB_HELLOS" ]; then
+  run hellos 0 https://hello-$C.lab:8443/ https://hello-$C.lab:8443/
+  return 0
+fi
 run control      0 $T:8441/api?t=caps
 run x448-hrr     0 $T:8442/api?t=caps
 run hrr-resume   0 $T:8443/api?t=caps $T:8443/api?t=search $T:8443/api?t=search

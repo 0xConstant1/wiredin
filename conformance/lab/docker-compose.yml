@@ -48,9 +48,33 @@ services:
     cap_add: [NET_ADMIN, NET_RAW]
     volumes: [./results/pcap:/pcap]
 
+  # Records every ClientHello sent to it, by server name (capture-hellos.sh).
+  hellocap:
+    build:
+      context: ./hellocap
+      additional_contexts: { wiredinsrc: "${WIREDIN_SRC:-../..}" }
+    profiles: [hellos]
+    depends_on: { certgen: { condition: service_completed_successfully } }
+    volumes: [certs:/certs:ro, ./results/hellos:/out]
+    networks: { default: { aliases: [hello-dotnet.lab, hello-dotnet6.lab, hello-okhttp.lab, hello-python.lab, hello-curl.lab, hello-nzbget.lab] } }
+
   # Clients. Each runs the probe script once and exits.
   dotnet:
     build: ./clients/dotnet
+    profiles: [clients]
+    volumes: [certs:/certs:ro, ./results/clients:/out, ./results/ip:/ip, ./clients/tests.sh:/tests.sh:ro]
+
+  # Sonarr 4's .NET 6.
+  dotnet6:
+    build:
+      context: ./clients/dotnet
+      args: { SDK: 6.0.405-alpine3.17, TFM: net6.0 }
+    profiles: [clients]
+    environment: { LAB_NAME: dotnet6 }
+    volumes: [certs:/certs:ro, ./results/clients:/out, ./results/ip:/ip, ./clients/tests.sh:/tests.sh:ro]
+
+  nzbget:
+    build: ./clients/nzbget
     profiles: [clients]
     volumes: [certs:/certs:ro, ./results/clients:/out, ./results/ip:/ip, ./clients/tests.sh:/tests.sh:ro]
 
