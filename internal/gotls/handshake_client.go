@@ -1143,6 +1143,7 @@ func (c *Conn) verifyServerCertificate(certificates [][]byte) error {
 	echRejected := c.config.EncryptedClientHelloConfigList != nil && !c.echAccepted
 	if echRejected {
 		if c.config.EncryptedClientHelloRejectionVerify != nil {
+			c.peerCertificates = certs // [wiredin] for the callback to verify
 			if err := c.config.EncryptedClientHelloRejectionVerify(c.connectionStateLocked()); err != nil {
 				c.sendAlert(alertBadCertificate)
 				return err

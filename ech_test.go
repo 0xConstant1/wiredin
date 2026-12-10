@@ -130,9 +130,11 @@ func TestECHRejected(t *testing.T) {
 	if !bytes.Equal(rej.RetryConfigList, retry) {
 		t.Errorf("retry configs %x, want %x", rej.RetryConfigList, retry)
 	}
-	// Go calls it before it records the peer's certificates.
 	if len(verified) != 1 || verified[0].ServerName != p.PublicName {
-		t.Errorf("rejection verified %d times", len(verified))
+		t.Fatalf("rejection verified %d times", len(verified))
+	}
+	if certs := verified[0].PeerCertificates; len(certs) != 1 || !certs[0].Equal(leaf) {
+		t.Errorf("rejection verified %d certificates, want the server's", len(certs))
 	}
 }
 
