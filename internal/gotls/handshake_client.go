@@ -119,7 +119,7 @@ func (c *Conn) makeClientHello() (*clientHelloMsg, *keySharePrivateKeys, *echCli
 		}
 	}
 
-	if maxVersion >= VersionTLS12 {
+	if maxVersion >= VersionTLS12 && c.u == nil { // [wiredin]
 		hello.supportedSignatureAlgorithms = supportedSignatureAlgorithms(minVersion, maxVersion)
 		hello.supportedSignatureAlgorithmsCert = supportedSignatureAlgorithmsCert(minVersion, maxVersion)
 	}
