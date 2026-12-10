@@ -16,44 +16,22 @@ go get github.com/0xConstant1/wiredin
 
 ## What this fork changes from uTLS
 
-[uTLS](https://github.com/refraction-networking/utls) is a long-lived fork
-of `crypto/tls` with its own copy of every type. This module is a rebuild on
-the same idea with different foundations:
-
-- **Synced with Go, not hand-merged.** Go's `crypto/tls` is mirrored
-  unmodified in `internal/gotls` and updated from Go's releases by
-  `cmd/wiredin-sync`. Our code lives beside it in `u_*.go` files; the few edits
-  Go's own files need are marked `// [wiredin]`, listed in `upstream/hunks.txt`
-  and checked by `wiredin-sync check`. A Go security fix is one `wiredin-sync
-  update` away.
-- **Standard types.** You pass a `*crypto/tls.Config` and get a
-  `crypto/tls.ConnectionState`, `tls.QUICConfig`, `tls.SessionState` and so
-  on. There is no parallel `wiredin.Config`.
 - **Behaviour beyond the hello.** A profile carries a `Stack`: which alert
   each failure sends, how handshake records are packed into socket writes,
   where the dummy ChangeCipherSpec goes, how renegotiation is answered, how
   sessions are keyed for resumption, SNI rules, DHE bounds, TLS False Start,
   which certificate chains are refused and whether close_notify is sent.
-  The built-in stacks (`OpenSSL3`, `SunJSSE25`, `BoringSSL`, `NSS`) were
-  measured against the real clients in `conformance/`.
-- **What the hello offers, the handshake can finish.** The algorithm tables
-  cover what real clients offer and Go does not: X448 and the ffdhe groups,
-  DHE_RSA and CBC-SHA256/384 suites, encrypt_then_mac, more signature
-  schemes, and Ed448, brainpool and ML-DSA certificates. A server that picks
-  one of them gets a completed handshake, not an error.
-- **More of TLS.** record_size_limit is negotiated and enforced, delegated
-  credentials are verified, the ClientHello can be fragmented, a finished
-  TLS 1.3 connection can be handed to kTLS or another record layer, and QUIC
-  clients get spec-rendered hellos.
-- **Tested against the real thing.** Browser presets are byte-compared with
-  captured hellos; the conformance lab runs real clients, apps and
-  headless browsers against over twenty probe servers and checks the
-  profiles against them step for step.
-- **Fresh presets you can pin.** A weekly job captures current Chrome, Edge
-  and Firefox and opens a pull request when a hello changes; merging it
-  releases. `Preset("chrome-158")` pins a version, so an app that copies
-  other layers from one browser version (HTTP/2 settings, headers) keeps its
-  TLS in step.
+  Built-ins: `OpenSSL3`, `SunJSSE25`, `BoringSSL`, `NSS`.
+- **Handshakes that finish what the hello offers.** A server that picks
+  X448, an ffdhe group, a DHE_RSA or AES-256-CBC-SHA256/384 suite,
+  encrypt_then_mac, or an Ed448 or brainpool certificate gets a completed
+  handshake, not an error, and delegated credentials are verified.
+- **A conformance lab.** Real clients (.NET, OkHttp, curl, Chrome, Firefox
+  and more) run against over twenty probe servers, and each profile's
+  records, writes, alerts and closes are diffed against theirs.
+- **Weekly presets.** A scheduled job captures current Chrome, Edge,
+  Firefox and Safari and opens a pull request when a hello changes; merging
+  it releases.
 - **Faster handshakes.** In workloads modelled on Xray, Psiphon and HTTP
   impersonation, TLS 1.3 dials are 2-12% faster than uTLS v1.8.3 (p < 0.01)
   with up to 29% fewer allocations. Data transfer is on par.
