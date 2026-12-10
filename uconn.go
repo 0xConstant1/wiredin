@@ -20,6 +20,10 @@ type Profile struct {
 	Version string
 	Spec    func() *ClientHelloSpec // called once per connection
 	Stack   Stack
+	// HTTP is how the client speaks HTTP over the connection; package httpc reads it and
+	// UClient ignores it. The zero HTTPStack is HTTP/1.1 only, in the caller's order, with a
+	// fresh connection per request.
+	HTTP HTTPStack
 }
 
 // UConn is a TLS client connection whose ClientHello follows a Profile.

@@ -1,0 +1,471 @@
+package wiredin
+
+import (
+	"fmt"
+	"os/exec"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+)
+
+// fullHTTPStack is a valid stack with every slice and pointer set.
+func fullHTTPStack() HTTPStack {
+	return HTTPStack{
+		H1: H1Stack{
+			Headers: HeaderTemplate{
+				{Name: "Host", Kind: FieldComputed},
+				{Name: "User-Agent", Kind: FieldCaller},
+				{Kind: FieldCaller},
+				{Name: "Accept-Encoding", Value: "identity", Kind: FieldDefault},
+				{Name: "Content-Length", Kind: FieldComputed},
+			},
+			BodyWrite: BodyApart,
+			Connect: HeaderTemplate{
+				{Name: "Host", Kind: FieldComputed},
+				{Kind: FieldCaller},
+			},
+		},
+		H2: &H2Stack{
+			Settings: []H2Setting{
+				{ID: SettingHeaderTableSize, Value: 65536},
+				{ID: SettingEnablePush, Value: 0},
+				{ID: SettingInitialWindowSize, Value: 6291456},
+				{ID: SettingMaxFrameSize, Value: 1 << 14},
+				{ID: SettingMaxHeaderListSize, Value: 262144},
+				{ID: 0xa, Value: 7},
+			},
+			ConnWindowIncrement: 15663105,
+			PriorityFrames: []H2PriorityFrame{
+				{StreamID: 3, Priority: H2Priority{Weight: 200}},
+				{StreamID: 5, Priority: H2Priority{StreamDep: 3, Exclusive: true}},
+			},
+			FirstStreamID: 3,
+			PseudoOrder:   [4]PseudoHeader{PseudoMethod, PseudoAuthority, PseudoScheme, PseudoPath},
+			Priority:      &H2Priority{Exclusive: true, Weight: 255},
+			Headers: HeaderTemplate{
+				{Kind: FieldCaller},
+				{Name: "priority", Value: "u=0, i", Kind: FieldDefault},
+			},
+			HPACK: HPACKPolicy{
+				Huffman:     HuffmanShorter,
+				IndexStatic: StaticRange{First: 1, Last: 61},
+				Insert:      InsertRegular,
+				Never:       []string{"cookie"},
+			},
+			Flow: FlowPolicy{UpdateDivisor: 8, Growth: &WindowGrowth{Max: 16 << 20}},
+			Ping: &RTTProbe{
+				Burst:             4,
+				Interval:          2 * time.Second,
+				Payload:           PayloadCountDown,
+				CarryWindowUpdate: true,
+			},
+			GoAway:  GoAwayPolicy{Drain: DrainClose, OnError: ErrorGoAwayAndResets},
+			Refused: RefusalNoALPN,
+		},
+		Conn: ConnPolicy{IdleTimeout: time.Minute, Retry: RetryUnanswered},
+	}
+}
+
+func minimalH2() *H2Stack {
+	return &H2Stack{
+		PseudoOrder: [4]PseudoHeader{PseudoMethod, PseudoScheme, PseudoAuthority, PseudoPath},
+		HPACK:       HPACKPolicy{Huffman: HuffmanNever, Insert: InsertNone},
+	}
+}
+
+func TestHTTPStackValidateAccepts(t *testing.T) {
+	tests := []struct {
+		name string
+		give HTTPStack
+	}{
+		{name: "zero", give: HTTPStack{}},
+		{name: "full", give: fullHTTPStack()},
+		{name: "minimal h2", give: HTTPStack{H2: minimalH2()}},
+		{
+			name: "http/1.0 with caller slot only",
+			give: HTTPStack{H1: H1Stack{
+				Version: H1Version10,
+				Headers: HeaderTemplate{{Kind: FieldCaller}},
+			}},
+		},
+		{
+			name: "named caller fields and default with empty value",
+			give: HTTPStack{H1: H1Stack{Headers: HeaderTemplate{
+				{Name: "Accept", Kind: FieldCaller},
+				{Name: "X-Empty", Kind: FieldDefault},
+			}}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := tt.give.Validate(); err != nil {
+				t.Errorf("Validate() = %v, want nil", err)
+			}
+		})
+	}
+}
+
+func TestHTTPStackValidateRejects(t *testing.T) {
+	tests := []struct {
+		name string
+		give func(*HTTPStack)
+		want string
+	}{
+		{
+			name: "growth without ping",
+			give: func(s *HTTPStack) { s.H2.Ping = nil },
+			want: "h2: window growth needs Ping",
+		},
+		{
+			name: "http/1.0 with computed transfer-encoding",
+			give: func(s *HTTPStack) {
+				s.H1.Version = H1Version10
+				s.H1.Headers = HeaderTemplate{
+					{Name: "Transfer-Encoding", Kind: FieldComputed},
+					{Kind: FieldCaller},
+				}
+			},
+			want: "h1: headers: HTTP/1.0 has no Transfer-Encoding",
+		},
+		{
+			name: "request with preface after settings",
+			give: func(s *HTTPStack) {
+				s.H2.Writes.RequestWithPreface = true
+				s.H2.Start = StartAfterSettings
+			},
+			want: "h2: a request cannot share the preface's write and wait for SETTINGS",
+		},
+		{
+			name: "even first stream id",
+			give: func(s *HTTPStack) { s.H2.FirstStreamID = 2 },
+			want: "h2: first stream id 2 is not odd and below 2^31",
+		},
+		{
+			name: "first stream id past 2^31-1",
+			give: func(s *HTTPStack) { s.H2.FirstStreamID = 1<<32 - 1 },
+			want: "h2: first stream id 4294967295",
+		},
+		{
+			name: "duplicate setting",
+			give: func(s *HTTPStack) {
+				s.H2.Settings = append(s.H2.Settings, H2Setting{ID: SettingEnablePush})
+			},
+			want: "h2: setting 0x2 appears twice",
+		},
+		{
+			name: "enable push 2",
+			give: func(s *HTTPStack) { s.H2.Settings[1].Value = 2 },
+			want: "h2: setting 0x2 is 2, not 0 or 1",
+		},
+		{
+			name: "no rfc7540 priorities 2",
+			give: func(s *HTTPStack) {
+				s.H2.Settings[5] = H2Setting{ID: SettingNoRFC7540Priorities, Value: 2}
+			},
+			want: "h2: setting 0x9 is 2",
+		},
+		{
+			name: "initial window past 2^31-1",
+			give: func(s *HTTPStack) { s.H2.Settings[2].Value = 1 << 31 },
+			want: "h2: initial window size 2147483648",
+		},
+		{
+			name: "max frame size too small",
+			give: func(s *HTTPStack) { s.H2.Settings[3].Value = 1<<14 - 1 },
+			want: "h2: max frame size 16383",
+		},
+		{
+			name: "max frame size too large",
+			give: func(s *HTTPStack) { s.H2.Settings[3].Value = 1 << 24 },
+			want: "h2: max frame size 16777216",
+		},
+		{
+			name: "conn window overflows",
+			give: func(s *HTTPStack) { s.H2.ConnWindowIncrement = 1<<31 - 65535 },
+			want: "h2: conn window increment 2147418113",
+		},
+		{
+			name: "zero pseudo order",
+			give: func(s *HTTPStack) { s.H2.PseudoOrder = [4]PseudoHeader{} },
+			want: "h2: pseudo order [0 0 0 0] is not a permutation",
+		},
+		{
+			name: "repeated pseudo header",
+			give: func(s *HTTPStack) { s.H2.PseudoOrder[3] = PseudoMethod },
+			want: "h2: pseudo order [1 2 3 1] is not a permutation",
+		},
+		{
+			name: "static range starts at 0",
+			give: func(s *HTTPStack) { s.H2.HPACK.IndexStatic = StaticRange{First: 0, Last: 14} },
+			want: "h2: hpack: static range 0..14 is not within 1..61",
+		},
+		{
+			name: "static range past 61",
+			give: func(s *HTTPStack) { s.H2.HPACK.IndexStatic = StaticRange{First: 2, Last: 62} },
+			want: "h2: hpack: static range 2..62",
+		},
+		{
+			name: "static range reversed",
+			give: func(s *HTTPStack) { s.H2.HPACK.IndexStatic = StaticRange{First: 7, Last: 2} },
+			want: "h2: hpack: static range 7..2",
+		},
+		{
+			name: "zero huffman",
+			give: func(s *HTTPStack) { s.H2.HPACK.Huffman = 0 },
+			want: "h2: hpack: unknown huffman mode 0",
+		},
+		{
+			name: "zero insert",
+			give: func(s *HTTPStack) { s.H2.HPACK.Insert = 0 },
+			want: "h2: hpack: unknown insert mode 0",
+		},
+		{
+			name: "uppercase never-indexed name",
+			give: func(s *HTTPStack) { s.H2.HPACK.Never = []string{"Cookie"} },
+			want: `h2: hpack: never-indexed name "Cookie"`,
+		},
+		{
+			name: "two caller slots in h1 headers",
+			give: func(s *HTTPStack) {
+				s.H1.Headers = append(s.H1.Headers, TemplateField{Kind: FieldCaller})
+			},
+			want: "h1: headers: more than one caller slot",
+		},
+		{
+			name: "two caller slots in connect",
+			give: func(s *HTTPStack) {
+				s.H1.Connect = append(s.H1.Connect, TemplateField{Kind: FieldCaller})
+			},
+			want: "h1: connect: more than one caller slot",
+		},
+		{
+			name: "two caller slots in h2 headers",
+			give: func(s *HTTPStack) {
+				s.H2.Headers = append(s.H2.Headers, TemplateField{Kind: FieldCaller})
+			},
+			want: "h2: headers: more than one caller slot",
+		},
+		{
+			name: "zero field kind",
+			give: func(s *HTTPStack) { s.H1.Headers[0].Kind = 0 },
+			want: `h1: headers: field "Host" has unknown kind 0`,
+		},
+		{
+			name: "unnamed default field",
+			give: func(s *HTTPStack) {
+				s.H1.Headers[2] = TemplateField{Value: "x", Kind: FieldDefault}
+			},
+			want: "h1: headers: a field of kind 3 has no name",
+		},
+		{
+			name: "value on a computed field",
+			give: func(s *HTTPStack) { s.H1.Headers[0].Value = "example.com" },
+			want: `h1: headers: field "Host" has a value but is not FieldDefault`,
+		},
+		{
+			name: "field twice in another case",
+			give: func(s *HTTPStack) {
+				s.H1.Headers = append(s.H1.Headers, TemplateField{Name: "HOST", Kind: FieldCaller})
+			},
+			want: `h1: headers: field "HOST" appears twice`,
+		},
+		{
+			name: "computed field the request cannot fill",
+			give: func(s *HTTPStack) { s.H1.Headers[1].Kind = FieldComputed },
+			want: `h1: headers: field "User-Agent" cannot be computed`,
+		},
+		{
+			name: "field name with a space",
+			give: func(s *HTTPStack) { s.H1.Headers[1].Name = "User Agent" },
+			want: `h1: headers: field name "User Agent" is not a token`,
+		},
+		{
+			name: "field value with CRLF",
+			give: func(s *HTTPStack) { s.H1.Headers[3].Value = "identity\r\nX-Injected: 1" },
+			want: `h1: headers: field "Accept-Encoding" has CR, LF or NUL`,
+		},
+		{
+			name: "uppercase h2 field",
+			give: func(s *HTTPStack) { s.H2.Headers[1].Name = "Priority" },
+			want: `h2: headers: field "Priority" is not lowercase`,
+		},
+		{
+			name: "connection-specific h2 field",
+			give: func(s *HTTPStack) {
+				s.H2.Headers[1] = TemplateField{Name: "transfer-encoding", Kind: FieldComputed}
+			},
+			want: `h2: headers: field "transfer-encoding" is connection-specific`,
+		},
+		{
+			name: "pseudo-header in h2 template",
+			give: func(s *HTTPStack) { s.H2.Headers[1].Name = ":path" },
+			want: `h2: headers: field name ":path" is not a token`,
+		},
+		{
+			name: "priority frame on stream 0",
+			give: func(s *HTTPStack) { s.H2.PriorityFrames[0].StreamID = 0 },
+			want: "h2: PRIORITY frame on stream 0",
+		},
+		{
+			name: "priority frame on itself",
+			give: func(s *HTTPStack) { s.H2.PriorityFrames[1].Priority.StreamDep = 5 },
+			want: "h2: PRIORITY frame makes stream 5 depend on itself",
+		},
+		{
+			name: "priority frame dependency past 2^31-1",
+			give: func(s *HTTPStack) { s.H2.PriorityFrames[0].Priority.StreamDep = 1 << 31 },
+			want: "h2: PRIORITY frame depends on stream 2147483648",
+		},
+		{
+			name: "headers priority dependency past 2^31-1",
+			give: func(s *HTTPStack) { s.H2.Priority.StreamDep = 1 << 31 },
+			want: "h2: priority depends on stream 2147483648",
+		},
+		{
+			name: "growth max 0",
+			give: func(s *HTTPStack) { s.H2.Flow.Growth.Max = 0 },
+			want: "h2: window growth max 0 is not in 1..2^31-1",
+		},
+		{
+			name: "growth max past 2^31-1",
+			give: func(s *HTTPStack) { s.H2.Flow.Growth.Max = 1 << 31 },
+			want: "h2: window growth max 2147483648",
+		},
+		{
+			name: "negative ping burst",
+			give: func(s *HTTPStack) { s.H2.Ping.Burst = -1 },
+			want: "h2: ping burst -1 is negative",
+		},
+		{
+			name: "zero ping interval",
+			give: func(s *HTTPStack) { s.H2.Ping.Interval = 0 },
+			want: "h2: ping interval 0s is not positive",
+		},
+		{
+			name: "zero ping payload",
+			give: func(s *HTTPStack) { s.H2.Ping.Payload = 0 },
+			want: "h2: unknown ping payload 0",
+		},
+		{
+			name: "unknown start mode",
+			give: func(s *HTTPStack) { s.H2.Start = StartAfterSettings + 1 },
+			want: "h2: unknown start mode 2",
+		},
+		{
+			name: "unknown drain mode",
+			give: func(s *HTTPStack) { s.H2.GoAway.Drain = -1 },
+			want: "h2: unknown drain mode -1",
+		},
+		{
+			name: "unknown error action",
+			give: func(s *HTTPStack) { s.H2.GoAway.OnError = ErrorGoAwayAndResets + 1 },
+			want: "h2: unknown error action 2",
+		},
+		{
+			name: "unknown close action",
+			give: func(s *HTTPStack) { s.H2.GoAway.OnClose = CloseGoAway + 1 },
+			want: "h2: unknown close action 2",
+		},
+		{
+			name: "unknown refusal mode",
+			give: func(s *HTTPStack) { s.H2.Refused = RefusalH1Only + 1 },
+			want: "h2: unknown refusal mode 3",
+		},
+		{
+			name: "unknown h1 version",
+			give: func(s *HTTPStack) { s.H1.Version = H1Version10 + 1 },
+			want: "h1: unknown version 2",
+		},
+		{
+			name: "unknown body write",
+			give: func(s *HTTPStack) { s.H1.BodyWrite = BodyApart + 1 },
+			want: "h1: unknown body write 2",
+		},
+		{
+			name: "negative idle timeout",
+			give: func(s *HTTPStack) { s.Conn.IdleTimeout = -time.Second },
+			want: "conn: negative idle timeout -1s",
+		},
+		{
+			name: "negative keep-alive",
+			give: func(s *HTTPStack) { s.Conn.TCPKeepAlive = -time.Second },
+			want: "conn: negative TCP keep-alive -1s",
+		},
+		{
+			name: "unknown retry mode",
+			give: func(s *HTTPStack) { s.Conn.Retry = RetryIdempotent + 1 },
+			want: "conn: unknown retry mode 3",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := fullHTTPStack()
+			tt.give(&s)
+			want := "wiredin: http: " + tt.want
+			if err := s.Validate(); err == nil || !strings.HasPrefix(err.Error(), want) {
+				t.Errorf("Validate() = %v, want an error starting %q", err, want)
+			}
+		})
+	}
+}
+
+func TestHTTPStackCloneSharesNothing(t *testing.T) {
+	give := fullHTTPStack()
+	got := give.Clone()
+	if !reflect.DeepEqual(got, give) {
+		t.Fatalf("Clone() = %+v, want %+v", got, give)
+	}
+	assertDisjoint(t, "HTTPStack", reflect.ValueOf(give), reflect.ValueOf(got))
+}
+
+func TestHTTPStackCloneKeepsNil(t *testing.T) {
+	give := HTTPStack{H2: minimalH2()}
+	if got := give.Clone(); !reflect.DeepEqual(got, give) {
+		t.Errorf("Clone() = %+v, want %+v", got, give)
+	}
+}
+
+// assertDisjoint fails unless a and b are equal values that share no memory. Every pointer
+// and slice in a must be set, so a field Clone misses cannot hide behind the fixture.
+func assertDisjoint(t *testing.T, path string, a, b reflect.Value) {
+	t.Helper()
+	switch a.Kind() {
+	case reflect.Pointer, reflect.Slice:
+		if a.IsNil() || a.Kind() == reflect.Slice && a.Len() == 0 {
+			t.Errorf("%s is unset in the fixture", path)
+			return
+		}
+		if a.Pointer() == b.Pointer() {
+			t.Errorf("%s is shared by the clone", path)
+		}
+		if a.Kind() == reflect.Pointer {
+			assertDisjoint(t, path, a.Elem(), b.Elem())
+			return
+		}
+		for i := range a.Len() {
+			assertDisjoint(t, fmt.Sprintf("%s[%d]", path, i), a.Index(i), b.Index(i))
+		}
+	case reflect.Struct:
+		for i := range a.NumField() {
+			assertDisjoint(t, path+"."+a.Type().Field(i).Name, a.Field(i), b.Field(i))
+		}
+	case reflect.Map, reflect.Interface, reflect.Func, reflect.Chan:
+		t.Errorf("%s: assertDisjoint does not handle %s", path, a.Kind())
+	}
+}
+
+// TestRootHasNoXNet keeps golang.org/x/net out of TLS-only builds: only httpc may import it.
+// It lists modules, not import paths, because std vendors its own copy of x/net packages.
+func TestRootHasNoXNet(t *testing.T) {
+	out, err := exec.Command("go", "list", "-deps", "-f", "{{with .Module}}{{.Path}}{{end}}",
+		".").Output()
+	if err != nil {
+		t.Fatalf("go list -deps .: %v", err)
+	}
+	for _, mod := range strings.Fields(string(out)) {
+		if mod == "golang.org/x/net" {
+			t.Fatalf("the root package depends on %s", mod)
+		}
+	}
+}

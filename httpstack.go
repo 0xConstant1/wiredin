@@ -1,0 +1,570 @@
+package wiredin
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+)
+
+// HTTPStack is how a client speaks HTTP over its connections. Like Stack, its zero value is
+// a documented default and built-ins hold what conformance measured.
+type HTTPStack struct {
+	H1   H1Stack
+	H2   *H2Stack // nil: never speaks h2, and the hello must not offer it
+	Conn ConnPolicy
+}
+
+// ConnPolicy is how the client keeps and reuses connections.
+type ConnPolicy struct {
+	IdleTimeout  time.Duration // 0 keeps none idle: every request dials, as urllib
+	TCPKeepAlive time.Duration // 0 sends no probes, as .NET, the JDK and Python
+	Retry        RetryMode
+}
+
+// RetryMode is when a request that failed on a reused connection is resent on a new one.
+// A refused h2 stream is always resent: the server did not process it.
+type RetryMode int
+
+const (
+	RetryNone       RetryMode = iota // never
+	RetryUnanswered                  // any method, when no response byte arrived
+	RetryIdempotent                  // idempotent methods only
+)
+
+// H1Stack is how the client writes HTTP/1 requests.
+type H1Stack struct {
+	// Version 1.0 never reuses a connection and reads an unframed body to the close.
+	Version   H1Version
+	Headers   HeaderTemplate
+	BodyWrite BodyWrite
+	// Connect is the CONNECT request to an HTTP proxy, which clients also spell their own
+	// way. The zero template writes Host and then Proxy-Authorization.
+	Connect HeaderTemplate
+}
+
+// H1Version is the HTTP/1 version the request line names.
+type H1Version int
+
+const (
+	H1Version11 H1Version = iota
+	H1Version10
+)
+
+// BodyWrite is how the body is grouped into socket writes; it shows in TLS records.
+type BodyWrite int
+
+const (
+	BodyWithHead BodyWrite = iota // head and up to 16 KiB of body in one write
+	BodyApart                     // head flushed alone, then the body
+)
+
+// HeaderTemplate places the headers the client's library writes itself around the
+// caller's, in the library's order and case. Empty, the caller's order is the wire's.
+type HeaderTemplate []TemplateField
+
+// TemplateField is one entry of a HeaderTemplate.
+type TemplateField struct {
+	Name  string // wire case; "" only for the caller slot
+	Value string // FieldDefault's value
+	Kind  FieldKind
+}
+
+// FieldKind is who decides a template field's value.
+type FieldKind int
+
+const (
+	// FieldCaller with no Name is the slot for the caller's headers, in the caller's
+	// order. A named one places that header only when the caller gives no order
+	// (RoundTripper's http.Header map).
+	FieldCaller FieldKind = iota + 1
+	// FieldComputed is Host, Content-Length or Transfer-Encoding, written from the
+	// request, unless the caller sends it, which writes the caller's at its place.
+	FieldComputed
+	// FieldDefault writes Value unless the caller sends the header, as for computed.
+	FieldDefault
+)
+
+// HeaderField is a header as on the wire: its name in wire case, and its value.
+type HeaderField struct {
+	Name  string
+	Value string
+}
+
+// H2Stack is how the client speaks HTTP/2.
+type H2Stack struct {
+	Settings            []H2Setting       // in wire order
+	ConnWindowIncrement uint32            // stream-0 WINDOW_UPDATE after SETTINGS; 0: none
+	PriorityFrames      []H2PriorityFrame // PRIORITY frames after the preface
+	// FirstStreamID is the first request's stream; 0 means 1. OkHttp starts at 3, keeping 1
+	// for an h2c upgrade.
+	FirstStreamID uint32
+	PseudoOrder   [4]PseudoHeader
+	Priority      *H2Priority    // the HEADERS PRIORITY flag; nil: unset
+	Headers       HeaderTemplate // lowercase; e.g. Chrome's "priority: u=0, i"
+	HPACK         HPACKPolicy
+	Start         StartMode
+	Writes        H2Writes
+	Flow          FlowPolicy
+	Ping          *RTTProbe // nil: sends no PING of its own
+	GoAway        GoAwayPolicy
+	Refused       RefusalMode // what the hello offers after an origin refused h2
+}
+
+type (
+	// H2Setting is one SETTINGS entry; IDs other than the named ones go out as given.
+	H2Setting struct {
+		ID    H2SettingID
+		Value uint32
+	}
+	// H2SettingID is a SETTINGS identifier as on the wire (RFC 9113 6.5.2).
+	H2SettingID uint16
+	// H2Priority is RFC 7540 priority data; Weight is the wire value (weight minus one).
+	// A non-nil all-zero value still sets the flag.
+	H2Priority struct {
+		StreamDep uint32
+		Exclusive bool
+		Weight    uint8
+	}
+	// H2PriorityFrame is a PRIORITY frame the client sends after its preface, as old
+	// Firefox did to build its dependency tree.
+	H2PriorityFrame struct {
+		StreamID uint32
+		Priority H2Priority
+	}
+	// H2Writes is how frames group into socket writes; it shows as TLS records.
+	H2Writes struct {
+		RequestWithPreface bool // the first HEADERS shares the preface's write
+	}
+)
+
+const (
+	SettingHeaderTableSize       H2SettingID = 0x1
+	SettingEnablePush            H2SettingID = 0x2
+	SettingMaxConcurrentStreams  H2SettingID = 0x3
+	SettingInitialWindowSize     H2SettingID = 0x4
+	SettingMaxFrameSize          H2SettingID = 0x5
+	SettingMaxHeaderListSize     H2SettingID = 0x6
+	SettingEnableConnectProtocol H2SettingID = 0x8 // RFC 8441
+	SettingNoRFC7540Priorities   H2SettingID = 0x9 // RFC 9218
+)
+
+// PseudoHeader is a request pseudo-header; PseudoOrder is the order HEADERS carries them.
+type PseudoHeader int
+
+const (
+	PseudoMethod PseudoHeader = iota + 1
+	PseudoAuthority
+	PseudoScheme
+	PseudoPath
+)
+
+// StartMode is when the client sends its first request on a new connection.
+type StartMode int
+
+const (
+	StartImmediately   StartMode = iota // right after the preface
+	StartAfterSettings                  // once the server's SETTINGS arrive (.NET)
+)
+
+// HPACKPolicy is how the client's encoder represents fields.
+type HPACKPolicy struct {
+	Huffman Huffman
+	// IndexStatic is the static-table range (RFC 7541 A) whose full matches go out
+	// indexed; other full matches are literals with an indexed name. {0, 0}: none.
+	IndexStatic  StaticRange
+	Insert       Insert
+	Never        []string // lowercase names always sent never-indexed
+	MaxTableSize uint32   // the encoder's own cap; 0 means 4096
+}
+
+// StaticRange is an inclusive range of HPACK static-table indexes.
+type StaticRange struct{ First, Last uint8 }
+
+type (
+	// Huffman is when string literals are Huffman-coded.
+	Huffman int
+	// Insert is which literals enter the dynamic table; full dynamic matches go out
+	// indexed.
+	Insert int
+)
+
+const (
+	HuffmanNever   Huffman = iota + 1 // .NET
+	HuffmanShorter                    // when the coded string is shorter
+)
+
+const (
+	InsertNone    Insert = iota + 1 // never, so it never announces a table size (.NET)
+	InsertRegular                   // regular fields and :authority (Chromium, OkHttp)
+	InsertAll
+)
+
+// FlowPolicy is when the client returns flow-control window to the server.
+type FlowPolicy struct {
+	// UpdateDivisor sends a WINDOW_UPDATE once 1/UpdateDivisor of a window is consumed;
+	// 0 means 2. A stream whose END_STREAM arrived gets none.
+	UpdateDivisor uint32
+	// Growth doubles a stream's window, up to Max, while the window and not the round
+	// trip limits it (.NET). nil keeps windows fixed. It needs Ping for the RTT.
+	Growth *WindowGrowth
+}
+
+// WindowGrowth caps how far FlowPolicy.Growth may grow a stream's window.
+type WindowGrowth struct{ Max uint32 }
+
+// RTTProbe pings when HEADERS or DATA arrive and none is in flight: Burst at once, then
+// at most one per Interval (.NET). Burst 0 pings once per Interval from the start.
+type RTTProbe struct {
+	Burst    int
+	Interval time.Duration
+	Payload  PingPayload
+	// CarryWindowUpdate returns the connection window consumed so far right before each
+	// probe (.NET 8 and later).
+	CarryWindowUpdate bool
+}
+
+// PingPayload is the 8 bytes an RTTProbe's PINGs carry.
+type PingPayload int
+
+const (
+	PayloadCountDown PingPayload = iota + 1 // -1, -2, ... big-endian (.NET)
+	PayloadZero
+)
+
+// GoAwayPolicy is how the client ends connections, its own and the server's.
+type GoAwayPolicy struct {
+	Drain   DrainMode
+	OnError ErrorAction
+	OnClose CloseAction
+}
+
+type (
+	// DrainMode is what the client does with a connection after the server's GOAWAY.
+	DrainMode int
+	// ErrorAction is what the client sends when it detects a connection error.
+	ErrorAction int
+	// CloseAction is what the client sends when it closes an idle connection.
+	CloseAction int
+	// RefusalMode is what the hello offers to an origin that once answered without h2.
+	RefusalMode int
+)
+
+const (
+	DrainUntilIdle DrainMode = iota // the idle timeout ends the connection
+	DrainClose                      // close when the last stream ends (.NET)
+)
+
+const (
+	ErrorClose           ErrorAction = iota // close the socket
+	ErrorGoAwayAndResets                    // GOAWAY, then RST_STREAM per open stream (OkHttp)
+)
+
+const (
+	CloseQuiet  CloseAction = iota // close the socket
+	CloseGoAway                    // GOAWAY(NO_ERROR) before closing an idle connection
+)
+
+const (
+	RefusalKeepOffering RefusalMode = iota // the same hello every time
+	RefusalNoALPN                          // no ALPN at all, WithALPN() (.NET)
+	RefusalH1Only                          // WithALPN("http/1.1")
+)
+
+const (
+	_maxWindow      = 1<<31 - 1 // RFC 9113 6.9.1
+	_maxStreamID    = 1<<31 - 1
+	_initialWindow  = 65535
+	_minFrameSize   = 1 << 14
+	_maxFrameSize   = 1<<24 - 1
+	_staticTableLen = 61 // RFC 7541 A
+	_tokenSymbols   = "!#$%&'*+-.^_`|~"
+)
+
+var (
+	_computedFields = []string{"host", "content-length", "transfer-encoding"}
+	// _connectionFields are the connection-specific fields RFC 9113 8.2.2 bans from h2.
+	_connectionFields = []string{
+		"connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade",
+	}
+)
+
+// Validate reports a stack that HTTP clients cannot run: an out-of-range enum, a malformed
+// header template, an HTTP/2 value the RFCs forbid, or knobs that contradict each other.
+func (s HTTPStack) Validate() error {
+	if err := s.validate(); err != nil {
+		return fmt.Errorf("wiredin: http: %w", err)
+	}
+	return nil
+}
+
+func (s HTTPStack) validate() error {
+	if err := s.H1.validate(); err != nil {
+		return fmt.Errorf("h1: %w", err)
+	}
+	if err := s.Conn.validate(); err != nil {
+		return fmt.Errorf("conn: %w", err)
+	}
+	if s.H2 == nil {
+		return nil
+	}
+	if err := s.H2.validate(); err != nil {
+		return fmt.Errorf("h2: %w", err)
+	}
+	return nil
+}
+
+func (c ConnPolicy) validate() error {
+	switch {
+	case c.IdleTimeout < 0:
+		return fmt.Errorf("negative idle timeout %v", c.IdleTimeout)
+	case c.TCPKeepAlive < 0:
+		return fmt.Errorf("negative TCP keep-alive %v", c.TCPKeepAlive)
+	case c.Retry < RetryNone || c.Retry > RetryIdempotent:
+		return fmt.Errorf("unknown retry mode %d", c.Retry)
+	}
+	return nil
+}
+
+func (h H1Stack) validate() error {
+	switch {
+	case h.Version < H1Version11 || h.Version > H1Version10:
+		return fmt.Errorf("unknown version %d", h.Version)
+	case h.BodyWrite < BodyWithHead || h.BodyWrite > BodyApart:
+		return fmt.Errorf("unknown body write %d", h.BodyWrite)
+	}
+	if err := h.Headers.validate(false); err != nil {
+		return fmt.Errorf("headers: %w", err)
+	}
+	if h.Version == H1Version10 && slices.ContainsFunc(h.Headers, isTransferEncoding) {
+		return errors.New("headers: HTTP/1.0 has no Transfer-Encoding")
+	}
+	if err := h.Connect.validate(false); err != nil {
+		return fmt.Errorf("connect: %w", err)
+	}
+	return nil
+}
+
+func (t HeaderTemplate) validate(h2 bool) error {
+	slot := false
+	seen := make(map[string]bool, len(t))
+	for _, f := range t {
+		if f.Kind < FieldCaller || f.Kind > FieldDefault {
+			return fmt.Errorf("field %q has unknown kind %d", f.Name, f.Kind)
+		}
+		if f.Kind != FieldDefault && f.Value != "" {
+			return fmt.Errorf("field %q has a value but is not FieldDefault", f.Name)
+		}
+		if f.Name == "" {
+			if f.Kind != FieldCaller {
+				return fmt.Errorf("a field of kind %d has no name", f.Kind)
+			}
+			if slot {
+				return errors.New("more than one caller slot")
+			}
+			slot = true
+			continue
+		}
+		if err := validField(f.Name, f.Value); err != nil {
+			return err
+		}
+		key := strings.ToLower(f.Name)
+		switch {
+		case seen[key]:
+			return fmt.Errorf("field %q appears twice", f.Name)
+		case f.Kind == FieldComputed && !slices.Contains(_computedFields, key):
+			return fmt.Errorf("field %q cannot be computed", f.Name)
+		case h2 && key != f.Name:
+			return fmt.Errorf("field %q is not lowercase", f.Name)
+		case h2 && slices.Contains(_connectionFields, key):
+			return fmt.Errorf("field %q is connection-specific", f.Name)
+		}
+		seen[key] = true
+	}
+	return nil
+}
+
+func isTransferEncoding(f TemplateField) bool {
+	return strings.EqualFold(f.Name, "transfer-encoding")
+}
+
+func validField(name, value string) error {
+	if !isToken(name) {
+		return fmt.Errorf("field name %q is not a token", name)
+	}
+	if strings.ContainsAny(value, "\r\n\x00") {
+		return fmt.Errorf("field %q has CR, LF or NUL in its value", name)
+	}
+	return nil
+}
+
+// isToken reports whether s is an RFC 9110 5.6.2 token.
+func isToken(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, c := range []byte(s) {
+		isAlnum := 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9'
+		if !isAlnum && !strings.ContainsRune(_tokenSymbols, rune(c)) {
+			return false
+		}
+	}
+	return true
+}
+
+func (h *H2Stack) validate() error {
+	seen := make(map[H2SettingID]bool, len(h.Settings))
+	for _, s := range h.Settings {
+		if seen[s.ID] {
+			return fmt.Errorf("setting %#x appears twice", s.ID)
+		}
+		seen[s.ID] = true
+		if err := s.validate(); err != nil {
+			return err
+		}
+	}
+	if h.ConnWindowIncrement > _maxWindow-_initialWindow {
+		return fmt.Errorf("conn window increment %d grows the window past 2^31-1",
+			h.ConnWindowIncrement)
+	}
+	for _, p := range h.PriorityFrames {
+		if err := p.validate(); err != nil {
+			return err
+		}
+	}
+	if h.FirstStreamID%2 == 0 && h.FirstStreamID != 0 || h.FirstStreamID > _maxStreamID {
+		return fmt.Errorf("first stream id %d is not odd and below 2^31", h.FirstStreamID)
+	}
+	if err := validPseudoOrder(h.PseudoOrder); err != nil {
+		return err
+	}
+	if h.Priority != nil && h.Priority.StreamDep > _maxStreamID {
+		return fmt.Errorf("priority depends on stream %d", h.Priority.StreamDep)
+	}
+	if err := h.Headers.validate(true); err != nil {
+		return fmt.Errorf("headers: %w", err)
+	}
+	if err := h.HPACK.validate(); err != nil {
+		return fmt.Errorf("hpack: %w", err)
+	}
+	switch {
+	case h.Start < StartImmediately || h.Start > StartAfterSettings:
+		return fmt.Errorf("unknown start mode %d", h.Start)
+	case h.Writes.RequestWithPreface && h.Start == StartAfterSettings:
+		return errors.New("a request cannot share the preface's write and wait for SETTINGS")
+	case h.Flow.Growth != nil && h.Ping == nil:
+		return errors.New("window growth needs Ping to measure the round trip")
+	case h.Flow.Growth != nil && (h.Flow.Growth.Max == 0 || h.Flow.Growth.Max > _maxWindow):
+		return fmt.Errorf("window growth max %d is not in 1..2^31-1", h.Flow.Growth.Max)
+	case h.GoAway.Drain < DrainUntilIdle || h.GoAway.Drain > DrainClose:
+		return fmt.Errorf("unknown drain mode %d", h.GoAway.Drain)
+	case h.GoAway.OnError < ErrorClose || h.GoAway.OnError > ErrorGoAwayAndResets:
+		return fmt.Errorf("unknown error action %d", h.GoAway.OnError)
+	case h.GoAway.OnClose < CloseQuiet || h.GoAway.OnClose > CloseGoAway:
+		return fmt.Errorf("unknown close action %d", h.GoAway.OnClose)
+	case h.Refused < RefusalKeepOffering || h.Refused > RefusalH1Only:
+		return fmt.Errorf("unknown refusal mode %d", h.Refused)
+	}
+	if h.Ping == nil {
+		return nil
+	}
+	return h.Ping.validate()
+}
+
+func (s H2Setting) validate() error {
+	switch s.ID {
+	case SettingEnablePush, SettingEnableConnectProtocol, SettingNoRFC7540Priorities:
+		if s.Value > 1 {
+			return fmt.Errorf("setting %#x is %d, not 0 or 1", s.ID, s.Value)
+		}
+	case SettingInitialWindowSize:
+		if s.Value > _maxWindow {
+			return fmt.Errorf("initial window size %d is above 2^31-1", s.Value)
+		}
+	case SettingMaxFrameSize:
+		if s.Value < _minFrameSize || s.Value > _maxFrameSize {
+			return fmt.Errorf("max frame size %d is not in 2^14..2^24-1", s.Value)
+		}
+	}
+	return nil
+}
+
+func (p H2PriorityFrame) validate() error {
+	switch {
+	case p.StreamID == 0 || p.StreamID > _maxStreamID:
+		return fmt.Errorf("PRIORITY frame on stream %d", p.StreamID)
+	case p.Priority.StreamDep > _maxStreamID:
+		return fmt.Errorf("PRIORITY frame depends on stream %d", p.Priority.StreamDep)
+	case p.Priority.StreamDep == p.StreamID:
+		return fmt.Errorf("PRIORITY frame makes stream %d depend on itself", p.StreamID)
+	}
+	return nil
+}
+
+func validPseudoOrder(order [4]PseudoHeader) error {
+	var seen [PseudoPath + 1]bool
+	for _, p := range order {
+		if p < PseudoMethod || p > PseudoPath || seen[p] {
+			return fmt.Errorf("pseudo order %v is not a permutation of the four", order)
+		}
+		seen[p] = true
+	}
+	return nil
+}
+
+func (p HPACKPolicy) validate() error {
+	r := p.IndexStatic
+	switch {
+	case p.Huffman < HuffmanNever || p.Huffman > HuffmanShorter:
+		return fmt.Errorf("unknown huffman mode %d", p.Huffman)
+	case p.Insert < InsertNone || p.Insert > InsertAll:
+		return fmt.Errorf("unknown insert mode %d", p.Insert)
+	case r != StaticRange{} && (r.First < 1 || r.First > r.Last || r.Last > _staticTableLen):
+		return fmt.Errorf("static range %d..%d is not within 1..61", r.First, r.Last)
+	}
+	for _, name := range p.Never {
+		if !isToken(name) || strings.ToLower(name) != name {
+			return fmt.Errorf("never-indexed name %q is not a lowercase token", name)
+		}
+	}
+	return nil
+}
+
+func (p *RTTProbe) validate() error {
+	switch {
+	case p.Burst < 0:
+		return fmt.Errorf("ping burst %d is negative", p.Burst)
+	case p.Interval <= 0:
+		return fmt.Errorf("ping interval %v is not positive", p.Interval)
+	case p.Payload < PayloadCountDown || p.Payload > PayloadZero:
+		return fmt.Errorf("unknown ping payload %d", p.Payload)
+	}
+	return nil
+}
+
+// Clone returns a deep copy of s, so that edits to either never reach the other.
+func (s HTTPStack) Clone() HTTPStack {
+	s.H1.Headers = slices.Clone(s.H1.Headers)
+	s.H1.Connect = slices.Clone(s.H1.Connect)
+	if s.H2 != nil {
+		h2 := *s.H2
+		h2.Settings = slices.Clone(h2.Settings)
+		h2.PriorityFrames = slices.Clone(h2.PriorityFrames)
+		h2.Priority = clonePtr(h2.Priority)
+		h2.Headers = slices.Clone(h2.Headers)
+		h2.HPACK.Never = slices.Clone(h2.HPACK.Never)
+		h2.Flow.Growth = clonePtr(h2.Flow.Growth)
+		h2.Ping = clonePtr(h2.Ping)
+		s.H2 = &h2
+	}
+	return s
+}
+
+func clonePtr[T any](p *T) *T {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
+}
