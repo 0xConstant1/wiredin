@@ -146,3 +146,15 @@ func TestNotesSnapshots(t *testing.T) {
 		}
 	}
 }
+
+func TestHelloAndStackIgnoresZeroFields(t *testing.T) {
+	old := `{"Hello": {"h": 1}, "Stack": {"A": 1, "W": {"X": false}}}`
+	now := `{"Hello": {"h": 1}, "Stack": {"A": 1, "B": 0, "C": false, "D": null, "W": {"X": false, "Y": 0}}}`
+	if a, b := helloAndStack(old), helloAndStack(now); a != b {
+		t.Errorf("zero fields changed the snapshot: %s vs %s", a, b)
+	}
+	set := `{"Hello": {"h": 1}, "Stack": {"A": 1, "B": 771}}`
+	if helloAndStack(old) == helloAndStack(set) {
+		t.Error("a field set to non-zero left the snapshot alone")
+	}
+}

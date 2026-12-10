@@ -193,14 +193,53 @@ func presetsAt(repo, rev string) (presets, error) {
 }
 
 // helloAndStack is the Hello and Stack of a snapshot, or "" if it records no
-// hello.
+// hello. The Stack's zero fields are left out, so that a new Stack field
+// changes only the stacks that set it.
 func helloAndStack(snapshot string) string {
-	var m map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(snapshot), &m); err != nil || m["Hello"] == nil {
+	var m struct {
+		Hello json.RawMessage
+		Stack any
+	}
+	if err := json.Unmarshal([]byte(snapshot), &m); err != nil || m.Hello == nil {
 		return ""
 	}
-	b, _ := json.Marshal(map[string]json.RawMessage{"Hello": m["Hello"], "Stack": m["Stack"]})
+	b, _ := json.Marshal(map[string]any{"Hello": m.Hello, "Stack": withoutZeros(m.Stack)})
 	return string(b)
+}
+
+// withoutZeros is v without the object fields that are false, 0, "", null or
+// empty once their own zero fields are gone.
+func withoutZeros(v any) any {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return v
+	}
+	out := map[string]any{}
+	for k, x := range m {
+		x = withoutZeros(x)
+		switch y := x.(type) {
+		case nil:
+			continue
+		case bool:
+			if !y {
+				continue
+			}
+		case float64:
+			if y == 0 {
+				continue
+			}
+		case string:
+			if y == "" {
+				continue
+			}
+		case map[string]any:
+			if len(y) == 0 {
+				continue
+			}
+		}
+		out[k] = x
+	}
+	return out
 }
 
 func presetNotes(repo, from, to string) (string, error) {
