@@ -43,6 +43,7 @@ type extJSON struct {
 	CodePoint      uint16            `json:"code_point,omitempty"`
 	Limit          uint16            `json:"limit,omitempty"`
 	Length         int               `json:"length,omitempty"`
+	ReuseX25519    bool              `json:"reuse_x25519,omitempty"`
 }
 
 type hpkeJSON struct {
@@ -192,6 +193,7 @@ func extToJSON(e Extension) (extJSON, error) {
 		x.Groups = names(groupNames, e.Curves)
 	case *KeyShareExtension:
 		x.Groups = names(groupNames, e.Groups)
+		x.ReuseX25519 = e.ReuseX25519
 	case *SupportedPointsExtension:
 		x.Formats = ints(e.Formats)
 	case *SignatureAlgorithmsExtension:
@@ -433,8 +435,9 @@ func fillExtension(e Extension, x extJSON, use func(...string)) (Extension, erro
 		use("groups")
 		e.Curves, err = values[tls.CurveID](groupNames, x.Groups, "group")
 	case *KeyShareExtension:
-		use("groups")
+		use("groups", "reuse_x25519")
 		e.Groups, err = values[tls.CurveID](groupNames, x.Groups, "group")
+		e.ReuseX25519 = x.ReuseX25519
 	case *SupportedPointsExtension:
 		use("formats")
 		e.Formats, err = bytesOf(x.Formats)

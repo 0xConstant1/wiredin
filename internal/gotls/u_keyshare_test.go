@@ -108,21 +108,35 @@ func TestSecondKeyShareChosen(t *testing.T) {
 	}
 }
 
-func TestHybridReusesX25519(t *testing.T) {
-	p := testpeer.Start(t, func(c *stdtls.Config) { c.CurvePreferences = []stdtls.CurveID{stdtls.X25519} })
+// TestHybridX25519Key checks that an X25519 share after an X25519MLKEM768
+// one has its own key unless the spec reuses the hybrid's, and that the
+// server's pick of either completes the handshake.
+func TestHybridX25519Key(t *testing.T) {
 	groups := []stdtls.CurveID{stdtls.X25519MLKEM768, stdtls.X25519}
-	c, rc := dialRecorded(t, p, sharesSpec(groups, groups))
-	st := c.ConnectionState()
-	echo(t, c)
-	if st.HelloRetryRequest {
-		t.Error("HelloRetryRequest for a group already shared")
-	}
-	shares := parseShares(t, rc.hellos()[0])
-	if len(shares) != 2 || shares[0].group != uint16(X25519MLKEM768) || shares[1].group != uint16(X25519) {
-		t.Fatalf("shares = %v", shares)
-	}
-	if hybrid := shares[0].data; !bytes.Equal(hybrid[len(hybrid)-32:], shares[1].data) {
-		t.Error("X25519 share is not the hybrid's classical share")
+	for _, reuse := range []bool{false, true} {
+		for _, pick := range groups {
+			p := testpeer.Start(t, func(c *stdtls.Config) { c.CurvePreferences = []stdtls.CurveID{pick} })
+			spec := sharesSpec(groups, groups)
+			for _, e := range spec.Extensions {
+				if ks, ok := e.(*KeyShareExtension); ok {
+					ks.ReuseX25519 = reuse
+				}
+			}
+			c, rc := dialRecorded(t, p, spec)
+			st := c.ConnectionState()
+			echo(t, c)
+			if st.HelloRetryRequest {
+				t.Errorf("reuse %v, %v: HelloRetryRequest for a group already shared", reuse, pick)
+			}
+			shares := parseShares(t, rc.hellos()[0])
+			if len(shares) != 2 || shares[0].group != uint16(X25519MLKEM768) || shares[1].group != uint16(X25519) {
+				t.Fatalf("shares = %v", shares)
+			}
+			hybrid := shares[0].data
+			if same := bytes.Equal(hybrid[len(hybrid)-32:], shares[1].data); same != reuse {
+				t.Errorf("reuse %v, %v: X25519 share is the hybrid's: %v", reuse, pick, same)
+			}
+		}
 	}
 }
 

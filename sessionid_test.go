@@ -124,8 +124,8 @@ func TestSessionIDHook(t *testing.T) {
 				t.Fatal("Raw is not the sent hello with its session ID zeroed")
 			}
 			shares := helloKeyShares(t, sent)
-			if a, b := shares[tls.X25519], shares[tls.X25519MLKEM768]; c.name == "Chrome" && !bytes.Equal(a, b) {
-				t.Error("Chrome's X25519 and X25519MLKEM768 shares carry different X25519 keys")
+			if a, b := shares[tls.X25519], shares[tls.X25519MLKEM768]; c.name == "Chrome" && bytes.Equal(a, b) {
+				t.Error("Chrome's X25519 and X25519MLKEM768 shares carry the same X25519 key")
 			}
 			pub, err := ecdh.X25519().NewPublicKey(shares[c.share])
 			if err != nil {

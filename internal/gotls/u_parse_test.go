@@ -89,6 +89,25 @@ func TestParseStacks(t *testing.T) {
 	}
 }
 
+// TestParseKeyReuse checks that parsing tells Firefox's reused X25519 key
+// from the separate keys of every other capture.
+func TestParseKeyReuse(t *testing.T) {
+	files, _ := filepath.Glob("../../testdata/*/*.hex")
+	for _, f := range files {
+		spec, err := ParseClientHello(helloMsg(readHex(t, f)))
+		if err != nil {
+			t.Fatal(f, err)
+		}
+		for _, e := range spec.Extensions {
+			if ks, ok := e.(*KeyShareExtension); ok {
+				if want := strings.Contains(f, "firefox"); ks.ReuseX25519 != want {
+					t.Errorf("%s: ReuseX25519 = %v", filepath.Base(f), ks.ReuseX25519)
+				}
+			}
+		}
+	}
+}
+
 func TestParseGREASE(t *testing.T) {
 	spec, err := ParseClientHello(readHex(t, "../../testdata/browsers/chrome158.hex"))
 	if err != nil {

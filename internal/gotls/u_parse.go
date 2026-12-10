@@ -285,6 +285,7 @@ func uParseExtension(id uint16, data cryptobyte.String, greases *int) (Extension
 			return nil, errMalformedHello
 		}
 		x := &KeyShareExtension{}
+		var hybrid, classical []byte
 		for !shares.Empty() {
 			var g uint16
 			var key cryptobyte.String
@@ -294,8 +295,15 @@ func uParseExtension(id uint16, data cryptobyte.String, greases *int) (Extension
 			if isGREASEValue(g) {
 				g = GREASE
 			}
+			switch CurveID(g) {
+			case X25519MLKEM768:
+				hybrid = key
+			case X25519:
+				classical = key
+			}
 			x.Groups = append(x.Groups, stdtls.CurveID(g))
 		}
+		x.ReuseX25519 = len(hybrid) > 32 && len(classical) == 32 && bytes.Equal(hybrid[len(hybrid)-32:], classical)
 		e = x
 	case extensionQUICTransportParameters:
 		e = &QUICTransportParametersExtension{}

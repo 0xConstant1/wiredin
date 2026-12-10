@@ -90,7 +90,13 @@ func (*SignatureAlgorithmsCertExtension) ExtensionID() uint16 {
 	return extensionSignatureAlgorithmsCert
 }
 
-type KeyShareExtension struct{ Groups []stdtls.CurveID }
+type KeyShareExtension struct {
+	Groups []stdtls.CurveID
+	// ReuseX25519 sends, in an X25519 share that follows an X25519MLKEM768
+	// one, the hybrid's X25519 key, as NSS and Go do. Unset, every share has
+	// its own key, as BoringSSL, Apple's stack and OpenSSL do.
+	ReuseX25519 bool
+}
 
 func (*KeyShareExtension) ExtensionID() uint16 { return extensionKeyShare }
 

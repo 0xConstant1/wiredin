@@ -98,7 +98,7 @@ func uGreaseSpec(s *ClientHelloSpec, g uGrease) *ClientHelloSpec {
 		case *SupportedCurvesExtension:
 			e = &SupportedCurvesExtension{Curves: uGreaseList(x.Curves, g.group)}
 		case *KeyShareExtension:
-			e = &KeyShareExtension{Groups: uGreaseList(x.Groups, g.group)}
+			e = &KeyShareExtension{Groups: uGreaseList(x.Groups, g.group), ReuseX25519: x.ReuseX25519}
 		case *SupportedVersionsExtension:
 			e = &SupportedVersionsExtension{Versions: uGreaseList(x.Versions, g.version)}
 		case *SignatureAlgorithmsExtension:

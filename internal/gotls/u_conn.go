@@ -160,6 +160,9 @@ func (c *Conn) uKeyShares(hello *clientHelloMsg, e *KeyShareExtension, keys **ke
 		}
 		hello.keyShares = append(hello.keyShares, shares[0])
 		c.u.keys[g] = k
+		if !e.ReuseX25519 {
+			continue
+		}
 		for _, s := range shares[1:] {
 			fallbacks[s.group] = s
 			fallbackOf[s.group] = g
