@@ -21,6 +21,7 @@ type options struct {
 	session    *tls.ClientSessionState
 	random     []byte
 	alpn       []string
+	alpnSet    bool
 }
 
 // HelloInfo is the ClientHello a WithSessionID function chooses the session ID for.
@@ -96,18 +97,19 @@ func WithFragmentation(f Fragmentation) Option {
 
 // WithALPN offers protos in the hello's ALPN extension in place of the
 // profile's, as a browser does for a WebSocket or an HTTP/1.1-only fetch.
-// ALPS keeps only the protocols still offered, and goes when none is. The
-// profile's hello must offer ALPN.
+// ALPS keeps only the protocols still offered, and goes when none is. With
+// no protocols the hello sends neither, as .NET does once an origin has
+// refused h2. The profile's hello must offer ALPN.
 func WithALPN(protos ...string) Option {
-	return func(o *options) { o.alpn = slices.Clone(protos) }
+	return func(o *options) { o.alpn, o.alpnSet = slices.Clone(protos), true }
 }
 
 // setALPN puts o.alpn in spec, which is the connection's own.
 func (o *options) setALPN(spec *ClientHelloSpec) error {
-	if o.alpn == nil {
+	if !o.alpnSet {
 		return nil
 	}
-	if len(o.alpn) == 0 || slices.Contains(o.alpn, "") {
+	if slices.Contains(o.alpn, "") {
 		return errors.New("wiredin: WithALPN needs non-empty protocols")
 	}
 	if !hasExtension[*ALPNExtension](spec) {
@@ -117,7 +119,9 @@ func (o *options) setALPN(spec *ClientHelloSpec) error {
 	for _, e := range spec.Extensions {
 		switch e := e.(type) {
 		case *ALPNExtension:
-			exts = append(exts, &ALPNExtension{Protocols: slices.Clone(o.alpn)})
+			if len(o.alpn) > 0 {
+				exts = append(exts, &ALPNExtension{Protocols: slices.Clone(o.alpn)})
+			}
 			continue
 		case *ApplicationSettingsExtension:
 			kept := &ApplicationSettingsExtension{CodePoint: e.CodePoint}

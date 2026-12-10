@@ -71,7 +71,7 @@ func TestConfigCopied(t *testing.T) {
 }
 
 // TestWithALPN checks that WithALPN replaces the profile's protocols and
-// trims ALPS to those still offered.
+// trims ALPS to those still offered, and with none sends neither.
 func TestWithALPN(t *testing.T) {
 	for _, c := range []struct {
 		protos []string
@@ -79,10 +79,15 @@ func TestWithALPN(t *testing.T) {
 	}{
 		{[]string{"http/1.1"}, nil},
 		{[]string{"h2"}, []string{"h2"}},
+		{nil, nil},
 	} {
 		p := testpeer.Start(t, func(cfg *tls.Config) { cfg.NextProtos = []string{"h2", "http/1.1"} })
 		conn, wc := dialRecorded(t, p, Chrome(), WithALPN(c.protos...))
-		if got := conn.ConnectionState().NegotiatedProtocol; got != c.protos[0] {
+		want := ""
+		if len(c.protos) > 0 {
+			want = c.protos[0]
+		}
+		if got := conn.ConnectionState().NegotiatedProtocol; got != want {
 			t.Errorf("%q: negotiated %q", c.protos, got)
 		}
 		if got := p.Hellos()[0].SupportedProtos; !slices.Equal(got, c.protos) {
@@ -95,16 +100,23 @@ func TestWithALPN(t *testing.T) {
 			t.Fatal(err)
 		}
 		var alps []string
+		alpn := false
 		for _, e := range spec.Extensions {
-			if a, ok := e.(*ApplicationSettingsExtension); ok {
-				alps = a.Protocols
+			switch e := e.(type) {
+			case *ApplicationSettingsExtension:
+				alps = e.Protocols
+			case *ALPNExtension:
+				alpn = true
 			}
+		}
+		if alpn != (len(c.protos) > 0) {
+			t.Errorf("%q: ALPN extension sent: %v", c.protos, alpn)
 		}
 		if !slices.Equal(alps, c.alps) {
 			t.Errorf("%q: ALPS %q, want %q", c.protos, alps, c.alps)
 		}
 	}
-	for _, protos := range [][]string{{}, {""}} {
+	for _, protos := range [][]string{{""}, {"h2", ""}} {
 		if _, err := UClient(nil, &tls.Config{}, Chrome(), WithALPN(protos...)); err == nil {
 			t.Errorf("WithALPN(%q) accepted", protos)
 		}

@@ -167,7 +167,7 @@ conn, err := wiredin.Dial("tcp", addr, cfg, p,
 - `WithALPN(protos...)` offers these ALPN protocols in place of the
   profile's, as a browser does for a WebSocket (`WithALPN("http/1.1")`).
   Without it, presets offer `h2`, and an HTTP/1.1 client gets an HTTP/2
-  server.
+  server. `WithALPN()` with no protocols sends no ALPN or ALPS.
 - `WithServerNameToVerify(name)` sends `Config.ServerName` in SNI but
   verifies the certificate for `name`.
 - `WithSkipTimeVerify()` verifies the chain as of the leaf's expiry instead
