@@ -100,5 +100,6 @@ func (c *Conn) uHandshakeEnded(err error) {
 	if c.u != nil {
 		c.u.clientHello, c.u.serverHello = nil, nil
 	}
+	c.uDropKeyShares()
 	c.uHandshakeFailed(err)
 }

@@ -56,8 +56,9 @@ func (c *Conn) uNegotiateRecordSizeLimit(body []byte) {
 	c.u.recordLimit, c.u.peerRecordLimit = ours.Limit, limit
 }
 
-// uServerHelloExtensions handles a TLS 1.2 ServerHello's record_size_limit;
-// TLS 1.3 carries it in EncryptedExtensions.
+// uServerHelloExtensions handles a TLS 1.2 ServerHello's record_size_limit,
+// and drops the key shares it leaves unused; TLS 1.3 carries the limit in
+// EncryptedExtensions.
 func (c *Conn) uServerHelloExtensions(data []byte) {
 	if c.u == nil {
 		return
@@ -71,6 +72,7 @@ func (c *Conn) uServerHelloExtensions(data []byte) {
 	if _, tls13 := exts[extensionSupportedVersions]; tls13 {
 		return
 	}
+	c.uDropKeyShares() // a TLS 1.2 server uses none of them
 	c.uNegotiateRecordSizeLimit(exts[uExtensionRecordSizeLimit])
 }
 

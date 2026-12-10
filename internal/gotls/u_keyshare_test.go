@@ -140,6 +140,23 @@ func TestHybridX25519Key(t *testing.T) {
 	}
 }
 
+// TestKeySharesDropped checks that a connection holds no key share private
+// keys once the server has answered, in TLS 1.3 and when it picks TLS 1.2.
+func TestKeySharesDropped(t *testing.T) {
+	groups := []stdtls.CurveID{stdtls.X25519MLKEM768, stdtls.X25519}
+	for _, max := range []uint16{stdtls.VersionTLS13, stdtls.VersionTLS12} {
+		p := testpeer.Start(t, func(c *stdtls.Config) { c.MaxVersion = max })
+		c, _ := dialRecorded(t, p, sharesSpec(groups, groups))
+		if v := c.ConnectionState().Version; v != max {
+			t.Fatalf("version %x", v)
+		}
+		echo(t, c)
+		if c.u.keys != nil {
+			t.Errorf("version %x: %d key shares kept", max, len(c.u.keys))
+		}
+	}
+}
+
 func TestHelloRetryRerenders(t *testing.T) {
 	p := testpeer.Start(t, func(c *stdtls.Config) { c.CurvePreferences = []stdtls.CurveID{stdtls.CurveP384} })
 	c, rc := dialRecorded(t, p, sharesSpec(

@@ -177,11 +177,26 @@ func (c *Conn) uKeyShares(hello *clientHelloMsg, e *KeyShareExtension, keys **ke
 	return nil
 }
 
+// uKeyShareKeys returns the private keys of the share the server picked, or
+// fallback if the hello did not send that share, and drops the rest.
 func (c *Conn) uKeyShareKeys(group CurveID, fallback *keySharePrivateKeys) *keySharePrivateKeys {
-	if c.u == nil || c.u.keys[group] == nil {
+	if c.u == nil {
 		return fallback
 	}
-	return c.u.keys[group]
+	k := c.u.keys[group]
+	c.uDropKeyShares()
+	if k == nil {
+		return fallback
+	}
+	return k
+}
+
+// uDropKeyShares lets the key shares' private keys go once the server has
+// answered, so that an idle connection holds no ML-KEM key.
+func (c *Conn) uDropKeyShares() {
+	if c.u != nil {
+		c.u.keys = nil
+	}
 }
 
 // uTestGoKeyShares, when set, is called whenever Go's own key share is made.
