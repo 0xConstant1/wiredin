@@ -1,10 +1,11 @@
 package tls
 
 import (
-	"crypto/ecdh"
+	"crypto/rand"
 	"errors"
 	"io"
 
+	"github.com/cloudflare/circl/dh/x25519"
 	"golang.org/x/crypto/cryptobyte"
 )
 
@@ -44,10 +45,12 @@ func uGreaseECH(e *GREASEECHExtension, r io.Reader) ([]byte, error) {
 	}
 	suite := e.CipherSuites[int(pick[0])%len(e.CipherSuites)]
 	n := int(e.PayloadLengths[int(pick[1])%len(e.PayloadLengths)]) + 16
-	key, err := ecdh.X25519().GenerateKey(r)
-	if err != nil {
-		return nil, err
-	}
+	// The private key is thrown away, so circl's fixed-base table makes the
+	// public key, at half the cost of crypto/ecdh's ladder. Like crypto/ecdh
+	// by default, it draws the key from crypto/rand, not r.
+	var sk, pk x25519.Key
+	rand.Read(sk[:])
+	x25519.KeyGen(&pk, &sk)
 	payload := make([]byte, n)
 	if _, err := io.ReadFull(r, payload); err != nil {
 		return nil, err
@@ -57,7 +60,7 @@ func uGreaseECH(e *GREASEECHExtension, r io.Reader) ([]byte, error) {
 	b.AddUint16(suite.KDF)
 	b.AddUint16(suite.AEAD)
 	b.AddUint8(pick[2])
-	b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) { b.AddBytes(key.PublicKey().Bytes()) })
+	b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) { b.AddBytes(pk[:]) })
 	b.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) { b.AddBytes(payload) })
 	return b.Bytes()
 }
