@@ -77,8 +77,8 @@ func TestParseCaptures(t *testing.T) {
 	}
 }
 
-// TestParseStacks reparses the .NET, OkHttp, Python and curl hellos the
-// conformance lab captured and the Android one.
+// TestParseStacks reparses the .NET, OkHttp, Python, NZBGet and curl hellos
+// the conformance lab captured and the Android one.
 func TestParseStacks(t *testing.T) {
 	files, _ := filepath.Glob("../../testdata/stacks/*.hex")
 	if len(files) < 5 {
@@ -86,6 +86,44 @@ func TestParseStacks(t *testing.T) {
 	}
 	for _, f := range files {
 		t.Run(filepath.Base(f), func(t *testing.T) { checkReparse(t, helloMsg(readHex(t, f))) })
+	}
+}
+
+// TestParseResumed checks that the lab's resumed hellos parse with
+// pre_shared_key last, as RFC 8446 requires, and otherwise offer the
+// extensions of the client's first hello, but ALPN, which .NET drops for an
+// origin that answered without h2.
+func TestParseResumed(t *testing.T) {
+	files, _ := filepath.Glob("../../testdata/stacks/resumed/*.hex")
+	if len(files) < 2 {
+		t.Fatalf("%d captures", len(files))
+	}
+	for _, f := range files {
+		t.Run(filepath.Base(f), func(t *testing.T) {
+			resumed, err := ParseClientHello(helloMsg(readHex(t, f)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			first, err := ParseClientHello(helloMsg(readHex(t, filepath.Join(filepath.Dir(f), "..", filepath.Base(f)))))
+			if err != nil {
+				t.Fatal(err)
+			}
+			n := len(resumed.Extensions)
+			if _, ok := resumed.Extensions[n-1].(*PreSharedKeyExtension); !ok {
+				t.Fatalf("last extension is %T", resumed.Extensions[n-1])
+			}
+			ids := func(exts []Extension) (out []uint16) {
+				for _, e := range exts {
+					if _, ok := e.(*ALPNExtension); !ok {
+						out = append(out, e.ExtensionID())
+					}
+				}
+				return out
+			}
+			if got, want := ids(resumed.Extensions[:n-1]), ids(first.Extensions); !slices.Equal(got, want) {
+				t.Errorf("resumed hello offers %v before pre_shared_key, first hello %v", got, want)
+			}
+		})
 	}
 }
 
