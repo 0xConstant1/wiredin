@@ -65,7 +65,7 @@ func (hs *clientHandshakeStateTLS13) handshake() error {
 
 	hs.transcript = hs.suite.hash.New()
 
-	if err := transcriptMsg(hs.hello, hs.transcript); err != nil {
+	if err := hs.uTranscriptHello(); err != nil { // [wiredin]
 		return err
 	}
 

@@ -75,6 +75,16 @@ func (c *Conn) uSent(msg []byte) {
 	}
 }
 
+// uTranscriptHello starts the transcript with the ClientHello the handshake
+// sent, instead of marshalling the hello again.
+func (hs *clientHandshakeStateTLS13) uTranscriptHello() error {
+	if u := hs.c.u; u != nil && u.clientHello != nil {
+		hs.transcript.Write(u.clientHello)
+		return nil
+	}
+	return transcriptMsg(hs.hello, hs.transcript)
+}
+
 // UHandshakeHellos returns the last ClientHello sent and the last ServerHello
 // received while a handshake runs; both are nil outside one.
 func (c *Conn) UHandshakeHellos() (clientHello, serverHello []byte) {
