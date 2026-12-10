@@ -1,15 +1,21 @@
 // Command hellocap records the first ClientHello sent to it, as hex records,
 // and prints its JA3 and JA4. With -quic it decrypts QUIC v1 Initial packets
-// instead and writes the bare ClientHello message.
+// instead and writes the bare ClientHello message. With -serve it answers
+// every connection as a TLS server and writes each one's hello, first and
+// resumed, to a directory.
 //
 //	go run ./cmd/hellocap -out testdata/browsers/chrome.hex
 //	chrome --headless=new --user-data-dir=<temp> https://localhost:8443/
 //
 //	go run ./cmd/hellocap -quic -addr :8443 -out testdata/browsers/chrome-quic.hex
 //	chrome --user-data-dir=<temp> --enable-quic --origin-to-force-quic-on=localhost:8443 https://localhost:8443/
+//
+//	go run ./cmd/hellocap -serve hellos -ca-cert ca.pem -ca-key ca.key -addr :8443
+//	curl --cacert ca.pem https://hello-curl.lab:8443/ https://hello-curl.lab:8443/
 package main
 
 import (
+	"crypto/tls"
 	"encoding/binary"
 	"encoding/hex"
 	"flag"
@@ -27,7 +33,24 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:8443", "address to listen on")
 	out := flag.String("out", "hello.hex", "file to write")
 	quic := flag.Bool("quic", false, "capture a QUIC Initial instead")
+	serveDir := flag.String("serve", "", "answer every connection and write its hello to this directory")
+	caCert := flag.String("ca-cert", "", "with -serve, the CA certificate that signs the server's")
+	caKey := flag.String("ca-key", "", "with -serve, the CA's private key")
 	flag.Parse()
+	if *serveDir != "" {
+		ca, err := tls.LoadX509KeyPair(*caCert, *caKey)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := os.MkdirAll(*serveDir, 0o755); err != nil {
+			log.Fatal(err)
+		}
+		ln, err := net.Listen("tcp", *addr)
+		if err != nil {
+			log.Fatal(err)
+		}
+		log.Fatal(serve(ln, ca, *serveDir))
+	}
 	if *quic {
 		pc, err := listenQUIC(*addr)
 		if err != nil {
@@ -82,6 +105,11 @@ func capture(ln net.Listener) ([]byte, error) {
 	defer c.Close()
 	fmt.Println("from", c.RemoteAddr())
 	c.SetDeadline(time.Now().Add(10 * time.Second))
+	return readHello(c)
+}
+
+// readHello reads handshake records from c until they hold a whole message.
+func readHello(c net.Conn) ([]byte, error) {
 	var raw, msg []byte
 	for len(msg) < 4 || len(msg) < 4+(int(msg[1])<<16|int(msg[2])<<8|int(msg[3])) {
 		hdr := make([]byte, 5)

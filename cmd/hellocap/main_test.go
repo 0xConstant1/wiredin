@@ -1,12 +1,22 @@
 package main
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/hex"
+	"fmt"
+	"io"
+	"math/big"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCapture(t *testing.T) {
@@ -71,6 +81,58 @@ func TestSummary(t *testing.T) {
 	for _, want := range []string{"1981 bytes\n", "JA3 771,4865-", "JA3 hash ", "JA4 t13d1517h2_"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("summary lacks %q:\n%s", want, got)
+		}
+	}
+}
+
+// TestServe checks that -serve finishes the handshake with a certificate for
+// the client's server name, gives it a session, and writes the first and the
+// resumed hello under that name.
+func TestServe(t *testing.T) {
+	caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "test-ca"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &caKey.PublicKey, caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caCert, _ := x509.ParseCertificate(der)
+	roots := x509.NewCertPool()
+	roots.AddCert(caCert)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	dir := t.TempDir()
+	go serve(ln, tls.Certificate{Certificate: [][]byte{der}, PrivateKey: caKey}, dir)
+	cfg := &tls.Config{ServerName: "hello-test.lab", RootCAs: roots, ClientSessionCache: tls.NewLRUClientSessionCache(1)}
+	for i := range 2 {
+		c, err := tls.Dial("tcp", ln.Addr().String(), cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := c.ConnectionState().DidResume; got != (i == 1) {
+			t.Errorf("connection %d resumed: %v", i+1, got)
+		}
+		io.WriteString(c, "GET / HTTP/1.1\r\nHost: hello-test.lab\r\n\r\n")
+		if b, _ := io.ReadAll(c); !strings.HasSuffix(string(b), "\r\n\r\nok\n") {
+			t.Errorf("response %q", b)
+		}
+		c.Close()
+	}
+	for i, want := range []bool{false, true} {
+		b, err := os.ReadFile(filepath.Join(dir, fmt.Sprintf("hello-test.lab-%d.hex", i+1)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := hex.DecodeString(strings.TrimSpace(string(b)))
+		if got := offersSession(raw); got != want {
+			t.Errorf("hello %d offers a session: %v", i+1, got)
 		}
 	}
 }

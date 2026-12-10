@@ -241,7 +241,9 @@ fp, err := wiredin.JA4(raw)                      // also wiredin.JA3, wiredin.JA
   built-in one and lists the browser versions it matches; the presets are
   stored this way in `presets/`.
 - `cmd/hellocap` listens for a client, saves its first ClientHello as hex
-  and prints JA3 and JA4; `-quic` decrypts a QUIC Initial instead.
+  and prints JA3 and JA4; `-quic` decrypts a QUIC Initial instead, and
+  `-serve` answers every connection with tickets and saves each hello, first
+  and resumed, by server name.
 
 ## Conformance
 
