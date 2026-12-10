@@ -247,6 +247,49 @@ func TestWithSession(t *testing.T) {
 	c.Close()
 }
 
+// TestTLS12SessionNeedsSameEMS checks that a TLS 1.2 session made with
+// extended_master_secret is not offered by a hello without it, which a
+// server would abort (RFC 7627, Section 5.3).
+func TestTLS12SessionNeedsSameEMS(t *testing.T) {
+	p := testpeer.Start(t, nil)
+	saved := &lastCache{ClientSessionCache: tls.NewLRUClientSessionCache(1)}
+	cfg := p.ClientConfig()
+	cfg.ClientSessionCache = saved
+	withEMS := testProfile(func() *ClientHelloSpec { return testSpec(tls.VersionTLS12) })
+	c, err := dialPeer(t, p, cfg, withEMS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	echo(t, c)
+	c.Close()
+	if saved.last == nil {
+		t.Fatal("no session")
+	}
+	withoutEMS := testProfile(func() *ClientHelloSpec {
+		s := testSpec(tls.VersionTLS12)
+		s.Extensions = slices.DeleteFunc(s.Extensions, func(e Extension) bool {
+			_, ok := e.(*ExtendedMasterSecretExtension)
+			return ok
+		})
+		return s
+	})
+	for _, c := range []struct {
+		prof   Profile
+		offers bool
+	}{{withEMS, true}, {withoutEMS, false}} {
+		conn, wc := dialRecorded(t, p, c.prof, WithSession(saved.last))
+		_, stream := wc.all()
+		h, err := parseWireHello(stream[:5+(int(stream[3])<<8|int(stream[4]))]) // the hello's record
+		if err != nil {
+			t.Fatal(err)
+		}
+		ticket, _ := h.ext(35)
+		if offered := len(ticket) > 0; offered != c.offers || conn.ConnectionState().DidResume != c.offers {
+			t.Errorf("EMS %v: ticket offered %v, resumed %v", c.offers, offered, conn.ConnectionState().DidResume)
+		}
+	}
+}
+
 func TestWithSessionErrors(t *testing.T) {
 	p := testpeer.Start(t, nil)
 	noPSK := testProfile(func() *ClientHelloSpec {

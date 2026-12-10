@@ -189,6 +189,7 @@ func (o *options) apply(config *tls.Config, spec *ClientHelloSpec, g *gotls.Conf
 		}
 		sc, _ := g.ClientSessionCache.(sessionCache)
 		sc.std = injectedSession{s: o.session, next: config.ClientSessionCache}
+		sc.ems = hasExtension[*ExtendedMasterSecretExtension](spec)
 		g.ClientSessionCache = sc
 	}
 	if o.verifyName == "" && !o.skipTime || config.InsecureSkipVerify {

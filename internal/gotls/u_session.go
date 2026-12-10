@@ -37,6 +37,13 @@ func UNewSessionState(isClient bool, version, suite uint16, secret []byte, ems b
 	}
 }
 
+// UResumableBy reports whether a hello that does or does not offer
+// extended_master_secret can resume s: a TLS 1.2 session only when it agrees,
+// as a server aborts or refuses otherwise (RFC 7627, Section 5.3).
+func (s *SessionState) UResumableBy(ems bool) bool {
+	return s.version >= VersionTLS13 || s.extMasterSecret == ems
+}
+
 // UHasPeerChain reports whether s carries the server's certificates.
 func (s *SessionState) UHasPeerChain() bool { return len(s.peerCertificates) > 0 }
 

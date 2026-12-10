@@ -20,6 +20,7 @@ import (
 type sessionCache struct {
 	std    tls.ClientSessionCache
 	suffix string // the port, for per host:port stacks
+	ems    bool   // the hello offers extended_master_secret
 }
 
 func (s sessionCache) Get(key string) (*gotls.ClientSessionState, bool) {
@@ -41,7 +42,7 @@ func (s sessionCache) Get(key string) (*gotls.ClientSessionState, bool) {
 		}
 	}
 	gs, err := gotls.ParseSessionState(b)
-	if err != nil {
+	if err != nil || !gs.UResumableBy(s.ems) {
 		return nil, false
 	}
 	if i := slices.IndexFunc(gs.Extra, isCertlessTag); i >= 0 {
@@ -166,7 +167,7 @@ func bridgeCache(std tls.ClientSessionCache, spec *ClientHelloSpec, policy Resum
 	}
 	_, max := gotls.SpecVersions(spec)
 	if std != nil && policy != ResumeNever && (psk || (ticket && max < tls.VersionTLS13)) {
-		sc := sessionCache{std: std}
+		sc := sessionCache{std: std, ems: hasExtension[*ExtendedMasterSecretExtension](spec)}
 		if policy == ResumePerHostPort && remote != nil {
 			if _, port, err := net.SplitHostPort(remote.String()); err == nil {
 				sc.suffix = ":" + port
