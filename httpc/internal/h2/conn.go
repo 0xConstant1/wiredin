@@ -1,0 +1,568 @@
+package h2
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/0xConstant1/wiredin"
+	"github.com/0xConstant1/wiredin/httpc/internal/wire"
+)
+
+const (
+	// _writeHighWater is how many bytes may wait for the socket before request bodies
+	// pause, so a slow socket rather than the server's window bounds memory.
+	_writeHighWater = 64 << 10
+	// _closeFlush bounds the last socket writes, such as our GOAWAY, once a connection ends.
+	_closeFlush = 250 * time.Millisecond
+	// _bodyChunk is the most request body bytes one send hands the loop.
+	_bodyChunk = 16 << 10
+)
+
+var (
+	// errConnLost wraps the socket error that ended a connection.
+	errConnLost  = errors.New("h2: connection lost")
+	errShortBody = errors.New("h2: request body is shorter than its ContentLength")
+)
+
+// Conn is one HTTP/2 connection: a loop goroutine that owns the machine, a reader that
+// parses frames and a writer that makes the socket writes.
+//
+// A pool takes a stream with Reserve and then makes exactly one RoundTrip with it. The
+// connection reports its end once, through the onGone hook given to New.
+type Conn struct {
+	nc     net.Conn
+	gate   gate
+	onGone func(*Conn, error)
+
+	ops     chan op       // unbuffered: callers → loop
+	frames  chan inbound  // unbuffered: reader → loop, frames in memory the loop may keep
+	ioErr   chan error    // size 2: the reader's and the writer's single failure each
+	kick    chan struct{} // size 1: loop → writer, "pending is not empty"
+	drained chan struct{} // size 1: writer → loop, queued fell under _writeHighWater
+	quit    chan struct{} // closed by Close
+	looped  chan struct{} // closed once the loop takes no more input
+	done    chan struct{} // closed once the loop, reader and writer returned
+
+	wmu     sync.Mutex
+	pending [][]byte // each element is one socket write
+	queued  int      // bytes in pending or being written
+
+	closeOnce sync.Once
+	err       error // why the connection ended; written before looped closes
+}
+
+var _ io.Closer = (*Conn)(nil)
+
+// New starts a connection over nc, whose TLS handshake negotiated h2. The preface,
+// SETTINGS, connection WINDOW_UPDATE and PRIORITY frames go out at once, or with the first
+// request under RequestWithPreface. s must be valid (wiredin.HTTPStack.Validate).
+//
+// onGone, which may be nil, is called once from the connection's own goroutine after it
+// ended and its socket closed, holding no lock, with why it ended: the server's
+// *wire.GoAwayError once a drained connection closed, a *wire.ConnError, errIdle after
+// idleTimeout without streams, errClosed after Close, or an error wrapping errConnLost.
+// onGone must not call Close.
+func New(
+	nc net.Conn, s wiredin.H2Stack, idleTimeout time.Duration, onGone func(*Conn, error),
+) *Conn {
+	c := &Conn{
+		nc:      nc,
+		onGone:  onGone,
+		ops:     make(chan op),
+		frames:  make(chan inbound),
+		ioErr:   make(chan error, 2),
+		kick:    make(chan struct{}, 1),
+		drained: make(chan struct{}, 1),
+		quit:    make(chan struct{}),
+		looped:  make(chan struct{}),
+		done:    make(chan struct{}),
+	}
+	l := &loop{
+		c:         c,
+		m:         newMachine(s, idleTimeout, time.Now()),
+		calls:     make(map[uint32]*call),
+		readDone:  make(chan struct{}),
+		writeDone: make(chan struct{}),
+	}
+	r := newReader(c, s)
+	go func() {
+		defer close(l.readDone)
+		r.run()
+	}()
+	go func() {
+		defer close(l.writeDone)
+		c.write()
+	}()
+	go l.run()
+	return c
+}
+
+// Reserve takes a stream for one RoundTrip that must follow. It fails once the connection
+// takes no new streams: it is draining after the server's GOAWAY, closing, idle-closing,
+// ended, or out of stream ids. Past the server's SETTINGS_MAX_CONCURRENT_STREAMS the
+// stream waits on the connection until a slot frees.
+func (c *Conn) Reserve() bool { return c.gate.reserve() }
+
+// RoundTrip sends req on the stream Reserve took and returns the response head. The
+// request body goes out from a goroutine of its own, in chunks as the windows allow.
+//
+// Cancelling ctx resets the stream with CANCEL: before the head RoundTrip returns ctx's
+// error, and after it the body's Read does. A failure caused by the connection ending
+// before the head wraps wire.ErrConnClosed; a stream the server refused or left
+// unprocessed fails with its *wire.StreamError or *wire.GoAwayError.
+func (c *Conn) RoundTrip(ctx context.Context, req *wire.Request) (*wire.Response, error) {
+	if err := ctx.Err(); err != nil {
+		c.do(opRelease{})
+		return nil, err
+	}
+	var rc io.ReadCloser
+	if req.Body != nil {
+		var err error
+		if rc, err = req.Body(); err != nil {
+			c.do(opRelease{})
+			return nil, fmt.Errorf("open request body: %w", err)
+		}
+	}
+	cl := newCall()
+	select {
+	case c.ops <- opOpen{cl: cl, req: req}:
+	case <-c.looped:
+		if rc != nil {
+			rc.Close()
+		}
+		return nil, headErr(c.err)
+	}
+	if rc == nil {
+		close(cl.pumped)
+	} else {
+		go c.pump(cl, rc, req.ContentLength)
+	}
+	stop := context.AfterFunc(ctx, func() {
+		c.do(opReset{cl: cl, code: wire.ErrCodeCancel, err: ctx.Err()})
+	})
+	h := <-cl.head
+	if h.err != nil {
+		stop()
+		<-cl.pumped
+		return nil, headErr(h.err)
+	}
+	resp := &wire.Response{StatusCode: h.status, Proto: wire.ProtoH2, Header: h.header}
+	resp.Body = &body{c: c, cl: cl, resp: resp, stop: stop}
+	return resp, nil
+}
+
+// headErr marks a failure that came from the connection ending, rather than from the
+// server's answer for this stream, as one that happened before the response.
+func headErr(err error) error {
+	switch {
+	case errors.Is(err, errConnLost), errors.Is(err, errClosed), errors.Is(err, errIdle),
+		errors.Is(err, errNoStreamIDs):
+		return fmt.Errorf("%w: %w", wire.ErrConnClosed, err)
+	}
+	return err
+}
+
+// Close ends the connection: a GOAWAY when the stack's OnClose says so, then the socket.
+// Streams still open fail. It waits for the connection's goroutines and is idempotent.
+func (c *Conn) Close() error {
+	c.closeOnce.Do(func() { close(c.quit) })
+	<-c.done
+	return nil
+}
+
+// do hands the loop an input, or drops it once the loop has ended.
+func (c *Conn) do(o op) {
+	select {
+	case c.ops <- o:
+	case <-c.looped:
+	}
+}
+
+// backlog returns how many bytes wait for the socket.
+func (c *Conn) backlog() int {
+	c.wmu.Lock()
+	defer c.wmu.Unlock()
+	return c.queued
+}
+
+// write makes one socket write per element of pending, in order, until the loop ends; then
+// it writes what is left, such as our GOAWAY, under the deadline the loop set.
+func (c *Conn) write() {
+	for {
+		select {
+		case <-c.kick:
+		case <-c.looped:
+			c.writeOut()
+			return
+		}
+		if err := c.writeOut(); err != nil {
+			c.ioErr <- fmt.Errorf("%w: write: %w", errConnLost, err)
+			return
+		}
+	}
+}
+
+func (c *Conn) writeOut() error {
+	c.wmu.Lock()
+	batch := c.pending
+	c.pending = nil
+	c.wmu.Unlock()
+	for _, w := range batch {
+		if _, err := c.nc.Write(w); err != nil {
+			return err
+		}
+		c.wmu.Lock()
+		was := c.queued
+		c.queued -= len(w)
+		now := c.queued
+		c.wmu.Unlock()
+		if was >= _writeHighWater && now < _writeHighWater {
+			select {
+			case c.drained <- struct{}{}:
+			default:
+			}
+		}
+	}
+	return nil
+}
+
+// op is an input from a caller to the loop.
+type op interface{ isOp() }
+
+type (
+	// opOpen starts a stream for a reservation.
+	opOpen struct {
+		cl  *call
+		req *wire.Request
+	}
+	// opRelease gives back a reservation whose RoundTrip failed before opening.
+	opRelease struct{}
+	// opSend hands request body bytes to the stream; the loop answers on cl.sent.
+	opSend struct {
+		cl  *call
+		p   []byte
+		end bool
+	}
+	// opConsumed is response body bytes the caller read.
+	opConsumed struct {
+		cl *call
+		n  int
+	}
+	// opReset ends a stream with RST_STREAM(code) and fails it with err.
+	opReset struct {
+		cl   *call
+		code wire.ErrCode
+		err  error
+	}
+	// opClose is the response body closed: unread bytes go back to the windows, and a
+	// stream still receiving is reset with CANCEL.
+	opClose struct{ cl *call }
+)
+
+func (opOpen) isOp()     {}
+func (opRelease) isOp()  {}
+func (opSend) isOp()     {}
+func (opConsumed) isOp() {}
+func (opReset) isOp()    {}
+func (opClose) isOp()    {}
+
+// loop is the state the loop goroutine owns.
+type loop struct {
+	c     *Conn
+	m     *machine
+	calls map[uint32]*call // streams the machine holds, by id
+	timer *time.Timer      // the machine's idle deadline
+	// starved is a body send refused while the socket was behind.
+	starved bool
+	// idleHeld is an idle deadline passed while a reservation's input was on its way;
+	// the timer waits for that input.
+	idleHeld bool
+
+	readDone, writeDone chan struct{}
+}
+
+func (l *loop) run() {
+	c := l.c
+	l.timer = time.NewTimer(time.Hour)
+	l.timer.Stop()
+	l.settle(time.Now())
+	for l.m.ended() == nil {
+		var now time.Time
+		select {
+		case in := <-c.frames:
+			now = time.Now()
+			l.m.onFrame(now, in)
+		case o := <-c.ops:
+			now = time.Now()
+			l.apply(now, o)
+		case err := <-c.ioErr:
+			now = time.Now()
+			l.m.abort(now, err)
+		case <-c.drained:
+			now = time.Now()
+			if l.starved && c.backlog() < _writeHighWater {
+				l.starved = false
+				l.credit(0)
+			}
+		case <-l.timer.C:
+			now = time.Now()
+			l.expire(now)
+		case <-c.quit:
+			now = time.Now()
+			l.m.close(now)
+		}
+		l.settle(now)
+	}
+	l.end()
+}
+
+// settle hands out what the last input produced: stream events, socket writes, whether
+// new streams are still taken, and the idle timer.
+func (l *loop) settle(now time.Time) {
+	l.deliver(now)
+	if writes := l.m.flush(); len(writes) > 0 {
+		n := 0
+		for _, w := range writes {
+			n += len(w)
+		}
+		l.c.wmu.Lock()
+		l.c.pending = append(l.c.pending, writes...)
+		l.c.queued += n
+		l.c.wmu.Unlock()
+		select {
+		case l.c.kick <- struct{}{}:
+		default:
+		}
+	}
+	if !l.m.accepting() {
+		l.c.gate.shut()
+	}
+	if d := l.m.deadline(); d.IsZero() || l.idleHeld {
+		l.timer.Stop()
+	} else {
+		l.timer.Reset(d.Sub(now))
+	}
+}
+
+// expire ends an idle connection, unless a reservation is about to open a stream on it.
+func (l *loop) expire(now time.Time) {
+	if d := l.m.deadline(); d.IsZero() || now.Before(d) {
+		return
+	}
+	if !l.c.gate.closeIdle() {
+		l.idleHeld = true
+		return
+	}
+	l.m.tick(now)
+}
+
+func (l *loop) apply(now time.Time, o op) {
+	l.idleHeld = false
+	switch o := o.(type) {
+	case opOpen:
+		l.c.gate.release()
+		id, err := l.m.open(now, o.req)
+		if err != nil {
+			l.fail(now, o.cl, err)
+			return
+		}
+		o.cl.id = id
+		l.calls[id] = o.cl
+	case opRelease:
+		l.c.gate.release()
+	case opSend:
+		o.cl.sent <- l.send(now, o)
+	case opConsumed:
+		l.m.consumed(now, o.cl.id, o.n)
+	case opReset:
+		if l.live(o.cl) {
+			l.m.reset(now, o.cl.id, o.code)
+		}
+		l.fail(now, o.cl, o.err)
+	case opClose:
+		if l.live(o.cl) {
+			l.m.reset(now, o.cl.id, wire.ErrCodeCancel)
+		}
+		l.m.consumed(now, o.cl.id, o.cl.discard())
+		l.leave(o.cl)
+	}
+}
+
+func (l *loop) send(now time.Time, o opSend) sendResult {
+	if !l.live(o.cl) {
+		return sendResult{err: errStreamClosed}
+	}
+	if l.c.backlog() >= _writeHighWater {
+		l.starved = true
+		return sendResult{}
+	}
+	// machine.send answers 0 both for held HEADERS and for an empty END_STREAM frame
+	// that went out, so a held stream waits here for the sendCredit its HEADERS bring.
+	if s := l.m.streams[o.cl.id]; s != nil && s.send == sendHeld {
+		return sendResult{}
+	}
+	n, err := l.m.send(now, o.cl.id, o.p, o.end)
+	return sendResult{n: n, done: err == nil && o.end && n == len(o.p), err: err}
+}
+
+// deliver routes the machine's stream events to the calls. A response that ended while
+// its request body was still going out is reset with NO_ERROR, as x/net does.
+func (l *loop) deliver(now time.Time) {
+	for ds := l.m.deliveries(); len(ds) > 0; ds = l.m.deliveries() {
+		var ended []*call
+		for _, d := range ds {
+			if c, ok := d.(sendCredit); ok {
+				l.credit(c.id)
+				continue
+			}
+			cl := l.calls[deliveryID(d)]
+			if cl == nil {
+				continue
+			}
+			switch d := d.(type) {
+			case gotHead:
+				if d.end {
+					cl.push(nil, true, nil)
+					ended = append(ended, cl)
+				}
+				cl.headSent = true
+				cl.head <- headResult{status: d.status, header: d.header}
+			case gotData:
+				cl.push(d.data, d.end, nil)
+				if d.end {
+					ended = append(ended, cl)
+				}
+			case gotTrailer:
+				cl.push(nil, true, d.trailer)
+				ended = append(ended, cl)
+			case streamClosed:
+				l.leave(cl)
+			case streamFailed:
+				l.fail(now, cl, d.err)
+			}
+		}
+		for _, cl := range ended {
+			if l.live(cl) {
+				l.m.reset(now, cl.id, wire.ErrCodeNo)
+			}
+		}
+	}
+}
+
+func deliveryID(d delivery) uint32 {
+	switch d := d.(type) {
+	case gotHead:
+		return d.id
+	case gotData:
+		return d.id
+	case gotTrailer:
+		return d.id
+	case streamClosed:
+		return d.id
+	case streamFailed:
+		return d.id
+	}
+	return 0
+}
+
+// credit wakes the body pump of stream id, or of every stream when id is 0.
+func (l *loop) credit(id uint32) {
+	if id != 0 {
+		if cl := l.calls[id]; cl != nil {
+			kick(cl.credit)
+		}
+		return
+	}
+	for _, cl := range l.calls {
+		kick(cl.credit)
+	}
+}
+
+// fail ends a call with err: its RoundTrip or body gets err, and its unread body bytes go
+// back to the connection window. The machine must no longer hold the stream.
+func (l *loop) fail(now time.Time, cl *call, err error) {
+	if !cl.headSent {
+		cl.headSent = true
+		cl.head <- headResult{err: err}
+	}
+	l.m.consumed(now, cl.id, cl.fail(err))
+	l.leave(cl)
+}
+
+func (l *loop) leave(cl *call) {
+	if l.live(cl) {
+		delete(l.calls, cl.id)
+	}
+	cl.leave()
+}
+
+func (l *loop) live(cl *call) bool { return cl.id != 0 && l.calls[cl.id] == cl }
+
+// end stops the connection: the writer gets _closeFlush for what is left, then the socket
+// closes, which stops the reader.
+func (l *loop) end() {
+	c := l.c
+	err := l.m.ended()
+	c.err = err
+	c.gate.shut()
+	l.timer.Stop()
+	_ = c.nc.SetWriteDeadline(time.Now().Add(_closeFlush))
+	close(c.looped)
+	<-l.writeDone
+	c.nc.Close()
+	<-l.readDone
+	if c.onGone != nil {
+		c.onGone(c, err)
+	}
+	close(c.done)
+}
+
+// gate lets a pool reserve streams without racing the loop's decision to stop taking
+// them. The high half is set once the connection takes no new streams; the low half
+// counts reservations whose input has not reached the loop.
+type gate struct{ v atomic.Uint64 }
+
+const _gateShut = 1 << 32
+
+func (g *gate) reserve() bool {
+	for {
+		v := g.v.Load()
+		if v >= _gateShut {
+			return false
+		}
+		if g.v.CompareAndSwap(v, v+1) {
+			return true
+		}
+	}
+}
+
+func (g *gate) release() { g.v.Add(^uint64(0)) }
+
+func (g *gate) shut() { g.v.Or(_gateShut) }
+
+// closeIdle shuts the gate for an idle close, and reports false while a reservation is on
+// its way to the loop.
+func (g *gate) closeIdle() bool {
+	for {
+		v := g.v.Load()
+		if uint32(v) != 0 {
+			return false
+		}
+		if v >= _gateShut || g.v.CompareAndSwap(v, _gateShut) {
+			return true
+		}
+	}
+}
+
+func kick(ch chan struct{}) {
+	select {
+	case ch <- struct{}{}:
+	default:
+	}
+}
