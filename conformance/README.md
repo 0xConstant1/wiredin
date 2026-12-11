@@ -159,10 +159,6 @@ before the client reads the reset is a race too.
 `baseline-http.txt` holds what the wiredin clients do not yet match:
 
 - `wiredin-curl`: the captured curl profile has no HTTP stack, so it is not run.
-- `wiredin-okhttp 8479`: OkHttp sent the second URL three times (the dropped
-  connection's stream, then a refused stream and its resend on a new
-  connection), and httpc sends a request at most twice, so that URL fails and
-  the third URL takes the second connection's free stream.
 
 ## Tiers
 
