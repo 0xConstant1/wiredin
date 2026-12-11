@@ -303,5 +303,92 @@
 		"RenegAppDataAbort": false,
 		"FalseStart": false,
 		"RejectBrainpoolChain": false
+	},
+	"HTTP": {
+		"h1": {
+			"headers": [
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "Content-Type",
+					"kind": "caller"
+				},
+				{
+					"name": "Content-Length",
+					"kind": "computed"
+				},
+				{
+					"name": "Transfer-Encoding",
+					"kind": "computed"
+				},
+				{
+					"name": "Host",
+					"kind": "computed"
+				},
+				{
+					"name": "Connection",
+					"value": "Keep-Alive",
+					"kind": "default"
+				},
+				{
+					"name": "Accept-Encoding",
+					"value": "gzip",
+					"kind": "default"
+				}
+			]
+		},
+		"h2": {
+			"settings": [
+				{
+					"id": "INITIAL_WINDOW_SIZE",
+					"value": 16777216
+				}
+			],
+			"conn_window_increment": 16711681,
+			"first_stream_id": 3,
+			"pseudo_order": [
+				":method",
+				":path",
+				":authority",
+				":scheme"
+			],
+			"headers": [
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "content-type",
+					"kind": "caller"
+				},
+				{
+					"name": "content-length",
+					"kind": "computed"
+				},
+				{
+					"name": "accept-encoding",
+					"value": "gzip",
+					"kind": "default"
+				}
+			],
+			"hpack": {
+				"huffman": "shorter",
+				"index_static": [
+					2,
+					7
+				],
+				"insert": "regular",
+				"max_table_size": 16384
+			},
+			"goaway": {
+				"drain": "close",
+				"on_error": "goaway_and_resets",
+				"on_close": "goaway"
+			}
+		},
+		"conn": {
+			"idle_timeout_ms": 300000,
+			"retry": "unanswered"
+		}
 	}
 }

@@ -1,5 +1,5 @@
 {
-	"version": 2,
+	"version": 3,
 	"name": "openssl",
 	"browser_versions": [
 		"3.5"
@@ -137,5 +137,6 @@
 			}
 		]
 	},
-	"stack": "openssl3"
+	"stack": "openssl3",
+	"http": "http10"
 }

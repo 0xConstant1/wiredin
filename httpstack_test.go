@@ -53,7 +53,8 @@ func fullHTTPStack() HTTPStack {
 				Insert:      InsertRegular,
 				Never:       []string{"cookie"},
 			},
-			Flow: FlowPolicy{UpdateDivisor: 8, Growth: &WindowGrowth{Max: 16 << 20}},
+			EndStreamAlone: true,
+			Flow:           FlowPolicy{UpdateDivisor: 8, Growth: &WindowGrowth{Max: 16 << 20}},
 			Ping: &RTTProbe{
 				Burst:             4,
 				Interval:          2 * time.Second,

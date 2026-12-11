@@ -7,14 +7,15 @@ import (
 	"encoding/json"
 	"flag"
 	"os"
+	"reflect"
 	"slices"
 	"testing"
 )
 
 var updateGolden = flag.Bool("update-golden", false, "rewrite testdata/presets-golden")
 
-// TestPresetsGolden pins every preset file's spec, stack and the hello it
-// sends, so that a pinned version keeps sending what it sent, whether a
+// TestPresetsGolden pins every preset file's spec, stack, HTTP stack and the
+// hello it sends, so that a pinned version keeps sending what it sent, whether a
 // preset file or the code changes. A new preset file needs its snapshot
 // written with -update-golden; wiredin-release diffs the snapshots between
 // releases to list the pins whose hello changed.
@@ -52,11 +53,19 @@ func goldenPreset(t *testing.T, p Profile) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The HTTP stack is written as an object, so a change to a built-in shows here.
+	var http json.RawMessage
+	if !reflect.DeepEqual(p.HTTP, HTTPStack{}) {
+		if http, err = marshalHTTPObject(p.HTTP); err != nil {
+			t.Fatal(err)
+		}
+	}
 	out, err := json.MarshalIndent(struct {
 		Spec  json.RawMessage
 		Hello json.RawMessage
 		Stack Stack
-	}{spec, goldenHello(t, p), p.Stack}, "", "\t")
+		HTTP  json.RawMessage `json:",omitempty"`
+	}{spec, goldenHello(t, p), p.Stack, http}, "", "\t")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,5 @@
 {
-	"version": 2,
+	"version": 3,
 	"name": "python-urllib",
 	"browser_versions": [
 		"3.14"
@@ -130,5 +130,6 @@
 			}
 		]
 	},
-	"stack": "urllib"
+	"stack": "urllib",
+	"http": "urllib"
 }

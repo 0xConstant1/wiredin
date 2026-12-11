@@ -106,10 +106,13 @@ type H2Stack struct {
 	HPACK         HPACKPolicy
 	Start         StartMode
 	Writes        H2Writes
-	Flow          FlowPolicy
-	Ping          *RTTProbe // nil: sends no PING of its own
-	GoAway        GoAwayPolicy
-	Refused       RefusalMode // what the hello offers after an origin refused h2
+	// EndStreamAlone ends a request body with an empty DATA frame that carries END_STREAM
+	// (.NET). False sets END_STREAM on the body's last DATA frame.
+	EndStreamAlone bool
+	Flow           FlowPolicy
+	Ping           *RTTProbe // nil: sends no PING of its own
+	GoAway         GoAwayPolicy
+	Refused        RefusalMode // what the hello offers after an origin refused h2
 }
 
 type (
@@ -165,7 +168,7 @@ type StartMode int
 
 const (
 	StartImmediately   StartMode = iota // right after the preface
-	StartAfterSettings                  // once the server's SETTINGS arrive (.NET)
+	StartAfterSettings                  // once the server's SETTINGS arrive
 )
 
 // HPACKPolicy is how the client's encoder represents fields.

@@ -264,5 +264,97 @@
 		"RenegAppDataAbort": true,
 		"FalseStart": false,
 		"RejectBrainpoolChain": false
+	},
+	"HTTP": {
+		"h1": {
+			"headers": [
+				{
+					"name": "Host",
+					"kind": "computed"
+				},
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "Accept-Encoding",
+					"value": "gzip, br",
+					"kind": "default"
+				},
+				{
+					"name": "Content-Type",
+					"kind": "caller"
+				},
+				{
+					"name": "Content-Length",
+					"kind": "computed"
+				}
+			]
+		},
+		"h2": {
+			"settings": [
+				{
+					"id": "ENABLE_PUSH",
+					"value": 0
+				},
+				{
+					"id": "INITIAL_WINDOW_SIZE",
+					"value": 65535
+				}
+			],
+			"conn_window_increment": 67043329,
+			"first_stream_id": 1,
+			"pseudo_order": [
+				":method",
+				":scheme",
+				":authority",
+				":path"
+			],
+			"headers": [
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "accept-encoding",
+					"value": "gzip, br",
+					"kind": "default"
+				},
+				{
+					"name": "content-type",
+					"kind": "caller"
+				},
+				{
+					"name": "content-length",
+					"kind": "computed"
+				}
+			],
+			"hpack": {
+				"huffman": "never",
+				"index_static": [
+					1,
+					14
+				],
+				"insert": "none"
+			},
+			"end_stream_alone": true,
+			"flow": {
+				"update_divisor": 8,
+				"growth": {
+					"max": 16777216
+				}
+			},
+			"ping": {
+				"burst": 4,
+				"interval_ms": 2000,
+				"payload": "count_down",
+				"carry_window_update": true
+			},
+			"goaway": {
+				"drain": "close"
+			},
+			"refused": "no_alpn"
+		},
+		"conn": {
+			"idle_timeout_ms": 60000
+		}
 	}
 }

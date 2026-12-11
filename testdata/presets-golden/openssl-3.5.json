@@ -283,5 +283,24 @@
 		"RenegAppDataAbort": false,
 		"FalseStart": false,
 		"RejectBrainpoolChain": false
+	},
+	"HTTP": {
+		"h1": {
+			"version": "1.0",
+			"headers": [
+				{
+					"name": "Host",
+					"kind": "computed"
+				},
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "Content-Length",
+					"kind": "computed"
+				}
+			]
+		},
+		"conn": {}
 	}
 }

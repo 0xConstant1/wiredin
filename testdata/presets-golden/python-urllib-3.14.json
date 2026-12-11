@@ -272,5 +272,42 @@
 		"RenegAppDataAbort": false,
 		"FalseStart": false,
 		"RejectBrainpoolChain": false
+	},
+	"HTTP": {
+		"h1": {
+			"headers": [
+				{
+					"name": "Accept-Encoding",
+					"value": "identity",
+					"kind": "default"
+				},
+				{
+					"name": "Content-Length",
+					"kind": "computed"
+				},
+				{
+					"name": "Transfer-Encoding",
+					"kind": "computed"
+				},
+				{
+					"name": "Host",
+					"kind": "computed"
+				},
+				{
+					"name": "User-Agent",
+					"value": "Python-urllib/3.14",
+					"kind": "default"
+				},
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "Connection",
+					"value": "close",
+					"kind": "default"
+				}
+			]
+		},
+		"conn": {}
 	}
 }
