@@ -3,7 +3,9 @@ package h1
 import (
 	"errors"
 	"io"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/0xConstant1/wiredin"
 	"github.com/0xConstant1/wiredin/httpc/internal/layout"
@@ -38,7 +40,11 @@ func (c *Conn) appendHead(
 	case expectsBody(req.Method):
 		computed = append(computed, wiredin.HeaderField{Name: "Content-Length", Value: "0"})
 	}
-	c.fields = layout.Merge(c.fields[:0], c.stack.Headers, req.Header, computed)
+	caller := req.Header
+	if c.stack.Case == wiredin.CaseTitle {
+		caller = titled(caller)
+	}
+	c.fields = layout.Merge(c.fields[:0], c.stack.Headers, caller, computed)
 
 	path := req.Path
 	if path == "" {
@@ -72,6 +78,59 @@ func (c *Conn) appendHead(
 	c.buf = b[:0]
 	return b
 }
+
+// titled returns fields with their names title-cased, copying fields only when a name
+// changes.
+func titled(fields []wiredin.HeaderField) []wiredin.HeaderField {
+	var out []wiredin.HeaderField
+	for i, f := range fields {
+		t := title(f.Name)
+		if t == f.Name {
+			continue
+		}
+		if out == nil {
+			out = slices.Clone(fields)
+		}
+		out[i].Name = t
+	}
+	if out == nil {
+		return fields
+	}
+	return out
+}
+
+// title returns name as Python's str.title() writes ASCII: a letter is uppercase at the
+// start or after a non-letter, and lowercase after a letter. It returns name itself when
+// nothing changes.
+func title(name string) string {
+	for i := range len(name) {
+		if titleCase(name, i) == name[i] {
+			continue
+		}
+		var b strings.Builder
+		b.Grow(len(name))
+		b.WriteString(name[:i])
+		for j := i; j < len(name); j++ {
+			b.WriteByte(titleCase(name, j))
+		}
+		return b.String()
+	}
+	return name
+}
+
+func titleCase(name string, i int) byte {
+	c := name[i]
+	upper := i == 0 || !isLetter(name[i-1])
+	switch {
+	case upper && 'a' <= c && c <= 'z':
+		return c - 'a' + 'A'
+	case !upper && 'A' <= c && c <= 'Z':
+		return c - 'A' + 'a'
+	}
+	return c
+}
+
+func isLetter(c byte) bool { return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' }
 
 // expectsBody reports whether a request with no body still states its length as 0, as
 // .NET, Python and Go do for these methods.

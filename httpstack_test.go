@@ -14,12 +14,13 @@ func fullHTTPStack() HTTPStack {
 	return HTTPStack{
 		H1: H1Stack{
 			Headers: HeaderTemplate{
-				{Name: "Host", Kind: FieldComputed},
+				{Name: "Host", Kind: FieldComputed, Pin: true},
 				{Name: "User-Agent", Kind: FieldCaller},
 				{Kind: FieldCaller},
-				{Name: "Accept-Encoding", Value: "identity", Kind: FieldDefault},
+				{Name: "Accept-Encoding", Value: "identity", Kind: FieldDefault, Pin: true},
 				{Name: "Content-Length", Kind: FieldComputed},
 			},
+			Case:      CaseTitle,
 			BodyWrite: BodyApart,
 			Connect: HeaderTemplate{
 				{Name: "Host", Kind: FieldComputed},
@@ -258,6 +259,21 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 				s.H1.Headers[2] = TemplateField{Value: "x", Kind: FieldDefault}
 			},
 			want: "h1: headers: a field of kind 3 has no name",
+		},
+		{
+			name: "pinned caller field",
+			give: func(s *HTTPStack) { s.H1.Headers[1].Pin = true },
+			want: `h1: headers: caller field "User-Agent" is pinned`,
+		},
+		{
+			name: "pinned caller slot",
+			give: func(s *HTTPStack) { s.H2.Headers[0].Pin = true },
+			want: `h2: headers: caller field "" is pinned`,
+		},
+		{
+			name: "unknown header case",
+			give: func(s *HTTPStack) { s.H1.Case = CaseTitle + 1 },
+			want: "h1: unknown header case 2",
 		},
 		{
 			name: "value on a computed field",

@@ -36,8 +36,11 @@ const (
 // H1Stack is how the client writes HTTP/1 requests.
 type H1Stack struct {
 	// Version 1.0 never reuses a connection and reads an unframed body to the close.
-	Version   H1Version
-	Headers   HeaderTemplate
+	Version H1Version
+	Headers HeaderTemplate
+	// Case is how the client rewrites the caller's header names; template names are
+	// already in wire case.
+	Case      HeaderCase
 	BodyWrite BodyWrite
 	// Connect is the CONNECT request to an HTTP proxy, which clients also spell their own
 	// way. The zero template writes Host and then Proxy-Authorization.
@@ -50,6 +53,16 @@ type H1Version int
 const (
 	H1Version11 H1Version = iota
 	H1Version10
+)
+
+// HeaderCase is how the client rewrites the case of the caller's header names.
+type HeaderCase int
+
+const (
+	CaseAsGiven HeaderCase = iota
+	// CaseTitle is Python's str.title(), as urllib applies it: a letter is uppercase after
+	// a non-letter or at the start, and lowercase after a letter, so "x2y" is "X2Y".
+	CaseTitle
 )
 
 // BodyWrite is how the body is grouped into socket writes; it shows in TLS records.
@@ -69,6 +82,10 @@ type TemplateField struct {
 	Name  string // wire case; "" only for the caller slot
 	Value string // FieldDefault's value
 	Kind  FieldKind
+	// Pin, on a computed or default field, writes a caller-sent header of this name at the
+	// field's place, as .NET writes Host first. Unpinned, the library adds the header only
+	// when the caller sent none, and the caller's stays in the caller's order.
+	Pin bool
 }
 
 // FieldKind is who decides a template field's value.
@@ -76,13 +93,13 @@ type FieldKind int
 
 const (
 	// FieldCaller with no Name is the slot for the caller's headers, in the caller's
-	// order. A named one places that header only when the caller gives no order
-	// (RoundTripper's http.Header map).
+	// order. A named one writes the caller's header of that name at its place, and
+	// nothing when the caller sent none.
 	FieldCaller FieldKind = iota + 1
 	// FieldComputed is Host, Content-Length or Transfer-Encoding, written from the
-	// request, unless the caller sends it, which writes the caller's at its place.
+	// request unless the caller sends it.
 	FieldComputed
-	// FieldDefault writes Value unless the caller sends the header, as for computed.
+	// FieldDefault writes Value unless the caller sends the header.
 	FieldDefault
 )
 
@@ -334,6 +351,8 @@ func (h H1Stack) validate() error {
 	switch {
 	case h.Version < H1Version11 || h.Version > H1Version10:
 		return fmt.Errorf("unknown version %d", h.Version)
+	case h.Case < CaseAsGiven || h.Case > CaseTitle:
+		return fmt.Errorf("unknown header case %d", h.Case)
 	case h.BodyWrite < BodyWithHead || h.BodyWrite > BodyApart:
 		return fmt.Errorf("unknown body write %d", h.BodyWrite)
 	}
@@ -358,6 +377,9 @@ func (t HeaderTemplate) validate(h2 bool) error {
 		}
 		if f.Kind != FieldDefault && f.Value != "" {
 			return fmt.Errorf("field %q has a value but is not FieldDefault", f.Name)
+		}
+		if f.Kind == FieldCaller && f.Pin {
+			return fmt.Errorf("caller field %q is pinned; it always places", f.Name)
 		}
 		if f.Name == "" {
 			if f.Kind != FieldCaller {

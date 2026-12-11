@@ -306,7 +306,8 @@
 					"value": "close",
 					"kind": "default"
 				}
-			]
+			],
+			"case": "title"
 		},
 		"conn": {}
 	}

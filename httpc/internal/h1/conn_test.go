@@ -125,6 +125,23 @@ func TestRoundTripWritesHead(t *testing.T) {
 			wantWrites: []string{"GET /x HTTP/1.1\r\nHost: h\r\nx-b: 1\r\nX-A: 2\r\n\r\n"},
 		},
 		{
+			name: "title case rewrites the caller's names, not the template's",
+			giveStack: wiredin.H1Stack{
+				Headers: wiredin.HeaderTemplate{
+					_host,
+					_slot,
+					{Name: "x-lib", Value: "1", Kind: wiredin.FieldDefault},
+				},
+				Case: wiredin.CaseTitle,
+			},
+			giveReq: &wire.Request{
+				Method: "GET", Authority: "h", Path: "/",
+				Header: fields("user-agent", "u", "X-API-KEY", "k"),
+			},
+			wantWrites: []string{"GET / HTTP/1.1\r\nHost: h\r\nUser-Agent: u\r\n" +
+				"X-Api-Key: k\r\nx-lib: 1\r\n\r\n"},
+		},
+		{
 			name:      "http/1.0",
 			giveStack: wiredin.H1Stack{Version: wiredin.H1Version10},
 			giveReq:   &wire.Request{Method: "GET", Authority: "h", Path: "/"},
@@ -209,6 +226,45 @@ func TestRoundTripWritesHead(t *testing.T) {
 			}
 			if !slices.Equal(nc.writes, tt.wantWrites) {
 				t.Errorf("writes =\n%q\nwant\n%q", nc.writes, tt.wantWrites)
+			}
+		})
+	}
+}
+
+// TestRoundTripTitleCase checks CaseTitle against Python's str.title() of each name.
+func TestRoundTripTitleCase(t *testing.T) {
+	tests := []struct {
+		give string
+		want string
+	}{
+		{give: "x-api-key", want: "X-Api-Key"},
+		{give: "WWW-authenticate", want: "Www-Authenticate"},
+		{give: "x2y", want: "X2Y"},
+		{give: "2x", want: "2X"},
+		{give: "content-MD5", want: "Content-Md5"},
+		{give: "ACCEPT", want: "Accept"},
+		{give: "user_agent", want: "User_Agent"},
+		{give: "a.b", want: "A.B"},
+		{give: "x--y", want: "X--Y"},
+		{give: "abc'd", want: "Abc'D"},
+		{give: "X-Forwarded-For", want: "X-Forwarded-For"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.give, func(t *testing.T) {
+			nc := &scriptConn{r: strings.NewReader("HTTP/1.1 204 No Content\r\n\r\n")}
+			req := &wire.Request{
+				Method: "GET", Authority: "h", Path: "/", Header: fields(tt.give, "v"),
+			}
+			c := New(nc, wiredin.H1Stack{Headers: _dotnet.Headers, Case: wiredin.CaseTitle})
+			if _, err := c.RoundTrip(context.Background(), req, nil); err != nil {
+				t.Fatalf("RoundTrip: %v", err)
+			}
+			want := []string{"GET / HTTP/1.1\r\nHost: h\r\n" + tt.want + ": v\r\n\r\n"}
+			if !slices.Equal(nc.writes, want) {
+				t.Errorf("writes = %q, want %q", nc.writes, want)
+			}
+			if req.Header[0].Name != tt.give {
+				t.Errorf("request header name = %q, want it left as %q", req.Header[0].Name, tt.give)
 			}
 		})
 	}

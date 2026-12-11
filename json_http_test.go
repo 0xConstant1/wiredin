@@ -81,8 +81,8 @@ func TestProfileJSONHTTPAsObject(t *testing.T) {
 
 func TestProfileJSONHTTPExample(t *testing.T) {
 	give := `{
-		"h1": {"headers": [{"name": "Host", "kind": "computed"}, {"kind": "caller"},
-			{"name": "Content-Length", "kind": "computed"}]},
+		"h1": {"headers": [{"name": "Host", "kind": "computed", "pin": true}, {"kind": "caller"},
+			{"name": "Content-Length", "kind": "computed", "pin": true}]},
 		"h2": {"settings": [{"id": "ENABLE_PUSH", "value": 0},
 				{"id": "INITIAL_WINDOW_SIZE", "value": 65535}, {"id": "0x000a", "value": 7}],
 			"conn_window_increment": 67043329,
@@ -96,9 +96,9 @@ func TestProfileJSONHTTPExample(t *testing.T) {
 	}`
 	want := HTTPStack{
 		H1: H1Stack{Headers: HeaderTemplate{
-			{Name: "Host", Kind: FieldComputed},
+			{Name: "Host", Kind: FieldComputed, Pin: true},
 			{Kind: FieldCaller},
-			{Name: "Content-Length", Kind: FieldComputed},
+			{Name: "Content-Length", Kind: FieldComputed, Pin: true},
 		}},
 		H2: &H2Stack{
 			Settings: []H2Setting{
@@ -205,6 +205,18 @@ func TestProfileJSONHTTPRejects(t *testing.T) {
 			version: 3,
 			give:    `{"h1": {"headers": [{"name": "Host"}]}}`,
 			want:    "unknown kind 0",
+		},
+		{
+			name:    "bad header case",
+			version: 3,
+			give:    `{"h1": {"case": "Title"}}`,
+			want:    `unknown header case "Title"`,
+		},
+		{
+			name:    "pinned caller slot",
+			version: 3,
+			give:    `{"h1": {"headers": [{"kind": "caller", "pin": true}]}}`,
+			want:    `caller field "" is pinned`,
 		},
 		{
 			name:    "bad version",
@@ -318,7 +330,7 @@ func TestProfileJSONHTTPRejects(t *testing.T) {
 
 func TestProfileJSONHTTPExplicitZeroNames(t *testing.T) {
 	give := `{
-		"h1": {"version": "1.1", "body_write": "with_head"},
+		"h1": {"version": "1.1", "case": "as_given", "body_write": "with_head"},
 		"h2": {"pseudo_order": [":method", ":scheme", ":authority", ":path"],
 			"hpack": {"huffman": "never", "insert": "none"}, "start": "immediately",
 			"goaway": {"drain": "until_idle", "on_error": "close", "on_close": "quiet"},

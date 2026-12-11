@@ -290,14 +290,16 @@
 			"headers": [
 				{
 					"name": "Host",
-					"kind": "computed"
+					"kind": "computed",
+					"pin": true
 				},
 				{
 					"kind": "caller"
 				},
 				{
 					"name": "Content-Length",
-					"kind": "computed"
+					"kind": "computed",
+					"pin": true
 				}
 			]
 		},

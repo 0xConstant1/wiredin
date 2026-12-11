@@ -316,11 +316,13 @@
 				},
 				{
 					"name": "Content-Length",
-					"kind": "computed"
+					"kind": "computed",
+					"pin": true
 				},
 				{
 					"name": "Transfer-Encoding",
-					"kind": "computed"
+					"kind": "computed",
+					"pin": true
 				},
 				{
 					"name": "Host",
@@ -334,6 +336,11 @@
 				{
 					"name": "Accept-Encoding",
 					"value": "gzip",
+					"kind": "default"
+				},
+				{
+					"name": "User-Agent",
+					"value": "okhttp/4.11.0",
 					"kind": "default"
 				}
 			]
@@ -363,11 +370,17 @@
 				},
 				{
 					"name": "content-length",
-					"kind": "computed"
+					"kind": "computed",
+					"pin": true
 				},
 				{
 					"name": "accept-encoding",
 					"value": "gzip",
+					"kind": "default"
+				},
+				{
+					"name": "user-agent",
+					"value": "okhttp/4.11.0",
 					"kind": "default"
 				}
 			],

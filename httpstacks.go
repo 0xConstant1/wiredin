@@ -13,20 +13,22 @@ import (
 // dotNetHTTP is .NET 10's SocketsHttpHandler.
 //
 // Accept-Encoding is what AutomaticDecompression = GZip | Brotli writes, as the lab client
-// and the *arr apps it stands for configure it; .NET itself sends none. .NET writes content
-// headers (Content-Type) after the request headers, and Content-Length last. On port 8479 it
-// resent a refused stream on the same connection but failed a request whose connection
-// dropped with no response, so Retry is RetryNone; its HTTP/1 stale-connection retry is
-// unmeasured and has no field of its own.
+// and the *arr apps it stands for configure it; .NET itself sends none. Host is pinned:
+// SocketsHttpHandler writes Host first even when the caller set it. .NET writes content
+// headers (Content-Type) after the request headers, and Content-Length, pinned, last.
+//
+// On port 8479 it resent a refused stream on the same connection but failed a request whose
+// connection dropped with no response, so Retry is RetryNone; its HTTP/1 stale-connection
+// retry is unmeasured and has no field of its own.
 func dotNetHTTP() HTTPStack {
 	return HTTPStack{
 		H1: H1Stack{
 			Headers: HeaderTemplate{
-				{Name: "Host", Kind: FieldComputed},
+				{Name: "Host", Kind: FieldComputed, Pin: true},
 				{Kind: FieldCaller},
 				{Name: "Accept-Encoding", Value: "gzip, br", Kind: FieldDefault},
 				{Name: "Content-Type", Kind: FieldCaller},
-				{Name: "Content-Length", Kind: FieldComputed},
+				{Name: "Content-Length", Kind: FieldComputed, Pin: true},
 			},
 		},
 		H2: &H2Stack{
@@ -43,7 +45,7 @@ func dotNetHTTP() HTTPStack {
 				{Kind: FieldCaller},
 				{Name: "accept-encoding", Value: "gzip, br", Kind: FieldDefault},
 				{Name: "content-type", Kind: FieldCaller},
-				{Name: "content-length", Kind: FieldComputed},
+				{Name: "content-length", Kind: FieldComputed, Pin: true},
 			},
 			HPACK: HPACKPolicy{
 				Huffman:     HuffmanNever,
@@ -78,23 +80,24 @@ func dotNet6HTTP() HTTPStack {
 
 // okHTTP4 is OkHttp 4.11's, on the JDK.
 //
-// Host, Connection and Accept-Encoding are OkHttp's own, and a body's Content-Type and
-// Content-Length follow the caller's headers. OkHttp's own User-Agent, okhttp/<version>,
-// goes last when the caller sets none; the template leaves it out, since a named entry would
-// also move a caller's User-Agent there. On port 8479 OkHttp resent a request whose
-// connection dropped on a new connection, which is RetryUnanswered: its retry ignores the
-// method.
+// After the caller's headers BridgeInterceptor sets a body's Content-Type and length,
+// replacing the caller's, so the length is pinned. It then adds Host, Connection,
+// Accept-Encoding and User-Agent, each only when the caller set none, so those are not.
+//
+// On port 8479 OkHttp resent a request whose connection dropped on a new connection, which
+// is RetryUnanswered: its retry ignores the method.
 func okHTTP4() HTTPStack {
 	return HTTPStack{
 		H1: H1Stack{
 			Headers: HeaderTemplate{
 				{Kind: FieldCaller},
 				{Name: "Content-Type", Kind: FieldCaller},
-				{Name: "Content-Length", Kind: FieldComputed},
-				{Name: "Transfer-Encoding", Kind: FieldComputed},
+				{Name: "Content-Length", Kind: FieldComputed, Pin: true},
+				{Name: "Transfer-Encoding", Kind: FieldComputed, Pin: true},
 				{Name: "Host", Kind: FieldComputed},
 				{Name: "Connection", Value: "Keep-Alive", Kind: FieldDefault},
 				{Name: "Accept-Encoding", Value: "gzip", Kind: FieldDefault},
+				{Name: "User-Agent", Value: "okhttp/4.11.0", Kind: FieldDefault},
 			},
 		},
 		H2: &H2Stack{
@@ -107,8 +110,9 @@ func okHTTP4() HTTPStack {
 			Headers: HeaderTemplate{
 				{Kind: FieldCaller},
 				{Name: "content-type", Kind: FieldCaller},
-				{Name: "content-length", Kind: FieldComputed},
+				{Name: "content-length", Kind: FieldComputed, Pin: true},
 				{Name: "accept-encoding", Value: "gzip", Kind: FieldDefault},
+				{Name: "user-agent", Value: "okhttp/4.11.0", Kind: FieldDefault},
 			},
 			HPACK: HPACKPolicy{
 				Huffman:     HuffmanShorter,
@@ -131,11 +135,13 @@ func okHTTP4() HTTPStack {
 }
 
 // urllibHTTP is Python's urllib.request.urlopen: HTTP/1.1 over a new connection per request,
-// closed after the response. Python-urllib/<version> is the User-Agent it adds when the
-// caller sets none.
+// closed after the response. http.client adds Accept-Encoding, Host and the body's length
+// only when the caller set none, and urllib adds User-Agent the same way, so none is
+// pinned. do_open title-cases every header name it passes on.
 func urllibHTTP() HTTPStack {
 	return HTTPStack{
 		H1: H1Stack{
+			Case: CaseTitle,
 			Headers: HeaderTemplate{
 				{Name: "Accept-Encoding", Value: "identity", Kind: FieldDefault},
 				{Name: "Content-Length", Kind: FieldComputed},
@@ -150,15 +156,16 @@ func urllibHTTP() HTTPStack {
 }
 
 // http10 is a hand-written HTTP/1.0 client, as the lab's OpenSSL C client is: Host, the
-// caller's headers, then Content-Length, and a new connection per request.
+// caller's headers, then Content-Length, and a new connection per request. Host and
+// Content-Length are pinned, as such a client writes them in place whatever the caller sent.
 func http10() HTTPStack {
 	return HTTPStack{
 		H1: H1Stack{
 			Version: H1Version10,
 			Headers: HeaderTemplate{
-				{Name: "Host", Kind: FieldComputed},
+				{Name: "Host", Kind: FieldComputed, Pin: true},
 				{Kind: FieldCaller},
-				{Name: "Content-Length", Kind: FieldComputed},
+				{Name: "Content-Length", Kind: FieldComputed, Pin: true},
 			},
 		},
 	}

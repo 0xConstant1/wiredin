@@ -22,6 +22,7 @@ type (
 	h1JSON struct {
 		Version   string      `json:"version,omitempty"`
 		Headers   []fieldJSON `json:"headers,omitempty"`
+		Case      string      `json:"case,omitempty"`
 		BodyWrite string      `json:"body_write,omitempty"`
 		Connect   []fieldJSON `json:"connect,omitempty"`
 	}
@@ -30,6 +31,7 @@ type (
 		Name  string `json:"name,omitempty"`
 		Value string `json:"value,omitempty"`
 		Kind  string `json:"kind"`
+		Pin   bool   `json:"pin,omitempty"`
 	}
 
 	connJSON struct {
@@ -118,6 +120,10 @@ var (
 	_h1VersionNames = enumNames[H1Version]{
 		what: "HTTP/1 version", first: H1Version11,
 		names: []string{"1.1", "1.0"},
+	}
+	_headerCaseNames = enumNames[HeaderCase]{
+		what: "header case", first: CaseAsGiven,
+		names: []string{"as_given", "title"},
 	}
 	_bodyWriteNames = enumNames[BodyWrite]{
 		what: "body write", first: BodyWithHead,
@@ -268,6 +274,7 @@ func httpToJSON(s HTTPStack) (httpJSON, error) {
 		H1: h1JSON{
 			Version:   _h1VersionNames.name(s.H1.Version),
 			Headers:   templateToJSON(s.H1.Headers),
+			Case:      _headerCaseNames.name(s.H1.Case),
 			BodyWrite: _bodyWriteNames.name(s.H1.BodyWrite),
 			Connect:   templateToJSON(s.H1.Connect),
 		},
@@ -292,6 +299,7 @@ func templateToJSON(t HeaderTemplate) []fieldJSON {
 			Name:  f.Name,
 			Value: f.Value,
 			Kind:  _fieldKindNames.name(f.Kind),
+			Pin:   f.Pin,
 		})
 	}
 	return out
@@ -405,6 +413,9 @@ func (in httpJSON) stack() (HTTPStack, error) {
 	if s.H1.Headers, err = templateFromJSON(in.H1.Headers); err != nil {
 		return s, err
 	}
+	if s.H1.Case, err = _headerCaseNames.value(in.H1.Case); err != nil {
+		return s, err
+	}
 	if s.H1.BodyWrite, err = _bodyWriteNames.value(in.H1.BodyWrite); err != nil {
 		return s, err
 	}
@@ -435,7 +446,7 @@ func templateFromJSON(in []fieldJSON) (HeaderTemplate, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, TemplateField{Name: f.Name, Value: f.Value, Kind: kind})
+		out = append(out, TemplateField{Name: f.Name, Value: f.Value, Kind: kind, Pin: f.Pin})
 	}
 	return out, nil
 }

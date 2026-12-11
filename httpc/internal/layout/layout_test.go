@@ -23,8 +23,9 @@ var (
 	_cl   = wiredin.TemplateField{Name: "Content-Length", Kind: wiredin.FieldComputed}
 	_te   = wiredin.TemplateField{Name: "Transfer-Encoding", Kind: wiredin.FieldComputed}
 
-	_dotnet = wiredin.HeaderTemplate{_host, _slot, _cl, _te}
-	_urllib = wiredin.HeaderTemplate{
+	_pinnedHost = wiredin.TemplateField{Name: "Host", Kind: wiredin.FieldComputed, Pin: true}
+	_dotnet     = wiredin.HeaderTemplate{_pinnedHost, _slot, _cl, _te}
+	_urllib     = wiredin.HeaderTemplate{
 		{Name: "Accept-Encoding", Value: "identity", Kind: wiredin.FieldDefault},
 		_host,
 		_slot,
@@ -90,18 +91,36 @@ func TestMerge(t *testing.T) {
 			want:         fields("host", "h"),
 		},
 		{
-			name:         "caller's host goes at the template's place in the caller's case",
+			name:         "pinned host puts the caller's at the template's place in its case",
 			giveTemplate: _dotnet,
 			giveCaller:   fields("Accept", "*/*", "HOST", "c"),
 			giveComputed: fields("Host", "h"),
 			want:         fields("HOST", "c", "Accept", "*/*"),
 		},
 		{
-			name:         "caller's content-length goes at the template's place",
-			giveTemplate: _dotnet,
+			name:         "unpinned host leaves the caller's in the caller's order",
+			giveTemplate: wiredin.HeaderTemplate{_host, _slot},
+			giveCaller:   fields("Accept", "*/*", "HOST", "c"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("Accept", "*/*", "HOST", "c"),
+		},
+		{
+			name: "pinned content-length puts the caller's at the template's place",
+			giveTemplate: wiredin.HeaderTemplate{
+				_host,
+				_slot,
+				{Name: "Content-Length", Kind: wiredin.FieldComputed, Pin: true},
+			},
 			giveCaller:   fields("content-length", "5", "Accept", "*/*"),
 			giveComputed: fields("Host", "h", "Content-Length", "5"),
 			want:         fields("Host", "h", "Accept", "*/*", "content-length", "5"),
+		},
+		{
+			name:         "unpinned content-length leaves the caller's in the caller's order",
+			giveTemplate: _dotnet,
+			giveCaller:   fields("content-length", "5", "Accept", "*/*"),
+			giveComputed: fields("Host", "h", "Content-Length", "5"),
+			want:         fields("Host", "h", "content-length", "5", "Accept", "*/*"),
 		},
 		{
 			name:         "urllib get",
@@ -112,12 +131,34 @@ func TestMerge(t *testing.T) {
 				"User-Agent", "Python-urllib/3.14", "Connection", "close"),
 		},
 		{
-			name:         "caller overrides a default at the template's place",
+			name:         "unpinned defaults leave the caller's in the caller's order",
 			giveTemplate: _urllib,
 			giveCaller:   fields("Connection", "keep-alive", "User-Agent", "u", "accept-encoding", "gzip"),
 			giveComputed: fields("Host", "h"),
-			want: fields("accept-encoding", "gzip", "Host", "h",
-				"User-Agent", "u", "Connection", "keep-alive"),
+			want: fields("Host", "h",
+				"Connection", "keep-alive", "User-Agent", "u", "accept-encoding", "gzip"),
+		},
+		{
+			name: "pinned default puts the caller's at the template's place",
+			giveTemplate: wiredin.HeaderTemplate{
+				{Name: "Accept-Encoding", Value: "identity", Kind: wiredin.FieldDefault, Pin: true},
+				_host,
+				_slot,
+			},
+			giveCaller:   fields("User-Agent", "u", "accept-encoding", "gzip"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("accept-encoding", "gzip", "Host", "h", "User-Agent", "u"),
+		},
+		{
+			name: "unpinned default with no caller slot leaves the caller's last",
+			giveTemplate: wiredin.HeaderTemplate{
+				_host,
+				{Name: "Accept", Value: "*/*", Kind: wiredin.FieldDefault},
+				{Name: "Connection", Value: "close", Kind: wiredin.FieldDefault},
+			},
+			giveCaller:   fields("B", "2", "accept", "text/html"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("Host", "h", "Connection", "close", "B", "2", "accept", "text/html"),
 		},
 		{
 			name:         "urllib post puts the unplaced content-length last",
@@ -281,10 +322,19 @@ func TestMergeH2(t *testing.T) {
 			want:         fields("accept", "*/*", "priority", "u=0, i"),
 		},
 		{
-			name:         "caller overrides the default at its place",
+			name:         "caller's priority stays in the caller's order",
 			giveTemplate: chrome,
 			giveCaller:   fields("Priority", "u=1", "accept", "*/*"),
-			want:         fields("accept", "*/*", "priority", "u=1"),
+			want:         fields("priority", "u=1", "accept", "*/*"),
+		},
+		{
+			name: "pinned default puts the caller's at its place",
+			giveTemplate: wiredin.HeaderTemplate{
+				_slot,
+				{Name: "priority", Value: "u=0, i", Kind: wiredin.FieldDefault, Pin: true},
+			},
+			giveCaller: fields("Priority", "u=1", "accept", "*/*"),
+			want:       fields("accept", "*/*", "priority", "u=1"),
 		},
 	}
 	for _, tt := range tests {
