@@ -397,12 +397,15 @@ func openReq(req *wire.Request) step {
 
 func sendData(id uint32, n int, end bool) step {
 	return func(h *harness) {
-		sent, err := h.m.send(h.now, id, make([]byte, n), end)
-		if err != nil {
+		sent, done, err := h.m.send(h.now, id, make([]byte, n), end)
+		switch {
+		case err != nil:
 			h.events = append(h.events, fmt.Sprintf("send %d: %s", id, describeErr(err)))
-			return
+		case done:
+			h.events = append(h.events, fmt.Sprintf("sent %d %d end", id, sent))
+		default:
+			h.events = append(h.events, fmt.Sprintf("sent %d %d", id, sent))
 		}
-		h.events = append(h.events, fmt.Sprintf("sent %d %d", id, sent))
 	}
 }
 

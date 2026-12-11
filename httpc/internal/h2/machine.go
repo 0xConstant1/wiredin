@@ -119,7 +119,8 @@ type machine struct {
 	streams map[uint32]*stream
 	held    []heldHeaders // in open order
 	nextID  uint32
-	// idleSince is when the last stream left; the connection ends idleTimeout later.
+	// idleSince is when the last stream left; the connection ends idleTimeout later, or
+	// never under 0.
 	idleSince time.Time
 
 	peerWindow     int64 // the server's SETTINGS_INITIAL_WINDOW_SIZE
@@ -226,9 +227,9 @@ func (m *machine) accepting() bool {
 func (m *machine) maxStreams() uint32 { return m.peerMaxStreams }
 
 // deadline returns when tick ends an idle connection, or the zero time while a stream is
-// open or the connection has ended.
+// open, once the connection has ended, or under an idle timeout of 0.
 func (m *machine) deadline() time.Time {
-	if m.phase == phaseClosed || len(m.streams) > 0 {
+	if m.idleTimeout == 0 || m.phase == phaseClosed || len(m.streams) > 0 {
 		return time.Time{}
 	}
 	return m.idleSince.Add(m.idleTimeout)
@@ -301,25 +302,26 @@ func (m *machine) open(now time.Time, req *wire.Request) (uint32, error) {
 }
 
 // send writes as much of p as the connection's and the stream's send windows allow, as
-// DATA frames no larger than the server's max frame size, and returns how much that was.
-// Once all of p went out and end is set, END_STREAM goes on the last frame, or with
-// EndStreamAlone on an empty DATA frame in a write of its own, as .NET's went out apart
-// in the lab. An empty p with end is that empty frame either way. 0 with no error means
-// waiting for a sendCredit.
-func (m *machine) send(now time.Time, id uint32, p []byte, end bool) (int, error) {
+// DATA frames no larger than the server's max frame size. It returns how much of p that
+// was, and done once END_STREAM went out too. Once all of p went out and end is set,
+// END_STREAM goes on the last frame, or with EndStreamAlone on an empty DATA frame in a
+// write of its own, as .NET's went out apart in the lab. An empty p with end is that
+// empty frame either way. 0 without done or an error means waiting for a sendCredit,
+// which a stream whose HEADERS are held also gets once they go out.
+func (m *machine) send(now time.Time, id uint32, p []byte, end bool) (n int, done bool, err error) {
 	if m.phase == phaseClosed {
-		return 0, m.reason
+		return 0, false, m.reason
 	}
 	s := m.streams[id]
 	switch {
 	case s == nil || s.send == sendDone:
-		return 0, errStreamClosed
+		return 0, false, errStreamClosed
 	case s.send == sendHeld:
-		return 0, nil
+		return 0, false, nil
 	}
-	n := int(max(0, min(int64(len(p)), m.sendWindow, s.sendWindow)))
+	n = int(max(0, min(int64(len(p)), m.sendWindow, s.sendWindow)))
 	if n == 0 && (len(p) > 0 || !end) {
-		return 0, nil
+		return 0, false, nil
 	}
 	m.sendWindow -= int64(n)
 	s.sendWindow -= int64(n)
@@ -341,7 +343,7 @@ func (m *machine) send(now time.Time, id uint32, p []byte, end bool) (int, error
 		m.closeIfDone(now, id, s)
 	}
 	m.after(now)
-	return n, nil
+	return n, last, nil
 }
 
 // consumed returns n bytes of stream id's response body, read or discarded by the body,

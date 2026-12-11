@@ -12,7 +12,6 @@ import (
 	"net/url"
 	"slices"
 	"sync"
-	"time"
 
 	"github.com/0xConstant1/wiredin"
 	"github.com/0xConstant1/wiredin/httpc/internal/dial"
@@ -369,14 +368,4 @@ func (b *body) end() {
 	if b.done != nil {
 		b.once.Do(b.done)
 	}
-}
-
-// h2Idle is the idle timeout an HTTP/2 connection runs with. Under IdleTimeout 0 the pool
-// closes the connection itself when its last stream ends, so the connection's own timer
-// must not end it first, before its first stream is reserved.
-func (c *Client) h2Idle() time.Duration {
-	if d := c.profile.HTTP.Conn.IdleTimeout; d > 0 {
-		return d
-	}
-	return time.Hour
 }

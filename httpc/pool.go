@@ -151,7 +151,7 @@ func (c *Client) dialNew(
 				"server chose h2, which the profile cannot speak")}
 		}
 		cn := &conn2{key: rt.key, tls: st, seq: c.seq}
-		cn.c = h2.New(nc, *c.profile.HTTP.H2, c.h2Idle(), func(*h2.Conn, error) { c.gone(cn) })
+		cn.c = h2.New(nc, *c.profile.HTTP.H2, c.profile.HTTP.Conn.IdleTimeout, func(*h2.Conn, error) { c.gone(cn) })
 		if !cn.c.Reserve() {
 			c.mu.Unlock()
 			cn.c.Close()

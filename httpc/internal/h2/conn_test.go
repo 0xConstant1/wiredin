@@ -736,6 +736,26 @@ func TestConnIdle(t *testing.T) {
 		}
 		tc.s.expect("GOAWAY NO_ERROR", "EOF")
 	})
+
+	t.Run("0 never closes it", func(t *testing.T) {
+		tc := newTestConn(t, goAway, 0)
+		tc.s.handshake()
+		time.Sleep(3 * idle)
+		for id := uint32(1); id <= 3; id += 2 {
+			rt := tc.start(context.Background(), get("/"))
+			tc.s.expect(fmt.Sprintf("HEADERS %d END_STREAM", id))
+			tc.s.headers(id, true, ":status", "200")
+			if r := await(t, rt); r.err != nil {
+				t.Fatal(r.err)
+			}
+			time.Sleep(3 * idle)
+		}
+		select {
+		case err := <-tc.gone:
+			t.Fatalf("gone with %v, want still open", err)
+		default:
+		}
+	})
 }
 
 func TestConnPushPromise(t *testing.T) {

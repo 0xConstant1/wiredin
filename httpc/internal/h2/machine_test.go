@@ -481,7 +481,7 @@ func TestPeerSettings(t *testing.T) {
 				_preface, _ack, _postSent,
 				"DATA 1 20000; DATA 1 20000; DATA 1 10000 END_STREAM",
 			},
-			wantEvents: []string{"credit 0", "credit 0", "open 1", "sent 1 50000"},
+			wantEvents: []string{"credit 0", "credit 0", "open 1", "sent 1 50000 end"},
 		},
 		{
 			name:       "SETTINGS_MAX_FRAME_SIZE below 2^14 is a connection error",
@@ -538,7 +538,7 @@ func TestSend(t *testing.T) {
 			},
 			wantEvents: []string{
 				"credit 0", "open 1", "sent 1 65535", "sent 1 0", "credit 0", "sent 1 0",
-				"credit 1", "sent 1 4000", "credit 1", "sent 1 465",
+				"credit 1", "sent 1 4000", "credit 1", "sent 1 465 end",
 			},
 		},
 		{
@@ -546,7 +546,7 @@ func TestSend(t *testing.T) {
 			stack:      alone,
 			give:       []step{recv(settings()), openReq(post(1024)), sendData(1, 1024, true)},
 			want:       []string{_preface, _ack, _postSent, "DATA 1 1024", "DATA 1 0 END_STREAM"},
-			wantEvents: []string{"credit 0", "open 1", "sent 1 1024"},
+			wantEvents: []string{"credit 0", "open 1", "sent 1 1024 end"},
 		},
 		{
 			name:  "EndStreamAlone waits for the whole body",
@@ -559,7 +559,7 @@ func TestSend(t *testing.T) {
 				_preface, _ack, _postSent, "DATA 1 1000", "DATA 1 24", "DATA 1 0 END_STREAM",
 			},
 			wantEvents: []string{
-				"credit 0", "open 1", "sent 1 1000", "credit 1", "sent 1 24",
+				"credit 0", "open 1", "sent 1 1000", "credit 1", "sent 1 24 end",
 			},
 		},
 		{
@@ -567,14 +567,14 @@ func TestSend(t *testing.T) {
 			stack:      plain(),
 			give:       []step{recv(settings()), openReq(post(1024)), sendData(1, 1024, true)},
 			want:       []string{_preface, _ack, _postSent, "DATA 1 1024 END_STREAM"},
-			wantEvents: []string{"credit 0", "open 1", "sent 1 1024"},
+			wantEvents: []string{"credit 0", "open 1", "sent 1 1024 end"},
 		},
 		{
 			name:       "an empty send with end is an empty DATA frame",
 			stack:      plain(),
 			give:       []step{recv(settings()), openReq(post(0)), sendData(1, 0, true)},
 			want:       []string{_preface, _ack, _postSent, "DATA 1 0 END_STREAM"},
-			wantEvents: []string{"credit 0", "open 1", "sent 1 0"},
+			wantEvents: []string{"credit 0", "open 1", "sent 1 0 end"},
 		},
 		{
 			name:       "an empty send without end writes nothing",
@@ -1016,7 +1016,7 @@ func TestReset(t *testing.T) {
 			},
 			want: []string{_preface, _ack, _postSent, "DATA 1 100 END_STREAM"},
 			wantEvents: []string{
-				"credit 0", "open 1", "head 1 200 [] end", "sent 1 100", "closed 1",
+				"credit 0", "open 1", "head 1 200 [] end", "sent 1 100 end", "closed 1",
 			},
 		},
 	})
@@ -1229,6 +1229,26 @@ func TestIdleAndClose(t *testing.T) {
 			},
 		},
 	})
+}
+
+func TestNoIdleTimeout(t *testing.T) {
+	m := newMachine(plain(), 0, _t0)
+	m.onFrame(_t0, settings())
+	if _, err := m.open(_t0, get("/")); err != nil {
+		t.Fatal(err)
+	}
+	m.onFrame(_t0, head(1, "200", true))
+	later := _t0.Add(24 * time.Hour)
+	if d := m.deadline(); !d.IsZero() {
+		t.Errorf("deadline() = %v, want none", d)
+	}
+	m.tick(later)
+	if err := m.ended(); err != nil {
+		t.Fatalf("ended() = %v after a tick a day on, want nil", err)
+	}
+	if !m.accepting() {
+		t.Error("accepting() = false, want true")
+	}
 }
 
 func TestPush(t *testing.T) {

@@ -66,7 +66,7 @@ var _ io.Closer = (*Conn)(nil)
 // onGone, which may be nil, is called once from the connection's own goroutine after it
 // ended and its socket closed, holding no lock, with why it ended: the server's
 // *wire.GoAwayError once a drained connection closed, a *wire.ConnError, errIdle after
-// idleTimeout without streams, errClosed after Close, or an error wrapping errConnLost.
+// idleTimeout without streams (never under 0), errClosed after Close, or an error wrapping errConnLost.
 // onGone must not call Close.
 func New(
 	nc net.Conn, s wiredin.H2Stack, idleTimeout time.Duration, onGone func(*Conn, error),
@@ -402,13 +402,8 @@ func (l *loop) send(now time.Time, o opSend) sendResult {
 		l.starved = true
 		return sendResult{}
 	}
-	// machine.send answers 0 both for held HEADERS and for an empty END_STREAM frame
-	// that went out, so a held stream waits here for the sendCredit its HEADERS bring.
-	if s := l.m.streams[o.cl.id]; s != nil && s.send == sendHeld {
-		return sendResult{}
-	}
-	n, err := l.m.send(now, o.cl.id, o.p, o.end)
-	return sendResult{n: n, done: err == nil && o.end && n == len(o.p), err: err}
+	n, done, err := l.m.send(now, o.cl.id, o.p, o.end)
+	return sendResult{n: n, done: done, err: err}
 }
 
 // deliver routes the machine's stream events to the calls. A response that ended while

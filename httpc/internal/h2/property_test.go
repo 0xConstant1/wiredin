@@ -165,9 +165,16 @@ func checkMachine(t *testing.T, script []byte) {
 			if len(opened) > 0 {
 				id := opened[next()%len(opened)]
 				buf := make([]byte, upTo(40000))
-				n, err := m.send(now, id, buf, next()%2 == 0)
+				end := next()%2 == 0
+				n, done, err := m.send(now, id, buf, end)
 				if err == nil && (n < 0 || n > len(buf)) {
 					t.Errorf("send of %d returned %d", len(buf), n)
+				}
+				if done && (!end || n != len(buf)) {
+					t.Errorf("send of %d (end %t) returned %d and done", len(buf), end, n)
+				}
+				if err == nil && end && len(buf) > 0 && n == len(buf) && !done {
+					t.Errorf("send of all %d with end returned not done", n)
 				}
 			}
 		case 12:
