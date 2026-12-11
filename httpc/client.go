@@ -20,8 +20,12 @@ import (
 )
 
 const (
-	// _maxAttempts bounds the times one Do sends a request: once, and one resend.
-	_maxAttempts = 2
+	// _maxRefusedResends bounds the resends of a request the server refused or left
+	// unprocessed. The server never saw those sends; curl tries six times in all.
+	_maxRefusedResends = 5
+	// _maxStaleResends bounds the resends after a reused connection failed before any
+	// response byte.
+	_maxStaleResends = 1
 	// _sessionCacheSize is the number of TLS sessions a Client keeps by default.
 	_sessionCacheSize = 64
 )
@@ -108,21 +112,22 @@ func offersH2(p wiredin.Profile) bool {
 // Do sends req and returns the response head; the caller reads Body to EOF or closes it.
 // Every error is a *RequestError.
 //
-// A request is sent at most twice. It is resent when the server refused its HTTP/2 stream
-// (REFUSED_STREAM) or left it unprocessed under GOAWAY, on any connection. It is also
-// resent on a newer connection when it failed on a reused one before any response byte,
-// if the profile's Conn.Retry allows it for the method. A resend needs ctx live and Body,
-// if any, to open again; when Body does not, Do returns the first attempt's error.
+// A request is resent, on any connection, up to five times when the server refused its
+// HTTP/2 stream (REFUSED_STREAM) or left it unprocessed under GOAWAY. It is also resent
+// once on a newer connection when it failed on a reused one before any response byte, if
+// the profile's Conn.Retry allows it for the method. A resend needs ctx live and Body, if
+// any, to open again; when Body does not, Do returns the first attempt's error.
 func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 	rt, wreq, err := c.prepare(req)
 	if err != nil {
 		return nil, &RequestError{Err: fmt.Errorf("invalid request: %w", err)}
 	}
 	var (
-		first *RequestError
-		after uint64 // a resend takes only connections numbered above this
+		first          *RequestError
+		after          uint64 // a resend takes only connections numbered above this
+		refused, stale int
 	)
-	for attempt := 1; ; attempt++ {
+	for {
 		b, err := openBody(req.Body)
 		if err != nil {
 			if first != nil {
@@ -139,37 +144,63 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 		if rerr == nil {
 			return resp, nil
 		}
-		resend, newer := c.resend(req.Method, rerr)
-		if !resend || attempt == _maxAttempts || ctx.Err() != nil {
+		switch c.resend(req.Method, rerr) {
+		case _resendRefused:
+			if refused++; refused > _maxRefusedResends {
+				return nil, rerr
+			}
+		case _resendStale:
+			if stale++; stale > _maxStaleResends {
+				return nil, rerr
+			}
+			after = seq
+		default:
 			return nil, rerr
 		}
-		if newer {
-			after = seq
+		if ctx.Err() != nil {
+			return nil, rerr
 		}
-		first = rerr
+		if first == nil {
+			first = rerr
+		}
 	}
 }
 
-// resend reports whether a failed attempt may be sent again, and whether only on a
-// connection newer than the one that failed.
-func (c *Client) resend(method string, rerr *RequestError) (resend, newer bool) {
+// resendKind is why a failed attempt may be sent again.
+type resendKind int
+
+const (
+	_resendNone resendKind = iota
+	// _resendRefused: the server never processed it, so any connection may carry it.
+	_resendRefused
+	// _resendStale: a reused connection failed before any response byte, so only a newer
+	// connection may carry it.
+	_resendStale
+)
+
+func (c *Client) resend(method string, rerr *RequestError) resendKind {
 	err := rerr.Err
 	if se, ok := errors.AsType[*StreamError](err); ok {
-		return se.Remote && se.Code == ErrCodeRefusedStream, false
+		if se.Remote && se.Code == ErrCodeRefusedStream {
+			return _resendRefused
+		}
+		return _resendNone
 	}
 	if _, ok := errors.AsType[*GoAwayError](err); ok {
-		return true, false
+		return _resendRefused
 	}
 	if !rerr.Reused || !errors.Is(err, ErrConnClosed) {
-		return false, false
+		return _resendNone
 	}
 	switch c.profile.HTTP.Conn.Retry {
 	case wiredin.RetryUnanswered:
-		return true, true
+		return _resendStale
 	case wiredin.RetryIdempotent:
-		return idempotent(method), true
+		if idempotent(method) {
+			return _resendStale
+		}
 	}
-	return false, false
+	return _resendNone
 }
 
 func idempotent(method string) bool {

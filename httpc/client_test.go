@@ -241,6 +241,44 @@ func TestRefusedStreamIsResent(t *testing.T) {
 	}
 }
 
+func TestRefusedResendBudget(t *testing.T) {
+	tests := []struct {
+		name        string
+		refusals    int32
+		wantStreams int32
+		wantErr     bool
+	}{
+		{name: "three refusals then an answer", refusals: 3, wantStreams: 4},
+		{name: "refused forever", refusals: 100, wantStreams: 6, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			leakCheck(t)
+			var streams atomic.Int32
+			u, trust, _ := h2Server(t, func(s h2Stream) {
+				if streams.Add(1) <= tt.refusals {
+					_ = s.fr.WriteRSTStream(s.id, http2ErrCode(ErrCodeRefusedStream))
+					return
+				}
+				s.respond("ok")
+			})
+			c := newClient(t, preset(t, "okhttp-jvm-25", nil), trust)
+
+			resp, err := c.Do(context.Background(), get(t, u))
+			if resp != nil {
+				resp.Body.Close()
+			}
+			se, refused := errors.AsType[*StreamError](err)
+			if got := refused && se.Code == ErrCodeRefusedStream; got != tt.wantErr {
+				t.Errorf("Do error = %v, want a REFUSED_STREAM error: %v", err, tt.wantErr)
+			}
+			if n := streams.Load(); n != tt.wantStreams {
+				t.Errorf("server saw %d streams, want %d", n, tt.wantStreams)
+			}
+		})
+	}
+}
+
 func TestGoAwayIsResent(t *testing.T) {
 	leakCheck(t)
 	u, trust, conns := h2Server(t, func(s h2Stream) {
