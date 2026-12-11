@@ -782,3 +782,39 @@ func TestDefaultDialerKeepAlive(t *testing.T) {
 		})
 	}
 }
+
+func TestHandshakeErrorMarksOnlyTheProxyHandshake(t *testing.T) {
+	t.Cleanup(func() { goleak.VerifyNone(t) })
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dead := ln.Addr().String()
+	ln.Close()
+	refusing := startProxy(t, nil, "HTTP/1.1 403 Forbidden\r\n\r\n", 0)
+	socks, _ := startSOCKS(t, "user")
+	tests := []struct {
+		name      string
+		proxy     string
+		handshake bool
+	}{
+		{name: "http proxy down", proxy: "http://" + dead},
+		{name: "socks5 proxy down", proxy: "socks5://" + dead},
+		{name: "http proxy refuses", proxy: "http://" + refusing.addr, handshake: true},
+		{name: "socks5 wants a password", proxy: "socks5://" + socks, handshake: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := (&Config{}).Dial(timeoutCtx(t), _target, proxyURL(t, tt.proxy), nil)
+			var he *HandshakeError
+			if got := errors.As(err, &he); got != tt.handshake {
+				t.Errorf("Dial error = %v; HandshakeError %v, want %v", err, got, tt.handshake)
+			}
+			var oe *net.OpError
+			if !tt.handshake && !errors.As(err, &oe) {
+				t.Errorf("Dial error = %v, want a *net.OpError", err)
+			}
+		})
+	}
+}

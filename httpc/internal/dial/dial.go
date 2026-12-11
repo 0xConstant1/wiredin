@@ -32,6 +32,21 @@ const _maxHeadBytes = 64 << 10
 
 var errHeadTooLarge = errors.New("proxy response head is larger than 64 KiB")
 
+// HandshakeError is a proxy failing after the TCP connect to it succeeded: in its TLS, the
+// CONNECT exchange or the SOCKS5 negotiation. A failed TCP connect, to the proxy or the
+// origin, is not one.
+type HandshakeError struct{ Err error }
+
+func (e *HandshakeError) Error() string { return "proxy connect: " + e.Err.Error() }
+func (e *HandshakeError) Unwrap() error { return e.Err }
+
+// tcpError marks the TCP connect x/net/proxy makes to a SOCKS proxy, so a failed one is
+// not taken for the proxy's handshake.
+type tcpError struct{ err error }
+
+func (e *tcpError) Error() string { return e.err.Error() }
+func (e *tcpError) Unwrap() error { return e.err }
+
 // Dialer opens the TCP connections that TLS, or a proxy handshake, runs over.
 type Dialer interface {
 	DialContext(ctx context.Context, network, address string) (net.Conn, error)
@@ -55,6 +70,9 @@ type Config struct {
 // socks5h) it is a tunnel to target through the proxy. Otherwise addrs, when given, are
 // the only addresses it connects to, in order, on target's port; it returns the first
 // error when all fail.
+//
+// A failed TCP connect, to the origin or the proxy, is prefixed "dial "; a failure after
+// the TCP connect to a proxy is a *HandshakeError.
 func (c *Config) Dial(
 	ctx context.Context, target string, proxyURL *url.URL, addrs []netip.Addr,
 ) (net.Conn, error) {
@@ -131,11 +149,11 @@ func (c *Config) connect(ctx context.Context, proxyURL *url.URL, target string) 
 	conn, err := c.tunnel(ctx, raw, proxyURL, target)
 	if !stop() {
 		raw.Close()
-		return nil, fmt.Errorf("proxy connect: %w", ctx.Err())
+		return nil, &HandshakeError{Err: ctx.Err()}
 	}
 	if err != nil {
 		raw.Close()
-		return nil, fmt.Errorf("proxy connect: %w", err)
+		return nil, &HandshakeError{Err: err}
 	}
 	return conn, nil
 }
@@ -263,15 +281,18 @@ func (c *Config) socks(ctx context.Context, proxyURL *url.URL, target string) (n
 	}
 	d, err := proxy.SOCKS5("tcp", proxyAddress(proxyURL), auth, forward{c: c})
 	if err != nil {
-		return nil, fmt.Errorf("proxy connect: %w", err)
+		return nil, &HandshakeError{Err: err}
 	}
 	cd, ok := d.(proxy.ContextDialer)
 	if !ok {
-		return nil, errors.New("proxy connect: SOCKS5 dialer has no DialContext")
+		return nil, &HandshakeError{Err: errors.New("SOCKS5 dialer has no DialContext")}
 	}
 	conn, err := cd.DialContext(ctx, "tcp", target)
+	if te, ok := errors.AsType[*tcpError](err); ok {
+		return nil, te.err
+	}
 	if err != nil {
-		return nil, fmt.Errorf("proxy connect: %w", err)
+		return nil, &HandshakeError{Err: err}
 	}
 	return conn, nil
 }
@@ -284,7 +305,11 @@ func (f forward) Dial(network, address string) (net.Conn, error) {
 }
 
 func (f forward) DialContext(ctx context.Context, _, address string) (net.Conn, error) {
-	return f.c.direct(ctx, address, nil)
+	conn, err := f.c.direct(ctx, address, nil)
+	if err != nil {
+		return nil, &tcpError{err: err}
+	}
+	return conn, nil
 }
 
 // proxyAddress is the proxy's host:port, with its scheme's default port.

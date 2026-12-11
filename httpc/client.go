@@ -1,0 +1,382 @@
+// Package httpc sends HTTP requests as one wiredin profile's client does, on the whole wire:
+// its TLS hello, its HTTP/1 heads and its HTTP/2 frames, as Profile.HTTP says.
+package httpc
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/0xConstant1/wiredin"
+	"github.com/0xConstant1/wiredin/httpc/internal/dial"
+	"github.com/0xConstant1/wiredin/httpc/internal/h1"
+	"github.com/0xConstant1/wiredin/httpc/internal/wire"
+)
+
+const (
+	// _maxAttempts bounds the times one Do sends a request: once, and one resend.
+	_maxAttempts = 2
+	// _sessionCacheSize is the number of TLS sessions a Client keeps by default.
+	_sessionCacheSize = 64
+)
+
+// Client sends requests as one profile's client does. Its session cache, pools and
+// refusal latches belong to that profile alone. It is safe for concurrent use.
+type Client struct {
+	profile  wiredin.Profile // HTTP is the client's own copy
+	offersH2 bool            // the profile's hello offers h2 in ALPN
+	dial     dial.Config
+	tls      *tls.Config // nil: the zero config
+	tlsOpts  []wiredin.Option
+	sessions tls.ClientSessionCache
+	proxy    *url.URL
+
+	mu     sync.Mutex
+	pools  map[poolKey]*pool
+	closed bool
+	seq    uint64 // connections opened; each connection takes the next number
+}
+
+// New returns a client that speaks as p does. It checks p.HTTP, and refuses a profile
+// whose hello offers h2 without an HTTP/2 stack, since stripping h2 from the hello would
+// change the fingerprint the profile exists to match. It starts nothing.
+func New(p wiredin.Profile, opts ...Option) (*Client, error) {
+	if err := p.HTTP.Validate(); err != nil {
+		return nil, fmt.Errorf("httpc: %w", err)
+	}
+	p.HTTP = p.HTTP.Clone()
+	offers := offersH2(p)
+	if offers && p.HTTP.H2 == nil {
+		return nil, fmt.Errorf("httpc: profile %q offers h2 in its hello but has no HTTP/2 stack",
+			p.Name)
+	}
+	o := options{dialTimeout: _defaultDialTimeout}
+	for _, opt := range opts {
+		opt.apply(&o)
+	}
+	if o.proxy != nil {
+		if err := checkProxy(o.proxy); err != nil {
+			return nil, fmt.Errorf("httpc: WithProxy: %w", err)
+		}
+	}
+	sessions := o.sessions
+	if sessions == nil {
+		sessions = tls.NewLRUClientSessionCache(_sessionCacheSize)
+	}
+	if p.Stack.Resumption == wiredin.ResumeNever {
+		sessions = nil
+	}
+	return &Client{
+		profile:  p,
+		offersH2: offers,
+		dial: dial.Config{
+			Dialer:  o.dialer,
+			Timeout: o.dialTimeout,
+			Profile: p,
+			TLS:     o.tls,
+		},
+		tls:      o.tls,
+		tlsOpts:  o.tlsOpts,
+		sessions: sessions,
+		proxy:    o.proxy,
+		pools:    make(map[poolKey]*pool),
+	}, nil
+}
+
+func offersH2(p wiredin.Profile) bool {
+	if p.Spec == nil {
+		return false
+	}
+	spec := p.Spec()
+	if spec == nil {
+		return false
+	}
+	for _, e := range spec.Extensions {
+		if a, ok := e.(*wiredin.ALPNExtension); ok && slices.Contains(a.Protocols, "h2") {
+			return true
+		}
+	}
+	return false
+}
+
+// Do sends req and returns the response head; the caller reads Body to EOF or closes it.
+// Every error is a *RequestError.
+//
+// A request is sent at most twice. It is resent when the server refused its HTTP/2 stream
+// (REFUSED_STREAM) or left it unprocessed under GOAWAY, on any connection. It is also
+// resent on a newer connection when it failed on a reused one before any response byte,
+// if the profile's Conn.Retry allows it for the method. A resend needs ctx live and Body,
+// if any, to open again; when Body does not, Do returns the first attempt's error.
+func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
+	rt, wreq, err := c.prepare(req)
+	if err != nil {
+		return nil, &RequestError{Err: fmt.Errorf("invalid request: %w", err)}
+	}
+	var (
+		first *RequestError
+		after uint64 // a resend takes only connections numbered above this
+	)
+	for attempt := 1; ; attempt++ {
+		b, err := openBody(req.Body)
+		if err != nil {
+			if first != nil {
+				return nil, first
+			}
+			return nil, &RequestError{Err: fmt.Errorf("open request body: %w", err)}
+		}
+		w := wreq
+		if b != nil {
+			w.Body = b.open
+		}
+		resp, seq, rerr := c.attempt(ctx, rt, &w, after)
+		b.closeUnopened()
+		if rerr == nil {
+			return resp, nil
+		}
+		resend, newer := c.resend(req.Method, rerr)
+		if !resend || attempt == _maxAttempts || ctx.Err() != nil {
+			return nil, rerr
+		}
+		if newer {
+			after = seq
+		}
+		first = rerr
+	}
+}
+
+// resend reports whether a failed attempt may be sent again, and whether only on a
+// connection newer than the one that failed.
+func (c *Client) resend(method string, rerr *RequestError) (resend, newer bool) {
+	err := rerr.Err
+	if se, ok := errors.AsType[*StreamError](err); ok {
+		return se.Remote && se.Code == ErrCodeRefusedStream, false
+	}
+	if _, ok := errors.AsType[*GoAwayError](err); ok {
+		return true, false
+	}
+	if !rerr.Reused || !errors.Is(err, ErrConnClosed) {
+		return false, false
+	}
+	switch c.profile.HTTP.Conn.Retry {
+	case wiredin.RetryUnanswered:
+		return true, true
+	case wiredin.RetryIdempotent:
+		return idempotent(method), true
+	}
+	return false, false
+}
+
+func idempotent(method string) bool {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodTrace,
+		http.MethodPut, http.MethodDelete:
+		return true
+	}
+	return false
+}
+
+// attempt sends req once over a connection numbered above after, and returns the number
+// of the connection it used.
+func (c *Client) attempt(
+	ctx context.Context, rt route, req *wire.Request, after uint64,
+) (*Response, uint64, *RequestError) {
+	l, rerr := c.acquire(ctx, rt, after)
+	if rerr != nil {
+		return nil, 0, rerr
+	}
+	if cn := l.h2; cn != nil {
+		resp, err := cn.c.RoundTrip(ctx, req)
+		if err != nil {
+			c.streamDone(cn)
+			return nil, cn.seq, &RequestError{
+				Phase: roundTripPhase(err), Proto: ProtoH2, Reused: l.reused, Err: err,
+			}
+		}
+		return newResponse(resp, cn.tls, l.reused, func() { c.streamDone(cn) }), cn.seq, nil
+	}
+	cn := l.h1
+	resp, err := cn.c.RoundTrip(ctx, req, func(*h1.Conn) { c.park(rt.key, cn) })
+	if err != nil {
+		return nil, cn.seq, &RequestError{
+			Phase: roundTripPhase(err), Proto: c.h1Proto(), Reused: l.reused, Err: err,
+		}
+	}
+	return newResponse(resp, cn.tls, l.reused, nil), cn.seq, nil
+}
+
+func (c *Client) h1Proto() Proto {
+	if c.profile.HTTP.H1.Version == wiredin.H1Version10 {
+		return ProtoHTTP10
+	}
+	return ProtoHTTP11
+}
+
+// CloseIdle closes the connections no request is using: parked HTTP/1 connections and
+// HTTP/2 connections without open streams.
+func (c *Client) CloseIdle() {
+	c.mu.Lock()
+	var (
+		h1s []*conn1
+		h2s []*conn2
+	)
+	for k, p := range c.pools {
+		h1s = append(h1s, p.takeIdle()...)
+		p.h2 = slices.DeleteFunc(p.h2, func(cn *conn2) bool {
+			if cn.active > 0 {
+				return false
+			}
+			h2s = append(h2s, cn)
+			return true
+		})
+		c.tidy(k, p)
+	}
+	c.mu.Unlock()
+	closeAll(h1s, h2s)
+}
+
+// Close closes every connection, those carrying requests included, and waits for their
+// goroutines. Do then fails with ErrClosed. A response body still being read over HTTP/1
+// keeps its connection until it ends. Close is idempotent.
+func (c *Client) Close() error {
+	c.mu.Lock()
+	if c.closed {
+		c.mu.Unlock()
+		return nil
+	}
+	c.closed = true
+	var (
+		h1s []*conn1
+		h2s []*conn2
+	)
+	for _, p := range c.pools {
+		h1s = append(h1s, p.takeIdle()...)
+		h2s = append(h2s, p.h2...)
+	}
+	c.pools = nil
+	c.mu.Unlock()
+	closeAll(h1s, h2s)
+	return nil
+}
+
+func closeAll(h1s []*conn1, h2s []*conn2) {
+	for _, cn := range h1s {
+		cn.c.Close()
+	}
+	for _, cn := range h2s {
+		cn.c.Close()
+	}
+}
+
+// openedBody is one attempt's request body, opened before a connection is taken so that a
+// body that cannot be sent again costs no connection.
+type openedBody struct {
+	rc     io.ReadCloser
+	opened bool
+}
+
+func openBody(f BodyFunc) (*openedBody, error) {
+	if f == nil {
+		return nil, nil
+	}
+	rc, err := f()
+	if err != nil {
+		return nil, err
+	}
+	return &openedBody{rc: callerBody{rc}}, nil
+}
+
+// open hands the body to the connection, which closes it.
+func (b *openedBody) open() (io.ReadCloser, error) {
+	if b.opened {
+		return nil, ErrBodyNotReplayable
+	}
+	b.opened = true
+	return b.rc, nil
+}
+
+// closeUnopened closes the body when the attempt failed before a connection took it.
+func (b *openedBody) closeUnopened() {
+	if b != nil && !b.opened {
+		b.rc.Close()
+	}
+}
+
+// callerBody marks the caller's body failing, so the failure counts as PhaseWrite.
+type callerBody struct{ io.ReadCloser }
+
+func (b callerBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		err = &bodyReadError{err: err}
+	}
+	return n, err
+}
+
+// body is a response body: it wraps its failures in *RequestError, fills the trailer at
+// EOF, and tells the pool once when the stream ended.
+type body struct {
+	rc     io.ReadCloser
+	wr     *wire.Response
+	resp   *Response
+	reused bool
+	once   sync.Once
+	done   func() // nil over HTTP/1, whose connection tells the pool itself
+}
+
+var _ io.ReadCloser = (*body)(nil)
+
+func newResponse(wr *wire.Response, st *tls.ConnectionState, reused bool, done func()) *Response {
+	r := &Response{
+		StatusCode: wr.StatusCode,
+		Reason:     wr.Reason,
+		Proto:      wr.Proto,
+		Header:     wr.Header,
+		TLS:        st,
+	}
+	r.Body = &body{rc: wr.Body, wr: wr, resp: r, reused: reused, done: done}
+	return r
+}
+
+func (b *body) Read(p []byte) (int, error) {
+	n, err := b.rc.Read(p)
+	switch {
+	case errors.Is(err, io.EOF):
+		b.resp.Trailer = b.wr.Trailer
+		b.end()
+	case err != nil:
+		b.end()
+		err = &RequestError{Phase: PhaseRead, Proto: b.resp.Proto, Reused: b.reused, Err: err}
+	}
+	return n, err
+}
+
+// Close ends the body; before EOF it closes an HTTP/1 connection or resets an HTTP/2
+// stream.
+func (b *body) Close() error {
+	err := b.rc.Close()
+	b.end()
+	return err
+}
+
+func (b *body) end() {
+	if b.done != nil {
+		b.once.Do(b.done)
+	}
+}
+
+// h2Idle is the idle timeout an HTTP/2 connection runs with. Under IdleTimeout 0 the pool
+// closes the connection itself when its last stream ends, so the connection's own timer
+// must not end it first, before its first stream is reserved.
+func (c *Client) h2Idle() time.Duration {
+	if d := c.profile.HTTP.Conn.IdleTimeout; d > 0 {
+		return d
+	}
+	return time.Hour
+}
