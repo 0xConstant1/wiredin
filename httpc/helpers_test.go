@@ -254,6 +254,8 @@ type h2Stream struct {
 	id   uint32
 	fr   *http2.Framer
 	done <-chan struct{} // closed when the server stops reading the connection
+	// fields is the request's decoded header list, pseudo-fields first, in wire order.
+	fields []hpack.HeaderField
 }
 
 // respond answers the stream with 200 and body.
@@ -295,6 +297,7 @@ func h2Server(t *testing.T, onHeaders func(h2Stream)) (string, Option, *atomic.I
 			return
 		}
 		fr := http2.NewFramer(conn, conn)
+		dec := hpack.NewDecoder(4096, nil)
 		if fr.WriteSettings() != nil {
 			return
 		}
@@ -313,7 +316,11 @@ func h2Server(t *testing.T, onHeaders func(h2Stream)) (string, Option, *atomic.I
 					_ = fr.WritePing(true, f.Data)
 				}
 			case *http2.HeadersFrame:
-				onHeaders(h2Stream{conn: n, id: f.StreamID, fr: fr, done: done})
+				fields, err := dec.DecodeFull(f.HeaderBlockFragment())
+				if err != nil {
+					return
+				}
+				onHeaders(h2Stream{conn: n, id: f.StreamID, fr: fr, done: done, fields: fields})
 			}
 		}
 	})
