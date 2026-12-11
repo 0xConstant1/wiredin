@@ -1477,6 +1477,8 @@ func (c *Conn) Close() error {
 		if err := c.uSendClose(); err != nil { // [wiredin]
 			alertErr = fmt.Errorf("tls: failed to send closeNotify alert (but connection was closed anyway): %w", err)
 		}
+	} else if err := c.uCloseInHandshake(); err != nil { // [wiredin]
+		alertErr = fmt.Errorf("tls: failed to send closeNotify alert (but connection was closed anyway): %w", err) // [wiredin]
 	}
 
 	if err := c.conn.Close(); err != nil {

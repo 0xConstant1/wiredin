@@ -25,7 +25,8 @@ go get github.com/0xConstant1/wiredin
   for .NET, the name for OkHttp on the JDK), whether application data
   records are full from the first write (OpenSSL, .NET, the JDK) or start
   small (Go), TLS 1.3 record padding (as the JDK does) and what Close sends:
-  close_notify or not, after user_canceled in TLS 1.3 (as the JDK does).
+  close_notify or not, after user_canceled in TLS 1.3 or after a handshake
+  that timed out (as the JDK does).
   Built-ins: `OpenSSL3`, `SunJSSE25`, `BoringSSL`, `NSS`.
 - **Handshakes that finish what the hello offers.** A server that picks
   X448, an ffdhe group, a DHE_RSA or AES-256-CBC-SHA256/384 suite,
@@ -237,8 +238,11 @@ key, iv, err := wiredin.TrafficKeys(h.CipherSuite, h.WriteSecret)
 
 `Handoff` stops a TLS 1.3 connection after the handshake and returns its
 traffic secrets, sequence numbers, any data already read and the socket,
-for kTLS or your own record layer to carry on. Afterwards `Read`, `Write`
-and `Close` return `wiredin.ErrHandedOff` and the socket is left open.
+for kTLS or your own record layer to carry on, with what that layer needs
+to keep writing as the stack does: the record padding, the most content a
+record carries, whether records are full from the first write, and the
+alerts to close with. Afterwards `Read`, `Write` and `Close` return
+`wiredin.ErrHandedOff` and the socket is left open.
 
 ## Capturing, storing and varying hellos
 
