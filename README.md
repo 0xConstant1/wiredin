@@ -21,8 +21,11 @@ go get github.com/0xConstant1/wiredin
   are packed into socket writes, where the dummy ChangeCipherSpec goes, how
   renegotiation is answered, how sessions are keyed for resumption, SNI
   rules, DHE bounds, TLS False Start, which certificate chains are refused,
-  whether the certificate is verified after the handshake (as .NET does),
-  TLS 1.3 record padding (as the JDK does) and whether close_notify is sent.
+  which certificate checks wait for the end of the handshake (all of them
+  for .NET, the name for OkHttp on the JDK), whether application data
+  records are full from the first write (OpenSSL, .NET, the JDK) or start
+  small (Go), TLS 1.3 record padding (as the JDK does) and what Close sends:
+  close_notify or not, after user_canceled in TLS 1.3 (as the JDK does).
   Built-ins: `OpenSSL3`, `SunJSSE25`, `BoringSSL`, `NSS`.
 - **Handshakes that finish what the hello offers.** A server that picks
   X448, an ffdhe group, a DHE_RSA or AES-256-CBC-SHA256/384 suite,
@@ -135,8 +138,9 @@ p := wiredin.Profile{Name: "okhttp", Spec: mySpec, Stack: wiredin.SunJSSE25()}
 ```
 
 The zero `Stack` is Go's behaviour. Built-ins: `OpenSSL3()`, `SunJSSE25()`
-(JDK 25), `BoringSSL()` (Chrome) and `NSS()` (Firefox). A `Stack` is a
-plain struct, so you can start from a built-in and change fields:
+(JDK 25 under OkHttp, which checks the name after the handshake),
+`BoringSSL()` (Chrome) and `NSS()` (Firefox). A `Stack` is a plain struct,
+so you can start from a built-in and change fields:
 
 ```go
 s := wiredin.OpenSSL3()

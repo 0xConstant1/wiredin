@@ -596,7 +596,7 @@ func (hs *clientHandshakeState) handshake() error {
 		// Make sure the connection is still being verified whether or not this
 		// is a resumption. Resumptions currently don't reverify certificates so
 		// they don't call verifyServerCertificate. See Issue 31641.
-		if c.config.VerifyConnection != nil && !c.uVerifyLater() { // [wiredin]
+		if c.config.VerifyConnection != nil && !c.uVerifyAllLater() { // [wiredin]
 			if err := c.config.VerifyConnection(c.connectionStateLocked()); err != nil {
 				c.sendAlert(alertBadCertificate)
 				return err
@@ -1174,11 +1174,11 @@ func (c *Conn) verifyServerCertificate(certificates [][]byte) error {
 				return &CertificateVerificationError{UnverifiedCertificates: certs, Err: err}
 			}
 		}
-	} else if !c.config.InsecureSkipVerify && !c.uVerifyLater() { // [wiredin]
+	} else if !c.config.InsecureSkipVerify && !c.uVerifyAllLater() { // [wiredin]
 		opts := x509.VerifyOptions{
 			Roots:         c.config.RootCAs,
 			CurrentTime:   c.config.time(),
-			DNSName:       c.config.ServerName,
+			DNSName:       c.uHandshakeDNSName(), // [wiredin]
 			Intermediates: x509.NewCertPool(),
 		}
 
@@ -1212,14 +1212,14 @@ func (c *Conn) verifyServerCertificate(certificates [][]byte) error {
 
 	c.peerCertificates = certs
 
-	if c.config.VerifyPeerCertificate != nil && !echRejected && !c.uVerifyLater() { // [wiredin]
+	if c.config.VerifyPeerCertificate != nil && !echRejected && !c.uVerifyAllLater() { // [wiredin]
 		if err := c.config.VerifyPeerCertificate(certificates, c.verifiedChains); err != nil {
 			c.sendAlert(alertBadCertificate)
 			return err
 		}
 	}
 
-	if c.config.VerifyConnection != nil && !echRejected && !c.uVerifyLater() { // [wiredin]
+	if c.config.VerifyConnection != nil && !echRejected && !c.uVerifyAllLater() { // [wiredin]
 		if err := c.config.VerifyConnection(c.connectionStateLocked()); err != nil {
 			c.sendAlert(alertBadCertificate)
 			return err

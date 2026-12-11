@@ -3,6 +3,7 @@ package tls
 import (
 	"maps"
 	"net"
+	"time"
 )
 
 // Stack is how a client stack behaves beyond its ClientHello. The zero Stack
@@ -38,18 +39,40 @@ type Stack struct {
 	// RejectBrainpoolChain fails the handshake without an alert when any
 	// certificate the server sends has a brainpool key, as Chrome does.
 	RejectBrainpoolChain bool
-	// VerifyAfterHandshake verifies the server's chain and name, then runs
-	// VerifyPeerCertificate and VerifyConnection, once the client's Finished
-	// is sent and, in TLS 1.2, the server's is read, as .NET does on Linux.
-	// A failure sends no alert and no close_notify; Handshake returns it and
-	// the connection is unusable. The server's signatures are still checked
-	// with the leaf's key in the handshake. It turns off FalseStart.
-	VerifyAfterHandshake bool
+	// LateVerify is which checks of the server's certificate wait until the
+	// client's Finished is sent and, in TLS 1.2, the server's is read.
+	LateVerify LateVerifyMode
 	// TLS13Padding pads every record the client encrypts under TLS 1.3 keys
 	// with this many zero bytes, and fits a record's content into the 2^14
 	// bytes of plaintext with them, as the JDK's 16. It is 0 to 255.
 	TLS13Padding int
+	// CloseUserCanceled has Close send a warning user_canceled before
+	// close_notify under TLS 1.3, unless the server sent close_notify, as
+	// the JDK does. CloseWrite sends close_notify alone.
+	CloseUserCanceled bool
+	// FullRecords fills application data records up to the most a record
+	// holds from the first write on, as OpenSSL, .NET and the JDK do, in
+	// place of Go's small records for the first 128 KiB.
+	FullRecords bool
 }
+
+// LateVerifyMode is which certificate checks wait for the end of the
+// handshake. A late failure ends the handshake: Handshake returns it and the
+// connection is unusable. Any late check turns off FalseStart.
+type LateVerifyMode int
+
+const (
+	LateVerifyNone LateVerifyMode = iota // all in the handshake, as Go
+	// LateVerifyAll verifies the chain and name, then runs
+	// VerifyPeerCertificate and VerifyConnection, as .NET does on Linux. A
+	// failure sends no alert and no close_notify. The server's signatures
+	// are still checked with the leaf's key in the handshake.
+	LateVerifyAll
+	// LateVerifyName verifies the chain in the handshake without the name,
+	// then the name, as OkHttp on the JDK does. A name failure sends what
+	// Close sends.
+	LateVerifyName
+)
 
 // ResumePolicy is which sessions a connection may resume.
 type ResumePolicy int
@@ -134,10 +157,11 @@ func OpenSSL3() Stack {
 		Writes:        WriteShaping{HRRCCS: HRRCCSWithHello, LateClientKeys: true},
 		NoCloseNotify: true,
 		RenegAppData:  true,
+		FullRecords:   true,
 	}
 }
 
-// SunJSSE25 is the JDK 25 client.
+// SunJSSE25 is the JDK 25 client under OkHttp, which checks the server's name.
 func SunJSSE25() Stack {
 	return Stack{
 		Alerts: AlertMap{FailureDHEPrimeTooSmall: 47, FailureDHEPrimeTooLarge: 47,
@@ -151,7 +175,10 @@ func SunJSSE25() Stack {
 		Writes:             WriteShaping{HRRCCS: HRRCCSBeforeFinished, CCSApart: true, KeyExchangeApart: true},
 		Resumption:         ResumePerHostPort,
 		RenegAppData:       true,
+		LateVerify:         LateVerifyName,
 		TLS13Padding:       16,
+		CloseUserCanceled:  true,
+		FullRecords:        true,
 	}
 }
 
@@ -181,6 +208,22 @@ func NSS() Stack {
 }
 
 func (c *Conn) uCloseNotify() bool { return c.u == nil || !c.u.stack.NoCloseNotify }
+
+// uSendClose is closeNotify for Close, after a warning user_canceled under
+// TLS 1.3 for Stack.CloseUserCanceled.
+func (c *Conn) uSendClose() error {
+	if c.u != nil && c.u.stack.CloseUserCanceled && c.vers == VersionTLS13 && !c.u.peerClosed.Load() {
+		c.out.Lock()
+		if !c.closeNotifySent {
+			c.SetWriteDeadline(time.Now().Add(5 * time.Second))
+			c.writeRecordLocked(recordTypeAlert, []byte{alertLevelWarning, byte(alertUserCanceled)})
+		}
+		c.out.Unlock()
+	}
+	return c.closeNotify()
+}
+
+func (c *Conn) uFullRecords() bool { return c.u != nil && c.u.stack.FullRecords }
 
 // UClientWithStack is UClient behaving as stack.
 func UClientWithStack(conn net.Conn, config *Config, spec *ClientHelloSpec, stack Stack) *Conn {

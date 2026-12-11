@@ -10,6 +10,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"math/big"
 	"net"
@@ -75,9 +76,13 @@ type uClientRecord struct {
 type uRun struct {
 	t      *testing.T
 	c      *Conn
+	s      *Conn
 	rc     *uRecordingConn
 	keyLog bytes.Buffer
 	server chan error
+	// in12 is the server's TLS 1.2 read cipher once its handshake is done,
+	// to decrypt what the client wrote.
+	in12 any
 }
 
 func newRun(t *testing.T, stack Stack, version uint16, cert Certificate, client *Config) *uRun {
@@ -97,12 +102,15 @@ func newRun(t *testing.T, stack Stack, version uint16, cert Certificate, client 
 	t.Cleanup(func() { cconn.Close(); sconn.Close() })
 	r := &uRun{t: t, rc: &uRecordingConn{Conn: cconn}, server: make(chan error, 1)}
 	client.KeyLogWriter = &r.keyLog
-	client.DynamicRecordSizingDisabled = true
 	r.c = UClientWithStack(r.rc, client, handshakeSpec(t, version), stack)
 	s := Server(sconn, &Config{Certificates: []Certificate{cert}, MaxVersion: version,
 		CipherSuites: []uint16{TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256}})
+	r.s = s
 	go func() {
 		err := s.Handshake()
+		if err == nil && s.vers == VersionTLS12 {
+			r.in12 = s.in.cipher
+		}
 		r.server <- err
 		if err == nil {
 			io.Copy(io.Discard, s)
@@ -113,7 +121,8 @@ func newRun(t *testing.T, stack Stack, version uint16, cert Certificate, client 
 }
 
 // records parses what the client wrote after its ClientHello, decrypting
-// TLS 1.3 records with the client's key log.
+// TLS 1.3 records with the client's key log and, once the server's handshake
+// is done and r.server read, TLS 1.2 records with the server's keys.
 func (r *uRun) records() []uClientRecord {
 	t := r.t
 	secrets := map[string][]byte{}
@@ -133,6 +142,7 @@ func (r *uRun) records() []uClientRecord {
 	if r.c.vers == VersionTLS13 {
 		keys("CLIENT_HANDSHAKE_TRAFFIC_SECRET")
 	}
+	in12 := &halfConn{version: VersionTLS12, cipher: r.in12}
 	var out []uClientRecord
 	var ccs bool // a TLS 1.2 ChangeCipherSpec went before
 	b := r.rc.written()
@@ -158,6 +168,12 @@ func (r *uRun) records() []uClientRecord {
 			if typ == recordTypeHandshake && plain[0] == typeFinished {
 				keys("CLIENT_TRAFFIC_SECRET_0")
 			}
+		case r.c.vers == VersionTLS12 && ccs && r.in12 != nil:
+			plain, _, err := in12.decrypt(rec)
+			if err != nil {
+				t.Fatalf("decrypting a %d-byte TLS 1.2 record: %v", n, err)
+			}
+			cr.encrypted, cr.content = true, plain
 		case r.c.vers == VersionTLS12 && ccs:
 			cr.encrypted, cr.content = true, nil
 		case cr.outer == recordTypeChangeCipherSpec:
@@ -213,7 +229,7 @@ func TestCertificateFailureAlerts(t *testing.T) {
 	}{
 		{"Go", Stack{}, []int{42, 42, 42, 42, 42, 42, 42}, false, 0},
 		{"OpenSSL3", OpenSSL3(), []int{48, 48, 45, 48, 42, 42, 42}, true, 0},
-		{"SunJSSE25", SunJSSE25(), []int{46, 46, 45, 46, -1, 42, -1}, false, 16},
+		{"SunJSSE25", SunJSSE25(), []int{46, 46, 45, 46, 45, 42, -1}, false, 16},
 	} {
 		for _, version := range []uint16{VersionTLS12, VersionTLS13} {
 			for i, f := range failures {
@@ -246,13 +262,13 @@ func TestCertificateFailureAlerts(t *testing.T) {
 	}
 }
 
-// TestVerifyAfterHandshake: .NET finishes the handshake, then fails it on
+// TestLateVerifyAll: .NET finishes the handshake, then fails it on
 // the certificate with no alert and no close_notify.
-func TestVerifyAfterHandshake(t *testing.T) {
+func TestLateVerifyAll(t *testing.T) {
 	pki := newTestPKI(t)
 	cert := pki.leaf(t, "peer.test", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
 	stack := OpenSSL3()
-	stack.VerifyAfterHandshake = true
+	stack.LateVerify = LateVerifyAll
 	// The client's records after its ClientHello: the TLS 1.2 ClientKeyExchange,
 	// ChangeCipherSpec and Finished; the TLS 1.3 ChangeCipherSpec and Finished.
 	want := map[uint16][]recordType{
@@ -297,13 +313,13 @@ func TestVerifyAfterHandshake(t *testing.T) {
 	}
 }
 
-// TestVerifyAfterHandshakeCallbacks: the callbacks run after the handshake,
+// TestLateVerifyAllCallbacks: the callbacks run after the handshake,
 // in Go's order, only when the chain verifies, and their errors send no alert.
-func TestVerifyAfterHandshakeCallbacks(t *testing.T) {
+func TestLateVerifyAllCallbacks(t *testing.T) {
 	pki := newTestPKI(t)
 	cert := pki.leaf(t, "peer.test", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
 	stack := OpenSSL3()
-	stack.VerifyAfterHandshake = true
+	stack.LateVerify = LateVerifyAll
 	errCallback := errors.New("callback refused")
 	for _, tc := range []struct {
 		name     string
@@ -361,7 +377,8 @@ func TestTLS13Padding(t *testing.T) {
 		stack   Stack
 		padding int
 	}{{"Go", Stack{}, 0}, {"SunJSSE25", SunJSSE25(), 16}} {
-		r := newRun(t, tc.stack, VersionTLS13, cert, &Config{ServerName: "peer.test", RootCAs: pki.roots})
+		r := newRun(t, tc.stack, VersionTLS13, cert, &Config{ServerName: "peer.test", RootCAs: pki.roots,
+			DynamicRecordSizingDisabled: true})
 		if err := r.c.Handshake(); err != nil {
 			t.Fatal(err)
 		}
@@ -392,6 +409,175 @@ func TestTLS13Padding(t *testing.T) {
 		want := []int{request, maxContent, maxContent, large - 2*maxContent}
 		if !slices.Equal(sizes, want) {
 			t.Errorf("%s: application data records of %v bytes, want %v", tc.name, sizes, want)
+		}
+	}
+}
+
+// uSummary names each record's inner type and, for an alert, its level and
+// description as numbers.
+func uSummary(recs []uClientRecord) []string {
+	names := map[recordType]string{recordTypeChangeCipherSpec: "ChangeCipherSpec",
+		recordTypeHandshake: "Handshake", recordTypeApplicationData: "ApplicationData"}
+	var out []string
+	for _, r := range recs {
+		s := names[r.inner]
+		if r.inner == recordTypeAlert && len(r.content) == 2 {
+			s = fmt.Sprintf("alert %d %d", r.content[0], r.content[1])
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// TestLateVerifyName: OkHttp on the JDK verifies the chain in the handshake
+// without the name, so an expired certificate for another name fails there
+// as expired, then checks the name after it and closes the connection as
+// Close does: user_canceled and close_notify in TLS 1.3, close_notify in 1.2.
+// Close sends nothing more.
+func TestLateVerifyName(t *testing.T) {
+	pki := newTestPKI(t)
+	now := time.Now()
+	good := pki.leaf(t, "peer.test", now.Add(-time.Hour), now.Add(time.Hour))
+	expired := pki.leaf(t, "peer.test", now.Add(-2*time.Hour), now.Add(-time.Hour))
+	finished := map[uint16][]string{
+		VersionTLS12: {"Handshake", "ChangeCipherSpec", "Handshake"},
+		VersionTLS13: {"ChangeCipherSpec", "Handshake"},
+	}
+	closing := map[uint16][]string{
+		VersionTLS12: {"alert 1 0"},               // close_notify
+		VersionTLS13: {"alert 1 90", "alert 1 0"}, // user_canceled, close_notify
+	}
+	expiredAlert := map[uint16][]string{
+		VersionTLS12: {"alert 2 45"},
+		VersionTLS13: {"ChangeCipherSpec", "alert 2 45"},
+	}
+	for _, version := range []uint16{VersionTLS12, VersionTLS13} {
+		for _, tc := range []struct {
+			name string
+			cert Certificate
+			sni  string
+			want []string // the client's records after its ClientHello, then Close's
+		}{
+			{"trusted", good, "peer.test", append(slices.Clone(finished[version]), closing[version]...)},
+			{"name", good, "elsewhere.test", append(slices.Clone(finished[version]), closing[version]...)},
+			{"expired and name", expired, "elsewhere.test", expiredAlert[version]},
+		} {
+			r := newRun(t, SunJSSE25(), version, tc.cert, &Config{ServerName: tc.sni, RootCAs: pki.roots})
+			err := r.c.Handshake()
+			<-r.server
+			var hostErr x509.HostnameError
+			switch {
+			case tc.name == "trusted" && err != nil:
+				t.Fatalf("%x %s: %v", version, tc.name, err)
+			case tc.name == "name" && !errors.As(err, &hostErr):
+				t.Fatalf("%x %s: handshake error %v, want a HostnameError", version, tc.name, err)
+			case tc.name == "expired and name" && err == nil:
+				t.Fatalf("%x %s: the handshake succeeded", version, tc.name)
+			}
+			r.c.Close()
+			got := uSummary(r.records())
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("%x %s: client records %q, want %q", version, tc.name, got, tc.want)
+			}
+		}
+	}
+}
+
+// TestCloseUserCanceled: the JDK's Close sends a warning user_canceled before
+// close_notify under TLS 1.3 unless the server sent close_notify first; under
+// TLS 1.2, and in Go, it sends close_notify alone.
+func TestCloseUserCanceled(t *testing.T) {
+	pki := newTestPKI(t)
+	cert := pki.leaf(t, "peer.test", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+	for _, st := range []struct {
+		name         string
+		stack        Stack
+		userCanceled bool
+	}{{"Go", Stack{}, false}, {"SunJSSE25", SunJSSE25(), true}} {
+		for _, version := range []uint16{VersionTLS12, VersionTLS13} {
+			for _, peerClosed := range []bool{false, true} {
+				r := newRun(t, st.stack, version, cert, &Config{ServerName: "peer.test", RootCAs: pki.roots})
+				if err := r.c.Handshake(); err != nil {
+					t.Fatal(err)
+				}
+				if err := <-r.server; err != nil {
+					t.Fatal(err)
+				}
+				if _, err := r.c.Write([]byte("GET / HTTP/1.1\r\n\r\n")); err != nil {
+					t.Fatal(err)
+				}
+				if peerClosed {
+					if err := r.s.CloseWrite(); err != nil {
+						t.Fatal(err)
+					}
+					if _, err := r.c.Read(make([]byte, 1)); err != io.EOF {
+						t.Fatalf("Read after the server's close_notify: %v", err)
+					}
+				}
+				if err := r.c.Close(); err != nil {
+					t.Fatal(err)
+				}
+				recs := r.records()
+				got := uSummary(recs[slices.IndexFunc(recs, func(r uClientRecord) bool {
+					return r.inner == recordTypeApplicationData
+				})+1:])
+				want := []string{"alert 1 0"}
+				if st.userCanceled && version == VersionTLS13 && !peerClosed {
+					want = []string{"alert 1 90", "alert 1 0"}
+				}
+				if !slices.Equal(got, want) {
+					t.Errorf("%s %x, server closed first %v: Close sent %q, want %q", st.name, version, peerClosed, got, want)
+				}
+			}
+		}
+	}
+}
+
+// TestFullRecords: OpenSSL and the JDK fill each application data record
+// from the first write on; Go starts with records that fit a TCP segment.
+func TestFullRecords(t *testing.T) {
+	pki := newTestPKI(t)
+	cert := pki.leaf(t, "peer.test", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+	const segment, large = 8192, 40000
+	for _, st := range []struct {
+		name      string
+		stack     Stack
+		full      bool
+		padding13 int
+	}{{"Go", Stack{}, false, 0}, {"OpenSSL3", OpenSSL3(), true, 0}, {"SunJSSE25", SunJSSE25(), true, 16}} {
+		for _, version := range []uint16{VersionTLS12, VersionTLS13} {
+			r := newRun(t, st.stack, version, cert, &Config{ServerName: "peer.test", RootCAs: pki.roots})
+			if err := r.c.Handshake(); err != nil {
+				t.Fatal(err)
+			}
+			if err := <-r.server; err != nil {
+				t.Fatal(err)
+			}
+			for _, n := range []int{segment, large} {
+				if _, err := r.c.Write(make([]byte, n)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			r.c.Close()
+			var sizes []int
+			for _, rec := range r.records() {
+				if rec.inner == recordTypeApplicationData {
+					sizes = append(sizes, len(rec.content))
+				}
+			}
+			if !st.full {
+				if sizes[0] >= segment {
+					t.Errorf("%s %x: a first record of %d bytes, want Go's small one", st.name, version, sizes[0])
+				}
+				continue
+			}
+			full := maxPlaintext
+			if version == VersionTLS13 && st.padding13 > 0 {
+				full -= 1 + st.padding13
+			}
+			if want := []int{segment, full, full, large - 2*full}; !slices.Equal(sizes, want) {
+				t.Errorf("%s %x: application data records of %v bytes, want %v", st.name, version, sizes, want)
+			}
 		}
 	}
 }

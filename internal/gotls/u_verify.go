@@ -5,17 +5,37 @@ import (
 	"errors"
 )
 
-// uVerifyLater reports whether the server's certificate checks wait for the
-// end of the handshake (Stack.VerifyAfterHandshake).
-func (c *Conn) uVerifyLater() bool { return c.u != nil && c.u.stack.VerifyAfterHandshake }
+// uVerifyAllLater reports whether every certificate check waits for the end
+// of the handshake (LateVerifyAll).
+func (c *Conn) uVerifyAllLater() bool { return c.u != nil && c.u.stack.LateVerify == LateVerifyAll }
 
-// uVerifyLate runs the checks uVerifyLater held back, where Go would have run
-// them: the chain and VerifyPeerCertificate in a first full handshake, and
-// VerifyConnection in it or in a resumption. A failure sends no alert.
+// uHandshakeDNSName is the name the chain is verified for in the handshake:
+// none when LateVerifyName checks it later.
+func (c *Conn) uHandshakeDNSName() string {
+	if c.u != nil && c.u.stack.LateVerify == LateVerifyName {
+		return ""
+	}
+	return c.config.ServerName
+}
+
+// uVerifyLate runs the checks the stack's LateVerify held back.
 func (c *Conn) uVerifyLate() error {
-	if !c.uVerifyLater() || c.config.EncryptedClientHelloConfigList != nil && !c.echAccepted {
+	if c.u == nil || c.config.EncryptedClientHelloConfigList != nil && !c.echAccepted {
 		return nil
 	}
+	switch c.u.stack.LateVerify {
+	case LateVerifyAll:
+		return c.uVerifyAllLate()
+	case LateVerifyName:
+		return c.uVerifyNameLate()
+	}
+	return nil
+}
+
+// uVerifyAllLate runs what LateVerifyAll held back where Go would have run
+// it: the chain and VerifyPeerCertificate in a first full handshake, and
+// VerifyConnection in it or in a resumption. A failure sends no alert.
+func (c *Conn) uVerifyAllLate() error {
 	full := c.handshakes == 0 && !c.didResume
 	if full && !c.config.InsecureSkipVerify {
 		opts := x509.VerifyOptions{
@@ -48,6 +68,23 @@ func (c *Conn) uVerifyLate() error {
 		return c.config.VerifyConnection(c.connectionStateLocked())
 	}
 	return nil
+}
+
+// uVerifyNameLate checks the server's name on the first handshake, full or
+// resumed, as OkHttp's hostname verifier does on each new connection. A
+// failure closes the connection as Close does.
+func (c *Conn) uVerifyNameLate() error {
+	if c.handshakes > 0 || c.config.InsecureSkipVerify || c.config.ServerName == "" {
+		return nil
+	}
+	err := c.peerCertificates[0].VerifyHostname(c.config.ServerName)
+	if err == nil {
+		return nil
+	}
+	if c.uCloseNotify() {
+		c.uSendClose()
+	}
+	return &CertificateVerificationError{UnverifiedCertificates: c.peerCertificates, Err: err}
 }
 
 // uCertificateAlert is the alert for err, leaf's failed verification with opts.

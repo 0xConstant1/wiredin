@@ -912,7 +912,7 @@ const (
 // In the interests of simplicity and determinism, this code does not attempt
 // to reset the record size once the connection is idle, however.
 func (c *Conn) maxPayloadSizeForWrite(typ recordType) int {
-	if c.config.DynamicRecordSizingDisabled || typ != recordTypeApplicationData {
+	if c.config.DynamicRecordSizingDisabled || typ != recordTypeApplicationData || c.uFullRecords() { // [wiredin]
 		return maxPlaintext
 	}
 
@@ -1474,7 +1474,7 @@ func (c *Conn) Close() error {
 
 	var alertErr error
 	if c.isHandshakeComplete.Load() && c.uCloseNotify() { // [wiredin]
-		if err := c.closeNotify(); err != nil {
+		if err := c.uSendClose(); err != nil { // [wiredin]
 			alertErr = fmt.Errorf("tls: failed to send closeNotify alert (but connection was closed anyway): %w", err)
 		}
 	}

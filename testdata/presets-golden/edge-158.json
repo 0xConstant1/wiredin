@@ -304,7 +304,9 @@
 		"RenegAppDataAbort": false,
 		"FalseStart": true,
 		"RejectBrainpoolChain": true,
-		"VerifyAfterHandshake": false,
-		"TLS13Padding": 0
+		"LateVerify": 0,
+		"TLS13Padding": 0,
+		"CloseUserCanceled": false,
+		"FullRecords": false
 	}
 }

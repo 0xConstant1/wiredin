@@ -8,7 +8,8 @@ import (
 
 // Stack is how a client stack behaves beyond its ClientHello: alerts, write
 // shaping, renegotiation, SNI, DHE bounds, when it verifies the server's
-// certificate and how it pads TLS 1.3 records. The zero Stack is Go's behaviour.
+// certificate, how it sizes and pads records and what it sends on Close. The
+// zero Stack is Go's behaviour.
 type (
 	Stack        = gotls.Stack
 	FailureKind  = gotls.FailureKind
@@ -18,6 +19,8 @@ type (
 	WriteShaping = gotls.WriteShaping
 	ResumePolicy = gotls.ResumePolicy
 	HRRCCSMode   = gotls.HRRCCSMode
+	// LateVerifyMode is which certificate checks wait for the end of the handshake.
+	LateVerifyMode = gotls.LateVerifyMode
 )
 
 const (
@@ -51,13 +54,20 @@ const (
 	ResumePerHost     = gotls.ResumePerHost
 	ResumePerHostPort = gotls.ResumePerHostPort
 	ResumeNever       = gotls.ResumeNever
+
+	LateVerifyNone = gotls.LateVerifyNone
+	// LateVerifyAll: the chain, name and callbacks after the handshake; a failure sends nothing (.NET).
+	LateVerifyAll = gotls.LateVerifyAll
+	// LateVerifyName: the name after the handshake; a failure sends what Close sends (OkHttp on the JDK).
+	LateVerifyName = gotls.LateVerifyName
 )
 
 // OpenSSL3 is OpenSSL 3's client (Python, curl). .NET on Linux uses OpenSSL but
 // differs in its EOF alert and verifies the certificate after the handshake.
 func OpenSSL3() Stack { return gotls.OpenSSL3() }
 
-// SunJSSE25 is the JDK 25 client.
+// SunJSSE25 is the JDK 25 client under OkHttp, which checks the server's
+// name after the handshake.
 func SunJSSE25() Stack { return gotls.SunJSSE25() }
 
 // BoringSSL is Chrome's, measured.
@@ -81,7 +91,7 @@ func conscrypt() Stack {
 func dotNet() Stack {
 	s := OpenSSL3()
 	delete(s.Alerts, FailureHandshakeEOF)
-	s.VerifyAfterHandshake = true
+	s.LateVerify = LateVerifyAll
 	s.RenegAppData, s.RenegAppDataAbort = false, true
 	return s
 }

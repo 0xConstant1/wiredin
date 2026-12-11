@@ -6,6 +6,7 @@ import (
 	"net"
 	"slices"
 	"strings"
+	"sync/atomic"
 )
 
 type uState struct {
@@ -25,7 +26,7 @@ type uState struct {
 	renegHello                   bool             // a renegotiation hello awaits its ServerHello
 	renegData                    []byte           // application data kept across a renegotiation
 	renegAbort                   bool             // abandon the renegotiation once the server answers
-	peerClosed                   bool             // the server sent close_notify
+	peerClosed                   atomic.Bool      // the server sent close_notify
 	lateSecret                   []byte           // the client handshake secret, held for the second flight
 	falseStart                   uFalseStart
 	sessionID                    USessionIDFunc

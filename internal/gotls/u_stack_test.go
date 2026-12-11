@@ -25,6 +25,7 @@ func TestBuiltinStacks(t *testing.T) {
 			Writes:        WriteShaping{HRRCCS: HRRCCSWithHello, LateClientKeys: true},
 			NoCloseNotify: true,
 			RenegAppData:  true,
+			FullRecords:   true,
 		}},
 		{"SunJSSE25", SunJSSE25(), Stack{
 			Alerts: AlertMap{FailureDHEPrimeTooSmall: 47, FailureDHEPrimeTooLarge: 47,
@@ -38,7 +39,10 @@ func TestBuiltinStacks(t *testing.T) {
 			Writes:             WriteShaping{HRRCCS: HRRCCSBeforeFinished, CCSApart: true, KeyExchangeApart: true},
 			Resumption:         ResumePerHostPort,
 			RenegAppData:       true,
+			LateVerify:         LateVerifyName,
 			TLS13Padding:       16,
+			CloseUserCanceled:  true,
+			FullRecords:        true,
 		}},
 	} {
 		if !reflect.DeepEqual(c.got, c.want) {

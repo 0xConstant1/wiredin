@@ -22,8 +22,9 @@
 // layer to carry on.
 //
 // A Profile's Stack is how the client behaves beyond its hello: alerts,
-// write shaping, renegotiation, SNI, DHE bounds, resumption, when the
-// certificate is verified, TLS 1.3 record padding and close. The built-in
+// write shaping, renegotiation, SNI, DHE bounds, resumption, which
+// certificate checks wait for the end of the handshake, record sizes, TLS
+// 1.3 record padding and close. The built-in
 // stacks hold what conformance measured: OpenSSL3, SunJSSE25, BoringSSL
 // (Chrome's) and NSS (Firefox's).
 //
