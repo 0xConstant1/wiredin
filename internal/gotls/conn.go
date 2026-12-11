@@ -184,6 +184,7 @@ type halfConn struct {
 	level         QUICEncryptionLevel // current QUIC encryption level
 	trafficSecret []byte              // current TLS 1.3 traffic secret
 	etm, nextETM  bool                // [wiredin]
+	uPad          int                 // [wiredin] Stack.TLS13Padding
 }
 
 type permanentError struct {
@@ -529,9 +530,10 @@ func (hc *halfConn) encrypt(record, payload []byte, rand io.Reader) ([]byte, err
 
 			// Encrypt the actual ContentType and replace the plaintext one.
 			record = append(record, record[0])
+			record = append(record, uZeros[:hc.uPad]...) // [wiredin]
 			record[0] = byte(recordTypeApplicationData)
 
-			n := len(payload) + 1 + c.Overhead()
+			n := len(record) - recordHeaderLen + c.Overhead() // [wiredin] with the padding
 			record[3] = byte(n >> 8)
 			record[4] = byte(n)
 

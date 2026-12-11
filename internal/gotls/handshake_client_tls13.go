@@ -161,6 +161,9 @@ func (hs *clientHandshakeStateTLS13) handshake() error {
 		return &ECHRejectionError{hs.echContext.retryConfigs}
 	}
 
+	if err := c.uVerifyLate(); err != nil { // [wiredin]
+		return err // [wiredin]
+	} // [wiredin]
 	c.isHandshakeComplete.Store(true)
 
 	return nil
@@ -606,7 +609,7 @@ func (hs *clientHandshakeStateTLS13) readServerCertificate() error {
 		// Make sure the connection is still being verified whether or not this
 		// is a resumption. Resumptions currently don't reverify certificates so
 		// they don't call verifyServerCertificate. See Issue 31641.
-		if c.config.VerifyConnection != nil {
+		if c.config.VerifyConnection != nil && !c.uVerifyLater() { // [wiredin]
 			if err := c.config.VerifyConnection(c.connectionStateLocked()); err != nil {
 				c.sendAlert(alertBadCertificate)
 				return err

@@ -110,21 +110,27 @@ func uExtMap(s cryptobyte.String) (map[uint16][]byte, bool) {
 }
 
 // uMaxPayload caps n, the payload of the next record of typ with data still
-// to write, for ClientHello fragmentation and at the server's
-// record_size_limit once records are protected.
+// to write, for ClientHello fragmentation and, once records are protected,
+// at the server's record_size_limit or, with TLS 1.3 padding, at 2^14 bytes
+// of plaintext, as the JDK's calculateFragmentSize does.
 func (c *Conn) uMaxPayload(typ recordType, data []byte, n int) int {
 	if c.u == nil {
 		return n
 	}
 	n = c.uFragmentHello(typ, data, n)
-	if c.u.peerRecordLimit == 0 || c.out.cipher == nil {
+	if c.out.cipher == nil {
 		return n
 	}
-	limit := int(c.u.peerRecordLimit)
-	if c.vers == VersionTLS13 {
-		limit--
+	limit := maxPlaintext
+	if c.u.peerRecordLimit != 0 {
+		limit = int(c.u.peerRecordLimit)
+	} else if c.out.uPad == 0 {
+		return n
 	}
-	return min(n, limit)
+	if c.vers == VersionTLS13 {
+		limit -= 1 + c.out.uPad
+	}
+	return max(min(n, limit), 1)
 }
 
 // uRecordOverflow reports whether a protected record with n bytes of

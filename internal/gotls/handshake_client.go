@@ -596,7 +596,7 @@ func (hs *clientHandshakeState) handshake() error {
 		// Make sure the connection is still being verified whether or not this
 		// is a resumption. Resumptions currently don't reverify certificates so
 		// they don't call verifyServerCertificate. See Issue 31641.
-		if c.config.VerifyConnection != nil {
+		if c.config.VerifyConnection != nil && !c.uVerifyLater() { // [wiredin]
 			if err := c.config.VerifyConnection(c.connectionStateLocked()); err != nil {
 				c.sendAlert(alertBadCertificate)
 				return err
@@ -635,6 +635,9 @@ func (hs *clientHandshakeState) handshake() error {
 			return err
 		}
 	}
+	if err := c.uVerifyLate(); err != nil { // [wiredin]
+		return err // [wiredin]
+	} // [wiredin]
 	if err := hs.saveSessionTicket(); err != nil {
 		return err
 	}
@@ -1171,7 +1174,7 @@ func (c *Conn) verifyServerCertificate(certificates [][]byte) error {
 				return &CertificateVerificationError{UnverifiedCertificates: certs, Err: err}
 			}
 		}
-	} else if !c.config.InsecureSkipVerify {
+	} else if !c.config.InsecureSkipVerify && !c.uVerifyLater() { // [wiredin]
 		opts := x509.VerifyOptions{
 			Roots:         c.config.RootCAs,
 			CurrentTime:   c.config.time(),
@@ -1184,7 +1187,7 @@ func (c *Conn) verifyServerCertificate(certificates [][]byte) error {
 		}
 		chains, err := certs[0].Verify(opts)
 		if err != nil {
-			c.sendAlert(alertBadCertificate)
+			c.sendAlert(c.uCertificateAlert(certs[0], opts, err)) // [wiredin]
 			return &CertificateVerificationError{UnverifiedCertificates: certs, Err: err}
 		}
 
@@ -1209,14 +1212,14 @@ func (c *Conn) verifyServerCertificate(certificates [][]byte) error {
 
 	c.peerCertificates = certs
 
-	if c.config.VerifyPeerCertificate != nil && !echRejected {
+	if c.config.VerifyPeerCertificate != nil && !echRejected && !c.uVerifyLater() { // [wiredin]
 		if err := c.config.VerifyPeerCertificate(certificates, c.verifiedChains); err != nil {
 			c.sendAlert(alertBadCertificate)
 			return err
 		}
 	}
 
-	if c.config.VerifyConnection != nil && !echRejected {
+	if c.config.VerifyConnection != nil && !echRejected && !c.uVerifyLater() { // [wiredin]
 		if err := c.config.VerifyConnection(c.connectionStateLocked()); err != nil {
 			c.sendAlert(alertBadCertificate)
 			return err

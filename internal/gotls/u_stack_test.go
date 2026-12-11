@@ -17,7 +17,8 @@ func TestBuiltinStacks(t *testing.T) {
 	}{
 		{"OpenSSL3", OpenSSL3(), Stack{
 			Alerts: AlertMap{FailureDHEPrimeTooSmall: 40, FailureDHEPrimeTooLarge: 47,
-				FailureHandshakeEOF: 50, FailureKeyExchangeSignature: 51, FailureUnofferedSuite: 47},
+				FailureHandshakeEOF: 50, FailureKeyExchangeSignature: 51, FailureUnofferedSuite: 47,
+				FailureUnknownCA: 48, FailureCertificateExpired: 45},
 			Renegotiation:  RenegOpenSSL,
 			HRRCookieAfter: 0x0033,
 			DHEMinBits:     2048, DHEMaxBits: 10000,
@@ -27,7 +28,8 @@ func TestBuiltinStacks(t *testing.T) {
 		}},
 		{"SunJSSE25", SunJSSE25(), Stack{
 			Alerts: AlertMap{FailureDHEPrimeTooSmall: 47, FailureDHEPrimeTooLarge: 47,
-				FailureHandshakeEOF: 40, FailureUnofferedSuite: 47, FailureCloseNotifyInHandshake: 0},
+				FailureHandshakeEOF: 40, FailureUnofferedSuite: 47, FailureCloseNotifyInHandshake: 0,
+				FailureUnknownCA: 46, FailureCertificateExpired: 45},
 			Renegotiation:  RenegSunJSSE,
 			HRRCookieAfter: 0x002b,
 			DHEMinBits:     1024, DHEMaxBits: 8192,
@@ -36,6 +38,7 @@ func TestBuiltinStacks(t *testing.T) {
 			Writes:             WriteShaping{HRRCCS: HRRCCSBeforeFinished, CCSApart: true, KeyExchangeApart: true},
 			Resumption:         ResumePerHostPort,
 			RenegAppData:       true,
+			TLS13Padding:       16,
 		}},
 	} {
 		if !reflect.DeepEqual(c.got, c.want) {

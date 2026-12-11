@@ -38,6 +38,17 @@ type Stack struct {
 	// RejectBrainpoolChain fails the handshake without an alert when any
 	// certificate the server sends has a brainpool key, as Chrome does.
 	RejectBrainpoolChain bool
+	// VerifyAfterHandshake verifies the server's chain and name, then runs
+	// VerifyPeerCertificate and VerifyConnection, once the client's Finished
+	// is sent and, in TLS 1.2, the server's is read, as .NET does on Linux.
+	// A failure sends no alert and no close_notify; Handshake returns it and
+	// the connection is unusable. The server's signatures are still checked
+	// with the leaf's key in the handshake. It turns off FalseStart.
+	VerifyAfterHandshake bool
+	// TLS13Padding pads every record the client encrypts under TLS 1.3 keys
+	// with this many zero bytes, and fits a record's content into the 2^14
+	// bytes of plaintext with them, as the JDK's 16. It is 0 to 255.
+	TLS13Padding int
 }
 
 // ResumePolicy is which sessions a connection may resume.
@@ -61,6 +72,11 @@ const (
 	// The server sent close_notify mid-handshake. Unmapped, the client
 	// sends no alert; 0 answers with close_notify.
 	FailureCloseNotifyInHandshake
+	// The server's chain leads to no trusted root (x509.UnknownAuthorityError),
+	// whatever else is wrong with it: OpenSSL and the JDK check trust first.
+	FailureUnknownCA
+	// A trusted certificate whose NotAfter has passed and whose name matches.
+	FailureCertificateExpired
 )
 
 type AlertMap map[FailureKind]uint8
@@ -110,7 +126,8 @@ const (
 func OpenSSL3() Stack {
 	return Stack{
 		Alerts: AlertMap{FailureDHEPrimeTooSmall: 40, FailureDHEPrimeTooLarge: 47,
-			FailureHandshakeEOF: 50, FailureKeyExchangeSignature: 51, FailureUnofferedSuite: 47},
+			FailureHandshakeEOF: 50, FailureKeyExchangeSignature: 51, FailureUnofferedSuite: 47,
+			FailureUnknownCA: 48, FailureCertificateExpired: 45},
 		Renegotiation:  RenegOpenSSL,
 		HRRCookieAfter: extensionKeyShare,
 		DHEMinBits:     2048, DHEMaxBits: 10000,
@@ -124,7 +141,8 @@ func OpenSSL3() Stack {
 func SunJSSE25() Stack {
 	return Stack{
 		Alerts: AlertMap{FailureDHEPrimeTooSmall: 47, FailureDHEPrimeTooLarge: 47,
-			FailureHandshakeEOF: 40, FailureUnofferedSuite: 47, FailureCloseNotifyInHandshake: 0},
+			FailureHandshakeEOF: 40, FailureUnofferedSuite: 47, FailureCloseNotifyInHandshake: 0,
+			FailureUnknownCA: 46, FailureCertificateExpired: 45},
 		Renegotiation:  RenegSunJSSE,
 		HRRCookieAfter: extensionSupportedVersions,
 		DHEMinBits:     1024, DHEMaxBits: 8192,
@@ -133,6 +151,7 @@ func SunJSSE25() Stack {
 		Writes:             WriteShaping{HRRCCS: HRRCCSBeforeFinished, CCSApart: true, KeyExchangeApart: true},
 		Resumption:         ResumePerHostPort,
 		RenegAppData:       true,
+		TLS13Padding:       16,
 	}
 }
 
@@ -168,6 +187,7 @@ func UClientWithStack(conn net.Conn, config *Config, spec *ClientHelloSpec, stac
 	c := UClient(conn, config, spec)
 	stack.Alerts = maps.Clone(stack.Alerts)
 	c.u.stack = stack
+	c.out.uPad = stack.TLS13Padding
 	return c
 }
 
@@ -179,3 +199,6 @@ func (u *uState) alert(k FailureKind, def alert) alert {
 	}
 	return def
 }
+
+// uZeros is TLS 1.3 padding, up to the most a stack may ask for.
+var uZeros [255]byte

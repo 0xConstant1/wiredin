@@ -243,7 +243,9 @@
 			"1": 40,
 			"2": 47,
 			"4": 51,
-			"5": 47
+			"5": 47,
+			"7": 48,
+			"8": 45
 		},
 		"Renegotiation": 1,
 		"HRRCookieAfter": 51,
@@ -263,7 +265,9 @@
 		"RenegAppData": false,
 		"RenegAppDataAbort": true,
 		"FalseStart": false,
-		"RejectBrainpoolChain": false
+		"RejectBrainpoolChain": false,
+		"VerifyAfterHandshake": true,
+		"TLS13Padding": 0
 	},
 	"HTTP": {
 		"h1": {

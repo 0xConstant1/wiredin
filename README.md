@@ -20,8 +20,9 @@ go get github.com/0xConstant1/wiredin
   each failure sends, the ClientHello's record version, how handshake records
   are packed into socket writes, where the dummy ChangeCipherSpec goes, how
   renegotiation is answered, how sessions are keyed for resumption, SNI
-  rules, DHE bounds, TLS False Start, which certificate chains are refused
-  and whether close_notify is sent.
+  rules, DHE bounds, TLS False Start, which certificate chains are refused,
+  whether the certificate is verified after the handshake (as .NET does),
+  TLS 1.3 record padding (as the JDK does) and whether close_notify is sent.
   Built-ins: `OpenSSL3`, `SunJSSE25`, `BoringSSL`, `NSS`.
 - **Handshakes that finish what the hello offers.** A server that picks
   X448, an ffdhe group, a DHE_RSA or AES-256-CBC-SHA256/384 suite,

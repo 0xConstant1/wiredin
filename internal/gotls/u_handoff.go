@@ -19,6 +19,7 @@ type Handoff struct {
 	Buffered                []byte // decrypted application data not yet read
 	Unread                  []byte // bytes read from Conn but not yet decrypted
 	PendingHandshake        []byte // a post-handshake message read in part
+	WritePadding            int    // zero bytes the stack pads each written record with (Stack.TLS13Padding)
 	Conn                    net.Conn
 }
 
@@ -58,6 +59,7 @@ func (c *Conn) UHandoff() (*Handoff, error) {
 		Buffered:         make([]byte, c.input.Len()),
 		Unread:           bytes.Clone(c.rawInput.Bytes()),
 		PendingHandshake: bytes.Clone(c.hand.Bytes()),
+		WritePadding:     c.out.uPad,
 		Conn:             c.conn,
 	}
 	c.input.Read(h.Buffered)

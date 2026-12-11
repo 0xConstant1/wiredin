@@ -12,7 +12,7 @@ type uFalseStart struct {
 // the stack False Starts: on the first handshake, with ALPN negotiated and an
 // ECDHE AEAD suite, as BoringSSL does. uFinishFalseStart does the rest.
 func (c *Conn) uFalseStart(hs *clientHandshakeState) bool {
-	if c.u == nil || !c.u.stack.FalseStart || c.handshakes > 0 || c.clientProtocol == "" ||
+	if c.u == nil || !c.u.stack.FalseStart || c.u.stack.VerifyAfterHandshake || c.handshakes > 0 || c.clientProtocol == "" ||
 		hs.suite.flags&suiteECDHE == 0 || hs.suite.aead == nil {
 		return false
 	}

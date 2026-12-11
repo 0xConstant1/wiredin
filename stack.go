@@ -7,7 +7,8 @@ import (
 )
 
 // Stack is how a client stack behaves beyond its ClientHello: alerts, write
-// shaping, renegotiation, SNI and DHE bounds. The zero Stack is Go's behaviour.
+// shaping, renegotiation, SNI, DHE bounds, when it verifies the server's
+// certificate and how it pads TLS 1.3 records. The zero Stack is Go's behaviour.
 type (
 	Stack        = gotls.Stack
 	FailureKind  = gotls.FailureKind
@@ -27,6 +28,10 @@ const (
 	FailureUnofferedSuite       = gotls.FailureUnofferedSuite
 	// FailureCloseNotifyInHandshake: unmapped, no alert; 0 answers with close_notify.
 	FailureCloseNotifyInHandshake = gotls.FailureCloseNotifyInHandshake
+	// FailureUnknownCA: the chain leads to no trusted root, whatever else is wrong with it.
+	FailureUnknownCA = gotls.FailureUnknownCA
+	// FailureCertificateExpired: a trusted certificate for the name, past its NotAfter.
+	FailureCertificateExpired = gotls.FailureCertificateExpired
 
 	RenegGo      = gotls.RenegGo
 	RenegOpenSSL = gotls.RenegOpenSSL
@@ -49,7 +54,7 @@ const (
 )
 
 // OpenSSL3 is OpenSSL 3's client (Python, curl). .NET on Linux uses OpenSSL but
-// differs in its DHE and EOF alerts.
+// differs in its EOF alert and verifies the certificate after the handshake.
 func OpenSSL3() Stack { return gotls.OpenSSL3() }
 
 // SunJSSE25 is the JDK 25 client.
@@ -68,12 +73,15 @@ func conscrypt() Stack {
 }
 
 // dotNet is .NET's HttpClient on Linux, measured in the conformance lab:
-// OpenSSL 3 without an alert when the server closes mid-handshake, and
-// abandoning a renegotiation that application data interleaves. .NET 10
-// resumes sessions; the server-name key is OpenSSL3's, unmeasured.
+// OpenSSL 3 without an alert when the server closes mid-handshake,
+// abandoning a renegotiation that application data interleaves, and
+// verifying the server's certificate after the handshake, closing without an
+// alert when it fails. .NET 10 resumes sessions; the server-name key is
+// OpenSSL3's, unmeasured.
 func dotNet() Stack {
 	s := OpenSSL3()
 	delete(s.Alerts, FailureHandshakeEOF)
+	s.VerifyAfterHandshake = true
 	s.RenegAppData, s.RenegAppDataAbort = false, true
 	return s
 }

@@ -22,9 +22,10 @@
 // layer to carry on.
 //
 // A Profile's Stack is how the client behaves beyond its hello: alerts,
-// write shaping, renegotiation, SNI, DHE bounds, resumption and close. The
-// built-in stacks hold what conformance measured: OpenSSL3, SunJSSE25,
-// BoringSSL (Chrome's) and NSS (Firefox's).
+// write shaping, renegotiation, SNI, DHE bounds, resumption, when the
+// certificate is verified, TLS 1.3 record padding and close. The built-in
+// stacks hold what conformance measured: OpenSSL3, SunJSSE25, BoringSSL
+// (Chrome's) and NSS (Firefox's).
 //
 // Chrome, Edge, Firefox and Safari return profiles that hello as those
 // browsers do, Android as Android apps on the platform's TLS do, and

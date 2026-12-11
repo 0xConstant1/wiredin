@@ -5,6 +5,7 @@ import (
 	"crypto/ecdh"
 	"crypto/tls"
 	"errors"
+	"fmt"
 	"net"
 	"slices"
 	"sync/atomic"
@@ -110,6 +111,9 @@ func mirrorConfig(config *tls.Config, spec *ClientHelloSpec, stack Stack, remote
 	}
 	if err := o.setALPN(spec); err != nil {
 		return nil, o, err
+	}
+	if stack.TLS13Padding < 0 || stack.TLS13Padding > 255 {
+		return nil, o, fmt.Errorf("wiredin: Stack.TLS13Padding %d is outside 0 to 255", stack.TLS13Padding)
 	}
 	g, err := convertConfig(config, spec, stack, remote)
 	if err != nil {

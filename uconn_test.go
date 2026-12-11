@@ -150,3 +150,13 @@ func TestProfileStackReachesConn(t *testing.T) {
 		t.Error("SunJSSE25 profile sent SNI for a dotless host")
 	}
 }
+
+func TestTLS13PaddingRange(t *testing.T) {
+	for _, pad := range []int{-1, 256} {
+		p := tls13Profile()
+		p.Stack.TLS13Padding = pad
+		if _, err := UClient(nil, &tls.Config{ServerName: "example.com"}, p); err == nil {
+			t.Errorf("accepted TLS13Padding %d", pad)
+		}
+	}
+}

@@ -216,6 +216,8 @@
 		"RenegAppData": false,
 		"RenegAppDataAbort": false,
 		"FalseStart": false,
-		"RejectBrainpoolChain": false
+		"RejectBrainpoolChain": false,
+		"VerifyAfterHandshake": false,
+		"TLS13Padding": 0
 	}
 }
