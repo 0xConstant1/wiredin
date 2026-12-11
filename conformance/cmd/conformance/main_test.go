@@ -272,3 +272,93 @@ func TestUnknownTier(t *testing.T) {
 		t.Fatalf("code %d, output %q", code, out.String())
 	}
 }
+
+func httpConn(sni string, port int, at time.Time, how string) transcript.HTTPConn {
+	return transcript.HTTPConn{Port: port, SNI: sni, Offered: []string{"http/1.1"}, ALPN: "http/1.1", Accepted: at,
+		Requests: []transcript.H1Request{{Head: "GET / HTTP/1.1\r\nHost: " + sni + "\r\n\r\n"}},
+		Close:    transcript.HTTPClose{How: how}}
+}
+
+func TestRecordHTTP(t *testing.T) {
+	lab := newLab(t, dotnetRefs)
+	res := filepath.Join(lab, "results")
+	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	// Numbered by handshake, the second connection was accepted first.
+	writeJSON(t, filepath.Join(res, "http", "http-dotnet.lab-8477-1.json"), httpConn("http-dotnet.lab", 8477, t0.Add(time.Second), "fin"))
+	writeJSON(t, filepath.Join(res, "http", "http-dotnet.lab-8477-2.json"), httpConn("http-dotnet.lab", 8477, t0, "reset"))
+	writeJSON(t, filepath.Join(res, "http", "other.lab-8477-1.json"), httpConn("other.lab", 8477, t0, "fin"))
+	writeJSON(t, filepath.Join(res, "transcripts", "dotnet", "http", "8470.json"), transcript.HTTPTranscript{}) // stale
+	var out bytes.Buffer
+	if code := run([]string{"record", "-layer", "http", "-lab", lab}, &out); code != 0 {
+		t.Fatalf("code %d: %s", code, out.String())
+	}
+	if want := "3 records: 1 transcripts, 1 connections from unknown clients\n"; out.String() != want {
+		t.Errorf("output %q, want %q", out.String(), want)
+	}
+	if _, err := os.Stat(filepath.Join(res, "transcripts", "dotnet", "http", "8470.json")); !os.IsNotExist(err) {
+		t.Errorf("stale transcript kept: %v", err)
+	}
+	out.Reset()
+	if code := run([]string{"steps", "-layer", "http", filepath.Join(res, "transcripts", "dotnet", "http", "8477.json")}, &out); code != 0 {
+		t.Fatalf("steps: code %d: %s", code, out.String())
+	}
+	want := "conn0: alpn:http/1.1 c:h1 GET / HTTP/1.1 c:h1h Host: * close:reset\n" +
+		"conn1: alpn:http/1.1 c:h1 GET / HTTP/1.1 c:h1h Host: * close:fin\n"
+	if out.String() != want {
+		t.Errorf("steps %q, want %q", out.String(), want)
+	}
+}
+
+func TestHTTPGoldenAndDiff(t *testing.T) {
+	lab := newLab(t, dotnetRefs)
+	tr := func(client, how string) transcript.HTTPTranscript {
+		return transcript.HTTPTranscript{Client: client, Port: 8477, Conns: []transcript.HTTPConn{httpConn("http-"+client+".lab", 8477, time.Time{}, how)}}
+	}
+	tlsGolden := filepath.Join(lab, "..", "golden", "dotnet", "8441.json")
+	writeJSON(t, tlsGolden, alertTranscript("dotnet", 40))
+	writeJSON(t, filepath.Join(lab, "..", "golden", "dotnet", "http", "8476.json"), tr("dotnet", "fin")) // no longer captured
+	writeJSON(t, filepath.Join(lab, "results", "transcripts", "dotnet", "http", "8477.json"), tr("dotnet", "fin"))
+	writeJSON(t, filepath.Join(lab, "results", "transcripts", "wiredin-dotnet", "http", "8477.json"), tr("wiredin-dotnet", "reset"))
+	var out bytes.Buffer
+	if code := run([]string{"golden", "-layer", "http", "-lab", lab, "-tier", "ci"}, &out); code != 0 {
+		t.Fatalf("golden: code %d: %s", code, out.String())
+	}
+	if _, err := os.Stat(tlsGolden); err != nil {
+		t.Errorf("TLS golden: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(lab, "..", "golden", "dotnet", "http", "8476.json")); !os.IsNotExist(err) {
+		t.Errorf("stale HTTP golden kept: %v", err)
+	}
+	out.Reset()
+	code := run([]string{"diff", "-layer", "http", "-lab", lab, "-tier", "ci"}, &out)
+	if want := "wiredin-dotnet 8477 conn0 step3 want=close:fin got=close:reset\n"; code != 1 || out.String() != want {
+		t.Fatalf("diff: code %d, output %q, want %q", code, out.String(), want)
+	}
+	out.Reset()
+	if code := run([]string{"diff", "-layer", "http", "-lab", lab, "-tier", "ci", "-prefix", ""}, &out); code != 0 {
+		t.Fatalf("reference against its golden: code %d, output %q", code, out.String())
+	}
+}
+
+func TestCompareHTTPRuns(t *testing.T) {
+	a, b := t.TempDir(), t.TempDir()
+	conn := func(how string) transcript.HTTPTranscript {
+		return transcript.HTTPTranscript{Client: "curl", Port: 8477, Conns: []transcript.HTTPConn{httpConn("http-curl.lab", 8477, time.Time{}, how)}}
+	}
+	writeJSON(t, filepath.Join(a, "curl", "8441.json"), alertTranscript("curl", 40))
+	writeJSON(t, filepath.Join(b, "curl", "8441.json"), alertTranscript("curl", 47)) // TLS: not compared
+	writeJSON(t, filepath.Join(a, "curl", "http", "8477.json"), conn("fin"))
+	writeJSON(t, filepath.Join(b, "curl", "http", "8477.json"), conn("close_notify"))
+	var out bytes.Buffer
+	code := run([]string{"compare", "-layer", "http", a, b}, &out)
+	if want := "curl 8477 conn0 step3 want=close:fin got=close:close_notify\n"; code != 1 || out.String() != want {
+		t.Fatalf("code %d, output %q, want %q", code, out.String(), want)
+	}
+}
+
+func TestUnknownLayer(t *testing.T) {
+	var out bytes.Buffer
+	if code := run([]string{"diff", "-layer", "quic"}, &out); code != 2 {
+		t.Fatalf("code %d, output %q", code, out.String())
+	}
+}

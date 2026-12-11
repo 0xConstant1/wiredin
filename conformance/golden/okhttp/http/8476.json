@@ -1,0 +1,52 @@
+{
+	"client": "okhttp",
+	"port": 8476,
+	"conns": [
+		{
+			"port": 8476,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:39130",
+			"accepted": "2026-12-11T08:50:25.545792702Z",
+			"requests": [
+				{
+					"at": 49.875,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nUser-Agent: lab/okhttp/h1-close\r\nHost: http-okhttp.lab:8476\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 49.948,
+				"idle": 0.0009999999999976694
+			}
+		},
+		{
+			"port": 8476,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:39138",
+			"accepted": "2026-12-11T08:50:25.59991102Z",
+			"requests": [
+				{
+					"at": 45.639,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nUser-Agent: lab/okhttp/h1-close\r\nHost: http-okhttp.lab:8476\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 45.724,
+				"idle": 0
+			}
+		}
+	]
+}

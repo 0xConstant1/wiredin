@@ -1,0 +1,154 @@
+{
+	"client": "okhttp",
+	"port": 8475,
+	"conns": [
+		{
+			"port": 8475,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.3:51948",
+			"accepted": "2026-12-11T08:50:25.48670458Z",
+			"frames": [
+				{
+					"at": 49.075,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 49.115,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 49.145,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 49,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8475",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-push",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 49.391,
+					"server_bytes": 97,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 51.586,
+					"server_bytes": 97,
+					"type": "RST_STREAM",
+					"stream": 2,
+					"len": 4,
+					"error": "CANCEL"
+				}
+			],
+			"server": [
+				{
+					"at": 49.018,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 49.141,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 49.304,
+					"end": 97,
+					"type": "PUSH_PROMISE",
+					"flags": 4,
+					"stream": 3,
+					"len": 30,
+					"promised": 2
+				},
+				{
+					"at": 49.304,
+					"end": 97,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 49.304,
+					"end": 97,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 51.62,
+				"idle": 0.03399999999999892
+			}
+		}
+	]
+}

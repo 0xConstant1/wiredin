@@ -28,6 +28,14 @@ type HTTPConn struct {
 	Close    HTTPClose     `json:"close"`
 }
 
+// HTTPTranscript is one client's connections to one HTTP probe, in the
+// order the probe accepted them.
+type HTTPTranscript struct {
+	Client string     `json:"client"`
+	Port   int        `json:"port"`
+	Conns  []HTTPConn `json:"conns"`
+}
+
 // H2Frame is an HTTP/2 frame header and its decoded payload. Type is the
 // RFC 9113 name ("DATA", "WINDOW_UPDATE"); x/net names unknown types
 // "UNKNOWN_FRAME_TYPE_<n>".
@@ -176,13 +184,15 @@ func closeHTTPStep(c HTTPClose) string {
 type h2Normalizer struct {
 	c       HTTPConn
 	markers []ServerFrame
-	data    []ServerFrame // DATA, by End
-	initial uint32        // the client's SETTINGS_INITIAL_WINDOW_SIZE
-	conn    int64         // the connection window the client granted before any DATA
+	data    []ServerFrame   // DATA, by End
+	initial uint32          // the client's SETTINGS_INITIAL_WINDOW_SIZE
+	conn    int64           // the connection window with the client's grants
+	reset   map[uint32]bool // streams the server reset
 
-	out     []string
-	refills map[uint32]*refillRun // the current run's, by stream
-	pings   []ClientFrame
+	out      []string
+	refilled map[uint32]bool       // windows refilled at least once
+	refills  map[uint32]*refillRun // the current run's, by stream
+	pings    []ClientFrame
 }
 
 // refillRun is a run of WINDOW_UPDATEs on one stream: the smallest, as a
@@ -203,7 +213,10 @@ const (
 )
 
 func newH2Normalizer(c HTTPConn) *h2Normalizer {
-	n := &h2Normalizer{c: c, initial: _defaultWindow, conn: _defaultWindow, refills: map[uint32]*refillRun{}}
+	n := &h2Normalizer{
+		c: c, initial: _defaultWindow, conn: _defaultWindow,
+		reset: map[uint32]bool{}, refilled: map[uint32]bool{}, refills: map[uint32]*refillRun{},
+	}
 	for _, f := range c.Server {
 		switch f.Type {
 		case "DATA":
@@ -212,7 +225,10 @@ func newH2Normalizer(c HTTPConn) *h2Normalizer {
 			if f.Flags&_flagAck == 0 {
 				n.markers = append(n.markers, f)
 			}
-		case "GOAWAY", "RST_STREAM", "PUSH_PROMISE":
+		case "RST_STREAM":
+			n.reset[f.Stream] = true
+			n.markers = append(n.markers, f)
+		case "GOAWAY", "PUSH_PROMISE":
 			n.markers = append(n.markers, f)
 		}
 	}
@@ -311,16 +327,25 @@ func (n *h2Normalizer) fields(f ClientFrame) {
 	}
 }
 
-// windowUpdate is a grant the client made before any DATA reached that
-// window (its own choice, exact) or a refill (part of the run).
+// windowUpdate is a grant (the client's own choice, exact) or a refill
+// (part of the run). Until a window's first refill, an update that raises
+// it by more than has reached it is a grant: a client that grows a stream's
+// window on opening it races the response's first DATA, so whether a few
+// octets arrived first must not matter. Updates on a stream the server
+// reset are dropped; whether one leaves before the client reads the reset
+// is a race.
 func (n *h2Normalizer) windowUpdate(f ClientFrame) {
-	if n.sent(f.Stream, f.ServerBytes) == 0 {
+	if n.reset[f.Stream] {
+		return
+	}
+	if !n.refilled[f.Stream] && int64(f.Increment) > n.sent(f.Stream, f.ServerBytes) {
 		if f.Stream == 0 {
 			n.conn += int64(f.Increment)
 		}
 		n.emit(fmt.Sprintf("c:wu s%d +%d", f.Stream, f.Increment))
 		return
 	}
+	n.refilled[f.Stream] = true
 	window := int64(n.initial)
 	if f.Stream == 0 {
 		window = n.conn

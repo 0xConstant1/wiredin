@@ -19,7 +19,11 @@ public class Client {
     for (int i = 2; i < a.length; i++) {
       String url = a[i];
       String base = "{\"client\":\"okhttp\",\"test\":\"" + tag + "\",\"url\":\"" + url + "\"";
-      try (Response r = c.newCall(new Request.Builder().url(url).header("User-Agent", "lab/okhttp/" + tag).build()).execute()) {
+      // "post:URL" POSTs 1 KiB.
+      Request.Builder req = new Request.Builder().header("User-Agent", "lab/okhttp/" + tag);
+      if (url.startsWith("post:")) req.url(url.substring(5)).post(RequestBody.create(new byte[1024], MediaType.get("application/octet-stream")));
+      else req.url(url);
+      try (Response r = c.newCall(req.build()).execute()) {
         r.body().string();
         System.out.println(base + ",\"ok\":true,\"proto\":\"" + r.protocol() + "\",\"status\":" + r.code() + "}");
       } catch (Exception e) {

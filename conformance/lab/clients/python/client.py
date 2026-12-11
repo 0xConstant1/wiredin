@@ -4,7 +4,11 @@ tag, sleep, urls = sys.argv[1], int(sys.argv[2]), sys.argv[3:]
 for url in urls:
     o = {"client": "python", "test": tag, "url": url}
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": f"lab/python/{tag}"})
+        headers, data = {"User-Agent": f"lab/python/{tag}"}, None
+        if url.startswith("post:"):  # POST 1 KiB
+            url, data = url[5:], bytes(1024)
+            headers["Content-Type"] = "application/octet-stream"
+        req = urllib.request.Request(url, data=data, headers=headers)
         # No context: http.client then builds its own (ALPN http/1.1 and
         # post-handshake auth on), as SABnzbd does. Trust comes from SSL_CERT_FILE.
         with urllib.request.urlopen(req, timeout=20) as r:

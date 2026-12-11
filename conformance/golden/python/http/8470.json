@@ -1,0 +1,96 @@
+{
+	"client": "python",
+	"port": 8470,
+	"conns": [
+		{
+			"port": 8470,
+			"sni": "http-python.lab",
+			"offered": [
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:38520",
+			"accepted": "2026-12-11T08:50:27.607041681Z",
+			"requests": [
+				{
+					"at": 5.182,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nAccept-Encoding: identity\r\nHost: http-python.lab:8470\r\nUser-Agent: lab/python/h2\r\nConnection: close\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 5.206,
+				"idle": 0
+			}
+		},
+		{
+			"port": 8470,
+			"sni": "http-python.lab",
+			"offered": [
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:38522",
+			"accepted": "2026-12-11T08:50:27.614321005Z",
+			"requests": [
+				{
+					"at": 1.644,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nAccept-Encoding: identity\r\nHost: http-python.lab:8470\r\nUser-Agent: lab/python/h2\r\nConnection: close\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 1.666,
+				"idle": 0
+			}
+		},
+		{
+			"port": 8470,
+			"sni": "http-python.lab",
+			"offered": [
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:38538",
+			"accepted": "2026-12-11T08:50:27.617344376Z",
+			"requests": [
+				{
+					"at": 1.567,
+					"server_bytes": 0,
+					"head": "POST /api?t=post HTTP/1.1\r\nAccept-Encoding: identity\r\nContent-Length: 1024\r\nHost: http-python.lab:8470\r\nUser-Agent: lab/python/h2\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n",
+					"body": "length",
+					"body_len": 1024
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 1.605,
+				"idle": 0
+			}
+		},
+		{
+			"port": 8470,
+			"sni": "http-python.lab",
+			"offered": [
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:38552",
+			"accepted": "2026-12-11T08:50:27.620247621Z",
+			"requests": [
+				{
+					"at": 1.536,
+					"server_bytes": 0,
+					"head": "GET /big HTTP/1.1\r\nAccept-Encoding: identity\r\nHost: http-python.lab:8470\r\nUser-Agent: lab/python/h2\r\nConnection: close\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 30.556,
+				"idle": 0.0010000000000012221
+			}
+		}
+	]
+}

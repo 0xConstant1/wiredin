@@ -1,0 +1,62 @@
+{
+	"client": "openssl",
+	"port": 8477,
+	"conns": [
+		{
+			"port": 8477,
+			"sni": "http-openssl.lab",
+			"remote": "172.21.0.3:36460",
+			"accepted": "2026-12-11T08:50:30.591999845Z",
+			"requests": [
+				{
+					"at": 53.545,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.0\r\nHost: http-openssl.lab\r\nUser-Agent: lab/openssl/h1\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 53.618,
+				"idle": 0.0010000000000047748
+			}
+		},
+		{
+			"port": 8477,
+			"sni": "http-openssl.lab",
+			"remote": "172.21.0.3:36474",
+			"accepted": "2026-12-11T08:50:30.647010187Z",
+			"requests": [
+				{
+					"at": 58.531,
+					"server_bytes": 0,
+					"head": "POST /api?t=post HTTP/1.0\r\nHost: http-openssl.lab\r\nUser-Agent: lab/openssl/h1\r\nContent-Type: application/octet-stream\r\nContent-Length: 1024\r\n\r\n",
+					"body": "length",
+					"body_len": 1024
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 58.6,
+				"idle": 0
+			}
+		},
+		{
+			"port": 8477,
+			"sni": "http-openssl.lab",
+			"remote": "172.21.0.3:36488",
+			"accepted": "2026-12-11T08:50:30.707328804Z",
+			"requests": [
+				{
+					"at": 48.217,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.0\r\nHost: http-openssl.lab\r\nUser-Agent: lab/openssl/h1\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 48.294,
+				"idle": 0
+			}
+		}
+	]
+}

@@ -1,0 +1,343 @@
+{
+	"client": "dotnet",
+	"port": 8472,
+	"conns": [
+		{
+			"port": 8472,
+			"sni": "http-dotnet.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.3:45328",
+			"accepted": "2026-12-11T08:50:16.15699497Z",
+			"frames": [
+				{
+					"at": 80.625,
+					"server_bytes": 21,
+					"type": "SETTINGS",
+					"len": 12,
+					"settings": [
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 65535
+						}
+					]
+				},
+				{
+					"at": 80.654,
+					"server_bytes": 21,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 67043329
+				},
+				{
+					"at": 81.312,
+					"server_bytes": 30,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 86.51,
+					"server_bytes": 30,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 1,
+					"len": 75,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-dotnet.lab:8472"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps"
+						},
+						{
+							"rep": "without",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/dotnet/h2-table-size"
+						},
+						{
+							"rep": "without",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, br"
+						}
+					]
+				},
+				{
+					"at": 88.827,
+					"server_bytes": 79,
+					"type": "PING",
+					"len": 8,
+					"ping": "ffffffffffffffff"
+				},
+				{
+					"at": 90.249,
+					"server_bytes": 96,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 126.911,
+					"server_bytes": 96,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 75,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-dotnet.lab:8472"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps"
+						},
+						{
+							"rep": "without",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/dotnet/h2-table-size"
+						},
+						{
+							"rep": "without",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, br"
+						}
+					]
+				},
+				{
+					"at": 127.811,
+					"server_bytes": 120,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 3
+				},
+				{
+					"at": 127.836,
+					"server_bytes": 120,
+					"type": "PING",
+					"len": 8,
+					"ping": "fffffffffffffffe"
+				},
+				{
+					"at": 129.277,
+					"server_bytes": 137,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 5,
+					"len": 75,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-dotnet.lab:8472"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps"
+						},
+						{
+							"rep": "without",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/dotnet/h2-table-size"
+						},
+						{
+							"rep": "without",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, br"
+						}
+					]
+				},
+				{
+					"at": 129.63,
+					"server_bytes": 161,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 3
+				},
+				{
+					"at": 129.651,
+					"server_bytes": 161,
+					"type": "PING",
+					"len": 8,
+					"ping": "fffffffffffffffd"
+				}
+			],
+			"server": [
+				{
+					"at": 22.955,
+					"end": 21,
+					"type": "SETTINGS",
+					"len": 12,
+					"settings": [
+						{
+							"id": 1,
+							"value": 0
+						},
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 80.773,
+					"end": 30,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 86.639,
+					"end": 79,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 86.639,
+					"end": 79,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 1,
+							"value": 1024
+						}
+					]
+				},
+				{
+					"at": 86.639,
+					"end": 79,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 88.928,
+					"end": 96,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "ffffffffffffffff"
+				},
+				{
+					"at": 127.013,
+					"end": 120,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 127.013,
+					"end": 120,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 127.902,
+					"end": 137,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "fffffffffffffffe"
+				},
+				{
+					"at": 129.36,
+					"end": 161,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 3
+				},
+				{
+					"at": 129.36,
+					"end": 161,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 5,
+					"len": 3
+				},
+				{
+					"at": 129.721,
+					"end": 178,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "fffffffffffffffd"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 134.871,
+				"idle": 5.150000000000006
+			}
+		}
+	]
+}

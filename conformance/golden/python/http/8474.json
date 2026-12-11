@@ -1,0 +1,28 @@
+{
+	"client": "python",
+	"port": 8474,
+	"conns": [
+		{
+			"port": 8474,
+			"sni": "http-python.lab",
+			"offered": [
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:54994",
+			"accepted": "2026-12-11T08:50:28.027176656Z",
+			"requests": [
+				{
+					"at": 2.151,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nAccept-Encoding: identity\r\nHost: http-python.lab:8474\r\nUser-Agent: lab/python/h2-malformed\r\nConnection: close\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 2.175,
+				"idle": 0
+			}
+		}
+	]
+}

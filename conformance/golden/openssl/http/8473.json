@@ -1,0 +1,42 @@
+{
+	"client": "openssl",
+	"port": 8473,
+	"conns": [
+		{
+			"port": 8473,
+			"sni": "http-openssl.lab",
+			"remote": "172.21.0.3:54398",
+			"accepted": "2026-12-11T08:50:30.232203807Z",
+			"requests": [
+				{
+					"at": 63.353,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.0\r\nHost: http-openssl.lab\r\nUser-Agent: lab/openssl/h2-goaway\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 63.439,
+				"idle": 0
+			}
+		},
+		{
+			"port": 8473,
+			"sni": "http-openssl.lab",
+			"remote": "172.21.0.3:54402",
+			"accepted": "2026-12-11T08:50:30.297144978Z",
+			"requests": [
+				{
+					"at": 58.394,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.0\r\nHost: http-openssl.lab\r\nUser-Agent: lab/openssl/h2-goaway\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 58.457,
+				"idle": 0
+			}
+		}
+	]
+}

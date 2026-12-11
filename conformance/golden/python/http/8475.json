@@ -1,0 +1,28 @@
+{
+	"client": "python",
+	"port": 8475,
+	"conns": [
+		{
+			"port": 8475,
+			"sni": "http-python.lab",
+			"offered": [
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:51962",
+			"accepted": "2026-12-11T08:50:28.114649433Z",
+			"requests": [
+				{
+					"at": 2.051,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nAccept-Encoding: identity\r\nHost: http-python.lab:8475\r\nUser-Agent: lab/python/h2-push\r\nConnection: close\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 2.078,
+				"idle": 0
+			}
+		}
+	]
+}

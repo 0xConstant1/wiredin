@@ -99,8 +99,21 @@ Every port answers HTTP/1.1 to a client that agrees on it, any method on any
 path, with `ok\n`, or 4 MiB for paths starting `/big`.
 
 ```sh
-cd lab && docker compose --profile http up -d httpprobe capture-http
+sh lab/capture-http.sh                                   # about 5 minutes
+go run ./cmd/conformance record -layer http -lab lab     # results/transcripts/<client>/http/<port>.json
+go run ./cmd/conformance diff -layer http -lab lab -tier ci -prefix ""   # each reference client against its golden
 ```
+
+`capture-http.sh` runs each ci client (dotnet, dotnet6, okhttp, python,
+openssl, curl) once against `http-<client>.lab`, with `LAB_HTTP=1` picking the
+HTTP branch of `tests.sh`: one `run` per port, so a run's requests share the
+client's connections as the app's would. `post:` before a URL POSTs 1 KiB as
+`application/octet-stream`. In this mode curl takes all of a run's URLs in one
+process and offers h2. 8478 is left out: it idles for minutes.
+
+`record -layer http` groups the records by client (the server name) and port,
+in accept order. `golden`, `diff`, `steps` and `compare` take `-layer http` as
+well; the goldens are `golden/<client>/http/<port>.json`.
 
 ### HTTP steps
 
@@ -114,7 +127,7 @@ frame order, priorities and HPACK representations are exact; the values of
 | `s:settings 3=100` | the server's SETTINGS (id=value), placed among the client's frames by when it was written; `s:settings len=5` the malformed one |
 | `s:goaway last=1 NO_ERROR`, `s:rst s1 REFUSED_STREAM`, `s:push_promise s1 promised=2` | the other server frames a client reacts to |
 | `c:settings 1=65536,2=0,4=6291456,6=262144,grease` | the client's SETTINGS in wire order; GREASE ids (`0x?a?a`) are `grease` |
-| `c:wu s0 +15663105` | a WINDOW_UPDATE before any DATA reached that window |
+| `c:wu s0 +15663105` | a grant: until the window's first refill, a WINDOW_UPDATE larger than what has reached it (so a raise that races a short response reads the same either way) |
 | `c:wu s7 used=50%` | refills in a run: the smallest increment as a share of the window (nearest 10%); `grow` when one exceeded the window |
 | `c:ping n=3 gap=<1s p=down` | a run's PINGs: count, longest gap (`<10ms`, `<100ms`, `<1s`, `<10s`, `>=10s`), payloads `zero`, `down`, `up` or `other`; `c:ping ack` an ACK |
 | `c:headers s1 end_stream end_headers dep=0 w=255 excl` | HEADERS with its flags and priority (weight as on the wire) |
@@ -129,7 +142,9 @@ frame order, priorities and HPACK representations are exact; the values of
 A run is the WINDOW_UPDATE and PING frames between two other steps: how many
 the client sends and where they fall follows how fast it reads, so a run
 keeps only its distinct shape. The client's SETTINGS ACK is dropped, since
-whether it leaves before the first request is a race in most clients.
+whether it leaves before the first request is a race in most clients, and so
+are WINDOW_UPDATEs on a stream the server reset, since whether one leaves
+before the client reads the reset is a race too.
 
 ## Tiers
 
@@ -155,7 +170,8 @@ go run ./cmd/conformance diff -lab lab -tier browser -baseline baseline-browser.
 `record` and both diffs at the end.
 
 To refresh the goldens after a reference client changes:
-`go run ./cmd/conformance golden -lab lab -tier ci` (and `-tier browser`).
+`go run ./cmd/conformance golden -lab lab -tier ci` (and `-tier browser`;
+`-layer http` after `capture-http.sh` and `record -layer http`).
 
 ## Capturing hellos
 

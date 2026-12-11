@@ -1,0 +1,52 @@
+{
+	"client": "curl",
+	"port": 8476,
+	"conns": [
+		{
+			"port": 8476,
+			"sni": "http-curl.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:42572",
+			"accepted": "2026-12-11T08:50:32.969689376Z",
+			"requests": [
+				{
+					"at": 2.87,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-curl.lab:8476\r\nUser-Agent: lab/curl/h1-close\r\nAccept: */*\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 2.957,
+				"idle": 0
+			}
+		},
+		{
+			"port": 8476,
+			"sni": "http-curl.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:42586",
+			"accepted": "2026-12-11T08:50:32.973113476Z",
+			"requests": [
+				{
+					"at": 2.101,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-curl.lab:8476\r\nUser-Agent: lab/curl/h1-close\r\nAccept: */*\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 2.12,
+				"idle": 0
+			}
+		}
+	]
+}

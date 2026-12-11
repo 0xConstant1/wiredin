@@ -1,5 +1,7 @@
 // Command conformance records lab transcripts, sets goldens from the real
-// clients, and diffs the profiles under test against them.
+// clients, and diffs the profiles under test against them. -layer picks
+// what it reads: TLS transcripts from the pcaps, or HTTP records from
+// httpprobe, kept in an http directory beside each client's TLS files.
 package main
 
 import (
@@ -25,28 +27,25 @@ func main() {
 // refs.json maps each profile to its reference client per tier.
 type refs map[string]map[string]string
 
+// layer is what the verbs read: where its files sit under each client's
+// transcripts and goldens, how the lab's raw captures become them, and how
+// one becomes steps.
+type layer struct {
+	dir    string
+	record func(lab string, stdout io.Writer) error
+	shape  func(path string) (transcript.Shape, error)
+}
+
+var _layers = map[string]layer{
+	"tls":  {record: record, shape: tlsShape},
+	"http": {dir: "http", record: recordHTTP, shape: httpShape},
+}
+
+const _usage = "usage: conformance record|golden|diff [-layer tls|http] -lab <dir> ... | steps [-layer http] <transcript.json> | compare [-layer http] <transcripts A> <transcripts B>"
+
 func run(args []string, stdout io.Writer) int {
-	if len(args) == 2 && args[0] == "steps" {
-		t, err := readTranscript(args[1])
-		if err != nil {
-			fmt.Fprintln(stdout, "error:", err)
-			return 2
-		}
-		for i, c := range transcript.Normalize(t).Conns {
-			fmt.Fprintf(stdout, "conn%d: %s\n", i, strings.Join(c.Steps, " "))
-		}
-		return 0
-	}
-	if len(args) == 3 && args[0] == "compare" {
-		code, err := compareRuns(args[1], args[2], stdout)
-		if err != nil {
-			fmt.Fprintln(stdout, "error:", err)
-			return 2
-		}
-		return code
-	}
 	if len(args) == 0 {
-		fmt.Fprintln(stdout, "usage: conformance record|golden|diff -lab <dir> ... | steps <transcript.json> | compare <transcripts A> <transcripts B>")
+		fmt.Fprintln(stdout, _usage)
 		return 2
 	}
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
@@ -55,18 +54,31 @@ func run(args []string, stdout io.Writer) int {
 	tier := fs.String("tier", "ci", "reference tier, as named in refs.json")
 	baseline := fs.String("baseline", "", "diff lines to tolerate")
 	prefix := fs.String("prefix", "wiredin-", "the client under test for profile p is <prefix>p")
+	layerName := fs.String("layer", "tls", "tls or http")
 	if err := fs.Parse(args[1:]); err != nil {
+		return 2
+	}
+	l, ok := _layers[*layerName]
+	if !ok {
+		fmt.Fprintf(stdout, "error: unknown layer %q\n", *layerName)
 		return 2
 	}
 	var err error
 	code := 0
-	switch args[0] {
-	case "record":
-		err = record(*lab, stdout)
-	case "golden":
-		err = golden(*lab, *tier)
-	case "diff":
-		code, err = diff(*lab, *tier, *prefix, *baseline, stdout)
+	switch {
+	case args[0] == "steps" && fs.NArg() == 1:
+		err = steps(l, fs.Arg(0), stdout)
+	case args[0] == "compare" && fs.NArg() == 2:
+		code, err = compareRuns(l, fs.Arg(0), fs.Arg(1), stdout)
+	case fs.NArg() > 0:
+		fmt.Fprintln(stdout, _usage)
+		return 2
+	case args[0] == "record":
+		err = l.record(*lab, stdout)
+	case args[0] == "golden":
+		err = golden(l, *lab, *tier)
+	case args[0] == "diff":
+		code, err = diff(l, *lab, *tier, *prefix, *baseline, stdout)
 	default:
 		err = fmt.Errorf("unknown command %q", args[0])
 	}
@@ -99,7 +111,7 @@ func record(lab string, stdout io.Writer) error {
 		}
 		fmt.Fprintf(stdout, "%s: %d transcripts, %d connections from unknown clients\n", filepath.Base(p), len(ts), dropped)
 		for _, t := range ts {
-			if err := writeTranscript(filepath.Join(res, "transcripts", t.Client, fmt.Sprintf("%d.json", t.Port)), t); err != nil {
+			if err := saveJSON(filepath.Join(res, "transcripts", t.Client, fmt.Sprintf("%d.json", t.Port)), t); err != nil {
 				return err
 			}
 		}
@@ -107,11 +119,11 @@ func record(lab string, stdout io.Writer) error {
 	return nil
 }
 
-func writeTranscript(path string, t transcript.Transcript) error {
+func saveJSON(path string, v any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	b, err := json.MarshalIndent(t, "", "\t")
+	b, err := json.MarshalIndent(v, "", "\t")
 	if err != nil {
 		return err
 	}
@@ -144,7 +156,20 @@ func loadRefs(lab, tier string) ([]string, map[string]string, error) {
 	return profiles, byProfile, nil
 }
 
-func golden(lab, tier string) error {
+func steps(l layer, path string, stdout io.Writer) error {
+	s, err := l.shape(path)
+	if err != nil {
+		return err
+	}
+	for i, c := range s.Conns {
+		fmt.Fprintf(stdout, "conn%d: %s\n", i, strings.Join(c.Steps, " "))
+	}
+	return nil
+}
+
+// golden copies each reference client's files of the layer to its goldens,
+// replacing the ones there.
+func golden(l layer, lab, tier string) error {
 	profiles, byProfile, err := loadRefs(lab, tier)
 	if err != nil {
 		return err
@@ -156,14 +181,17 @@ func golden(lab, tier string) error {
 			continue
 		}
 		done[name] = true
-		src := filepath.Join(lab, "results", "transcripts", name)
+		src := filepath.Join(lab, "results", "transcripts", name, l.dir)
 		files, _ := filepath.Glob(filepath.Join(src, "*.json"))
 		if len(files) == 0 {
 			return fmt.Errorf("no transcripts for %s in %s", name, src)
 		}
-		dst := filepath.Join(lab, "..", "golden", name)
-		if err := os.RemoveAll(dst); err != nil {
-			return err
+		dst := filepath.Join(lab, "..", "golden", name, l.dir)
+		old, _ := filepath.Glob(filepath.Join(dst, "*.json"))
+		for _, f := range old {
+			if err := os.Remove(f); err != nil {
+				return err
+			}
 		}
 		if err := os.MkdirAll(dst, 0o755); err != nil {
 			return err
@@ -181,16 +209,35 @@ func golden(lab, tier string) error {
 	return nil
 }
 
-func readTranscript(path string) (transcript.Transcript, error) {
-	var t transcript.Transcript
+func readJSON(path string, v any) error {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return t, err
+		return err
 	}
-	return t, json.Unmarshal(b, &t)
+	return json.Unmarshal(b, v)
 }
 
-func diff(lab, tier, prefix, baseline string, stdout io.Writer) (int, error) {
+func tlsShape(path string) (transcript.Shape, error) {
+	var t transcript.Transcript
+	if err := readJSON(path, &t); err != nil {
+		return transcript.Shape{}, err
+	}
+	return transcript.Normalize(t), nil
+}
+
+func httpShape(path string) (transcript.Shape, error) {
+	var t transcript.HTTPTranscript
+	if err := readJSON(path, &t); err != nil {
+		return transcript.Shape{}, err
+	}
+	var s transcript.Shape
+	for _, c := range t.Conns {
+		s.Conns = append(s.Conns, transcript.ConnShape{Steps: transcript.NormalizeHTTP(c)})
+	}
+	return s, nil
+}
+
+func diff(l layer, lab, tier, prefix, baseline string, stdout io.Writer) (int, error) {
 	profiles, byProfile, err := loadRefs(lab, tier)
 	if err != nil {
 		return 0, err
@@ -209,19 +256,19 @@ func diff(lab, tier, prefix, baseline string, stdout io.Writer) (int, error) {
 	}
 	code := 0
 	for _, p := range profiles {
-		goldens, _ := filepath.Glob(filepath.Join(lab, "..", "golden", byProfile[p], "*.json"))
+		goldens, _ := filepath.Glob(filepath.Join(lab, "..", "golden", byProfile[p], l.dir, "*.json"))
 		slices.SortFunc(goldens, func(a, b string) int { return portOf(a) - portOf(b) })
 		client := prefix + p
 		for _, g := range goldens {
-			want, err := readTranscript(g)
+			want, err := l.shape(g)
 			if err != nil {
 				return 0, err
 			}
-			got, err := readTranscript(filepath.Join(lab, "results", "transcripts", client, filepath.Base(g)))
+			got, err := l.shape(filepath.Join(lab, "results", "transcripts", client, l.dir, filepath.Base(g)))
 			if err != nil && !os.IsNotExist(err) {
 				return 0, err
 			}
-			for _, line := range diffLines(client, portOf(g), transcript.Normalize(want), transcript.Normalize(got)) {
+			for _, line := range diffLines(client, portOf(g), want, got) {
 				fmt.Fprintln(stdout, line)
 				if !tolerated[line] {
 					code = 1
@@ -239,8 +286,8 @@ func portOf(path string) int {
 
 // compareRuns compares the transcripts two runs have in common, to show what
 // is not stable between runs.
-func compareRuns(a, b string, stdout io.Writer) (int, error) {
-	files, err := filepath.Glob(filepath.Join(a, "*", "*.json"))
+func compareRuns(l layer, a, b string, stdout io.Writer) (int, error) {
+	files, err := filepath.Glob(filepath.Join(a, "*", l.dir, "*.json"))
 	if err != nil {
 		return 0, err
 	}
@@ -248,23 +295,77 @@ func compareRuns(a, b string, stdout io.Writer) (int, error) {
 	code := 0
 	for _, fa := range files {
 		rel, _ := filepath.Rel(a, fa)
-		tb, err := readTranscript(filepath.Join(b, rel))
+		sb, err := l.shape(filepath.Join(b, rel))
 		if os.IsNotExist(err) {
 			continue
 		}
 		if err != nil {
 			return 0, err
 		}
-		ta, err := readTranscript(fa)
+		sa, err := l.shape(fa)
 		if err != nil {
 			return 0, err
 		}
-		for _, line := range diffLines(filepath.Base(filepath.Dir(fa)), portOf(fa), transcript.Normalize(ta), transcript.Normalize(tb)) {
+		client, _, _ := strings.Cut(filepath.ToSlash(rel), "/")
+		for _, line := range diffLines(client, portOf(fa), sa, sb) {
 			fmt.Fprintln(stdout, line)
 			code = 1
 		}
 	}
 	return code, nil
+}
+
+// recordHTTP groups httpprobe's records by client and port into
+// results/transcripts/<client>/http/<port>.json. Clients dial
+// http-<client>.lab, so the server name says whose a connection is.
+func recordHTTP(lab string, stdout io.Writer) error {
+	res := filepath.Join(lab, "results")
+	files, _ := filepath.Glob(filepath.Join(res, "http", "*.json"))
+	if len(files) == 0 {
+		return fmt.Errorf("no records in %s", filepath.Join(res, "http"))
+	}
+	type key struct {
+		client string
+		port   int
+	}
+	byKey := map[key][]transcript.HTTPConn{}
+	dropped := 0
+	for _, f := range files {
+		var c transcript.HTTPConn
+		if err := readJSON(f, &c); err != nil {
+			return fmt.Errorf("%s: %w", f, err)
+		}
+		name, ok := httpClient(c.SNI)
+		if !ok {
+			dropped++
+			continue
+		}
+		k := key{client: name, port: c.Port}
+		byKey[k] = append(byKey[k], c)
+	}
+	old, _ := filepath.Glob(filepath.Join(res, "transcripts", "*", "http"))
+	for _, d := range old {
+		if err := os.RemoveAll(d); err != nil {
+			return err
+		}
+	}
+	for k, conns := range byKey {
+		slices.SortStableFunc(conns, func(a, b transcript.HTTPConn) int { return a.Accepted.Compare(b.Accepted) })
+		t := transcript.HTTPTranscript{Client: k.client, Port: k.port, Conns: conns}
+		if err := saveJSON(filepath.Join(res, "transcripts", k.client, "http", fmt.Sprintf("%d.json", k.port)), t); err != nil {
+			return err
+		}
+	}
+	fmt.Fprintf(stdout, "%d records: %d transcripts, %d connections from unknown clients\n", len(files), len(byKey), dropped)
+	return nil
+}
+
+func httpClient(sni string) (string, bool) {
+	rest, ok := strings.CutPrefix(sni, "http-")
+	if !ok {
+		return "", false
+	}
+	return strings.CutSuffix(rest, ".lab")
 }
 
 type span struct {

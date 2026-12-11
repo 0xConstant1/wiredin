@@ -7,6 +7,22 @@ if [ -n "$LAB_HELLOS" ]; then
   run hellos 0 https://hello-$C.lab:8443/ https://hello-$C.lab:8443/
   return 0
 fi
+# capture-http.sh: a run per HTTP probe, each sharing one client's
+# connections, at http-$C.lab so the records name the client. 8478 idles
+# for minutes and is left out.
+if [ -n "$LAB_HTTP" ]; then
+  H=https://http-$C.lab
+  run h2             0 $H:8470/api?t=caps $H:8470/api?t=caps post:$H:8470/api?t=post $H:8470/big
+  run h2-late        0 $H:8471/api?t=caps $H:8471/api?t=caps
+  run h2-table-size  0 $H:8472/api?t=caps $H:8472/api?t=caps $H:8472/api?t=caps
+  run h2-goaway      0 $H:8473/api?t=caps $H:8473/api?t=caps
+  run h2-malformed   0 $H:8474/api?t=caps
+  run h2-push        0 $H:8475/api?t=caps
+  run h1-close       0 $H:8476/api?t=caps $H:8476/api?t=caps
+  run h1             0 $H:8477/api?t=caps post:$H:8477/api?t=post $H:8477/api?t=caps
+  run h2-refused     0 $H:8479/api?t=caps $H:8479/api?t=caps $H:8479/api?t=caps
+  return 0
+fi
 run control      0 $T:8441/api?t=caps
 run x448-hrr     0 $T:8442/api?t=caps
 run hrr-resume   0 $T:8443/api?t=caps $T:8443/api?t=search $T:8443/api?t=search

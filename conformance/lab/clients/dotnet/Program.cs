@@ -12,13 +12,21 @@ var client = new HttpClient(handler)
     DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower,
     Timeout = TimeSpan.FromSeconds(20),
 };
-foreach (var url in args[2..])
+foreach (var arg in args[2..])
 {
-    var o = new Dictionary<string, object> { ["client"] = Environment.GetEnvironmentVariable("LAB_NAME") ?? "dotnet", ["test"] = tag, ["url"] = url };
+    var o = new Dictionary<string, object> { ["client"] = Environment.GetEnvironmentVariable("LAB_NAME") ?? "dotnet", ["test"] = tag, ["url"] = arg };
     try
     {
-        var req = new HttpRequestMessage(HttpMethod.Get, url) { Version = HttpVersion.Version20, VersionPolicy = HttpVersionPolicy.RequestVersionOrLower };
+        // "post:URL" POSTs 1 KiB.
+        var post = arg.StartsWith("post:");
+        var url = post ? arg[5..] : arg;
+        var req = new HttpRequestMessage(post ? HttpMethod.Post : HttpMethod.Get, url) { Version = HttpVersion.Version20, VersionPolicy = HttpVersionPolicy.RequestVersionOrLower };
         req.Headers.TryAddWithoutValidation("User-Agent", $"lab/dotnet/{tag}");
+        if (post)
+        {
+            req.Content = new ByteArrayContent(new byte[1024]);
+            req.Content.Headers.TryAddWithoutValidation("Content-Type", "application/octet-stream");
+        }
         using var resp = await client.SendAsync(req);
         await resp.Content.ReadAsStringAsync();
         o["ok"] = true; o["proto"] = resp.Version.ToString(); o["status"] = (int)resp.StatusCode;

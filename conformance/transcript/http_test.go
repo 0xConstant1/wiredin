@@ -125,6 +125,66 @@ func TestNormalizeHTTP(t *testing.T) {
 			},
 		},
 		{
+			// curl raises each stream's window to 10 MiB as it opens it, in
+			// two updates that race the response; here the first beats a
+			// 3-octet response and the second does not.
+			name: "window raises before the first DATA",
+			give: HTTPConn{
+				Server: []ServerFrame{serverSettings, sframe(40, H2Frame{Type: "DATA", Stream: 1, Len: 3, Flags: 0x1})},
+				Frames: []ClientFrame{
+					cframe(15, H2Frame{Type: "SETTINGS", Settings: []H2Setting{{ID: 4, Value: 65536}}}),
+					cframe(15, H2Frame{Type: "HEADERS", Stream: 1, Flags: 0x5}),
+					cframe(15, H2Frame{Type: "WINDOW_UPDATE", Stream: 1, Increment: 10420224}),
+					cframe(40, H2Frame{Type: "WINDOW_UPDATE", Stream: 1, Increment: 10420224}),
+				},
+			},
+			want: []string{"alpn:-", "s:settings 3=100", "c:settings 4=65536", "c:headers s1 end_stream end_headers", "c:wu s1 +10420224", "c:wu s1 +10420224", "close:none"},
+		},
+		{
+			name: "window raises after the first DATA",
+			give: HTTPConn{
+				Server: []ServerFrame{serverSettings, sframe(40, H2Frame{Type: "DATA", Stream: 1, Len: 3, Flags: 0x1})},
+				Frames: []ClientFrame{
+					cframe(15, H2Frame{Type: "SETTINGS", Settings: []H2Setting{{ID: 4, Value: 65536}}}),
+					cframe(15, H2Frame{Type: "HEADERS", Stream: 1, Flags: 0x5}),
+					cframe(40, H2Frame{Type: "WINDOW_UPDATE", Stream: 1, Increment: 10420224}),
+					cframe(40, H2Frame{Type: "WINDOW_UPDATE", Stream: 1, Increment: 10420224}),
+				},
+			},
+			want: []string{"alpn:-", "s:settings 3=100", "c:settings 4=65536", "c:headers s1 end_stream end_headers", "c:wu s1 +10420224", "c:wu s1 +10420224", "close:none"},
+		},
+		{
+			// After a refill, a larger update is the window growing with
+			// the read rate, which varies, so it stays in the run.
+			name: "growth after a refill",
+			give: HTTPConn{
+				Server: []ServerFrame{serverSettings, data(20000, 1), data(40000, 1), data(60000, 1)},
+				Frames: []ClientFrame{
+					cframe(15, H2Frame{Type: "HEADERS", Stream: 1, Flags: 0x5}),
+					cframe(20000, H2Frame{Type: "WINDOW_UPDATE", Stream: 1, Increment: 8192}),
+					cframe(40000, H2Frame{Type: "WINDOW_UPDATE", Stream: 1, Increment: 147454}),
+				},
+			},
+			want: []string{"alpn:-", "s:settings 3=100", "c:headers s1 end_stream end_headers", "c:wu s1 used=10% grow", "close:none"},
+		},
+		{
+			// Whether a window update for the refused stream leaves before
+			// the client reads the RST_STREAM is a race; curl's does in
+			// some runs and not in others.
+			name: "updates on a reset stream",
+			give: HTTPConn{
+				Server: []ServerFrame{serverSettings, sframe(30, H2Frame{Type: "RST_STREAM", Stream: 1, Error: "REFUSED_STREAM"})},
+				Frames: []ClientFrame{
+					cframe(15, H2Frame{Type: "HEADERS", Stream: 1, Flags: 0x5}),
+					cframe(15, H2Frame{Type: "WINDOW_UPDATE", Stream: 1, Increment: 10420224}),
+					cframe(30, H2Frame{Type: "WINDOW_UPDATE", Stream: 1, Increment: 10420224}),
+					cframe(30, H2Frame{Type: "GOAWAY", Error: "NO_ERROR"}),
+				},
+				Close: HTTPClose{How: "close_notify"},
+			},
+			want: []string{"alpn:-", "s:settings 3=100", "c:headers s1 end_stream end_headers", "s:rst s1 REFUSED_STREAM", "c:goaway last=0 NO_ERROR", "close:close_notify"},
+		},
+		{
 			name: "server frames the client reacts to",
 			give: HTTPConn{
 				Server: []ServerFrame{
