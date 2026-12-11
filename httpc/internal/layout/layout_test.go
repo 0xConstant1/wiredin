@@ -1,0 +1,319 @@
+package layout
+
+import (
+	"slices"
+	"strconv"
+	"testing"
+
+	"github.com/0xConstant1/wiredin"
+)
+
+// fields builds header fields from name, value pairs.
+func fields(kv ...string) []wiredin.HeaderField {
+	out := make([]wiredin.HeaderField, 0, len(kv)/2)
+	for i := 0; i < len(kv); i += 2 {
+		out = append(out, wiredin.HeaderField{Name: kv[i], Value: kv[i+1]})
+	}
+	return out
+}
+
+var (
+	_slot = wiredin.TemplateField{Kind: wiredin.FieldCaller}
+	_host = wiredin.TemplateField{Name: "Host", Kind: wiredin.FieldComputed}
+	_cl   = wiredin.TemplateField{Name: "Content-Length", Kind: wiredin.FieldComputed}
+	_te   = wiredin.TemplateField{Name: "Transfer-Encoding", Kind: wiredin.FieldComputed}
+
+	_dotnet = wiredin.HeaderTemplate{_host, _slot, _cl, _te}
+	_urllib = wiredin.HeaderTemplate{
+		{Name: "Accept-Encoding", Value: "identity", Kind: wiredin.FieldDefault},
+		_host,
+		_slot,
+		{Name: "Connection", Value: "close", Kind: wiredin.FieldDefault},
+	}
+)
+
+func TestMerge(t *testing.T) {
+	tests := []struct {
+		name         string
+		giveTemplate wiredin.HeaderTemplate
+		giveCaller   []wiredin.HeaderField
+		giveComputed []wiredin.HeaderField
+		want         []wiredin.HeaderField
+	}{
+		{
+			name:         "empty template puts host first",
+			giveCaller:   fields("User-Agent", "x", "accept", "*/*"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("Host", "h", "User-Agent", "x", "accept", "*/*"),
+		},
+		{
+			name:         "empty template puts content-length last",
+			giveCaller:   fields("User-Agent", "x"),
+			giveComputed: fields("Host", "h", "Content-Length", "5"),
+			want:         fields("Host", "h", "User-Agent", "x", "Content-Length", "5"),
+		},
+		{
+			name:         "empty template keeps the caller's host at its place",
+			giveCaller:   fields("User-Agent", "x", "host", "c"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("User-Agent", "x", "host", "c"),
+		},
+		{
+			name:         "empty template with nothing",
+			giveComputed: nil,
+			want:         nil,
+		},
+		{
+			name:         "dotnet get",
+			giveTemplate: _dotnet,
+			giveCaller:   fields("User-Agent", "Radarr/6.0", "Accept", "*/*"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("Host", "h", "User-Agent", "Radarr/6.0", "Accept", "*/*"),
+		},
+		{
+			name:         "dotnet post",
+			giveTemplate: _dotnet,
+			giveCaller:   fields("Content-Type", "text/plain"),
+			giveComputed: fields("Host", "h", "Content-Length", "5"),
+			want:         fields("Host", "h", "Content-Type", "text/plain", "Content-Length", "5"),
+		},
+		{
+			name:         "dotnet chunked",
+			giveTemplate: _dotnet,
+			giveComputed: fields("Host", "h", "Transfer-Encoding", "chunked"),
+			want:         fields("Host", "h", "Transfer-Encoding", "chunked"),
+		},
+		{
+			name:         "computed takes the template's case",
+			giveTemplate: wiredin.HeaderTemplate{{Name: "host", Kind: wiredin.FieldComputed}},
+			giveComputed: fields("Host", "h"),
+			want:         fields("host", "h"),
+		},
+		{
+			name:         "caller's host goes at the template's place in the caller's case",
+			giveTemplate: _dotnet,
+			giveCaller:   fields("Accept", "*/*", "HOST", "c"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("HOST", "c", "Accept", "*/*"),
+		},
+		{
+			name:         "caller's content-length goes at the template's place",
+			giveTemplate: _dotnet,
+			giveCaller:   fields("content-length", "5", "Accept", "*/*"),
+			giveComputed: fields("Host", "h", "Content-Length", "5"),
+			want:         fields("Host", "h", "Accept", "*/*", "content-length", "5"),
+		},
+		{
+			name:         "urllib get",
+			giveTemplate: _urllib,
+			giveCaller:   fields("User-Agent", "Python-urllib/3.14"),
+			giveComputed: fields("Host", "h"),
+			want: fields("Accept-Encoding", "identity", "Host", "h",
+				"User-Agent", "Python-urllib/3.14", "Connection", "close"),
+		},
+		{
+			name:         "caller overrides a default at the template's place",
+			giveTemplate: _urllib,
+			giveCaller:   fields("Connection", "keep-alive", "User-Agent", "u", "accept-encoding", "gzip"),
+			giveComputed: fields("Host", "h"),
+			want: fields("accept-encoding", "gzip", "Host", "h",
+				"User-Agent", "u", "Connection", "keep-alive"),
+		},
+		{
+			name:         "urllib post puts the unplaced content-length last",
+			giveTemplate: _urllib,
+			giveComputed: fields("Host", "h", "Content-Length", "3"),
+			want: fields("Accept-Encoding", "identity", "Host", "h",
+				"Connection", "close", "Content-Length", "3"),
+		},
+		{
+			name: "template without host puts host first",
+			giveTemplate: wiredin.HeaderTemplate{
+				{Name: "Accept", Value: "*/*", Kind: wiredin.FieldDefault},
+				_slot,
+			},
+			giveCaller:   fields("User-Agent", "u"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("Host", "h", "Accept", "*/*", "User-Agent", "u"),
+		},
+		{
+			name:         "no caller slot puts the caller's fields last",
+			giveTemplate: wiredin.HeaderTemplate{_host, _cl},
+			giveCaller:   fields("B", "2", "A", "1"),
+			giveComputed: fields("Host", "h", "Content-Length", "0"),
+			want:         fields("Host", "h", "Content-Length", "0", "B", "2", "A", "1"),
+		},
+		{
+			name: "named caller field places the caller's header there",
+			giveTemplate: wiredin.HeaderTemplate{
+				_host,
+				{Name: "User-Agent", Kind: wiredin.FieldCaller},
+				_slot,
+				{Name: "Cookie", Kind: wiredin.FieldCaller},
+			},
+			giveCaller:   fields("Cookie", "a=1", "Accept", "*/*", "user-agent", "u"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("Host", "h", "user-agent", "u", "Accept", "*/*", "Cookie", "a=1"),
+		},
+		{
+			name: "named caller field the caller did not send writes nothing",
+			giveTemplate: wiredin.HeaderTemplate{
+				{Name: "User-Agent", Kind: wiredin.FieldCaller},
+				_host,
+				_slot,
+			},
+			giveCaller:   fields("Accept", "*/*"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("Host", "h", "Accept", "*/*"),
+		},
+		{
+			name:         "repeated caller fields stay together at the template's place",
+			giveTemplate: wiredin.HeaderTemplate{_host, {Name: "Cookie", Kind: wiredin.FieldCaller}, _slot},
+			giveCaller:   fields("Cookie", "a=1", "Accept", "*/*", "cookie", "b=2"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("Host", "h", "Cookie", "a=1", "cookie", "b=2", "Accept", "*/*"),
+		},
+		{
+			name:         "repeated caller fields in the slot keep their order",
+			giveTemplate: _dotnet,
+			giveCaller:   fields("X", "1", "Y", "2", "X", "3"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("Host", "h", "X", "1", "Y", "2", "X", "3"),
+		},
+		{
+			name:         "computed the template names but the request lacks is skipped",
+			giveTemplate: _dotnet,
+			giveComputed: fields("Host", "h"),
+			want:         fields("Host", "h"),
+		},
+		{
+			name: "default named host is the template's rule, not the computed one",
+			giveTemplate: wiredin.HeaderTemplate{
+				_slot,
+				{Name: "Host", Value: "fixed", Kind: wiredin.FieldDefault},
+			},
+			giveCaller:   fields("A", "1"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("A", "1", "Host", "fixed"),
+		},
+		{
+			name:         "more caller fields than the stack bitmap",
+			giveTemplate: wiredin.HeaderTemplate{_host, {Name: "Z", Kind: wiredin.FieldCaller}, _slot},
+			giveCaller:   append(numbered(39), fields("Z", "z")...),
+			giveComputed: fields("Host", "h"),
+			want:         slices.Concat(fields("Host", "h", "Z", "z"), numbered(39)),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := Merge(nil, tt.giveTemplate, tt.giveCaller, tt.giveComputed)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("Merge() =\n%v\nwant\n%v", got, tt.want)
+			}
+		})
+	}
+}
+
+// numbered returns n fields named F0, F1, ...
+func numbered(n int) []wiredin.HeaderField {
+	out := make([]wiredin.HeaderField, 0, n)
+	for i := range n {
+		out = append(out, wiredin.HeaderField{Name: "F" + strconv.Itoa(i), Value: "v"})
+	}
+	return out
+}
+
+func TestMergeAppendsToDst(t *testing.T) {
+	dst := fields("Keep", "me")
+	got := Merge(dst, _dotnet, fields("A", "1"), fields("Host", "h"))
+	want := fields("Keep", "me", "Host", "h", "A", "1")
+	if !slices.Equal(got, want) {
+		t.Errorf("Merge() = %v, want %v", got, want)
+	}
+}
+
+func TestMergeH2(t *testing.T) {
+	chrome := wiredin.HeaderTemplate{
+		_slot,
+		{Name: "priority", Value: "u=0, i", Kind: wiredin.FieldDefault},
+	}
+	tests := []struct {
+		name         string
+		giveTemplate wiredin.HeaderTemplate
+		giveCaller   []wiredin.HeaderField
+		giveComputed []wiredin.HeaderField
+		want         []wiredin.HeaderField
+	}{
+		{
+			name:         "lowercases and drops host",
+			giveCaller:   fields("User-Agent", "u", "Accept", "*/*"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("user-agent", "u", "accept", "*/*"),
+		},
+		{
+			name:         "drops the caller's host",
+			giveCaller:   fields("Host", "c", "Accept", "*/*"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("accept", "*/*"),
+		},
+		{
+			name: "drops connection-specific fields",
+			giveCaller: fields("Connection", "keep-alive", "Keep-Alive", "timeout=5",
+				"Proxy-Connection", "keep-alive", "Transfer-Encoding", "chunked",
+				"Upgrade", "h2c", "A", "1"),
+			want: fields("a", "1"),
+		},
+		{
+			name:       "keeps te trailers and drops other te",
+			giveCaller: fields("TE", "Trailers", "te", "gzip"),
+			want:       fields("te", "Trailers"),
+		},
+		{
+			name:         "keeps content-length",
+			giveTemplate: _dotnet,
+			giveComputed: fields("Host", "h", "Content-Length", "5"),
+			want:         fields("content-length", "5"),
+		},
+		{
+			name:         "template default after the caller",
+			giveTemplate: chrome,
+			giveCaller:   fields("accept", "*/*"),
+			want:         fields("accept", "*/*", "priority", "u=0, i"),
+		},
+		{
+			name:         "caller overrides the default at its place",
+			giveTemplate: chrome,
+			giveCaller:   fields("Priority", "u=1", "accept", "*/*"),
+			want:         fields("accept", "*/*", "priority", "u=1"),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := MergeH2(nil, tt.giveTemplate, tt.giveCaller, tt.giveComputed)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("MergeH2() =\n%v\nwant\n%v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestMergeH2KeepsDst(t *testing.T) {
+	dst := fields("Keep", "Me")
+	got := MergeH2(dst, nil, fields("Host", "c", "A", "1"), nil)
+	want := fields("Keep", "Me", "a", "1")
+	if !slices.Equal(got, want) {
+		t.Errorf("MergeH2() = %v, want %v", got, want)
+	}
+}
+
+func TestMergeAllocs(t *testing.T) {
+	caller := fields("User-Agent", "u", "Accept", "*/*")
+	computed := fields("Host", "h", "Content-Length", "5")
+	dst := make([]wiredin.HeaderField, 0, 8)
+	allocs := testing.AllocsPerRun(100, func() {
+		dst = Merge(dst[:0], _urllib, caller, computed)
+	})
+	if allocs != 0 {
+		t.Errorf("Merge allocates %v times with room in dst, want 0", allocs)
+	}
+}
