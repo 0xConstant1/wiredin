@@ -71,11 +71,22 @@ const (
 	// _bigPrefix paths get a _bigSize body; others get "ok\n".
 	_bigPrefix = "/big"
 	_bigSize   = 4 << 20
+	// _pagePath, as a connection's first request, is the page a browser
+	// fetch()es the probe's URLs from. The probe answers it as 8473 does its
+	// first response, GOAWAY or Connection: close, so the fetches start a
+	// connection of their own, and marks the record Page. Its icon link
+	// stops the browser from asking for /favicon.ico.
+	_pagePath = "/lab/page"
+	_page     = `<!doctype html><link rel="icon" href="data:,"><title>lab</title>`
 )
 
-func responseBody(path string) []byte {
-	if strings.HasPrefix(path, _bigPrefix) {
-		return make([]byte, _bigSize)
+// response is the content type and body the probe answers path with.
+func response(path string) (string, []byte) {
+	switch {
+	case path == _pagePath:
+		return "text/html", []byte(_page)
+	case strings.HasPrefix(path, _bigPrefix):
+		return "text/plain", make([]byte, _bigSize)
 	}
-	return []byte("ok\n")
+	return "text/plain", []byte("ok\n")
 }

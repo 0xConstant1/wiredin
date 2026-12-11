@@ -3,6 +3,8 @@ N=firefox
 echo "$(hostname -i | cut -d" " -f1) $(date +%s)" > /ip/$N.txt
 IP=/ip/$N.txt
 C=$N
+# LAB_HTTP=nav: navigations, recorded apart from the fetch run.
+[ "$LAB_HTTP" = nav ] && C=$N-nav
 run() {
   tag=$1; shift 2
   prof=$(mktemp -d)

@@ -703,23 +703,30 @@ func (m *machine) streamError(now time.Time, id uint32, code wire.ErrCode) {
 }
 
 // connError ends the connection on a broken rule. ErrorGoAwayAndResets writes GOAWAY and
-// then RST_STREAM per open stream, both PROTOCOL_ERROR whatever the rule, as OkHttp does.
+// then RST_STREAM per open stream, both PROTOCOL_ERROR whatever the rule, as OkHttp does;
+// ErrorGoAway writes GOAWAY with the rule's code.
 func (m *machine) connError(code wire.ErrCode, reason string) {
-	if m.stack.GoAway.OnError == wiredin.ErrorGoAwayAndResets {
+	switch m.stack.GoAway.OnError {
+	case wiredin.ErrorGoAwayAndResets:
 		m.goAwayOnce(wire.ErrCodeProtocol)
 		for _, id := range m.ids() {
 			if m.streams[id].send != sendHeld {
 				m.out = appendRSTStream(m.out, id, wire.ErrCodeProtocol)
 			}
 		}
+	case wiredin.ErrorGoAway:
+		m.out = appendGoAway(m.out, code)
 	}
 	m.finish(&wire.ConnError{Code: code, Reason: reason})
 }
 
 // closeWith ends the connection on the client's side.
 func (m *machine) closeWith(reason error) {
-	if m.stack.GoAway.OnClose == wiredin.CloseGoAway {
+	switch m.stack.GoAway.OnClose {
+	case wiredin.CloseGoAway:
 		m.goAwayOnce(wire.ErrCodeNo)
+	case wiredin.CloseGoAwayAlways:
+		m.out = appendGoAway(m.out, wire.ErrCodeNo)
 	}
 	m.finish(reason)
 }
@@ -799,6 +806,11 @@ func (m *machine) writeHeaders(id uint32, s *stream, fields []wiredin.HeaderFiel
 	for len(rest) > 0 {
 		fragment, rest = cutAt(rest, int(m.peerMaxFrame))
 		m.out = appendContinuation(m.out, id, len(rest) == 0, fragment)
+	}
+	if inc := m.stack.StreamWindowIncrement; inc > 0 {
+		m.out = appendWindowUpdate(m.out, id, inc)
+		s.recvWindow += int64(inc)
+		s.recvAvail += int64(inc)
 	}
 	m.holdFirst = false
 }

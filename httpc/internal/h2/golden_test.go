@@ -62,6 +62,21 @@ func TestLabFirstFlight(t *testing.T) {
 			authority: "http-okhttp.lab:8470",
 			caller:    fields("User-Agent", "lab/okhttp/h2"),
 		},
+		{
+			preset:    "chrome-158",
+			client:    "chrome",
+			authority: "http-chrome.lab:8470",
+			// The lab's Chrome is headless; a caller's User-Agent takes the pinned one's place.
+			caller: fields("Referer", "https://http-chrome.lab:8470/lab/page",
+				"User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "+
+					"HeadlessChrome/159.0.0.0 Safari/537.36"),
+		},
+		{
+			preset:    "firefox-161",
+			client:    "firefox",
+			authority: "http-firefox.lab:8470",
+			caller:    fields("Referer", "https://http-firefox.lab:8470/lab/page"),
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.preset, func(t *testing.T) {

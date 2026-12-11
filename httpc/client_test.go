@@ -695,7 +695,7 @@ func TestNewRejects(t *testing.T) {
 	}{
 		{
 			name: "h2 hello without an h2 stack",
-			give: func(t *testing.T) wiredin.Profile { return preset(t, "chrome-158", nil) },
+			give: func(t *testing.T) wiredin.Profile { return preset(t, "edge-158", nil) },
 			want: "no HTTP/2 stack",
 		},
 		{

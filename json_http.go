@@ -41,21 +41,22 @@ type (
 	}
 
 	h2JSON struct {
-		Settings            []settingJSON       `json:"settings,omitempty"`
-		ConnWindowIncrement uint32              `json:"conn_window_increment,omitempty"`
-		PriorityFrames      []priorityFrameJSON `json:"priority_frames,omitempty"`
-		FirstStreamID       uint32              `json:"first_stream_id,omitempty"`
-		PseudoOrder         []string            `json:"pseudo_order"`
-		Priority            *priorityJSON       `json:"priority,omitempty"`
-		Headers             []fieldJSON         `json:"headers,omitempty"`
-		HPACK               hpackJSON           `json:"hpack"`
-		Start               string              `json:"start,omitempty"`
-		Writes              *writesJSON         `json:"writes,omitempty"`
-		EndStreamAlone      bool                `json:"end_stream_alone,omitempty"`
-		Flow                *flowJSON           `json:"flow,omitempty"`
-		Ping                *pingJSON           `json:"ping,omitempty"`
-		GoAway              *goAwayJSON         `json:"goaway,omitempty"`
-		Refused             string              `json:"refused,omitempty"`
+		Settings              []settingJSON       `json:"settings,omitempty"`
+		ConnWindowIncrement   uint32              `json:"conn_window_increment,omitempty"`
+		StreamWindowIncrement uint32              `json:"stream_window_increment,omitempty"`
+		PriorityFrames        []priorityFrameJSON `json:"priority_frames,omitempty"`
+		FirstStreamID         uint32              `json:"first_stream_id,omitempty"`
+		PseudoOrder           []string            `json:"pseudo_order"`
+		Priority              *priorityJSON       `json:"priority,omitempty"`
+		Headers               []fieldJSON         `json:"headers,omitempty"`
+		HPACK                 hpackJSON           `json:"hpack"`
+		Start                 string              `json:"start,omitempty"`
+		Writes                *writesJSON         `json:"writes,omitempty"`
+		EndStreamAlone        bool                `json:"end_stream_alone,omitempty"`
+		Flow                  *flowJSON           `json:"flow,omitempty"`
+		Ping                  *pingJSON           `json:"ping,omitempty"`
+		GoAway                *goAwayJSON         `json:"goaway,omitempty"`
+		Refused               string              `json:"refused,omitempty"`
 	}
 
 	settingJSON struct {
@@ -75,11 +76,12 @@ type (
 	}
 
 	hpackJSON struct {
-		Huffman      string   `json:"huffman"`
-		IndexStatic  []int    `json:"index_static,omitempty"`
-		Insert       string   `json:"insert"`
-		Never        []string `json:"never,omitempty"`
-		MaxTableSize uint32   `json:"max_table_size,omitempty"`
+		Huffman       string   `json:"huffman"`
+		IndexStatic   []int    `json:"index_static,omitempty"`
+		Insert        string   `json:"insert"`
+		Never         []string `json:"never,omitempty"`
+		MaxTableSize  uint32   `json:"max_table_size,omitempty"`
+		LastNameMatch bool     `json:"last_name_match,omitempty"`
 	}
 
 	writesJSON struct {
@@ -147,7 +149,7 @@ var (
 	}
 	_huffmanNames = enumNames[Huffman]{
 		what: "huffman mode", first: HuffmanNever,
-		names: []string{"never", "shorter"},
+		names: []string{"never", "shorter", "always"},
 	}
 	_insertNames = enumNames[Insert]{
 		what: "insert mode", first: InsertNone,
@@ -163,11 +165,11 @@ var (
 	}
 	_errorActionNames = enumNames[ErrorAction]{
 		what: "error action", first: ErrorClose,
-		names: []string{"close", "goaway_and_resets"},
+		names: []string{"close", "goaway_and_resets", "goaway"},
 	}
 	_closeActionNames = enumNames[CloseAction]{
 		what: "close action", first: CloseQuiet,
-		names: []string{"quiet", "goaway"},
+		names: []string{"quiet", "goaway", "goaway_always"},
 	}
 	_refusalNames = enumNames[RefusalMode]{
 		what: "refusal mode", first: RefusalKeepOffering,
@@ -307,15 +309,17 @@ func templateToJSON(t HeaderTemplate) []fieldJSON {
 
 func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 	out := &h2JSON{
-		ConnWindowIncrement: h.ConnWindowIncrement,
-		FirstStreamID:       h.FirstStreamID,
-		Priority:            priorityToJSON(h.Priority),
-		Headers:             templateToJSON(h.Headers),
+		ConnWindowIncrement:   h.ConnWindowIncrement,
+		StreamWindowIncrement: h.StreamWindowIncrement,
+		FirstStreamID:         h.FirstStreamID,
+		Priority:              priorityToJSON(h.Priority),
+		Headers:               templateToJSON(h.Headers),
 		HPACK: hpackJSON{
-			Huffman:      _huffmanNames.name(h.HPACK.Huffman),
-			Insert:       _insertNames.name(h.HPACK.Insert),
-			Never:        h.HPACK.Never,
-			MaxTableSize: h.HPACK.MaxTableSize,
+			Huffman:       _huffmanNames.name(h.HPACK.Huffman),
+			Insert:        _insertNames.name(h.HPACK.Insert),
+			Never:         h.HPACK.Never,
+			MaxTableSize:  h.HPACK.MaxTableSize,
+			LastNameMatch: h.HPACK.LastNameMatch,
 		},
 		Start:          _startNames.name(h.Start),
 		EndStreamAlone: h.EndStreamAlone,
@@ -453,12 +457,14 @@ func templateFromJSON(in []fieldJSON) (HeaderTemplate, error) {
 
 func (in *h2JSON) stack() (*H2Stack, error) {
 	h := &H2Stack{
-		ConnWindowIncrement: in.ConnWindowIncrement,
-		FirstStreamID:       in.FirstStreamID,
-		Priority:            in.Priority.priority(),
+		ConnWindowIncrement:   in.ConnWindowIncrement,
+		StreamWindowIncrement: in.StreamWindowIncrement,
+		FirstStreamID:         in.FirstStreamID,
+		Priority:              in.Priority.priority(),
 		HPACK: HPACKPolicy{
-			Never:        in.HPACK.Never,
-			MaxTableSize: in.HPACK.MaxTableSize,
+			Never:         in.HPACK.Never,
+			MaxTableSize:  in.HPACK.MaxTableSize,
+			LastNameMatch: in.HPACK.LastNameMatch,
 		},
 		EndStreamAlone: in.EndStreamAlone,
 	}

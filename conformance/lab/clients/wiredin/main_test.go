@@ -62,24 +62,37 @@ func TestStackProfilesOfferH2(t *testing.T) {
 }
 
 func TestFetchHTTP(t *testing.T) {
-	type seen struct{ method, proto, ua, contentType string }
+	type seen struct{ method, proto, ua, contentType, origin string }
 	var got []seen
 	s := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		io.Copy(io.Discard, r.Body)
-		got = append(got, seen{r.Method, r.Proto, r.UserAgent(), r.Header.Get("Content-Type")})
+		got = append(got, seen{r.Method, r.Proto, r.UserAgent(), r.Header.Get("Content-Type"), r.Header.Get("Origin")})
 	}))
 	s.EnableHTTP2 = true
 	s.StartTLS()
 	defer s.Close()
 	tlsConf := &tls.Config{RootCAs: s.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs}
+	port := s.URL[strings.LastIndex(s.URL, ":")+1:]
 	tests := []struct {
-		name, ua, proto string
+		name, ua, proto, origin string
 	}{
 		{name: "dotnet", ua: "lab/dotnet/t", proto: "HTTP/2.0"},
 		{name: "dotnet6", ua: "lab/dotnet/t", proto: "HTTP/2.0"},
 		{name: "okhttp", ua: "lab/okhttp/t", proto: "HTTP/2.0"},
 		{name: "python", ua: "lab/python/t", proto: "HTTP/1.1"},
 		{name: "openssl", ua: "lab/openssl/t", proto: "HTTP/1.0"},
+		{
+			name:   "chrome",
+			ua:     profiles["chrome"]().HTTP.H2.Headers[3].Value,
+			proto:  "HTTP/2.0",
+			origin: "https://http-chrome.lab:" + port,
+		},
+		{
+			name:   "firefox",
+			ua:     profiles["firefox"]().HTTP.H2.Headers[0].Value,
+			proto:  "HTTP/2.0",
+			origin: "https://http-firefox.lab:" + port,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -95,8 +108,8 @@ func TestFetchHTTP(t *testing.T) {
 				t.Fatalf("failed: %s", out.String())
 			}
 			want := []seen{
-				{"GET", tt.proto, tt.ua, ""},
-				{"POST", tt.proto, tt.ua, "application/octet-stream"},
+				{"GET", tt.proto, tt.ua, "", ""},
+				{"POST", tt.proto, tt.ua, "application/octet-stream", tt.origin},
 			}
 			if !slices.Equal(got, want) {
 				t.Errorf("server saw %v, want %v", got, want)

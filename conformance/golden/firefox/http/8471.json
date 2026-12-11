@@ -1,0 +1,347 @@
+{
+	"client": "firefox",
+	"port": 8471,
+	"conns": [
+		{
+			"port": 8471,
+			"sni": "http-firefox.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.3:57980",
+			"accepted": "2026-12-11T19:23:11.499975752Z",
+			"frames": [
+				{
+					"at": 2.658,
+					"server_bytes": 0,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 131072
+						},
+						{
+							"id": 5,
+							"value": 16384
+						}
+					]
+				},
+				{
+					"at": 2.696,
+					"server_bytes": 0,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 12517377
+				},
+				{
+					"at": 2.746,
+					"server_bytes": 0,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 3,
+					"len": 235,
+					"priority": {
+						"dep": 0,
+						"weight": 21
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 5,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-firefox.lab:8471",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-firefox.lab:8471/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=4",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "te",
+							"value": "trailers",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 2.804,
+					"server_bytes": 0,
+					"type": "WINDOW_UPDATE",
+					"stream": 3,
+					"len": 4,
+					"increment": 12451840
+				},
+				{
+					"at": 502.6,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 594.393,
+					"server_bytes": 58,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 5,
+					"len": 28,
+					"priority": {
+						"dep": 0,
+						"weight": 21
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 5,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": ":authority",
+							"value": "http-firefox.lab:8471"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0"
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "referer",
+							"value": "https://http-firefox.lab:8471/lab/page"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "sec-fetch-dest",
+							"value": "empty"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "sec-fetch-mode",
+							"value": "cors"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "priority",
+							"value": "u=4"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "te",
+							"value": "trailers"
+						}
+					]
+				},
+				{
+					"at": 594.445,
+					"server_bytes": 58,
+					"type": "WINDOW_UPDATE",
+					"stream": 5,
+					"len": 4,
+					"increment": 12451840
+				},
+				{
+					"at": 909.059,
+					"server_bytes": 82,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "NO_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 502.381,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 502.429,
+					"end": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 502.429,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 502.429,
+					"end": 58,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 594.543,
+					"end": 82,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 3
+				},
+				{
+					"at": 594.543,
+					"end": 82,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 5,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 910.187,
+				"idle": 1.1280000000000427
+			}
+		}
+	]
+}

@@ -1,5 +1,5 @@
 {
-	"version": 2,
+	"version": 3,
 	"name": "chrome",
 	"browser_versions": [
 		"158",
@@ -159,5 +159,6 @@
 		],
 		"shuffle_extensions": true
 	},
-	"stack": "boringssl"
+	"stack": "boringssl",
+	"http": "chrome"
 }

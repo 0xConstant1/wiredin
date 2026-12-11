@@ -253,8 +253,8 @@ func TestProfileJSONHTTPRejects(t *testing.T) {
 			name:    "bad huffman",
 			version: 3,
 			give: `{"h2": {"pseudo_order": [":method", ":scheme", ":authority", ":path"],
-				"hpack": {"huffman": "always", "insert": "none"}}}`,
-			want: `huffman mode "always"`,
+				"hpack": {"huffman": "sometimes", "insert": "none"}}}`,
+			want: `huffman mode "sometimes"`,
 		},
 		{
 			name:    "bad index_static",
@@ -393,7 +393,9 @@ func TestPresetHTTPStacks(t *testing.T) {
 		{give: "okhttp-jvm-25", want: okHTTP4()},
 		{give: "python-urllib-3.14", want: urllibHTTP()},
 		{give: "openssl-3.5", want: http10()},
-		{give: "chrome-158", want: HTTPStack{}},
+		{give: "chrome-158", want: chromeHTTP()},
+		{give: "firefox-161", want: firefoxHTTP()},
+		{give: "edge-158", want: HTTPStack{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.give, func(t *testing.T) {
@@ -423,6 +425,8 @@ func TestPresetFilesNameHTTPStacks(t *testing.T) {
 		"okhttp-jvm-25":      "okhttp4",
 		"python-urllib-3.14": "urllib",
 		"openssl-3.5":        "http10",
+		"chrome-158":         "chrome",
+		"firefox-161":        "firefox",
 	}
 	got := map[string]string{}
 	for browser, files := range presetFiles() {

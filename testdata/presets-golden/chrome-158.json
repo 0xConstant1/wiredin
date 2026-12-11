@@ -316,5 +316,239 @@
 		"TLS13Padding": 0,
 		"CloseUserCanceled": false,
 		"FullRecords": false
+	},
+	"HTTP": {
+		"h1": {
+			"headers": [
+				{
+					"name": "Host",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "Connection",
+					"value": "keep-alive",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Content-Length",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "sec-ch-ua-platform",
+					"value": "\"Linux\"",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "User-Agent",
+					"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "sec-ch-ua",
+					"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Content-Type",
+					"kind": "caller"
+				},
+				{
+					"name": "sec-ch-ua-mobile",
+					"value": "?0",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Accept",
+					"value": "*/*",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Origin",
+					"kind": "caller"
+				},
+				{
+					"name": "Sec-Fetch-Site",
+					"value": "same-origin",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Sec-Fetch-Mode",
+					"value": "cors",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Sec-Fetch-Dest",
+					"value": "empty",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Referer",
+					"kind": "caller"
+				},
+				{
+					"name": "Accept-Encoding",
+					"value": "gzip, deflate, br, zstd",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Accept-Language",
+					"value": "en-US,en;q=0.9",
+					"kind": "default",
+					"pin": true
+				}
+			]
+		},
+		"h2": {
+			"settings": [
+				{
+					"id": "HEADER_TABLE_SIZE",
+					"value": 65536
+				},
+				{
+					"id": "ENABLE_PUSH",
+					"value": 0
+				},
+				{
+					"id": "INITIAL_WINDOW_SIZE",
+					"value": 6291456
+				},
+				{
+					"id": "MAX_HEADER_LIST_SIZE",
+					"value": 262144
+				}
+			],
+			"conn_window_increment": 15663105,
+			"first_stream_id": 1,
+			"pseudo_order": [
+				":method",
+				":authority",
+				":scheme",
+				":path"
+			],
+			"priority": {
+				"exclusive": true,
+				"weight": 219
+			},
+			"headers": [
+				{
+					"name": "content-length",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "sec-ch-ua-platform",
+					"value": "\"Linux\"",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "user-agent",
+					"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "sec-ch-ua",
+					"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "content-type",
+					"kind": "caller"
+				},
+				{
+					"name": "sec-ch-ua-mobile",
+					"value": "?0",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "accept",
+					"value": "*/*",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "origin",
+					"kind": "caller"
+				},
+				{
+					"name": "sec-fetch-site",
+					"value": "same-origin",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "sec-fetch-mode",
+					"value": "cors",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "sec-fetch-dest",
+					"value": "empty",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "referer",
+					"kind": "caller"
+				},
+				{
+					"name": "accept-encoding",
+					"value": "gzip, deflate, br, zstd",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "accept-language",
+					"value": "en-US,en;q=0.9",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "priority",
+					"value": "u=1, i",
+					"kind": "default",
+					"pin": true
+				}
+			],
+			"hpack": {
+				"huffman": "shorter",
+				"index_static": [
+					1,
+					61
+				],
+				"insert": "regular"
+			},
+			"goaway": {
+				"drain": "close",
+				"on_error": "goaway"
+			}
+		},
+		"conn": {
+			"idle_timeout_ms": 300000,
+			"tcp_keep_alive_ms": 45000,
+			"retry": "unanswered"
+		}
 	}
 }

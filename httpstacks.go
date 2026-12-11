@@ -173,6 +173,200 @@ func http10() HTTPStack {
 	}
 }
 
+// The browser stacks are what a page's fetch() sends, same-origin, as the lab's Chrome
+// and Firefox send it (drive.py): the request a site's own scripts make, and what an
+// API client stands in for. A navigation differs in more than headers: Chrome sends
+// weight 256 and Firefox 42 in place of 220 and 22, and both send their navigation
+// Accept, Upgrade-Insecure-Requests, Sec-Fetch-User and "priority: u=0, i".
+//
+// Each template field the browser writes itself is pinned, so a caller's value for it
+// (a different Accept-Language, say) goes where the browser puts its own. Referer,
+// Origin and Content-Type are named caller fields: the page decides them, so the browser
+// writes them in its place only when the request has them. The caller's own fields go
+// where a script's fetch() headers go, in the caller's order; Chrome sorts a script's
+// headers by name, Firefox keeps the script's order. Their names keep the caller's case,
+// as a script's do on HTTP/1.1.
+//
+// The values that name the browser (User-Agent, sec-ch-ua) are those of the lab's
+// browser, without headless Chrome's "Headless" prefix, and its platform is Linux, as
+// the lab's is. The idle timeout and TCP keep-alive are each browser's documented
+// default, unmeasured.
+
+// chromeHTTP is Chrome 159's, on Linux.
+//
+// Chrome resends a refused stream on its connection, and on port 8479 resent a GET
+// whose connection dropped on a new one (RetryUnanswered; whether it resends a POST
+// is unmeasured). On a PUSH_PROMISE or a malformed frame it writes
+// GOAWAY with the error's code and a debug text of its own, which the stack leaves out.
+// It drops a drained connection once its streams end, and closes its connections with
+// no GOAWAY.
+func chromeHTTP() HTTPStack {
+	const (
+		ua    = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+		secUA = `"Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"`
+	)
+	return HTTPStack{
+		H1: H1Stack{
+			Headers: HeaderTemplate{
+				{Name: "Host", Kind: FieldComputed, Pin: true},
+				{Name: "Connection", Value: "keep-alive", Kind: FieldDefault, Pin: true},
+				{Name: "Content-Length", Kind: FieldComputed, Pin: true},
+				{Name: "sec-ch-ua-platform", Value: `"Linux"`, Kind: FieldDefault, Pin: true},
+				{Kind: FieldCaller},
+				{Name: "User-Agent", Value: ua, Kind: FieldDefault, Pin: true},
+				{Name: "sec-ch-ua", Value: secUA, Kind: FieldDefault, Pin: true},
+				{Name: "Content-Type", Kind: FieldCaller},
+				{Name: "sec-ch-ua-mobile", Value: "?0", Kind: FieldDefault, Pin: true},
+				{Name: "Accept", Value: "*/*", Kind: FieldDefault, Pin: true},
+				{Name: "Origin", Kind: FieldCaller},
+				{Name: "Sec-Fetch-Site", Value: "same-origin", Kind: FieldDefault, Pin: true},
+				{Name: "Sec-Fetch-Mode", Value: "cors", Kind: FieldDefault, Pin: true},
+				{Name: "Sec-Fetch-Dest", Value: "empty", Kind: FieldDefault, Pin: true},
+				{Name: "Referer", Kind: FieldCaller},
+				{Name: "Accept-Encoding", Value: "gzip, deflate, br, zstd", Kind: FieldDefault, Pin: true},
+				{Name: "Accept-Language", Value: "en-US,en;q=0.9", Kind: FieldDefault, Pin: true},
+			},
+		},
+		H2: &H2Stack{
+			Settings: []H2Setting{
+				{ID: SettingHeaderTableSize, Value: 65536},
+				{ID: SettingEnablePush, Value: 0},
+				{ID: SettingInitialWindowSize, Value: 6291456},
+				{ID: SettingMaxHeaderListSize, Value: 262144},
+			},
+			ConnWindowIncrement: 15663105,
+			FirstStreamID:       1,
+			PseudoOrder: [4]PseudoHeader{
+				PseudoMethod, PseudoAuthority, PseudoScheme, PseudoPath,
+			},
+			// fetch()'s HIGH priority, weight 220.
+			Priority: &H2Priority{Exclusive: true, Weight: 219},
+			Headers: HeaderTemplate{
+				{Name: "content-length", Kind: FieldComputed, Pin: true},
+				{Name: "sec-ch-ua-platform", Value: `"Linux"`, Kind: FieldDefault, Pin: true},
+				{Kind: FieldCaller},
+				{Name: "user-agent", Value: ua, Kind: FieldDefault, Pin: true},
+				{Name: "sec-ch-ua", Value: secUA, Kind: FieldDefault, Pin: true},
+				{Name: "content-type", Kind: FieldCaller},
+				{Name: "sec-ch-ua-mobile", Value: "?0", Kind: FieldDefault, Pin: true},
+				{Name: "accept", Value: "*/*", Kind: FieldDefault, Pin: true},
+				{Name: "origin", Kind: FieldCaller},
+				{Name: "sec-fetch-site", Value: "same-origin", Kind: FieldDefault, Pin: true},
+				{Name: "sec-fetch-mode", Value: "cors", Kind: FieldDefault, Pin: true},
+				{Name: "sec-fetch-dest", Value: "empty", Kind: FieldDefault, Pin: true},
+				{Name: "referer", Kind: FieldCaller},
+				{Name: "accept-encoding", Value: "gzip, deflate, br, zstd", Kind: FieldDefault, Pin: true},
+				{Name: "accept-language", Value: "en-US,en;q=0.9", Kind: FieldDefault, Pin: true},
+				{Name: "priority", Value: "u=1, i", Kind: FieldDefault, Pin: true},
+			},
+			// The encoder's own cap is unmeasured: the lab's server offers no more than 4096.
+			HPACK: HPACKPolicy{
+				Huffman:     HuffmanShorter,
+				IndexStatic: StaticRange{First: 1, Last: 61},
+				Insert:      InsertRegular,
+			},
+			// UpdateDivisor 2 is Chrome's; it returns a stream's window as its reader
+			// consumes it, so whether a 4 MiB body's refill beats END_STREAM is timing.
+			GoAway: GoAwayPolicy{Drain: DrainClose, OnError: ErrorGoAway},
+		},
+		// kUsedIdleSocketTimeout and kTCPKeepAliveSeconds in net/socket.
+		Conn: ConnPolicy{
+			IdleTimeout:  5 * time.Minute,
+			TCPKeepAlive: 45 * time.Second,
+			Retry:        RetryUnanswered,
+		},
+	}
+}
+
+// firefoxHTTP is Firefox 161's, on Linux.
+//
+// Firefox starts at stream 3 and grows each stream's window to 12 MiB right after its
+// HEADERS. It returns windows once 4 MiB of them are used (kMinimumToAck), a third of
+// the 12 MiB it grants. Its HPACK encoder Huffman-codes every string, names a literal
+// by the last table entry with that name (":path" is 5) and never indexes
+// Authorization.
+//
+// On port 8479 it resent a GET whose connection dropped on a new connection, as Chrome
+// did. It ends a drained connection once its streams end, writing its own GOAWAY even
+// after the server's, and closes every connection with GOAWAY(NO_ERROR). On a malformed
+// frame it writes GOAWAY(PROTOCOL_ERROR) and on a PUSH_PROMISE GOAWAY(INTERNAL_ERROR),
+// where the stack writes the error's own code, and it retried the push probe's request
+// on new connections up to network.http.request.max-attempts (10), which Retry has no
+// count for.
+func firefoxHTTP() HTTPStack {
+	const ua = "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0"
+	return HTTPStack{
+		H1: H1Stack{
+			Headers: HeaderTemplate{
+				{Name: "Host", Kind: FieldComputed, Pin: true},
+				{Name: "User-Agent", Value: ua, Kind: FieldDefault, Pin: true},
+				{Name: "Accept", Value: "*/*", Kind: FieldDefault, Pin: true},
+				{Name: "Accept-Language", Value: "en-US,en;q=0.9", Kind: FieldDefault, Pin: true},
+				{Name: "Accept-Encoding", Value: "gzip, deflate, br, zstd", Kind: FieldDefault, Pin: true},
+				{Name: "Referer", Kind: FieldCaller},
+				{Kind: FieldCaller},
+				{Name: "Content-Length", Kind: FieldComputed, Pin: true},
+				{Name: "Origin", Kind: FieldCaller},
+				{Name: "Connection", Value: "keep-alive", Kind: FieldDefault, Pin: true},
+				{Name: "Sec-Fetch-Dest", Value: "empty", Kind: FieldDefault, Pin: true},
+				{Name: "Sec-Fetch-Mode", Value: "cors", Kind: FieldDefault, Pin: true},
+				{Name: "Sec-Fetch-Site", Value: "same-origin", Kind: FieldDefault, Pin: true},
+				{Name: "Priority", Value: "u=4", Kind: FieldDefault, Pin: true},
+			},
+		},
+		H2: &H2Stack{
+			Settings: []H2Setting{
+				{ID: SettingHeaderTableSize, Value: 65536},
+				{ID: SettingEnablePush, Value: 0},
+				{ID: SettingInitialWindowSize, Value: 131072},
+				{ID: SettingMaxFrameSize, Value: 16384},
+			},
+			ConnWindowIncrement:   12517377,
+			StreamWindowIncrement: 12451840,
+			FirstStreamID:         3,
+			PseudoOrder: [4]PseudoHeader{
+				PseudoMethod, PseudoPath, PseudoAuthority, PseudoScheme,
+			},
+			// fetch()'s weight 22.
+			Priority: &H2Priority{Weight: 21},
+			Headers: HeaderTemplate{
+				{Name: "user-agent", Value: ua, Kind: FieldDefault, Pin: true},
+				{Name: "accept", Value: "*/*", Kind: FieldDefault, Pin: true},
+				{Name: "accept-language", Value: "en-US,en;q=0.9", Kind: FieldDefault, Pin: true},
+				{Name: "accept-encoding", Value: "gzip, deflate, br, zstd", Kind: FieldDefault, Pin: true},
+				{Name: "referer", Kind: FieldCaller},
+				{Kind: FieldCaller},
+				{Name: "content-length", Kind: FieldComputed, Pin: true},
+				{Name: "origin", Kind: FieldCaller},
+				{Name: "sec-fetch-dest", Value: "empty", Kind: FieldDefault, Pin: true},
+				{Name: "sec-fetch-mode", Value: "cors", Kind: FieldDefault, Pin: true},
+				{Name: "sec-fetch-site", Value: "same-origin", Kind: FieldDefault, Pin: true},
+				{Name: "priority", Value: "u=4", Kind: FieldDefault, Pin: true},
+				{Name: "te", Value: "trailers", Kind: FieldDefault, Pin: true},
+			},
+			HPACK: HPACKPolicy{
+				Huffman:       HuffmanAlways,
+				IndexStatic:   StaticRange{First: 1, Last: 61},
+				Insert:        InsertRegular,
+				Never:         []string{"authorization"},
+				LastNameMatch: true,
+			},
+			Flow: FlowPolicy{UpdateDivisor: 3},
+			GoAway: GoAwayPolicy{
+				Drain:   DrainClose,
+				OnError: ErrorGoAway,
+				OnClose: CloseGoAwayAlways,
+			},
+		},
+		// network.http.keep-alive.timeout and network.tcp.keepalive.idle_time.
+		Conn: ConnPolicy{
+			IdleTimeout:  115 * time.Second,
+			TCPKeepAlive: 10 * time.Minute,
+			Retry:        RetryUnanswered,
+		},
+	}
+}
+
 var _namedHTTPStacks = []struct {
 	name  string
 	stack func() HTTPStack
@@ -182,6 +376,8 @@ var _namedHTTPStacks = []struct {
 	{name: "okhttp4", stack: okHTTP4},
 	{name: "urllib", stack: urllibHTTP},
 	{name: "http10", stack: http10},
+	{name: "chrome", stack: chromeHTTP},
+	{name: "firefox", stack: firefoxHTTP},
 }
 
 func httpStackByName(name string) (HTTPStack, bool) {

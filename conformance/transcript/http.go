@@ -26,6 +26,9 @@ type HTTPConn struct {
 	Server   []ServerFrame `json:"server,omitempty"`
 	Requests []H1Request   `json:"requests,omitempty"`
 	Close    HTTPClose     `json:"close"`
+	// Page marks the connection that loaded the page a browser fetches the
+	// probe's URLs from; it is not part of the client's run.
+	Page bool `json:"page,omitempty"`
 }
 
 // HTTPTranscript is one client's connections to one HTTP probe, in the
@@ -184,10 +187,11 @@ func closeHTTPStep(c HTTPClose) string {
 type h2Normalizer struct {
 	c       HTTPConn
 	markers []ServerFrame
-	data    []ServerFrame   // DATA, by End
-	initial uint32          // the client's SETTINGS_INITIAL_WINDOW_SIZE
-	conn    int64           // the connection window with the client's grants
-	reset   map[uint32]bool // streams the server reset
+	data    []ServerFrame    // DATA, by End
+	initial uint32           // the client's SETTINGS_INITIAL_WINDOW_SIZE
+	conn    int64            // the connection window with the client's grants
+	granted map[uint32]int64 // each stream's grants
+	reset   map[uint32]bool  // streams the server reset
 
 	out      []string
 	refilled map[uint32]bool       // windows refilled at least once
@@ -215,7 +219,8 @@ const (
 func newH2Normalizer(c HTTPConn) *h2Normalizer {
 	n := &h2Normalizer{
 		c: c, initial: _defaultWindow, conn: _defaultWindow,
-		reset: map[uint32]bool{}, refilled: map[uint32]bool{}, refills: map[uint32]*refillRun{},
+		granted: map[uint32]int64{}, reset: map[uint32]bool{}, refilled: map[uint32]bool{},
+		refills: map[uint32]*refillRun{},
 	}
 	for _, f := range c.Server {
 		switch f.Type {
@@ -333,7 +338,9 @@ func (n *h2Normalizer) fields(f ClientFrame) {
 // window on opening it races the response's first DATA, so whether a few
 // octets arrived first must not matter. Updates on a stream the server
 // reset are dropped; whether one leaves before the client reads the reset
-// is a race.
+// is a race. So are refills of a stream whose whole response fit in its
+// window: a client that returns window as its reader consumes the body
+// (Chrome) sends one only when the reader keeps ahead of END_STREAM.
 func (n *h2Normalizer) windowUpdate(f ClientFrame) {
 	if n.reset[f.Stream] {
 		return
@@ -342,10 +349,14 @@ func (n *h2Normalizer) windowUpdate(f ClientFrame) {
 		if f.Stream == 0 {
 			n.conn += int64(f.Increment)
 		}
+		n.granted[f.Stream] += int64(f.Increment)
 		n.emit(fmt.Sprintf("c:wu s%d +%d", f.Stream, f.Increment))
 		return
 	}
 	n.refilled[f.Stream] = true
+	if f.Stream != 0 && n.sent(f.Stream, math.MaxInt64) <= int64(n.initial)+n.granted[f.Stream] {
+		return
+	}
 	window := int64(n.initial)
 	if f.Stream == 0 {
 		window = n.conn

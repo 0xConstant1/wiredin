@@ -91,6 +91,9 @@ func (e *Encoder) appendField(dst []byte, name, value string) []byte {
 	if nameIndex == 0 && dynamicName > 0 {
 		nameIndex = len(_staticTable) + dynamicName
 	}
+	if e.policy.LastNameMatch {
+		nameIndex = e.lastNameIndex(name)
+	}
 	switch {
 	case never:
 		dst = appendInt(dst, 4, 0x10, uint64(nameIndex))
@@ -106,6 +109,23 @@ func (e *Encoder) appendField(dst []byte, name, value string) []byte {
 	return e.appendString(dst, value)
 }
 
+// lastNameIndex returns the highest index whose entry has name: the oldest dynamic one,
+// else the last static one; 0 for none.
+func (e *Encoder) lastNameIndex(name string) int {
+	if i := e.table.oldest(name); i > 0 {
+		return len(_staticTable) + i
+	}
+	first, ok := _staticNames[name]
+	if !ok {
+		return 0
+	}
+	last := first
+	for last < len(_staticTable) && _staticTable[last].name == name {
+		last++
+	}
+	return last
+}
+
 func (e *Encoder) inserts(name string) bool {
 	switch e.policy.Insert {
 	case wiredin.InsertAll:
@@ -117,11 +137,12 @@ func (e *Encoder) inserts(name string) bool {
 }
 
 func (e *Encoder) appendString(dst []byte, s string) []byte {
-	if e.policy.Huffman == wiredin.HuffmanShorter {
-		if n := hpack.HuffmanEncodeLength(s); n < uint64(len(s)) {
-			dst = appendInt(dst, 7, 0x80, n)
-			return hpack.AppendHuffmanString(dst, s)
-		}
+	n := hpack.HuffmanEncodeLength(s)
+	switch {
+	case e.policy.Huffman == wiredin.HuffmanAlways,
+		e.policy.Huffman == wiredin.HuffmanShorter && n < uint64(len(s)):
+		dst = appendInt(dst, 7, 0x80, n)
+		return hpack.AppendHuffmanString(dst, s)
 	}
 	dst = appendInt(dst, 7, 0x00, uint64(len(s)))
 	return append(dst, s...)
@@ -191,6 +212,16 @@ func (t *dynamicTable) lookup(name, value string) (full, nameOnly int) {
 		}
 	}
 	return 0, nameOnly
+}
+
+// oldest returns the index of the oldest entry with name; 0 for none.
+func (t *dynamicTable) oldest(name string) int {
+	for i, f := range t.entries {
+		if f.name == name {
+			return len(t.entries) - i
+		}
+	}
+	return 0
 }
 
 // staticLookup returns the static index of the entry equal to name and value, and the one

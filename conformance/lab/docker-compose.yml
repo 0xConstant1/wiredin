@@ -56,7 +56,7 @@ services:
     depends_on: { certgen: { condition: service_completed_successfully } }
     volumes: [certs:/certs:ro, ./results/http:/out]
     # Each client dials http-<client>.lab, so the records name it by SNI.
-    networks: { default: { aliases: [http-dotnet.lab, http-dotnet6.lab, http-okhttp.lab, http-python.lab, http-curl.lab, http-openssl.lab, http-wiredin-dotnet.lab, http-wiredin-dotnet6.lab, http-wiredin-okhttp.lab, http-wiredin-python.lab, http-wiredin-openssl.lab] } }
+    networks: { default: { aliases: [http-dotnet.lab, http-dotnet6.lab, http-okhttp.lab, http-python.lab, http-curl.lab, http-openssl.lab, http-wiredin-dotnet.lab, http-wiredin-dotnet6.lab, http-wiredin-okhttp.lab, http-wiredin-python.lab, http-wiredin-openssl.lab, http-chrome.lab, http-firefox.lab, http-chrome-nav.lab, http-firefox-nav.lab, http-wiredin-chrome.lab, http-wiredin-firefox.lab] } }
 
   capture-http:
     build: ./capture

@@ -335,7 +335,7 @@ func recordHTTP(lab string, stdout io.Writer) error {
 		port   int
 	}
 	byKey := map[key][]transcript.HTTPConn{}
-	dropped := 0
+	dropped, pages := 0, 0
 	for _, f := range files {
 		var c transcript.HTTPConn
 		if err := readJSON(f, &c); err != nil {
@@ -356,14 +356,54 @@ func recordHTTP(lab string, stdout io.Writer) error {
 		}
 	}
 	for k, conns := range byKey {
+		var n int
+		conns, n = dropPageLoad(conns)
+		pages += n
 		slices.SortStableFunc(conns, func(a, b transcript.HTTPConn) int { return a.Accepted.Compare(b.Accepted) })
 		t := transcript.HTTPTranscript{Client: k.client, Port: k.port, Conns: conns}
 		if err := saveJSON(filepath.Join(res, "transcripts", k.client, "http", fmt.Sprintf("%d.json", k.port)), t); err != nil {
 			return err
 		}
 	}
-	fmt.Fprintf(stdout, "%d records: %d transcripts, %d connections from unknown clients\n", len(files), len(byKey), dropped)
+	fmt.Fprintf(stdout, "%d records: %d transcripts, %d browser page loads, %d connections from unknown clients\n", len(files), len(byKey), pages, dropped)
 	return nil
+}
+
+// dropPageLoad removes the connections of a browser's page load from one
+// client's records for a port: the page's own, and any other the browser
+// accepted before the page's response ended (spare connections Chrome races
+// while it navigates). drive.py fetches only once the page has loaded, so no
+// fetch can open one sooner.
+func dropPageLoad(conns []transcript.HTTPConn) ([]transcript.HTTPConn, int) {
+	var end time.Time
+	for _, c := range conns {
+		if e := pageEnd(c); c.Page && e.After(end) {
+			end = e
+		}
+	}
+	if end.IsZero() {
+		return conns, 0
+	}
+	kept := slices.DeleteFunc(slices.Clone(conns), func(c transcript.HTTPConn) bool {
+		return c.Page || c.Accepted.Before(end)
+	})
+	return kept, len(conns) - len(kept)
+}
+
+// pageEnd is when the probe finished answering a page connection: its last
+// END_STREAM DATA over HTTP/2, or its close, which follows the response, over
+// HTTP/1.
+func pageEnd(c transcript.HTTPConn) time.Time {
+	at := c.Close.At
+	if c.ALPN == "h2" {
+		at = 0
+		for _, f := range c.Server {
+			if f.Type == "DATA" && f.Flags&0x1 != 0 {
+				at = max(at, f.At)
+			}
+		}
+	}
+	return c.Accepted.Add(time.Duration(at * float64(time.Millisecond)))
 }
 
 func httpClient(sni string) (string, bool) {

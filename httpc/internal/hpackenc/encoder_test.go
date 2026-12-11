@@ -227,6 +227,37 @@ func TestAppend(t *testing.T) {
 			want: "0003782d61027e7e",
 		},
 		{
+			// Equal for the name, longer for the value.
+			name: "huffman always",
+			policy: wiredin.HPACKPolicy{
+				Huffman: wiredin.HuffmanAlways,
+				Insert:  wiredin.InsertNone,
+			},
+			give: fields("x-a", "~~"),
+			want: "0083f2b0ff84ffefff7f",
+		},
+		{
+			name: "last name match takes the last static entry",
+			policy: wiredin.HPACKPolicy{
+				Huffman:       wiredin.HuffmanNever,
+				Insert:        wiredin.InsertNone,
+				LastNameMatch: true,
+			},
+			give: fields(":path", "/x"),
+			want: "05022f78",
+		},
+		{
+			name: "last name match takes the oldest dynamic entry over a static one",
+			policy: wiredin.HPACKPolicy{
+				Huffman:       wiredin.HuffmanNever,
+				Insert:        wiredin.InsertRegular,
+				LastNameMatch: true,
+			},
+			prime: blocks(fields("user-agent", "a", "user-agent", "b")),
+			give:  fields("user-agent", "c"),
+			want:  "7f000163",
+		},
+		{
 			name:   "lowered size is announced",
 			policy: raw(none, wiredin.InsertRegular),
 			sizes:  []uint32{0},

@@ -36,7 +36,8 @@ func fullHTTPStack() HTTPStack {
 				{ID: SettingMaxHeaderListSize, Value: 262144},
 				{ID: 0xa, Value: 7},
 			},
-			ConnWindowIncrement: 15663105,
+			ConnWindowIncrement:   15663105,
+			StreamWindowIncrement: 1 << 20,
 			PriorityFrames: []H2PriorityFrame{
 				{StreamID: 3, Priority: H2Priority{Weight: 200}},
 				{StreamID: 5, Priority: H2Priority{StreamDep: 3, Exclusive: true}},
@@ -49,10 +50,11 @@ func fullHTTPStack() HTTPStack {
 				{Name: "priority", Value: "u=0, i", Kind: FieldDefault},
 			},
 			HPACK: HPACKPolicy{
-				Huffman:     HuffmanShorter,
-				IndexStatic: StaticRange{First: 1, Last: 61},
-				Insert:      InsertRegular,
-				Never:       []string{"cookie"},
+				Huffman:       HuffmanShorter,
+				IndexStatic:   StaticRange{First: 1, Last: 61},
+				Insert:        InsertRegular,
+				Never:         []string{"cookie"},
+				LastNameMatch: true,
 			},
 			EndStreamAlone: true,
 			Flow:           FlowPolicy{UpdateDivisor: 8, Growth: &WindowGrowth{Max: 16 << 20}},
@@ -186,6 +188,16 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 			name: "conn window overflows",
 			give: func(s *HTTPStack) { s.H2.ConnWindowIncrement = 1<<31 - 65535 },
 			want: "h2: conn window increment 2147418113",
+		},
+		{
+			name: "stream window overflows its own initial window",
+			give: func(s *HTTPStack) { s.H2.StreamWindowIncrement = 1<<31 - 6291456 },
+			want: "h2: stream window increment 2141192192",
+		},
+		{
+			name: "huffman past the last mode",
+			give: func(s *HTTPStack) { s.H2.HPACK.Huffman = HuffmanAlways + 1 },
+			want: "h2: hpack: unknown huffman mode 4",
 		},
 		{
 			name: "zero pseudo order",
@@ -376,13 +388,13 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		},
 		{
 			name: "unknown error action",
-			give: func(s *HTTPStack) { s.H2.GoAway.OnError = ErrorGoAwayAndResets + 1 },
-			want: "h2: unknown error action 2",
+			give: func(s *HTTPStack) { s.H2.GoAway.OnError = ErrorGoAway + 1 },
+			want: "h2: unknown error action 3",
 		},
 		{
 			name: "unknown close action",
-			give: func(s *HTTPStack) { s.H2.GoAway.OnClose = CloseGoAway + 1 },
-			want: "h2: unknown close action 2",
+			give: func(s *HTTPStack) { s.H2.GoAway.OnClose = CloseGoAwayAlways + 1 },
+			want: "h2: unknown close action 3",
 		},
 		{
 			name: "unknown refusal mode",

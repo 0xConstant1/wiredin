@@ -306,3 +306,32 @@ func TestTwists(t *testing.T) {
 		})
 	}
 }
+
+// TestPage checks that a browser's page load gets a connection of its own,
+// marked Page and spared the port's twist, so the next request opens another.
+func TestPage(t *testing.T) {
+	tests := []struct {
+		name string
+		port int
+		h2   bool
+	}{
+		{name: "h2", port: 8479, h2: true},
+		{name: "h1", port: 8477},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			verifyNoLeaks(t)
+			l := startLab(t, tt.port)
+			got := l.run(tt.h2, []request{{method: "GET", path: _pagePath}, {method: "GET", path: "/a"}})
+			if want := []int{len(_page), 3}; !slices.Equal(got, want) {
+				t.Errorf("body lengths %v, want %v", got, want)
+			}
+			if !l.record(tt.port, 1).Page {
+				t.Error("the page's connection is not marked Page")
+			}
+			if l.record(tt.port, 2).Page {
+				t.Error("the next connection is marked Page")
+			}
+		})
+	}
+}

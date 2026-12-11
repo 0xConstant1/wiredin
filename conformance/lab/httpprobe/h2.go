@@ -262,7 +262,7 @@ func (c *h2conn) handle(f transcript.ClientFrame) {
 		}
 	case "HEADERS":
 		if st == nil {
-			st = c.open(f.Stream)
+			st = c.open(f.Stream, fieldValue(f.Fields, ":path"))
 		}
 		st.requestDone = st.requestDone || f.Flags&uint8(http2.FlagHeadersEndStream) != 0
 		c.headers(st, f)
@@ -303,13 +303,15 @@ func (c *h2conn) applySettings(settings []transcript.H2Setting) {
 	}
 }
 
-func (c *h2conn) open(id uint32) *h2stream {
+func (c *h2conn) open(id uint32, path string) *h2stream {
 	st := &h2stream{id: id, window: c.peerWindow}
+	c.rec.Page = c.rec.Page || len(c.order) == 0 && path == _pagePath
 	c.streams[id] = st
 	c.order = append(c.order, id)
 	switch {
 	case c.goAwayLast != 0 && id > c.goAwayLast:
 		st.ignored = true
+	case c.rec.Page:
 	case c.p.twist == twistRefuse && len(c.order) == 1:
 		st.ignored = true
 		c.resets = append(c.resets, id)
@@ -317,6 +319,15 @@ func (c *h2conn) open(id uint32) *h2stream {
 		c.closeHow = "server"
 	}
 	return st
+}
+
+func fieldValue(fields []transcript.HPACKField, name string) string {
+	for _, h := range fields {
+		if h.Name == name {
+			return h.Value
+		}
+	}
+	return ""
 }
 
 func (c *h2conn) headers(st *h2stream, f transcript.ClientFrame) {
@@ -381,10 +392,11 @@ func (c *h2conn) act() {
 
 func (c *h2conn) respond(st *h2stream) {
 	st.started = true
-	st.body = responseBody(st.path)
+	ctype, body := response(st.path)
+	st.body = body
 	if c.first == 0 {
 		c.first = st.id
-		if c.p.twist == twistPush {
+		if c.p.twist == twistPush && !c.rec.Page {
 			block := c.block(
 				hpack.HeaderField{Name: ":method", Value: "GET"},
 				hpack.HeaderField{Name: ":scheme", Value: "https"},
@@ -397,7 +409,7 @@ func (c *h2conn) respond(st *h2stream) {
 	}
 	block := c.block(
 		hpack.HeaderField{Name: ":status", Value: "200"},
-		hpack.HeaderField{Name: "content-type", Value: "text/plain"},
+		hpack.HeaderField{Name: "content-type", Value: ctype},
 		hpack.HeaderField{Name: "content-length", Value: strconv.Itoa(len(st.body))},
 	)
 	c.check(c.w.WriteHeaders(http2.HeadersFrameParam{StreamID: st.id, BlockFragment: block, EndHeaders: true}))
@@ -456,7 +468,11 @@ func (c *h2conn) pump() {
 // DATA, and reports whether that DATA is to be followed by a malformed frame
 // in place of END_STREAM.
 func (c *h2conn) twistLast(st *h2stream) bool {
-	switch c.p.twist {
+	twist := c.p.twist
+	if c.rec.Page {
+		twist = twistGoAway
+	}
+	switch twist {
 	case twistTableSize:
 		s := http2.Setting{ID: http2.SettingHeaderTableSize, Val: 1024}
 		c.check(c.w.WriteSettings(s))

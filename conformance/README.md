@@ -96,13 +96,19 @@ connections' TCP segments and TLS records into `results/pcap/http.pcap`.
 | 8479 | h2, RST_STREAM(REFUSED_STREAM) on the first stream, the second answered, the TCP connection dropped when the third opens |
 
 Every port answers HTTP/1.1 to a client that agrees on it, any method on any
-path, with `ok\n`, or 4 MiB for paths starting `/big`.
+path, with `ok\n`, or 4 MiB for paths starting `/big`. `/lab/page`, as a
+connection's first request, is the page a browser fetches from (below): the
+probe answers it with a little HTML page and ends that connection as 8473 ends
+its first response (GOAWAY, or `Connection: close` over HTTP/1.1), whatever the
+port's twist, and marks the record `page`.
 
 ```sh
-sh lab/capture-http.sh                                   # about 6 minutes
+sh lab/capture-http.sh                                   # about 8 minutes
 go run ./cmd/conformance record -layer http -lab lab     # results/transcripts/<client>/http/<port>.json
 go run ./cmd/conformance diff -layer http -lab lab -tier ci -prefix ""   # each reference client against its golden
 go run ./cmd/conformance diff -layer http -lab lab -tier ci -baseline baseline-http.txt   # each wiredin-<profile> against its reference's
+go run ./cmd/conformance diff -layer http -lab lab -tier browser -prefix ""   # Chrome and Firefox against their goldens
+go run ./cmd/conformance diff -layer http -lab lab -tier browser -baseline baseline-http-browser.txt
 ```
 
 `capture-http.sh` runs each ci client (dotnet, dotnet6, okhttp, python,
@@ -116,8 +122,27 @@ It then runs `wiredin-<profile>` for the same clients but curl, whose profile
 has no HTTP stack: one `httpc.Client` built from the profile per run, sending
 the reference client's caller headers (its `User-Agent`, and `Content-Type`
 on a POST), so whatever else differs is the profile's HTTP stack.
-`sh lab/capture-http.sh wiredin` runs only these, and `ref` only the
-reference clients.
+
+The browsers (compose profile `browsers`) run the same script as a page's
+own script would: `drive.py` loads `/lab/page` from the run's origin, then
+`fetch()`es the run's URLs one after another, same-origin, reading each body to
+its end; a `post:` URL POSTs 1 KiB with the script's `content-type:
+application/octet-stream`. A fetch is what the `chrome` and `firefox` stacks
+model (`httpstacks.go` says how a navigation differs). `record` drops the
+page's connection and any other the browser accepted before the page's
+response ended: Chrome opens spare connections while it navigates, and they
+belong to the page load, not to the fetches, which start only once the page
+has loaded. `wiredin-chrome` and `wiredin-firefox` send what the page's script
+adds to each request: the page as `Referer`, and on a POST its `Origin` and
+`content-type`, naming the browser's own lab host so the values compare equal.
+With `LAB_HTTP=nav` drive.py navigates to each GET URL instead, recorded as
+`chrome-nav` and `firefox-nav`, to compare a navigation with a fetch; nothing
+diffs those.
+
+`sh lab/capture-http.sh ref` runs only the ci reference clients, `browser`
+only the browsers, `wiredin` the ci profiles' wiredin clients and
+`wiredin-browser` those of chrome and firefox; any mix of the four, all by
+default.
 
 `record -layer http` groups the records by client (the server name) and port,
 in accept order. `golden`, `diff`, `steps` and `compare` take `-layer http` as
@@ -152,13 +177,37 @@ the client sends and where they fall follows how fast it reads, so a run
 keeps only its distinct shape. The client's SETTINGS ACK is dropped, since
 whether it leaves before the first request is a race in most clients, and so
 are WINDOW_UPDATEs on a stream the server reset, since whether one leaves
-before the client reads the reset is a race too.
+before the client reads the reset is a race too. So are refills of a stream
+whose whole response fit in its window: none was needed, and Chrome returns a
+stream's window as its page reads the body, so its refill for 8470's 4 MiB
+(half of its 6 MiB window) went out before END_STREAM arrived in one run of
+three.
 
 ## What the HTTP baseline holds
 
 `baseline-http.txt` holds what the wiredin clients do not yet match:
 
 - `wiredin-curl`: the captured curl profile has no HTTP stack, so it is not run.
+
+`baseline-http-browser.txt` holds what `wiredin-chrome` and `wiredin-firefox`
+do not yet match:
+
+- `wiredin-chrome 8472`: Chrome wrote its first request after it had read the
+  server's SETTINGS (0.7 ms after its preface, in all four runs), so its first
+  block carries the table size update to 0; httpc writes the request at once
+  and puts both updates (0, then 1024) in the second block. Both are correct
+  (RFC 7541 4.2); which one a client sends turns on its dispatch latency
+  against the round trip, which `Start` has no value for.
+- `wiredin-chrome 8474` and `8475`: Chrome's GOAWAY carries a debug text of its
+  own per error ("Framer error: 9 (INVALID_CONTROL_FRAME_SIZE).", "PUSH_PROMISE
+  received"); `GoAwayPolicy` has none.
+- `wiredin-firefox 8474` and `8475`: Firefox's GOAWAY codes are its own,
+  PROTOCOL_ERROR for the malformed frame and INTERNAL_ERROR for the push,
+  where `ErrorGoAway` writes the error's code (FRAME_SIZE_ERROR,
+  PROTOCOL_ERROR).
+- `wiredin-firefox 8475` conn1 to conn9: Firefox retries a request whose
+  connection failed with an error on new connections, up to
+  `network.http.request.max-attempts` (10 in all); `RetryPolicy` has no count.
 
 ## Tiers
 
@@ -168,7 +217,9 @@ Firefox 161 and Chrome 158 (headless, under Selenium, a fresh profile per
 test) as references for the browser presets. The goldens were recorded with
 Chrome for Testing 158; the Chrome image now installs Google Chrome stable,
 since Chrome for Testing sends an extra extension (0x12e0) that Chrome does
-not, so a rebuilt lab runs whatever Chrome is current. `diff` compares
+not, so a rebuilt lab runs whatever Chrome is current. The HTTP goldens are
+Google Chrome 159.0.8154.58's, which the chrome preset's captures include,
+and Firefox 161.0's. `diff` compares
 `wiredin-<profile>` (`-prefix` changes that) with the reference's goldens.
 
 ## Running
@@ -262,5 +313,5 @@ except this one:
 ## Cleaning up
 
 ```sh
-cd lab && docker compose --profile clients --profile browsers down -v
+cd lab && docker compose --profile clients --profile browsers --profile http down -v
 ```

@@ -111,9 +111,12 @@ type HeaderField struct {
 
 // H2Stack is how the client speaks HTTP/2.
 type H2Stack struct {
-	Settings            []H2Setting       // in wire order
-	ConnWindowIncrement uint32            // stream-0 WINDOW_UPDATE after SETTINGS; 0: none
-	PriorityFrames      []H2PriorityFrame // PRIORITY frames after the preface
+	Settings            []H2Setting // in wire order
+	ConnWindowIncrement uint32      // stream-0 WINDOW_UPDATE after SETTINGS; 0: none
+	// StreamWindowIncrement is a WINDOW_UPDATE each stream gets right after its HEADERS,
+	// raising its receive window above SETTINGS_INITIAL_WINDOW_SIZE (Firefox); 0: none.
+	StreamWindowIncrement uint32
+	PriorityFrames        []H2PriorityFrame // PRIORITY frames after the preface
 	// FirstStreamID is the first request's stream; 0 means 1. OkHttp starts at 3, keeping 1
 	// for an h2c upgrade.
 	FirstStreamID uint32
@@ -197,6 +200,10 @@ type HPACKPolicy struct {
 	Insert       Insert
 	Never        []string // lowercase names always sent never-indexed
 	MaxTableSize uint32   // the encoder's own cap; 0 means 4096
+	// LastNameMatch names a literal by the last table entry with its name, the oldest
+	// dynamic one or else the last static one, as Firefox's encoder does (":path" is 5).
+	// False names the first static entry, else the newest dynamic one.
+	LastNameMatch bool
 }
 
 // StaticRange is an inclusive range of HPACK static-table indexes.
@@ -213,6 +220,7 @@ type (
 const (
 	HuffmanNever   Huffman = iota + 1 // .NET
 	HuffmanShorter                    // when the coded string is shorter
+	HuffmanAlways                     // even when the coded string is no shorter (Firefox)
 )
 
 const (
@@ -282,11 +290,17 @@ const (
 const (
 	ErrorClose           ErrorAction = iota // close the socket
 	ErrorGoAwayAndResets                    // GOAWAY, then RST_STREAM per open stream (OkHttp)
+	ErrorGoAway                             // GOAWAY with the error's code (Chrome, Firefox)
 )
 
 const (
-	CloseQuiet  CloseAction = iota // close the socket
-	CloseGoAway                    // GOAWAY(NO_ERROR) before closing an idle connection
+	CloseQuiet CloseAction = iota // close the socket
+	// CloseGoAway writes GOAWAY(NO_ERROR) before closing, unless the server's GOAWAY
+	// arrived (OkHttp).
+	CloseGoAway
+	// CloseGoAwayAlways writes GOAWAY(NO_ERROR) before closing, after the server's GOAWAY
+	// too (Firefox).
+	CloseGoAwayAlways
 )
 
 const (
@@ -456,6 +470,10 @@ func (h *H2Stack) validate() error {
 		return fmt.Errorf("conn window increment %d grows the window past 2^31-1",
 			h.ConnWindowIncrement)
 	}
+	if int64(h.StreamWindowIncrement) > _maxWindow-h.initialWindow() {
+		return fmt.Errorf("stream window increment %d grows a stream's window past 2^31-1",
+			h.StreamWindowIncrement)
+	}
 	for _, p := range h.PriorityFrames {
 		if err := p.validate(); err != nil {
 			return err
@@ -487,9 +505,9 @@ func (h *H2Stack) validate() error {
 		return fmt.Errorf("window growth max %d is not in 1..2^31-1", h.Flow.Growth.Max)
 	case h.GoAway.Drain < DrainUntilIdle || h.GoAway.Drain > DrainUntilNextRequest:
 		return fmt.Errorf("unknown drain mode %d", h.GoAway.Drain)
-	case h.GoAway.OnError < ErrorClose || h.GoAway.OnError > ErrorGoAwayAndResets:
+	case h.GoAway.OnError < ErrorClose || h.GoAway.OnError > ErrorGoAway:
 		return fmt.Errorf("unknown error action %d", h.GoAway.OnError)
-	case h.GoAway.OnClose < CloseQuiet || h.GoAway.OnClose > CloseGoAway:
+	case h.GoAway.OnClose < CloseQuiet || h.GoAway.OnClose > CloseGoAwayAlways:
 		return fmt.Errorf("unknown close action %d", h.GoAway.OnClose)
 	case h.Refused < RefusalKeepOffering || h.Refused > RefusalH1Only:
 		return fmt.Errorf("unknown refusal mode %d", h.Refused)
@@ -498,6 +516,17 @@ func (h *H2Stack) validate() error {
 		return nil
 	}
 	return h.Ping.validate()
+}
+
+// initialWindow is the stack's own SETTINGS_INITIAL_WINDOW_SIZE: the value it sends, or the
+// RFC's default.
+func (h *H2Stack) initialWindow() int64 {
+	for _, s := range h.Settings {
+		if s.ID == SettingInitialWindowSize {
+			return int64(s.Value)
+		}
+	}
+	return _initialWindow
 }
 
 func (s H2Setting) validate() error {
@@ -544,7 +573,7 @@ func validPseudoOrder(order [4]PseudoHeader) error {
 func (p HPACKPolicy) validate() error {
 	r := p.IndexStatic
 	switch {
-	case p.Huffman < HuffmanNever || p.Huffman > HuffmanShorter:
+	case p.Huffman < HuffmanNever || p.Huffman > HuffmanAlways:
 		return fmt.Errorf("unknown huffman mode %d", p.Huffman)
 	case p.Insert < InsertNone || p.Insert > InsertAll:
 		return fmt.Errorf("unknown insert mode %d", p.Insert)

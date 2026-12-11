@@ -671,6 +671,30 @@ func TestReceiveWindow(t *testing.T) {
 			},
 		},
 		{
+			name: "StreamWindowIncrement raises each stream's window after its HEADERS",
+			stack: plain(func(s *wiredin.H2Stack) {
+				s.Settings = []wiredin.H2Setting{
+					{ID: wiredin.SettingInitialWindowSize, Value: 131072},
+				}
+				s.ConnWindowIncrement = 12517377
+				s.StreamWindowIncrement = 12451840
+				s.Flow.UpdateDivisor = 3
+			}),
+			give: []step{
+				recv(settings()), openReq(get("/")), recv(head(1, "200", false)),
+				recv(data(1, 4194303, false)), consume(1, 4194303), recv(data(1, 1, false)),
+				consume(1, 1),
+			},
+			want: []string{
+				"PREFACE; SETTINGS INITIAL_WINDOW_SIZE=131072; WINDOW_UPDATE 0 +12517377",
+				_ack, _getSent + "; WINDOW_UPDATE 1 +12451840",
+				"WINDOW_UPDATE 0 +4194304; WINDOW_UPDATE 1 +4194304",
+			},
+			wantEvents: []string{
+				"credit 0", "open 1", "head 1 200 []", "data 1 4194303", "data 1 1",
+			},
+		},
+		{
 			name:  "padding returns to both windows at once",
 			stack: plain(),
 			give: []step{
@@ -1107,6 +1131,17 @@ func TestGoAway(t *testing.T) {
 			wantEvents: []string{"credit 0", "ended goaway last=0 NO_ERROR"},
 		},
 		{
+			name: "DrainClose with CloseGoAwayAlways writes GOAWAY after the server's",
+			stack: plain(func(s *wiredin.H2Stack) {
+				s.GoAway = wiredin.GoAwayPolicy{
+					Drain: wiredin.DrainClose, OnClose: wiredin.CloseGoAwayAlways,
+				}
+			}),
+			give:       []step{recv(settings()), goAway(0)},
+			want:       []string{_preface, _ack, "GOAWAY 0 NO_ERROR"},
+			wantEvents: []string{"credit 0", "ended goaway last=0 NO_ERROR"},
+		},
+		{
 			name:  "a stream waiting for a slot fails as unprocessed",
 			stack: plain(),
 			give: []step{
@@ -1136,6 +1171,21 @@ func TestConnError(t *testing.T) {
 				_preface, _ack, _getSent, "HEADERS 3 END_STREAM END_HEADERS",
 				"GOAWAY 0 PROTOCOL_ERROR; RST_STREAM 1 PROTOCOL_ERROR; " +
 					"RST_STREAM 3 PROTOCOL_ERROR",
+			},
+			wantEvents: []string{
+				"credit 0", "open 1", "open 3", "failed 1 conn-error FRAME_SIZE_ERROR",
+				"failed 3 conn-error FRAME_SIZE_ERROR", "ended conn-error FRAME_SIZE_ERROR",
+			},
+		},
+		{
+			name: "ErrorGoAway writes GOAWAY with the error's code",
+			stack: plain(func(s *wiredin.H2Stack) {
+				s.GoAway.OnError = wiredin.ErrorGoAway
+			}),
+			give: append(twoOpen, tooLarge),
+			want: []string{
+				_preface, _ack, _getSent, "HEADERS 3 END_STREAM END_HEADERS",
+				"GOAWAY 0 FRAME_SIZE_ERROR",
 			},
 			wantEvents: []string{
 				"credit 0", "open 1", "open 3", "failed 1 conn-error FRAME_SIZE_ERROR",

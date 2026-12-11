@@ -87,7 +87,7 @@ func TestNormalizeHTTP(t *testing.T) {
 			want: []string{"alpn:-", "c:settings 2=0", "s:settings 3=100", "c:headers s1 end_stream end_headers", "close:fin"},
 		},
 		{
-			// A 64000-octet stream window refilled with 32000 octets, then
+			// A 60000-octet stream window refilled with 32000 octets, then
 			// 70000, more than the window holds; the connection window
 			// refilled once; three PINGs counting down. Only the next
 			// request ends the run.
@@ -99,7 +99,7 @@ func TestNormalizeHTTP(t *testing.T) {
 					data(20000, 1), data(40000, 1), data(60000, 1), data(80000, 1),
 				},
 				Frames: []ClientFrame{
-					cframe(15, H2Frame{Type: "SETTINGS", Settings: []H2Setting{{ID: 4, Value: 64000}}}),
+					cframe(15, H2Frame{Type: "SETTINGS", Settings: []H2Setting{{ID: 4, Value: 60000}}}),
 					cframe(15, H2Frame{Type: "HEADERS", Stream: 1, Flags: 0x5}),
 					{At: 10, ServerBytes: 20000, H2Frame: H2Frame{Type: "PING", Ping: "ffffffffffffffff"}},
 					{At: 12, ServerBytes: 40000, H2Frame: H2Frame{Type: "PING", Ping: "fffffffffffffffe"}},
@@ -115,7 +115,7 @@ func TestNormalizeHTTP(t *testing.T) {
 			want: []string{
 				"alpn:-",
 				"s:settings 3=100",
-				"c:settings 4=64000",
+				"c:settings 4=60000",
 				"c:headers s1 end_stream end_headers",
 				"c:wu s0 used=100%",
 				"c:wu s1 used=50% grow",
@@ -158,7 +158,7 @@ func TestNormalizeHTTP(t *testing.T) {
 			// the read rate, which varies, so it stays in the run.
 			name: "growth after a refill",
 			give: HTTPConn{
-				Server: []ServerFrame{serverSettings, data(20000, 1), data(40000, 1), data(60000, 1)},
+				Server: []ServerFrame{serverSettings, data(20000, 1), data(40000, 1), data(60000, 1), data(80000, 1), data(100000, 1)},
 				Frames: []ClientFrame{
 					cframe(15, H2Frame{Type: "HEADERS", Stream: 1, Flags: 0x5}),
 					cframe(20000, H2Frame{Type: "WINDOW_UPDATE", Stream: 1, Increment: 8192}),
@@ -166,6 +166,20 @@ func TestNormalizeHTTP(t *testing.T) {
 				},
 			},
 			want: []string{"alpn:-", "s:settings 3=100", "c:headers s1 end_stream end_headers", "c:wu s1 used=10% grow", "close:none"},
+		},
+		{
+			// The response fit in the window, so the refill was never needed,
+			// and whether it beat END_STREAM followed the client's reader.
+			name: "refill of a stream whose response fit its window",
+			give: HTTPConn{
+				Server: []ServerFrame{serverSettings, data(20000, 1), data(40000, 1), data(60000, 1)},
+				Frames: []ClientFrame{
+					cframe(15, H2Frame{Type: "HEADERS", Stream: 1, Flags: 0x5}),
+					cframe(40000, H2Frame{Type: "WINDOW_UPDATE", Stream: 1, Increment: 32000}),
+					cframe(40000, H2Frame{Type: "WINDOW_UPDATE", Stream: 0, Increment: 32000}),
+				},
+			},
+			want: []string{"alpn:-", "s:settings 3=100", "c:headers s1 end_stream end_headers", "c:wu s0 used=50%", "close:none"},
 		},
 		{
 			// Whether a window update for the refused stream leaves before

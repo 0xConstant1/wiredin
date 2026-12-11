@@ -1,5 +1,5 @@
 {
-	"version": 2,
+	"version": 3,
 	"name": "firefox",
 	"browser_versions": [
 		"161"
@@ -148,5 +148,6 @@
 			}
 		]
 	},
-	"stack": "nss"
+	"stack": "nss",
+	"http": "firefox"
 }

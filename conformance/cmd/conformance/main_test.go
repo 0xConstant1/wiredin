@@ -287,12 +287,17 @@ func TestRecordHTTP(t *testing.T) {
 	writeJSON(t, filepath.Join(res, "http", "http-dotnet.lab-8477-1.json"), httpConn("http-dotnet.lab", 8477, t0.Add(time.Second), "fin"))
 	writeJSON(t, filepath.Join(res, "http", "http-dotnet.lab-8477-2.json"), httpConn("http-dotnet.lab", 8477, t0, "reset"))
 	writeJSON(t, filepath.Join(res, "http", "other.lab-8477-1.json"), httpConn("other.lab", 8477, t0, "fin"))
+	// A page load ending at t0-1s, and a spare connection accepted during it.
+	page := httpConn("http-dotnet.lab", 8477, t0.Add(-2*time.Second), "server")
+	page.Page, page.Close.At = true, 1000
+	writeJSON(t, filepath.Join(res, "http", "http-dotnet.lab-8477-3.json"), page)
+	writeJSON(t, filepath.Join(res, "http", "http-dotnet.lab-8477-4.json"), httpConn("http-dotnet.lab", 8477, t0.Add(-1500*time.Millisecond), "fin"))
 	writeJSON(t, filepath.Join(res, "transcripts", "dotnet", "http", "8470.json"), transcript.HTTPTranscript{}) // stale
 	var out bytes.Buffer
 	if code := run([]string{"record", "-layer", "http", "-lab", lab}, &out); code != 0 {
 		t.Fatalf("code %d: %s", code, out.String())
 	}
-	if want := "3 records: 1 transcripts, 1 connections from unknown clients\n"; out.String() != want {
+	if want := "5 records: 1 transcripts, 2 browser page loads, 1 connections from unknown clients\n"; out.String() != want {
 		t.Errorf("output %q, want %q", out.String(), want)
 	}
 	if _, err := os.Stat(filepath.Join(res, "transcripts", "dotnet", "http", "8470.json")); !os.IsNotExist(err) {
