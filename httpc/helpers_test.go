@@ -253,6 +253,7 @@ type h2Stream struct {
 	conn int // the connection's index, from 0
 	id   uint32
 	fr   *http2.Framer
+	done <-chan struct{} // closed when the server stops reading the connection
 }
 
 // respond answers the stream with 200 and body.
@@ -286,6 +287,8 @@ func h2Server(t *testing.T, onHeaders func(h2Stream)) (string, Option, *atomic.I
 	var conns atomic.Int32
 	serveConns(t, ln, func(n int, raw net.Conn) {
 		conns.Add(1)
+		done := make(chan struct{})
+		defer close(done)
 		conn := tls.Server(raw, cfg)
 		defer conn.Close()
 		if _, err := io.ReadFull(conn, make([]byte, len(http2.ClientPreface))); err != nil {
@@ -310,7 +313,7 @@ func h2Server(t *testing.T, onHeaders func(h2Stream)) (string, Option, *atomic.I
 					_ = fr.WritePing(true, f.Data)
 				}
 			case *http2.HeadersFrame:
-				onHeaders(h2Stream{conn: n, id: f.StreamID, fr: fr})
+				onHeaders(h2Stream{conn: n, id: f.StreamID, fr: fr, done: done})
 			}
 		}
 	})

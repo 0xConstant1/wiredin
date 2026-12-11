@@ -99,9 +99,10 @@ Every port answers HTTP/1.1 to a client that agrees on it, any method on any
 path, with `ok\n`, or 4 MiB for paths starting `/big`.
 
 ```sh
-sh lab/capture-http.sh                                   # about 5 minutes
+sh lab/capture-http.sh                                   # about 6 minutes
 go run ./cmd/conformance record -layer http -lab lab     # results/transcripts/<client>/http/<port>.json
 go run ./cmd/conformance diff -layer http -lab lab -tier ci -prefix ""   # each reference client against its golden
+go run ./cmd/conformance diff -layer http -lab lab -tier ci -baseline baseline-http.txt   # each wiredin-<profile> against its reference's
 ```
 
 `capture-http.sh` runs each ci client (dotnet, dotnet6, okhttp, python,
@@ -110,6 +111,13 @@ HTTP branch of `tests.sh`: one `run` per port, so a run's requests share the
 client's connections as the app's would. `post:` before a URL POSTs 1 KiB as
 `application/octet-stream`. In this mode curl takes all of a run's URLs in one
 process and offers h2. 8478 is left out: it idles for minutes.
+
+It then runs `wiredin-<profile>` for the same clients but curl, whose profile
+has no HTTP stack: one `httpc.Client` built from the profile per run, sending
+the reference client's caller headers (its `User-Agent`, and `Content-Type`
+on a POST), so whatever else differs is the profile's HTTP stack.
+`sh lab/capture-http.sh wiredin` runs only these, and `ref` only the
+reference clients.
 
 `record -layer http` groups the records by client (the server name) and port,
 in accept order. `golden`, `diff`, `steps` and `compare` take `-layer http` as
@@ -145,6 +153,16 @@ keeps only its distinct shape. The client's SETTINGS ACK is dropped, since
 whether it leaves before the first request is a race in most clients, and so
 are WINDOW_UPDATEs on a stream the server reset, since whether one leaves
 before the client reads the reset is a race too.
+
+## What the HTTP baseline holds
+
+`baseline-http.txt` holds what the wiredin clients do not yet match:
+
+- `wiredin-curl`: the captured curl profile has no HTTP stack, so it is not run.
+- `wiredin-okhttp 8479`: OkHttp sent the second URL three times (the dropped
+  connection's stream, then a refused stream and its resend on a new
+  connection), and httpc sends a request at most twice, so that URL fails and
+  the third URL takes the second connection's free stream.
 
 ## Tiers
 
@@ -222,7 +240,8 @@ wrote only the ChangeCipherSpec.
 Steps are aligned per connection by their longest common subsequence, so a
 line is one run of differing steps, comma-separated, starting at the
 reference's step `step<n>`: `want=` is empty for steps only the profile took,
-`got=` for steps only the reference took.
+`got=` for steps only the reference took. `wiredin-curl 8470 missing` means
+the reference has a golden for the port and the profile has no transcript.
 
 Steps: `c:`/`s:` is the side; `w[...]` a socket write and the record types
 that complete in it (until that side's first application data); `hs<n>` a

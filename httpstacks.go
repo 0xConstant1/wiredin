@@ -85,7 +85,9 @@ func dotNet6HTTP() HTTPStack {
 // Accept-Encoding and User-Agent, each only when the caller set none, so those are not.
 //
 // On port 8479 OkHttp resent a request whose connection dropped on a new connection, which
-// is RetryUnanswered: its retry ignores the method.
+// is RetryUnanswered: its retry ignores the method. On port 8473 it closed the connection the
+// server's GOAWAY drained only when the next request looked for one, and left the last one
+// open until the process exited.
 func okHTTP4() HTTPStack {
 	return HTTPStack{
 		H1: H1Stack{
@@ -123,7 +125,7 @@ func okHTTP4() HTTPStack {
 			},
 			// UpdateDivisor 2 is OkHttp's; a 4 MiB body inside a 16 MiB window needs no refill.
 			GoAway: GoAwayPolicy{
-				Drain:   DrainClose,
+				Drain:   DrainUntilNextRequest,
 				OnError: ErrorGoAwayAndResets,
 				// Http2Connection.close's GOAWAY(NO_ERROR), unmeasured.
 				OnClose: CloseGoAway,

@@ -1,0 +1,11 @@
+wiredin-curl 8470 missing
+wiredin-curl 8471 missing
+wiredin-curl 8472 missing
+wiredin-curl 8473 missing
+wiredin-curl 8474 missing
+wiredin-curl 8475 missing
+wiredin-curl 8476 missing
+wiredin-curl 8477 missing
+wiredin-curl 8479 missing
+wiredin-okhttp 8479 conn1 step19 want=c:headers s7 end_stream end_headers,c:hf idx:2 :method=GET,c:hf noidx:4 :path=/api?t=caps h=v,c:hf idx:64 :authority=*,c:hf idx:7 :scheme=https,c:hf idx:63 user-agent=*,c:hf idx:62 accept-encoding=gzip,close:server got=close:fin
+wiredin-okhttp 8479 conn2 step0 want=alpn:h2,http/1.1,s:settings 3=100,c:settings 4=16777216,c:wu s0 +16711681,c:headers s3 end_stream end_headers,c:hf idx:2 :method=GET,c:hf noidx:4 :path=/api?t=caps h=v,c:hf inc:1 :authority=* h=v,c:hf idx:7 :scheme=https,c:hf inc:58 user-agent=* h=v,c:hf inc:16 accept-encoding=gzip h=v,s:rst s3 REFUSED_STREAM,c:headers s5 end_stream end_headers,c:hf idx:2 :method=GET,c:hf noidx:4 :path=/api?t=caps h=v,c:hf idx:64 :authority=*,c:hf idx:7 :scheme=https,c:hf idx:63 user-agent=*,c:hf idx:62 accept-encoding=gzip,close:fin got=

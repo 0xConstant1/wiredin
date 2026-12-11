@@ -265,10 +265,16 @@ func diff(l layer, lab, tier, prefix, baseline string, stdout io.Writer) (int, e
 				return 0, err
 			}
 			got, err := l.shape(filepath.Join(lab, "results", "transcripts", client, l.dir, filepath.Base(g)))
-			if err != nil && !os.IsNotExist(err) {
+			var lines []string
+			switch {
+			case os.IsNotExist(err):
+				lines = []string{fmt.Sprintf("%s %d missing", client, portOf(g))}
+			case err != nil:
 				return 0, err
+			default:
+				lines = diffLines(client, portOf(g), want, got)
 			}
-			for _, line := range diffLines(client, portOf(g), want, got) {
+			for _, line := range lines {
 				fmt.Fprintln(stdout, line)
 				if !tolerated[line] {
 					code = 1

@@ -394,7 +394,7 @@
 				"max_table_size": 16384
 			},
 			"goaway": {
-				"drain": "close",
+				"drain": "until_next_request",
 				"on_error": "goaway_and_resets",
 				"on_close": "goaway"
 			}

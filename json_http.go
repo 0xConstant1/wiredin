@@ -159,7 +159,7 @@ var (
 	}
 	_drainNames = enumNames[DrainMode]{
 		what: "drain mode", first: DrainUntilIdle,
-		names: []string{"until_idle", "close"},
+		names: []string{"until_idle", "close", "until_next_request"},
 	}
 	_errorActionNames = enumNames[ErrorAction]{
 		what: "error action", first: ErrorClose,

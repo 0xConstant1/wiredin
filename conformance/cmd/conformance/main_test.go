@@ -82,7 +82,7 @@ func TestDiffMissingClientTranscript(t *testing.T) {
 	lab := newLab(t, dotnetRefs)
 	writeJSON(t, filepath.Join(lab, "..", "golden", "dotnet", "8441.json"), alertTranscript("dotnet", 40))
 	var out bytes.Buffer
-	if code := run([]string{"diff", "-lab", lab, "-tier", "ci"}, &out); code != 1 || !strings.Contains(out.String(), "wiredin-dotnet 8441 conn0 step0 want=c:alert2.40,close:prompt got=\n") {
+	if code := run([]string{"diff", "-lab", lab, "-tier", "ci"}, &out); code != 1 || out.String() != "wiredin-dotnet 8441 missing\n" {
 		t.Fatalf("code %d, output:\n%s", code, out.String())
 	}
 }

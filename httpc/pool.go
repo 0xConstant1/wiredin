@@ -73,14 +73,21 @@ func (c *Client) acquire(ctx context.Context, rt route, after uint64) (lease, *R
 			return lease{}, &RequestError{Err: ErrClosed}
 		}
 		p := c.pool(rt.key)
-		for _, cn := range p.h2 {
-			if cn.seq > after && cn.c.Reserve() {
-				l := lease{h2: cn, reused: cn.streams > 0}
-				cn.streams++
-				cn.active++
-				c.mu.Unlock()
-				return l, nil
-			}
+		cn, drained := p.reserveH2(after, c.profile.HTTP.H2 != nil &&
+			c.profile.HTTP.H2.GoAway.Drain == wiredin.DrainUntilNextRequest)
+		if cn != nil {
+			l := lease{h2: cn, reused: cn.streams > 0}
+			cn.streams++
+			cn.active++
+			c.mu.Unlock()
+			closeAll(nil, drained)
+			return l, nil
+		}
+		if len(drained) > 0 {
+			c.tidy(rt.key, p)
+			c.mu.Unlock()
+			closeAll(nil, drained)
+			continue
 		}
 		if cn := p.takeNewest(after); cn != nil {
 			c.tidy(rt.key, p)
@@ -308,6 +315,26 @@ func (c *Client) tidy(k poolKey, p *pool) {
 	if len(p.h2) == 0 && len(p.idle) == 0 && p.dialing == nil && !p.refused {
 		delete(c.pools, k)
 	}
+}
+
+// reserveH2 reserves a stream on the first h2 connection numbered above after that takes
+// one. With closeDrained it also takes out, for the caller to close, the connections it
+// passed that take no stream while none is open: the server's GOAWAY drained them.
+func (p *pool) reserveH2(after uint64, closeDrained bool) (*conn2, []*conn2) {
+	var drained []*conn2
+	for i := 0; i < len(p.h2); i++ {
+		cn := p.h2[i]
+		switch {
+		case cn.seq <= after:
+		case cn.c.Reserve():
+			return cn, drained
+		case closeDrained && cn.active == 0:
+			drained = append(drained, cn)
+			p.h2 = slices.Delete(p.h2, i, i+1)
+			i--
+		}
+	}
+	return nil, drained
 }
 
 // takeNewest takes the most recently parked connection numbered above after.

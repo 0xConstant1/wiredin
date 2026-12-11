@@ -274,6 +274,9 @@ type (
 const (
 	DrainUntilIdle DrainMode = iota // the idle timeout ends the connection
 	DrainClose                      // close when the last stream ends (.NET)
+	// DrainUntilNextRequest leaves the connection open until the next request to its origin
+	// finds it drained with no stream left, and closes it before dialing (OkHttp's pool).
+	DrainUntilNextRequest
 )
 
 const (
@@ -482,7 +485,7 @@ func (h *H2Stack) validate() error {
 		return errors.New("window growth needs Ping to measure the round trip")
 	case h.Flow.Growth != nil && (h.Flow.Growth.Max == 0 || h.Flow.Growth.Max > _maxWindow):
 		return fmt.Errorf("window growth max %d is not in 1..2^31-1", h.Flow.Growth.Max)
-	case h.GoAway.Drain < DrainUntilIdle || h.GoAway.Drain > DrainClose:
+	case h.GoAway.Drain < DrainUntilIdle || h.GoAway.Drain > DrainUntilNextRequest:
 		return fmt.Errorf("unknown drain mode %d", h.GoAway.Drain)
 	case h.GoAway.OnError < ErrorClose || h.GoAway.OnError > ErrorGoAwayAndResets:
 		return fmt.Errorf("unknown error action %d", h.GoAway.OnError)

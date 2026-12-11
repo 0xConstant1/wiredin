@@ -260,6 +260,58 @@ func TestGoAwayIsResent(t *testing.T) {
 	}
 }
 
+func TestDrainedConnectionClose(t *testing.T) {
+	tests := []struct {
+		name   string
+		preset string
+		// wantOpen: the drained connection stays open until the next request.
+		wantOpen bool
+	}{
+		{name: "close when the last stream ends", preset: "dotnet-10"},
+		{name: "close on the next request", preset: "okhttp-jvm-25", wantOpen: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			leakCheck(t)
+			first := make(chan (<-chan struct{}), 1)
+			u, trust, conns := h2Server(t, func(s h2Stream) {
+				s.respond("ok")
+				if s.conn == 0 {
+					_ = s.fr.WriteGoAway(s.id, http2ErrCode(ErrCodeNo), nil)
+					first <- s.done
+				}
+			})
+			c := newClient(t, preset(t, tt.preset, nil), trust)
+
+			do(t, c, get(t, u))
+			done := <-first
+			select {
+			case <-done:
+				if tt.wantOpen {
+					t.Fatal("the drained connection closed before the next request")
+				}
+			case <-time.After(200 * time.Millisecond):
+				if !tt.wantOpen {
+					t.Fatal("the drained connection is still open after its last stream")
+				}
+			}
+			do(t, c, get(t, u))
+			eventually(t, "the drained connection closed", func() bool {
+				select {
+				case <-done:
+					return true
+				default:
+					return false
+				}
+			})
+			if n := conns.Load(); n != 2 {
+				t.Errorf("server saw %d connections, want 2", n)
+			}
+		})
+	}
+}
+
 // oneShot is a body that opens once, as a stream that cannot be read again.
 type oneShot struct{ opens atomic.Int32 }
 

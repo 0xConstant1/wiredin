@@ -6,9 +6,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	wiredin "github.com/0xConstant1/wiredin"
+	"github.com/0xConstant1/wiredin/httpc"
 )
 
 func TestTransportProtocols(t *testing.T) {
@@ -56,5 +58,49 @@ func TestStackProfilesOfferH2(t *testing.T) {
 		if got := offersH2(profiles[name]()); got != want {
 			t.Errorf("%s offers h2: %v, want %v", name, got, want)
 		}
+	}
+}
+
+func TestFetchHTTP(t *testing.T) {
+	type seen struct{ method, proto, ua, contentType string }
+	var got []seen
+	s := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		got = append(got, seen{r.Method, r.Proto, r.UserAgent(), r.Header.Get("Content-Type")})
+	}))
+	s.EnableHTTP2 = true
+	s.StartTLS()
+	defer s.Close()
+	tlsConf := &tls.Config{RootCAs: s.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs}
+	tests := []struct {
+		name, ua, proto string
+	}{
+		{name: "dotnet", ua: "lab/dotnet/t", proto: "HTTP/2.0"},
+		{name: "dotnet6", ua: "lab/dotnet/t", proto: "HTTP/2.0"},
+		{name: "okhttp", ua: "lab/okhttp/t", proto: "HTTP/2.0"},
+		{name: "python", ua: "lab/python/t", proto: "HTTP/1.1"},
+		{name: "openssl", ua: "lab/openssl/t", proto: "HTTP/1.0"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got = nil
+			c, err := httpc.New(profiles[tt.name](), httpc.WithTLSConfig(tlsConf))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer c.Close()
+			var out strings.Builder
+			fetchHTTP(c, tt.name, "t", []string{s.URL + "/a", "post:" + s.URL + "/b"}, &out)
+			if strings.Contains(out.String(), `"ok":false`) {
+				t.Fatalf("failed: %s", out.String())
+			}
+			want := []seen{
+				{"GET", tt.proto, tt.ua, ""},
+				{"POST", tt.proto, tt.ua, "application/octet-stream"},
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("server saw %v, want %v", got, want)
+			}
+		})
 	}
 }
