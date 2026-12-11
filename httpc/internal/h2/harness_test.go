@@ -195,9 +195,15 @@ func (h *harness) describeFrame(f frame) string {
 		code := wire.ErrCode(binary.BigEndian.Uint32(f.payload))
 		return fmt.Sprintf("RST_STREAM %d %v", f.id, code)
 	case frameGoAway:
-		h.expectLen(f, 8)
-		return fmt.Sprintf("GOAWAY %d %v", binary.BigEndian.Uint32(f.payload),
+		if len(f.payload) < 8 {
+			h.t.Fatalf("GOAWAY has %d bytes, want at least 8", len(f.payload))
+		}
+		s := fmt.Sprintf("GOAWAY %d %v", binary.BigEndian.Uint32(f.payload),
 			wire.ErrCode(binary.BigEndian.Uint32(f.payload[4:])))
+		if debug := f.payload[8:]; len(debug) > 0 {
+			s += fmt.Sprintf(" debug=%q", debug)
+		}
+		return s
 	}
 	t.Errorf("unexpected frame type %d", f.typ)
 	return "?"

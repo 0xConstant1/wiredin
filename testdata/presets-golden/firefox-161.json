@@ -494,14 +494,16 @@
 			"hpack": {
 				"huffman": "always",
 				"index_static": [
-					1,
-					61
+					[
+						1,
+						61
+					]
 				],
 				"insert": "regular",
 				"never": [
 					"authorization"
 				],
-				"last_name_match": true
+				"literal": "last"
 			},
 			"flow": {
 				"update_divisor": 3
@@ -509,13 +511,34 @@
 			"goaway": {
 				"drain": "close",
 				"on_error": "goaway",
-				"on_close": "goaway_always"
+				"on_close": "goaway_always",
+				"overrides": [
+					{
+						"cause": "frame_size",
+						"code": "PROTOCOL_ERROR"
+					},
+					{
+						"cause": "push",
+						"code": "INTERNAL_ERROR"
+					}
+				]
 			}
 		},
 		"conn": {
 			"idle_timeout_ms": 115000,
 			"tcp_keep_alive_ms": 600000,
-			"retry": "unanswered"
+			"retry": {
+				"h1_stale": {
+					"mode": "unanswered"
+				},
+				"h2_stale": {
+					"mode": "unanswered"
+				},
+				"conn_error": {
+					"mode": "idempotent",
+					"max": 9
+				}
+			}
 		}
 	}
 }

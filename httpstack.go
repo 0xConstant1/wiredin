@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -20,17 +21,37 @@ type HTTPStack struct {
 type ConnPolicy struct {
 	IdleTimeout  time.Duration // 0 keeps none idle: every request dials, as urllib
 	TCPKeepAlive time.Duration // 0 sends no probes, as .NET, the JDK and Python
-	Retry        RetryMode
+	Retry        RetryPolicy
 }
 
-// RetryMode is when a request that failed on a reused connection is resent on a new one.
-// A refused h2 stream is always resent: the server did not process it.
+// RetryPolicy is which requests that failed before any response byte are sent again on
+// another connection, per cause; each cause counts its own resends. A refused h2 stream
+// (REFUSED_STREAM, or above the server's GOAWAY) is always resent, up to five times: the
+// server did not process it.
+type RetryPolicy struct {
+	// H1Stale and H2Stale resend on a newer connection after a reused connection of that
+	// protocol closed or failed.
+	H1Stale Resend
+	H2Stale Resend
+	// ConnError resends on a new connection after the client detected an HTTP/2
+	// connection error.
+	ConnError Resend
+}
+
+// Resend is which failed requests a cause sends again, and how many times.
+type Resend struct {
+	Mode RetryMode
+	Max  int // resends at most; 0 means 1, and must be 0 under RetryNone
+}
+
+// RetryMode is which failed requests are sent again.
 type RetryMode int
 
 const (
-	RetryNone       RetryMode = iota // never
-	RetryUnanswered                  // any method, when no response byte arrived
-	RetryIdempotent                  // idempotent methods only
+	RetryNone       RetryMode = iota // none
+	RetryUnanswered                  // any
+	RetryIdempotent                  // those of an idempotent method
+	RetryNoBody                      // those without a body, whatever the method
 )
 
 // H1Stack is how the client writes HTTP/1 requests.
@@ -86,7 +107,28 @@ type TemplateField struct {
 	// field's place, as .NET writes Host first. Unpinned, the library adds the header only
 	// when the caller sent none, and the caller's stays in the caller's order.
 	Pin bool
+	// OnCaller, on a computed or default field, is what the library does to the value of a
+	// caller-sent header of this name.
+	OnCaller CallerValue
 }
+
+// CallerValue is what a template field does to the value of the caller's header of its
+// name.
+type CallerValue int
+
+const (
+	// CallerKeep sends the caller's value.
+	CallerKeep CallerValue = iota
+	// CallerOverride sends the field's Value, or the request's computed value, in place of
+	// the caller's, as urllib sends Connection: close and OkHttp its own Content-Length.
+	// Pinned, it goes out under the template's name at the field's place; unpinned, under
+	// the caller's name at the caller's place. With no computed value the caller's stays.
+	CallerOverride
+	// CallerAppend appends each comma-separated item of the field's Value that the caller's
+	// value does not list, as .NET's AutomaticDecompression does to Accept-Encoding. Items
+	// compare by their token, case aside; only a FieldDefault has items to append.
+	CallerAppend
+)
 
 // FieldKind is who decides a template field's value.
 type FieldKind int
@@ -194,20 +236,64 @@ const (
 // HPACKPolicy is how the client's encoder represents fields.
 type HPACKPolicy struct {
 	Huffman Huffman
-	// IndexStatic is the static-table range (RFC 7541 A) whose full matches go out
-	// indexed; other full matches are literals with an indexed name. {0, 0}: none.
-	IndexStatic  StaticRange
+	// IndexStatic is the static-table entries (RFC 7541 A) whose full matches go out
+	// indexed; any other full match is a literal. 0: none.
+	IndexStatic  StaticSet
 	Insert       Insert
 	Never        []string // lowercase names always sent never-indexed
 	MaxTableSize uint32   // the encoder's own cap; 0 means 4096
-	// LastNameMatch names a literal by the last table entry with its name, the oldest
-	// dynamic one or else the last static one, as Firefox's encoder does (":path" is 5).
-	// False names the first static entry, else the newest dynamic one.
-	LastNameMatch bool
+	Literal      LiteralName
 }
 
-// StaticRange is an inclusive range of HPACK static-table indexes.
-type StaticRange struct{ First, Last uint8 }
+// LiteralName is which table entry names a literal whose name a table holds.
+type LiteralName int
+
+const (
+	// NameMatching names the static entry equal to the field when there is one, else the
+	// first static entry with its name, else the newest dynamic one (x/net).
+	NameMatching LiteralName = iota
+	// NameFirst names the first static entry with the name, else the newest dynamic one,
+	// as .NET names every path but "/" by :path "/" (4).
+	NameFirst
+	// NameLast names the last entry with the name, the oldest dynamic one or else the last
+	// static one, as Firefox's encoder does (":path" is 5).
+	NameLast
+)
+
+// StaticSet is a set of HPACK static-table indexes, 1 to 61: bit i holds index i.
+type StaticSet uint64
+
+// StaticIndexes returns the set of the given indexes. An index outside 1..61 makes a set
+// that Validate rejects.
+func StaticIndexes(indexes ...int) StaticSet {
+	var s StaticSet
+	for _, i := range indexes {
+		s |= staticBit(i)
+	}
+	return s
+}
+
+// StaticSpan returns the set of the indexes first through last.
+func StaticSpan(first, last int) StaticSet {
+	var s StaticSet
+	for i := first; i <= last; i++ {
+		s |= staticBit(i)
+	}
+	return s
+}
+
+// Has reports whether s holds index i.
+func (s StaticSet) Has(i int) bool {
+	return 1 <= i && i <= _staticTableLen && s&(1<<i) != 0
+}
+
+// staticBit is index i's bit; bit 0, which no index has, for one outside 1..61.
+func staticBit(i int) StaticSet {
+	if i < 1 || i > _staticTableLen {
+		return 1
+	}
+	return 1 << i
+}
 
 type (
 	// Huffman is when string literals are Huffman-coded.
@@ -266,6 +352,93 @@ type GoAwayPolicy struct {
 	Drain   DrainMode
 	OnError ErrorAction
 	OnClose CloseAction
+	// Overrides changes the GOAWAY that OnError writes for the causes it lists. Any other
+	// cause's GOAWAY carries the broken rule's code and no debug data.
+	Overrides []GoAwayOverride
+}
+
+// GoAwayOverride is the GOAWAY the client writes for one cause of connection error.
+type GoAwayOverride struct {
+	Cause ConnErrorCause
+	Code  H2ErrorCode // 0 keeps the rule's code
+	Debug string      // the debug data, as Chrome writes a text of its own per error
+}
+
+// ConnErrorCause is a kind of connection error (RFC 9113 5.4.1) the client detects; each
+// names the code the RFC gives it.
+type ConnErrorCause int
+
+const (
+	// CauseFrameSize is a frame whose length its type forbids, as a 5-octet SETTINGS
+	// (FRAME_SIZE_ERROR).
+	CauseFrameSize ConnErrorCause = iota + 1
+	// CauseFrameTooLarge is a frame above the client's SETTINGS_MAX_FRAME_SIZE
+	// (FRAME_SIZE_ERROR).
+	CauseFrameTooLarge
+	// CauseMalformedFrame is any other frame the client cannot parse, as one on a stream
+	// its type forbids (PROTOCOL_ERROR).
+	CauseMalformedFrame
+	// CauseHeaderBlock is a header block another frame interrupts, or a CONTINUATION
+	// outside one (PROTOCOL_ERROR).
+	CauseHeaderBlock
+	// CauseCompression is a header block the HPACK decoder rejects (COMPRESSION_ERROR).
+	CauseCompression
+	// CausePreface is a server whose first frame is not SETTINGS (PROTOCOL_ERROR).
+	CausePreface
+	// CauseSettings is a SETTINGS value out of range (PROTOCOL_ERROR, or
+	// FLOW_CONTROL_ERROR for the initial window size).
+	CauseSettings
+	// CauseFlowControl is a window grown past 2^31-1, or DATA beyond the connection's
+	// window (FLOW_CONTROL_ERROR).
+	CauseFlowControl
+	// CausePush is a PUSH_PROMISE after the client's SETTINGS_ENABLE_PUSH=0
+	// (PROTOCOL_ERROR).
+	CausePush
+)
+
+// H2ErrorCode is an HTTP/2 error code as on the wire (RFC 9113 7).
+type H2ErrorCode uint32
+
+const (
+	H2NoError            H2ErrorCode = 0x0
+	H2ProtocolError      H2ErrorCode = 0x1
+	H2InternalError      H2ErrorCode = 0x2
+	H2FlowControlError   H2ErrorCode = 0x3
+	H2SettingsTimeout    H2ErrorCode = 0x4
+	H2StreamClosed       H2ErrorCode = 0x5
+	H2FrameSizeError     H2ErrorCode = 0x6
+	H2RefusedStream      H2ErrorCode = 0x7
+	H2Cancel             H2ErrorCode = 0x8
+	H2CompressionError   H2ErrorCode = 0x9
+	H2ConnectError       H2ErrorCode = 0xa
+	H2EnhanceYourCalm    H2ErrorCode = 0xb
+	H2InadequateSecurity H2ErrorCode = 0xc
+	H2HTTP11Required     H2ErrorCode = 0xd
+)
+
+var _h2ErrorCodeNames = [...]string{
+	H2NoError:            "NO_ERROR",
+	H2ProtocolError:      "PROTOCOL_ERROR",
+	H2InternalError:      "INTERNAL_ERROR",
+	H2FlowControlError:   "FLOW_CONTROL_ERROR",
+	H2SettingsTimeout:    "SETTINGS_TIMEOUT",
+	H2StreamClosed:       "STREAM_CLOSED",
+	H2FrameSizeError:     "FRAME_SIZE_ERROR",
+	H2RefusedStream:      "REFUSED_STREAM",
+	H2Cancel:             "CANCEL",
+	H2CompressionError:   "COMPRESSION_ERROR",
+	H2ConnectError:       "CONNECT_ERROR",
+	H2EnhanceYourCalm:    "ENHANCE_YOUR_CALM",
+	H2InadequateSecurity: "INADEQUATE_SECURITY",
+	H2HTTP11Required:     "HTTP_1_1_REQUIRED",
+}
+
+// String returns the code's RFC 9113 name, or its hex value when it has none.
+func (c H2ErrorCode) String() string {
+	if int(c) < len(_h2ErrorCodeNames) {
+		return _h2ErrorCodeNames[c]
+	}
+	return "unknown error code 0x" + strconv.FormatUint(uint64(c), 16)
 }
 
 type (
@@ -316,6 +489,9 @@ const (
 	_minFrameSize   = 1 << 14
 	_maxFrameSize   = 1<<24 - 1
 	_staticTableLen = 61 // RFC 7541 A
+	_staticIndexes  = StaticSet(1<<(_staticTableLen+1) - 2)
+	// _maxGoAwayDebug fits a GOAWAY in the smallest SETTINGS_MAX_FRAME_SIZE.
+	_maxGoAwayDebug = _minFrameSize - 8
 	_tokenSymbols   = "!#$%&'*+-.^_`|~"
 )
 
@@ -358,8 +534,30 @@ func (c ConnPolicy) validate() error {
 		return fmt.Errorf("negative idle timeout %v", c.IdleTimeout)
 	case c.TCPKeepAlive < 0:
 		return fmt.Errorf("negative TCP keep-alive %v", c.TCPKeepAlive)
-	case c.Retry < RetryNone || c.Retry > RetryIdempotent:
-		return fmt.Errorf("unknown retry mode %d", c.Retry)
+	}
+	for _, r := range []struct {
+		what string
+		r    Resend
+	}{
+		{"h1 stale", c.Retry.H1Stale},
+		{"h2 stale", c.Retry.H2Stale},
+		{"conn error", c.Retry.ConnError},
+	} {
+		if err := r.r.validate(); err != nil {
+			return fmt.Errorf("retry %s: %w", r.what, err)
+		}
+	}
+	return nil
+}
+
+func (r Resend) validate() error {
+	switch {
+	case r.Mode < RetryNone || r.Mode > RetryNoBody:
+		return fmt.Errorf("unknown mode %d", r.Mode)
+	case r.Max < 0:
+		return fmt.Errorf("negative max %d", r.Max)
+	case r.Mode == RetryNone && r.Max != 0:
+		return fmt.Errorf("max %d with no mode", r.Max)
 	}
 	return nil
 }
@@ -389,14 +587,19 @@ func (t HeaderTemplate) validate(h2 bool) error {
 	slot := false
 	seen := make(map[string]bool, len(t))
 	for _, f := range t {
-		if f.Kind < FieldCaller || f.Kind > FieldDefault {
+		switch {
+		case f.Kind < FieldCaller || f.Kind > FieldDefault:
 			return fmt.Errorf("field %q has unknown kind %d", f.Name, f.Kind)
-		}
-		if f.Kind != FieldDefault && f.Value != "" {
+		case f.OnCaller < CallerKeep || f.OnCaller > CallerAppend:
+			return fmt.Errorf("field %q has unknown caller value %d", f.Name, f.OnCaller)
+		case f.Kind != FieldDefault && f.Value != "":
 			return fmt.Errorf("field %q has a value but is not FieldDefault", f.Name)
-		}
-		if f.Kind == FieldCaller && f.Pin {
+		case f.Kind == FieldCaller && f.Pin:
 			return fmt.Errorf("caller field %q is pinned; it always places", f.Name)
+		case f.Kind == FieldCaller && f.OnCaller != CallerKeep:
+			return fmt.Errorf("caller field %q changes the caller's value", f.Name)
+		case f.OnCaller == CallerAppend && f.Kind != FieldDefault:
+			return fmt.Errorf("field %q appends but is not FieldDefault", f.Name)
 		}
 		if f.Name == "" {
 			if f.Kind != FieldCaller {
@@ -512,10 +715,33 @@ func (h *H2Stack) validate() error {
 	case h.Refused < RefusalKeepOffering || h.Refused > RefusalH1Only:
 		return fmt.Errorf("unknown refusal mode %d", h.Refused)
 	}
+	if err := h.GoAway.validateOverrides(); err != nil {
+		return err
+	}
 	if h.Ping == nil {
 		return nil
 	}
 	return h.Ping.validate()
+}
+
+func (g GoAwayPolicy) validateOverrides() error {
+	if len(g.Overrides) > 0 && g.OnError == ErrorClose {
+		return errors.New("GOAWAY overrides under ErrorClose, which writes no GOAWAY")
+	}
+	seen := make(map[ConnErrorCause]bool, len(g.Overrides))
+	for _, o := range g.Overrides {
+		switch {
+		case o.Cause < CauseFrameSize || o.Cause > CausePush:
+			return fmt.Errorf("GOAWAY override for unknown cause %d", o.Cause)
+		case seen[o.Cause]:
+			return fmt.Errorf("GOAWAY override for cause %d appears twice", o.Cause)
+		case len(o.Debug) > _maxGoAwayDebug:
+			return fmt.Errorf("GOAWAY debug data of %d bytes is above %d", len(o.Debug),
+				_maxGoAwayDebug)
+		}
+		seen[o.Cause] = true
+	}
+	return nil
 }
 
 // initialWindow is the stack's own SETTINGS_INITIAL_WINDOW_SIZE: the value it sends, or the
@@ -571,14 +797,15 @@ func validPseudoOrder(order [4]PseudoHeader) error {
 }
 
 func (p HPACKPolicy) validate() error {
-	r := p.IndexStatic
 	switch {
 	case p.Huffman < HuffmanNever || p.Huffman > HuffmanAlways:
 		return fmt.Errorf("unknown huffman mode %d", p.Huffman)
 	case p.Insert < InsertNone || p.Insert > InsertAll:
 		return fmt.Errorf("unknown insert mode %d", p.Insert)
-	case r != StaticRange{} && (r.First < 1 || r.First > r.Last || r.Last > _staticTableLen):
-		return fmt.Errorf("static range %d..%d is not within 1..61", r.First, r.Last)
+	case p.Literal < NameMatching || p.Literal > NameLast:
+		return fmt.Errorf("unknown literal name %d", p.Literal)
+	case p.IndexStatic&^_staticIndexes != 0:
+		return fmt.Errorf("static set %#x holds an index outside 1..61", uint64(p.IndexStatic))
 	}
 	for _, name := range p.Never {
 		if !isToken(name) || strings.ToLower(name) != name {
@@ -613,6 +840,7 @@ func (s HTTPStack) Clone() HTTPStack {
 		h2.HPACK.Never = slices.Clone(h2.HPACK.Never)
 		h2.Flow.Growth = clonePtr(h2.Flow.Growth)
 		h2.Ping = clonePtr(h2.Ping)
+		h2.GoAway.Overrides = slices.Clone(h2.GoAway.Overrides)
 		s.H2 = &h2
 	}
 	return s

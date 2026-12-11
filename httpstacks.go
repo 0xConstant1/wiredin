@@ -13,20 +13,28 @@ import (
 // dotNetHTTP is .NET 10's SocketsHttpHandler.
 //
 // Accept-Encoding is what AutomaticDecompression = GZip | Brotli writes, as the lab client
-// and the *arr apps it stands for configure it; .NET itself sends none. Host is pinned:
-// SocketsHttpHandler writes Host first even when the caller set it. .NET writes content
-// headers (Content-Type) after the request headers, and Content-Length, pinned, last.
+// and the *arr apps it stands for configure it; .NET itself sends none. DecompressionHandler
+// appends each encoding a caller's Accept-Encoding lacks (EncodingExists compares the token,
+// case aside), so the field appends. Host is pinned: SocketsHttpHandler writes Host first
+// even when the caller set it. .NET writes content headers (Content-Type) after the request
+// headers, and Content-Length, pinned, last.
+//
+// Its HPACK encoder indexes only :method GET and POST, :path "/" and :scheme (static 2, 3,
+// 4, 6 and 7); any other method or path is a literal named by entry 2 or 4.
 //
 // On port 8479 it resent a refused stream on the same connection but failed a request whose
-// connection dropped with no response, so Retry is RetryNone; its HTTP/1 stale-connection
-// retry is unmeasured and has no field of its own.
+// connection dropped with no response, so its HTTP/2 resends nothing stale. Its HTTP/1 does,
+// from source: HttpConnection marks a request retryable when the server closed the
+// connection before any response byte and the request has no content (or its
+// Expect: 100-continue was not yet released), and HttpConnectionPool resends such a request
+// up to MaxConnectionFailureRetries (3) times, whatever its method.
 func dotNetHTTP() HTTPStack {
 	return HTTPStack{
 		H1: H1Stack{
 			Headers: HeaderTemplate{
 				{Name: "Host", Kind: FieldComputed, Pin: true},
 				{Kind: FieldCaller},
-				{Name: "Accept-Encoding", Value: "gzip, br", Kind: FieldDefault},
+				{Name: "Accept-Encoding", Value: "gzip, br", Kind: FieldDefault, OnCaller: CallerAppend},
 				{Name: "Content-Type", Kind: FieldCaller},
 				{Name: "Content-Length", Kind: FieldComputed, Pin: true},
 			},
@@ -43,14 +51,15 @@ func dotNetHTTP() HTTPStack {
 			},
 			Headers: HeaderTemplate{
 				{Kind: FieldCaller},
-				{Name: "accept-encoding", Value: "gzip, br", Kind: FieldDefault},
+				{Name: "accept-encoding", Value: "gzip, br", Kind: FieldDefault, OnCaller: CallerAppend},
 				{Name: "content-type", Kind: FieldCaller},
 				{Name: "content-length", Kind: FieldComputed, Pin: true},
 			},
 			HPACK: HPACKPolicy{
 				Huffman:     HuffmanNever,
-				IndexStatic: StaticRange{First: 1, Last: 14},
+				IndexStatic: StaticIndexes(2, 3, 4, 6, 7),
 				Insert:      InsertNone,
+				Literal:     NameFirst,
 			},
 			EndStreamAlone: true,
 			// Growth's cap is SocketsHttpHandler's MaxHttp2StreamWindowSize default; a 4 MiB
@@ -67,7 +76,10 @@ func dotNetHTTP() HTTPStack {
 			Refused: RefusalNoALPN,
 		},
 		// PooledConnectionIdleTimeout's default, unmeasured.
-		Conn: ConnPolicy{IdleTimeout: time.Minute},
+		Conn: ConnPolicy{
+			IdleTimeout: time.Minute,
+			Retry:       RetryPolicy{H1Stale: Resend{Mode: RetryNoBody, Max: 3}},
+		},
 	}
 }
 
@@ -80,8 +92,9 @@ func dotNet6HTTP() HTTPStack {
 
 // okHTTP4 is OkHttp 4.11's, on the JDK.
 //
-// After the caller's headers BridgeInterceptor sets a body's Content-Type and length,
-// replacing the caller's, so the length is pinned. It then adds Host, Connection,
+// After the caller's headers BridgeInterceptor sets a body's Content-Type and its
+// Content-Length or Transfer-Encoding, replacing the caller's with its own, so the framing
+// fields are pinned and override the caller's. It then adds Host, Connection,
 // Accept-Encoding and User-Agent, each only when the caller set none, so those are not.
 //
 // On port 8479 OkHttp resent a request whose connection dropped on a new connection, which
@@ -94,8 +107,8 @@ func okHTTP4() HTTPStack {
 			Headers: HeaderTemplate{
 				{Kind: FieldCaller},
 				{Name: "Content-Type", Kind: FieldCaller},
-				{Name: "Content-Length", Kind: FieldComputed, Pin: true},
-				{Name: "Transfer-Encoding", Kind: FieldComputed, Pin: true},
+				{Name: "Content-Length", Kind: FieldComputed, Pin: true, OnCaller: CallerOverride},
+				{Name: "Transfer-Encoding", Kind: FieldComputed, Pin: true, OnCaller: CallerOverride},
 				{Name: "Host", Kind: FieldComputed},
 				{Name: "Connection", Value: "Keep-Alive", Kind: FieldDefault},
 				{Name: "Accept-Encoding", Value: "gzip", Kind: FieldDefault},
@@ -112,13 +125,13 @@ func okHTTP4() HTTPStack {
 			Headers: HeaderTemplate{
 				{Kind: FieldCaller},
 				{Name: "content-type", Kind: FieldCaller},
-				{Name: "content-length", Kind: FieldComputed, Pin: true},
+				{Name: "content-length", Kind: FieldComputed, Pin: true, OnCaller: CallerOverride},
 				{Name: "accept-encoding", Value: "gzip", Kind: FieldDefault},
 				{Name: "user-agent", Value: "okhttp/4.11.0", Kind: FieldDefault},
 			},
 			HPACK: HPACKPolicy{
 				Huffman:     HuffmanShorter,
-				IndexStatic: StaticRange{First: 2, Last: 7},
+				IndexStatic: StaticSpan(2, 7),
 				Insert:      InsertRegular,
 				// Hpack.Writer's SETTINGS_HEADER_TABLE_SIZE_LIMIT, unmeasured.
 				MaxTableSize: 16384,
@@ -132,14 +145,21 @@ func okHTTP4() HTTPStack {
 			},
 		},
 		// ConnectionPool's default keep-alive, unmeasured.
-		Conn: ConnPolicy{IdleTimeout: 5 * time.Minute, Retry: RetryUnanswered},
+		Conn: ConnPolicy{
+			IdleTimeout: 5 * time.Minute,
+			Retry: RetryPolicy{
+				H1Stale: Resend{Mode: RetryUnanswered},
+				H2Stale: Resend{Mode: RetryUnanswered},
+			},
+		},
 	}
 }
 
 // urllibHTTP is Python's urllib.request.urlopen: HTTP/1.1 over a new connection per request,
 // closed after the response. http.client adds Accept-Encoding, Host and the body's length
 // only when the caller set none, and urllib adds User-Agent the same way, so none is
-// pinned. do_open title-cases every header name it passes on.
+// pinned. do_open sets headers["Connection"] = "close" over the caller's, which keeps the
+// caller's place in the dict, and title-cases every header name it passes on.
 func urllibHTTP() HTTPStack {
 	return HTTPStack{
 		H1: H1Stack{
@@ -151,7 +171,7 @@ func urllibHTTP() HTTPStack {
 				{Name: "Host", Kind: FieldComputed},
 				{Name: "User-Agent", Value: "Python-urllib/3.14", Kind: FieldDefault},
 				{Kind: FieldCaller},
-				{Name: "Connection", Value: "close", Kind: FieldDefault},
+				{Name: "Connection", Value: "close", Kind: FieldDefault, OnCaller: CallerOverride},
 			},
 		},
 	}
@@ -196,10 +216,10 @@ func http10() HTTPStack {
 //
 // Chrome resends a refused stream on its connection, and on port 8479 resent a GET
 // whose connection dropped on a new one (RetryUnanswered; whether it resends a POST
-// is unmeasured). On a PUSH_PROMISE or a malformed frame it writes
-// GOAWAY with the error's code and a debug text of its own, which the stack leaves out.
-// It drops a drained connection once its streams end, and closes its connections with
-// no GOAWAY.
+// is unmeasured). On a PUSH_PROMISE (port 8475) or a control frame of the wrong size
+// (8474) it writes GOAWAY with the error's code and a debug text of its own, and resends
+// nothing. It drops a drained connection once its streams end, and closes its connections
+// with no GOAWAY.
 func chromeHTTP() HTTPStack {
 	const (
 		ua    = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
@@ -262,18 +282,28 @@ func chromeHTTP() HTTPStack {
 			// The encoder's own cap is unmeasured: the lab's server offers no more than 4096.
 			HPACK: HPACKPolicy{
 				Huffman:     HuffmanShorter,
-				IndexStatic: StaticRange{First: 1, Last: 61},
+				IndexStatic: StaticSpan(1, 61),
 				Insert:      InsertRegular,
 			},
 			// UpdateDivisor 2 is Chrome's; it returns a stream's window as its reader
 			// consumes it, so whether a 4 MiB body's refill beats END_STREAM is timing.
-			GoAway: GoAwayPolicy{Drain: DrainClose, OnError: ErrorGoAway},
+			GoAway: GoAwayPolicy{
+				Drain:   DrainClose,
+				OnError: ErrorGoAway,
+				Overrides: []GoAwayOverride{
+					{Cause: CauseFrameSize, Debug: "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
+					{Cause: CausePush, Debug: "PUSH_PROMISE received"},
+				},
+			},
 		},
 		// kUsedIdleSocketTimeout and kTCPKeepAliveSeconds in net/socket.
 		Conn: ConnPolicy{
 			IdleTimeout:  5 * time.Minute,
 			TCPKeepAlive: 45 * time.Second,
-			Retry:        RetryUnanswered,
+			Retry: RetryPolicy{
+				H1Stale: Resend{Mode: RetryUnanswered},
+				H2Stale: Resend{Mode: RetryUnanswered},
+			},
 		},
 	}
 }
@@ -288,11 +318,13 @@ func chromeHTTP() HTTPStack {
 //
 // On port 8479 it resent a GET whose connection dropped on a new connection, as Chrome
 // did. It ends a drained connection once its streams end, writing its own GOAWAY even
-// after the server's, and closes every connection with GOAWAY(NO_ERROR). On a malformed
-// frame it writes GOAWAY(PROTOCOL_ERROR) and on a PUSH_PROMISE GOAWAY(INTERNAL_ERROR),
-// where the stack writes the error's own code, and it retried the push probe's request
-// on new connections up to network.http.request.max-attempts (10), which Retry has no
-// count for.
+// after the server's, and closes every connection with GOAWAY(NO_ERROR). On a control
+// frame of the wrong size (port 8474) it writes GOAWAY(PROTOCOL_ERROR), and on a
+// PUSH_PROMISE (8475) GOAWAY(INTERNAL_ERROR). It sent the push probe's GET on nine new
+// connections after the first, network.http.request.max-attempts (10) in all.
+// nsHttpTransaction restarts a request with no response byte that is safe, was not yet
+// sent or went out on a reused connection; RetryIdempotent is the nearest mode, and its
+// shared count over every cause is not modelled.
 func firefoxHTTP() HTTPStack {
 	const ua = "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0"
 	return HTTPStack{
@@ -345,24 +377,32 @@ func firefoxHTTP() HTTPStack {
 				{Name: "te", Value: "trailers", Kind: FieldDefault, Pin: true},
 			},
 			HPACK: HPACKPolicy{
-				Huffman:       HuffmanAlways,
-				IndexStatic:   StaticRange{First: 1, Last: 61},
-				Insert:        InsertRegular,
-				Never:         []string{"authorization"},
-				LastNameMatch: true,
+				Huffman:     HuffmanAlways,
+				IndexStatic: StaticSpan(1, 61),
+				Insert:      InsertRegular,
+				Never:       []string{"authorization"},
+				Literal:     NameLast,
 			},
 			Flow: FlowPolicy{UpdateDivisor: 3},
 			GoAway: GoAwayPolicy{
 				Drain:   DrainClose,
 				OnError: ErrorGoAway,
 				OnClose: CloseGoAwayAlways,
+				Overrides: []GoAwayOverride{
+					{Cause: CauseFrameSize, Code: H2ProtocolError},
+					{Cause: CausePush, Code: H2InternalError},
+				},
 			},
 		},
 		// network.http.keep-alive.timeout and network.tcp.keepalive.idle_time.
 		Conn: ConnPolicy{
 			IdleTimeout:  115 * time.Second,
 			TCPKeepAlive: 10 * time.Minute,
-			Retry:        RetryUnanswered,
+			Retry: RetryPolicy{
+				H1Stale:   Resend{Mode: RetryUnanswered},
+				H2Stale:   Resend{Mode: RetryUnanswered},
+				ConnError: Resend{Mode: RetryIdempotent, Max: 9},
+			},
 		},
 	}
 }

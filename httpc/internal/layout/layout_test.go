@@ -264,6 +264,127 @@ func numbered(n int) []wiredin.HeaderField {
 	return out
 }
 
+// TestMergeCallerValue checks the presets whose library rewrites a caller's value:
+// urllib's Connection: close, .NET's AutomaticDecompression and OkHttp's framing fields.
+func TestMergeCallerValue(t *testing.T) {
+	template := func(preset string, h2 bool) wiredin.HeaderTemplate {
+		p, err := wiredin.Preset(preset)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if h2 {
+			return p.HTTP.H2.Headers
+		}
+		return p.HTTP.H1.Headers
+	}
+	urllib := template("python-urllib-3.14", false)
+	dotnet := template("dotnet-10", false)
+	dotnetH2 := template("dotnet-10", true)
+	okhttp := template("okhttp-jvm-25", false)
+	okhttpH2 := template("okhttp-jvm-25", true)
+	tests := []struct {
+		name         string
+		giveTemplate wiredin.HeaderTemplate
+		giveCaller   []wiredin.HeaderField
+		giveComputed []wiredin.HeaderField
+		want         []wiredin.HeaderField
+	}{
+		{
+			name:         "urllib closes over the caller's Connection, at the caller's place",
+			giveTemplate: urllib,
+			giveCaller:   fields("Connection", "Keep-Alive", "X-A", "1"),
+			giveComputed: fields("Host", "h"),
+			want: fields("Accept-Encoding", "identity", "Host", "h",
+				"User-Agent", "Python-urllib/3.14", "Connection", "close", "X-A", "1"),
+		},
+		{
+			name:         "urllib's own Connection goes last when the caller sent none",
+			giveTemplate: urllib,
+			giveCaller:   fields("X-A", "1"),
+			giveComputed: fields("Host", "h"),
+			want: fields("Accept-Encoding", "identity", "Host", "h",
+				"User-Agent", "Python-urllib/3.14", "X-A", "1", "Connection", "close"),
+		},
+		{
+			name:         ".NET appends the encodings the caller's Accept-Encoding lacks",
+			giveTemplate: dotnet,
+			giveCaller:   fields("accept-encoding", "deflate", "X-A", "1"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("Host", "h", "accept-encoding", "deflate, gzip, br", "X-A", "1"),
+		},
+		{
+			name:         ".NET compares tokens, case and quality aside",
+			giveTemplate: dotnet,
+			giveCaller:   fields("Accept-Encoding", "GZIP;q=0.5"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("Host", "h", "Accept-Encoding", "GZIP;q=0.5, br"),
+		},
+		{
+			name:         ".NET merges the caller's Accept-Encoding fields into the first",
+			giveTemplate: dotnet,
+			giveCaller:   fields("Accept-Encoding", "br", "X-A", "1", "Accept-Encoding", "zstd"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("Host", "h", "Accept-Encoding", "br, zstd, gzip", "X-A", "1"),
+		},
+		{
+			name:         ".NET writes its own when the caller sent none",
+			giveTemplate: dotnet,
+			giveCaller:   fields("X-A", "1"),
+			giveComputed: fields("Host", "h"),
+			want:         fields("Host", "h", "X-A", "1", "Accept-Encoding", "gzip, br"),
+		},
+		{
+			name:         ".NET over h2 appends the same",
+			giveTemplate: dotnetH2,
+			giveCaller:   fields("accept-encoding", "identity"),
+			want:         fields("accept-encoding", "identity, gzip, br"),
+		},
+		{
+			name:         "OkHttp writes its own Content-Length over the caller's, at its place",
+			giveTemplate: okhttp,
+			giveCaller:   fields("content-length", "0005", "X-A", "1"),
+			giveComputed: fields("Host", "h", "Content-Length", "5"),
+			want: fields("X-A", "1", "Content-Length", "5", "Host", "h",
+				"Connection", "Keep-Alive", "Accept-Encoding", "gzip",
+				"User-Agent", "okhttp/4.11.0"),
+		},
+		{
+			name:         "OkHttp writes its own Transfer-Encoding over the caller's",
+			giveTemplate: okhttp,
+			giveCaller:   fields("transfer-encoding", "CHUNKED"),
+			giveComputed: fields("Host", "h", "Transfer-Encoding", "chunked"),
+			want: fields("Transfer-Encoding", "chunked", "Host", "h",
+				"Connection", "Keep-Alive", "Accept-Encoding", "gzip",
+				"User-Agent", "okhttp/4.11.0"),
+		},
+		{
+			name:         "OkHttp keeps the caller's Content-Length when the request computes none",
+			giveTemplate: okhttp,
+			giveCaller:   fields("content-length", "0"),
+			giveComputed: fields("Host", "h"),
+			want: fields("content-length", "0", "Host", "h",
+				"Connection", "Keep-Alive", "Accept-Encoding", "gzip",
+				"User-Agent", "okhttp/4.11.0"),
+		},
+		{
+			name:         "OkHttp over h2 writes its own content-length",
+			giveTemplate: okhttpH2,
+			giveCaller:   fields("Content-Length", "05"),
+			giveComputed: fields("content-length", "5"),
+			want: fields("content-length", "5", "accept-encoding", "gzip",
+				"user-agent", "okhttp/4.11.0"),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := Merge(nil, tt.giveTemplate, tt.giveCaller, tt.giveComputed)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("Merge() =\n  %v\nwant\n  %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestMergeAppendsToDst(t *testing.T) {
 	dst := fields("Keep", "me")
 	got := Merge(dst, _dotnet, fields("A", "1"), fields("Host", "h"))

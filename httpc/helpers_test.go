@@ -254,6 +254,7 @@ type h2Stream struct {
 	id   uint32
 	fr   *http2.Framer
 	done <-chan struct{} // closed when the server stops reading the connection
+	drop func()          // closes the connection without a frame
 	// fields is the request's decoded header list, pseudo-fields first, in wire order.
 	fields []hpack.HeaderField
 }
@@ -320,7 +321,10 @@ func h2Server(t *testing.T, onHeaders func(h2Stream)) (string, Option, *atomic.I
 				if err != nil {
 					return
 				}
-				onHeaders(h2Stream{conn: n, id: f.StreamID, fr: fr, done: done, fields: fields})
+				onHeaders(h2Stream{
+					conn: n, id: f.StreamID, fr: fr, done: done, drop: func() { raw.Close() },
+					fields: fields,
+				})
 			}
 		}
 	})

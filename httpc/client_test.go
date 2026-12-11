@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/net/http2"
+
 	"github.com/0xConstant1/wiredin"
 )
 
@@ -361,21 +363,34 @@ func (b *oneShot) open() (io.ReadCloser, error) {
 }
 
 func TestStaleConnectionResend(t *testing.T) {
+	unanswered := wiredin.Resend{Mode: wiredin.RetryUnanswered}
 	tests := []struct {
 		name     string
-		retry    wiredin.RetryMode
+		retry    wiredin.RetryPolicy
 		method   string
+		noBody   bool
 		oneShot  bool
 		wantSent bool
 	}{
-		{name: "unanswered", retry: wiredin.RetryUnanswered, method: http.MethodPost,
-			wantSent: true},
-		{name: "unanswered one-shot", retry: wiredin.RetryUnanswered, method: http.MethodPost,
-			oneShot: true},
-		{name: "none", retry: wiredin.RetryNone, method: http.MethodGet},
-		{name: "idempotent GET", retry: wiredin.RetryIdempotent, method: http.MethodGet,
-			wantSent: true},
-		{name: "idempotent POST", retry: wiredin.RetryIdempotent, method: http.MethodPost},
+		{name: "unanswered", retry: wiredin.RetryPolicy{H1Stale: unanswered},
+			method: http.MethodPost, wantSent: true},
+		{name: "unanswered one-shot", retry: wiredin.RetryPolicy{H1Stale: unanswered},
+			method: http.MethodPost, oneShot: true},
+		{name: "none", method: http.MethodGet},
+		{name: "only HTTP/2's", retry: wiredin.RetryPolicy{H2Stale: unanswered},
+			method: http.MethodGet},
+		{name: "idempotent GET",
+			retry:  wiredin.RetryPolicy{H1Stale: wiredin.Resend{Mode: wiredin.RetryIdempotent}},
+			method: http.MethodGet, wantSent: true},
+		{name: "idempotent POST",
+			retry:  wiredin.RetryPolicy{H1Stale: wiredin.Resend{Mode: wiredin.RetryIdempotent}},
+			method: http.MethodPost},
+		{name: "no body, without one",
+			retry:  wiredin.RetryPolicy{H1Stale: wiredin.Resend{Mode: wiredin.RetryNoBody}},
+			method: http.MethodDelete, noBody: true, wantSent: true},
+		{name: "no body, with one",
+			retry:  wiredin.RetryPolicy{H1Stale: wiredin.Resend{Mode: wiredin.RetryNoBody}},
+			method: http.MethodGet},
 	}
 
 	for _, tt := range tests {
@@ -393,13 +408,17 @@ func TestStaleConnectionResend(t *testing.T) {
 			}))
 			do(t, c, get(t, u))
 
-			req, err := NewRequest(tt.method, u, nil, []byte("data"))
+			body := []byte("data")
+			if tt.noBody {
+				body = nil
+			}
+			req, err := NewRequest(tt.method, u, nil, body)
 			if err != nil {
 				t.Fatal(err)
 			}
-			body := &oneShot{}
+			once := &oneShot{}
 			if tt.oneShot {
-				req.Body = body.open
+				req.Body = once.open
 			}
 			resp, err := c.Do(timeoutCtx(t), req)
 			if tt.wantSent {
@@ -420,11 +439,150 @@ func TestStaleConnectionResend(t *testing.T) {
 			if n := conns.Load(); n != 1 {
 				t.Errorf("server saw %d connections, want no resend", n)
 			}
-			if tt.oneShot && body.opens.Load() != 2 {
-				t.Errorf("body opened %d times, want a second try", body.opens.Load())
+			if tt.oneShot && once.opens.Load() != 2 {
+				t.Errorf("body opened %d times, want a second try", once.opens.Load())
 			}
 		})
 	}
+}
+
+// TestPresetStaleResendPerProtocol checks .NET's split: its HTTP/1 resends a bodiless
+// request after a reused connection closed, its HTTP/2 resends nothing, and OkHttp's
+// HTTP/2 does.
+func TestPresetStaleResendPerProtocol(t *testing.T) {
+	t.Run("HTTP/1", func(t *testing.T) {
+		tests := []struct {
+			name     string
+			body     []byte
+			wantSent bool
+		}{
+			{name: "GET", wantSent: true},
+			{name: "POST with a body", body: []byte("data")},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				leakCheck(t)
+				u, conns := h1Server(t, func(_, req int) string {
+					if req > 0 {
+						return ""
+					}
+					return "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"
+				})
+				c := newClient(t, preset(t, "dotnet-10", nil))
+				do(t, c, get(t, u))
+				method := http.MethodGet
+				if tt.body != nil {
+					method = http.MethodPost
+				}
+				req, err := NewRequest(method, u, nil, tt.body)
+				if err != nil {
+					t.Fatal(err)
+				}
+				resp, err := c.Do(timeoutCtx(t), req)
+				if resp != nil {
+					resp.Body.Close()
+				}
+				if got := err == nil; got != tt.wantSent {
+					t.Errorf("Do error = %v, want a resend: %v", err, tt.wantSent)
+				}
+				if want := 1 + btoi(tt.wantSent); conns.Load() != int32(want) {
+					t.Errorf("server saw %d connections, want %d", conns.Load(), want)
+				}
+			})
+		}
+	})
+	t.Run("HTTP/2", func(t *testing.T) {
+		tests := []struct {
+			preset   string
+			wantSent bool
+		}{
+			{preset: "dotnet-10"},
+			{preset: "okhttp-jvm-25", wantSent: true},
+		}
+		for _, tt := range tests {
+			t.Run(tt.preset, func(t *testing.T) {
+				leakCheck(t)
+				var streams atomic.Int32
+				u, trust, conns := h2Server(t, func(s h2Stream) {
+					if streams.Add(1) == 2 {
+						s.drop()
+						return
+					}
+					s.respond("ok")
+				})
+				c := newClient(t, preset(t, tt.preset, nil), trust)
+				do(t, c, get(t, u))
+				resp, err := c.Do(timeoutCtx(t), get(t, u))
+				if resp != nil {
+					resp.Body.Close()
+				}
+				if got := err == nil; got != tt.wantSent {
+					t.Errorf("Do error = %v, want a resend: %v", err, tt.wantSent)
+				}
+				if want := 1 + btoi(tt.wantSent); conns.Load() != int32(want) {
+					t.Errorf("server saw %d connections, want %d", conns.Load(), want)
+				}
+			})
+		}
+	})
+}
+
+// TestConnErrorResend checks RetryPolicy.ConnError against a server whose first frames
+// after a request break a rule: Firefox sends the request on up to nine new connections,
+// as it did on the lab's port 8475; Chrome sends it once.
+func TestConnErrorResend(t *testing.T) {
+	tests := []struct {
+		name      string
+		preset    string
+		method    string
+		failures  int32 // connections that answer with a malformed SETTINGS
+		wantConns int32
+		wantErr   bool
+	}{
+		{name: "firefox recovers", preset: "firefox-161", method: http.MethodGet, failures: 2,
+			wantConns: 3},
+		{name: "firefox gives up after ten", preset: "firefox-161", method: http.MethodGet,
+			failures: 100, wantConns: 10, wantErr: true},
+		{name: "firefox keeps a POST", preset: "firefox-161", method: http.MethodPost,
+			failures: 100, wantConns: 1, wantErr: true},
+		{name: "chrome resends nothing", preset: "chrome-158", method: http.MethodGet,
+			failures: 100, wantConns: 1, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			leakCheck(t)
+			u, trust, conns := h2Server(t, func(s h2Stream) {
+				if int32(s.conn) < tt.failures {
+					_ = s.fr.WriteRawFrame(http2.FrameSettings, 0, 0, make([]byte, 5))
+					return
+				}
+				s.respond("ok")
+			})
+			c := newClient(t, preset(t, tt.preset, nil), trust)
+			req, err := NewRequest(tt.method, u, nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp, err := c.Do(timeoutCtx(t), req)
+			if resp != nil {
+				resp.Body.Close()
+			}
+			_, connErr := errors.AsType[*ConnError](err)
+			if connErr != tt.wantErr || (err != nil) != tt.wantErr {
+				t.Errorf("Do error = %v, want a ConnError: %v", err, tt.wantErr)
+			}
+			if n := conns.Load(); n != tt.wantConns {
+				t.Errorf("server saw %d connections, want %d", n, tt.wantConns)
+			}
+		})
+	}
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func TestValidation(t *testing.T) {

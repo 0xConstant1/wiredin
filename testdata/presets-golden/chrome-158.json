@@ -535,20 +535,39 @@
 			"hpack": {
 				"huffman": "shorter",
 				"index_static": [
-					1,
-					61
+					[
+						1,
+						61
+					]
 				],
 				"insert": "regular"
 			},
 			"goaway": {
 				"drain": "close",
-				"on_error": "goaway"
+				"on_error": "goaway",
+				"overrides": [
+					{
+						"cause": "frame_size",
+						"debug": "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."
+					},
+					{
+						"cause": "push",
+						"debug": "PUSH_PROMISE received"
+					}
+				]
 			}
 		},
 		"conn": {
 			"idle_timeout_ms": 300000,
 			"tcp_keep_alive_ms": 45000,
-			"retry": "unanswered"
+			"retry": {
+				"h1_stale": {
+					"mode": "unanswered"
+				},
+				"h2_stale": {
+					"mode": "unanswered"
+				}
+			}
 		}
 	}
 }

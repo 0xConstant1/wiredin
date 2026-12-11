@@ -90,7 +90,7 @@ func TestReferenceFlights(t *testing.T) {
 			PseudoOrder:         _mspa,
 			HPACK: wiredin.HPACKPolicy{
 				Huffman:     wiredin.HuffmanNever,
-				IndexStatic: wiredin.StaticRange{First: 1, Last: 14},
+				IndexStatic: wiredin.StaticSpan(1, 14),
 				Insert:      wiredin.InsertNone,
 			},
 			Start: wiredin.StartAfterSettings,
@@ -116,7 +116,7 @@ func TestReferenceFlights(t *testing.T) {
 		PseudoOrder:         _mpas,
 		HPACK: wiredin.HPACKPolicy{
 			Huffman:     wiredin.HuffmanShorter,
-			IndexStatic: wiredin.StaticRange{First: 2, Last: 7},
+			IndexStatic: wiredin.StaticSpan(2, 7),
 			Insert:      wiredin.InsertRegular,
 		},
 		GoAway: wiredin.GoAwayPolicy{OnError: wiredin.ErrorGoAwayAndResets},
@@ -137,7 +137,7 @@ func TestReferenceFlights(t *testing.T) {
 		},
 		HPACK: wiredin.HPACKPolicy{
 			Huffman:     wiredin.HuffmanShorter,
-			IndexStatic: wiredin.StaticRange{First: 1, Last: 61},
+			IndexStatic: wiredin.StaticSpan(1, 61),
 			Insert:      wiredin.InsertRegular,
 		},
 	}
@@ -1111,7 +1111,7 @@ func TestGoAway(t *testing.T) {
 			}),
 			give: []step{
 				recv(settings()), openReq(get("/")), goAway(1),
-				recv(inConnError{code: wire.ErrCodeProtocol}),
+				recv(inConnError{cause: wiredin.CauseMalformedFrame, code: wire.ErrCodeProtocol}),
 			},
 			want: []string{_preface, _ack, _getSent, "RST_STREAM 1 PROTOCOL_ERROR"},
 			wantEvents: []string{
@@ -1161,7 +1161,14 @@ func TestConnError(t *testing.T) {
 		s.GoAway.OnError = wiredin.ErrorGoAwayAndResets
 	})
 	twoOpen := []step{recv(settings()), openReq(get("/a")), openReq(get("/b"))}
-	tooLarge := recv(inConnError{code: wire.ErrCodeFrameSize, reason: "frame too large"})
+	tooLarge := recv(inConnError{
+		cause: wiredin.CauseFrameTooLarge, code: wire.ErrCodeFrameSize, reason: "frame too large",
+	})
+	badSettings := recv(inConnError{cause: wiredin.CauseFrameSize, code: wire.ErrCodeFrameSize})
+	overrides := []wiredin.GoAwayOverride{
+		{Cause: wiredin.CauseFrameSize, Code: wire.ErrCodeProtocol, Debug: "bad length"},
+		{Cause: wiredin.CauseFrameTooLarge, Debug: "too large"},
+	}
 	runScripts(t, []script{
 		{
 			name:  "ErrorGoAwayAndResets writes GOAWAY, then RST_STREAM per open stream",
@@ -1190,6 +1197,66 @@ func TestConnError(t *testing.T) {
 			wantEvents: []string{
 				"credit 0", "open 1", "open 3", "failed 1 conn-error FRAME_SIZE_ERROR",
 				"failed 3 conn-error FRAME_SIZE_ERROR", "ended conn-error FRAME_SIZE_ERROR",
+			},
+		},
+		{
+			name: "an override sets the GOAWAY's code and debug data for its cause",
+			stack: plain(func(s *wiredin.H2Stack) {
+				s.GoAway.OnError = wiredin.ErrorGoAway
+				s.GoAway.Overrides = overrides
+			}),
+			give: append(twoOpen, badSettings),
+			want: []string{
+				_preface, _ack, _getSent, "HEADERS 3 END_STREAM END_HEADERS",
+				`GOAWAY 0 PROTOCOL_ERROR debug="bad length"`,
+			},
+			wantEvents: []string{
+				"credit 0", "open 1", "open 3", "failed 1 conn-error FRAME_SIZE_ERROR",
+				"failed 3 conn-error FRAME_SIZE_ERROR", "ended conn-error FRAME_SIZE_ERROR",
+			},
+		},
+		{
+			name: "an override without a code keeps the rule's",
+			stack: plain(func(s *wiredin.H2Stack) {
+				s.GoAway.OnError = wiredin.ErrorGoAway
+				s.GoAway.Overrides = overrides
+			}),
+			give: append(twoOpen, tooLarge),
+			want: []string{
+				_preface, _ack, _getSent, "HEADERS 3 END_STREAM END_HEADERS",
+				`GOAWAY 0 FRAME_SIZE_ERROR debug="too large"`,
+			},
+			wantEvents: []string{
+				"credit 0", "open 1", "open 3", "failed 1 conn-error FRAME_SIZE_ERROR",
+				"failed 3 conn-error FRAME_SIZE_ERROR", "ended conn-error FRAME_SIZE_ERROR",
+			},
+		},
+		{
+			name: "a cause with no override writes the rule's code and no debug data",
+			stack: plain(func(s *wiredin.H2Stack) {
+				s.GoAway.OnError = wiredin.ErrorGoAway
+				s.GoAway.Overrides = overrides[:1]
+			}),
+			give:       []step{recv(inPing{})},
+			want:       []string{_preface, "GOAWAY 0 PROTOCOL_ERROR"},
+			wantEvents: []string{"ended conn-error PROTOCOL_ERROR"},
+		},
+		{
+			name: "an override changes ErrorGoAwayAndResets' GOAWAY, not its resets",
+			stack: plain(func(s *wiredin.H2Stack) {
+				s.GoAway.OnError = wiredin.ErrorGoAwayAndResets
+				s.GoAway.Overrides = []wiredin.GoAwayOverride{
+					{Cause: wiredin.CauseFrameTooLarge, Code: wire.ErrCodeFrameSize, Debug: "x"},
+				}
+			}),
+			give: append(twoOpen[:2:2], tooLarge),
+			want: []string{
+				_preface, _ack, _getSent,
+				`GOAWAY 0 FRAME_SIZE_ERROR debug="x"; RST_STREAM 1 PROTOCOL_ERROR`,
+			},
+			wantEvents: []string{
+				"credit 0", "open 1", "failed 1 conn-error FRAME_SIZE_ERROR",
+				"ended conn-error FRAME_SIZE_ERROR",
 			},
 		},
 		{

@@ -285,7 +285,8 @@
 				{
 					"name": "Accept-Encoding",
 					"value": "gzip, br",
-					"kind": "default"
+					"kind": "default",
+					"on_caller": "append"
 				},
 				{
 					"name": "Content-Type",
@@ -324,7 +325,8 @@
 				{
 					"name": "accept-encoding",
 					"value": "gzip, br",
-					"kind": "default"
+					"kind": "default",
+					"on_caller": "append"
 				},
 				{
 					"name": "content-type",
@@ -339,10 +341,17 @@
 			"hpack": {
 				"huffman": "never",
 				"index_static": [
-					1,
-					14
+					[
+						2,
+						4
+					],
+					[
+						6,
+						7
+					]
 				],
-				"insert": "none"
+				"insert": "none",
+				"literal": "first"
 			},
 			"end_stream_alone": true,
 			"flow": {
@@ -363,7 +372,13 @@
 			"refused": "no_alpn"
 		},
 		"conn": {
-			"idle_timeout_ms": 60000
+			"idle_timeout_ms": 60000,
+			"retry": {
+				"h1_stale": {
+					"mode": "no_body",
+					"max": 3
+				}
+			}
 		}
 	}
 }

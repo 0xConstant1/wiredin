@@ -323,12 +323,14 @@
 				{
 					"name": "Content-Length",
 					"kind": "computed",
-					"pin": true
+					"pin": true,
+					"on_caller": "override"
 				},
 				{
 					"name": "Transfer-Encoding",
 					"kind": "computed",
-					"pin": true
+					"pin": true,
+					"on_caller": "override"
 				},
 				{
 					"name": "Host",
@@ -377,7 +379,8 @@
 				{
 					"name": "content-length",
 					"kind": "computed",
-					"pin": true
+					"pin": true,
+					"on_caller": "override"
 				},
 				{
 					"name": "accept-encoding",
@@ -393,8 +396,10 @@
 			"hpack": {
 				"huffman": "shorter",
 				"index_static": [
-					2,
-					7
+					[
+						2,
+						7
+					]
 				],
 				"insert": "regular",
 				"max_table_size": 16384
@@ -407,7 +412,14 @@
 		},
 		"conn": {
 			"idle_timeout_ms": 300000,
-			"retry": "unanswered"
+			"retry": {
+				"h1_stale": {
+					"mode": "unanswered"
+				},
+				"h2_stale": {
+					"mode": "unanswered"
+				}
+			}
 		}
 	}
 }

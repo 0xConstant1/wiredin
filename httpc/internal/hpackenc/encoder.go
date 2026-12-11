@@ -79,8 +79,7 @@ func (e *Encoder) Append(dst []byte, fields []wiredin.HeaderField) []byte {
 func (e *Encoder) appendField(dst []byte, name, value string) []byte {
 	never := slices.Contains(e.policy.Never, name)
 	static, staticName := staticLookup(name, value)
-	r := e.policy.IndexStatic
-	if !never && static > 0 && int(r.First) <= static && static <= int(r.Last) {
+	if !never && e.policy.IndexStatic.Has(static) {
 		return appendInt(dst, 7, 0x80, uint64(static))
 	}
 	dynamic, dynamicName := e.table.lookup(name, value)
@@ -88,11 +87,13 @@ func (e *Encoder) appendField(dst []byte, name, value string) []byte {
 		return appendInt(dst, 7, 0x80, uint64(len(_staticTable)+dynamic))
 	}
 	nameIndex := staticName
-	if nameIndex == 0 && dynamicName > 0 {
-		nameIndex = len(_staticTable) + dynamicName
-	}
-	if e.policy.LastNameMatch {
+	switch {
+	case e.policy.Literal == wiredin.NameLast:
 		nameIndex = e.lastNameIndex(name)
+	case e.policy.Literal == wiredin.NameMatching && static > 0:
+		nameIndex = static
+	case nameIndex == 0 && dynamicName > 0:
+		nameIndex = len(_staticTable) + dynamicName
 	}
 	switch {
 	case never:
@@ -224,9 +225,9 @@ func (t *dynamicTable) oldest(name string) int {
 	return 0
 }
 
-// staticLookup returns the static index of the entry equal to name and value, and the one
-// a literal names: that entry, else the first with the name; 0 for none.
-func staticLookup(name, value string) (full, nameOnly int) {
+// staticLookup returns the static index of the entry equal to name and value, and the
+// first index with name, which a literal names; 0 for none.
+func staticLookup(name, value string) (full, first int) {
 	first, ok := _staticNames[name]
 	if !ok {
 		return 0, 0
@@ -234,7 +235,7 @@ func staticLookup(name, value string) (full, nameOnly int) {
 	// Entries that share a name are adjacent.
 	for i := first; i <= len(_staticTable) && _staticTable[i-1].name == name; i++ {
 		if _staticTable[i-1].value == value {
-			return i, i
+			return i, first
 		}
 	}
 	return 0, first

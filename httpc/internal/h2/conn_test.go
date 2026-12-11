@@ -30,6 +30,7 @@ type sframe struct {
 	fields []hpack.HeaderField
 	data   []byte
 	code   http2.ErrCode
+	debug  string // a GOAWAY's
 	incr   uint32
 	err    error
 }
@@ -145,6 +146,7 @@ func (s *fakeServer) read() {
 			sf.code = f.ErrCode
 		case *http2.GoAwayFrame:
 			sf.code = f.ErrCode
+			sf.debug = string(f.DebugData())
 		case *http2.WindowUpdateFrame:
 			sf.incr = f.Increment
 		}
@@ -176,6 +178,16 @@ func (s *fakeServer) expect(want ...string) []sframe {
 		}
 	}
 	return frames
+}
+
+// until reads the client's frames up to the next of type typ, and returns it.
+func (s *fakeServer) until(typ http2.FrameType) sframe {
+	s.t.Helper()
+	for {
+		if f := s.next(); f.err != nil || f.typ == typ {
+			return f
+		}
+	}
 }
 
 // handshake reads the client's SETTINGS, writes the server's and waits for the ACK.

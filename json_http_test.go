@@ -82,22 +82,30 @@ func TestProfileJSONHTTPAsObject(t *testing.T) {
 func TestProfileJSONHTTPExample(t *testing.T) {
 	give := `{
 		"h1": {"headers": [{"name": "Host", "kind": "computed", "pin": true}, {"kind": "caller"},
+			{"name": "Accept-Encoding", "value": "gzip, br", "kind": "default",
+				"on_caller": "append"},
 			{"name": "Content-Length", "kind": "computed", "pin": true}]},
 		"h2": {"settings": [{"id": "ENABLE_PUSH", "value": 0},
 				{"id": "INITIAL_WINDOW_SIZE", "value": 65535}, {"id": "0x000a", "value": 7}],
 			"conn_window_increment": 67043329,
 			"pseudo_order": [":method", ":scheme", ":authority", ":path"],
-			"hpack": {"huffman": "never", "index_static": [1, 14], "insert": "none"},
+			"hpack": {"huffman": "never", "index_static": [[2, 4], [6, 7]], "insert": "none"},
 			"start": "after_settings", "flow": {"update_divisor": 8, "growth": {"max": 16777216}},
 			"ping": {"burst": 4, "interval_ms": 2000, "payload": "count_down",
 				"carry_window_update": true},
-			"goaway": {"drain": "close"}, "refused": "no_alpn", "first_stream_id": 1},
-		"conn": {"idle_timeout_ms": 60000, "retry": "unanswered"}
+			"goaway": {"drain": "close", "on_error": "goaway", "overrides": [
+				{"cause": "push", "code": "INTERNAL_ERROR"},
+				{"cause": "frame_size", "debug": "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
+				{"cause": "flow_control", "code": "0x00001234"}]},
+			"refused": "no_alpn", "first_stream_id": 1},
+		"conn": {"idle_timeout_ms": 60000, "retry": {"h1_stale": {"mode": "no_body", "max": 3},
+			"conn_error": {"mode": "idempotent", "max": 9}}}
 	}`
 	want := HTTPStack{
 		H1: H1Stack{Headers: HeaderTemplate{
 			{Name: "Host", Kind: FieldComputed, Pin: true},
 			{Kind: FieldCaller},
+			{Name: "Accept-Encoding", Value: "gzip, br", Kind: FieldDefault, OnCaller: CallerAppend},
 			{Name: "Content-Length", Kind: FieldComputed, Pin: true},
 		}},
 		H2: &H2Stack{
@@ -113,7 +121,7 @@ func TestProfileJSONHTTPExample(t *testing.T) {
 			},
 			HPACK: HPACKPolicy{
 				Huffman:     HuffmanNever,
-				IndexStatic: StaticRange{First: 1, Last: 14},
+				IndexStatic: StaticIndexes(2, 3, 4, 6, 7),
 				Insert:      InsertNone,
 			},
 			Start: StartAfterSettings,
@@ -124,10 +132,24 @@ func TestProfileJSONHTTPExample(t *testing.T) {
 				Payload:           PayloadCountDown,
 				CarryWindowUpdate: true,
 			},
-			GoAway:  GoAwayPolicy{Drain: DrainClose},
+			GoAway: GoAwayPolicy{
+				Drain:   DrainClose,
+				OnError: ErrorGoAway,
+				Overrides: []GoAwayOverride{
+					{Cause: CausePush, Code: H2InternalError},
+					{Cause: CauseFrameSize, Debug: "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
+					{Cause: CauseFlowControl, Code: 0x1234},
+				},
+			},
 			Refused: RefusalNoALPN,
 		},
-		Conn: ConnPolicy{IdleTimeout: time.Minute, Retry: RetryUnanswered},
+		Conn: ConnPolicy{
+			IdleTimeout: time.Minute,
+			Retry: RetryPolicy{
+				H1Stale:   Resend{Mode: RetryNoBody, Max: 3},
+				ConnError: Resend{Mode: RetryIdempotent, Max: 9},
+			},
+		},
 	}
 	got, err := UnmarshalProfileJSON([]byte(profileWithHTTP(t, 3, give)))
 	if err != nil {
@@ -225,10 +247,10 @@ func TestProfileJSONHTTPRejects(t *testing.T) {
 			want:    `HTTP/1 version "2"`,
 		},
 		{
-			name:    "bad retry",
+			name:    "retry as a bare mode",
 			version: 3,
-			give:    `{"conn": {"retry": "always"}}`,
-			want:    `retry mode "always"`,
+			give:    `{"conn": {"retry": "unanswered"}}`,
+			want:    "cannot unmarshal string",
 		},
 		{
 			name:    "bad setting",
@@ -260,8 +282,48 @@ func TestProfileJSONHTTPRejects(t *testing.T) {
 			name:    "bad index_static",
 			version: 3,
 			give: `{"h2": {"pseudo_order": [":method", ":scheme", ":authority", ":path"],
-				"hpack": {"huffman": "never", "insert": "none", "index_static": [1, 300]}}}`,
-			want: "is not two indexes",
+				"hpack": {"huffman": "never", "insert": "none", "index_static": [[1, 300]]}}}`,
+			want: "index_static run [1 300] is not [first, last] within 1..61",
+		},
+		{
+			name:    "index_static run of one index",
+			version: 3,
+			give: `{"h2": {"pseudo_order": [":method", ":scheme", ":authority", ":path"],
+				"hpack": {"huffman": "never", "insert": "none", "index_static": [[4]]}}}`,
+			want: "index_static run [4] is not [first, last]",
+		},
+		{
+			name:    "index_static reversed run",
+			version: 3,
+			give: `{"h2": {"pseudo_order": [":method", ":scheme", ":authority", ":path"],
+				"hpack": {"huffman": "never", "insert": "none", "index_static": [[7, 2]]}}}`,
+			want: "index_static run [7 2]",
+		},
+		{
+			name:    "bad caller value",
+			version: 3,
+			give:    `{"h1": {"headers": [{"name": "A", "kind": "default", "on_caller": "merge"}]}}`,
+			want:    `caller value "merge"`,
+		},
+		{
+			name:    "bad resend mode",
+			version: 3,
+			give:    `{"conn": {"retry": {"h2_stale": {"mode": "always"}}}}`,
+			want:    `retry mode "always"`,
+		},
+		{
+			name:    "bad override cause",
+			version: 3,
+			give: `{"h2": {` + h2 + `, "goaway": {"on_error": "goaway",
+				"overrides": [{"cause": "timeout"}]}}}`,
+			want: `connection error cause "timeout"`,
+		},
+		{
+			name:    "bad override code",
+			version: 3,
+			give: `{"h2": {` + h2 + `, "goaway": {"on_error": "goaway",
+				"overrides": [{"cause": "push", "code": "0x12"}]}}}`,
+			want: `error code "0x12"`,
 		},
 		{
 			name:    "bad payload",
@@ -330,12 +392,15 @@ func TestProfileJSONHTTPRejects(t *testing.T) {
 
 func TestProfileJSONHTTPExplicitZeroNames(t *testing.T) {
 	give := `{
-		"h1": {"version": "1.1", "case": "as_given", "body_write": "with_head"},
+		"h1": {"version": "1.1", "case": "as_given", "body_write": "with_head", "connect": [],
+			"headers": []},
 		"h2": {"pseudo_order": [":method", ":scheme", ":authority", ":path"],
 			"hpack": {"huffman": "never", "insert": "none"}, "start": "immediately",
-			"goaway": {"drain": "until_idle", "on_error": "close", "on_close": "quiet"},
+			"goaway": {"drain": "until_idle", "on_error": "close", "on_close": "quiet",
+				"overrides": []},
 			"refused": "keep_offering"},
-		"conn": {"retry": "none", "idle_timeout_ms": 0}
+		"conn": {"retry": {"h1_stale": {"mode": "none"}, "conn_error": {"mode": "none", "max": 0}},
+			"idle_timeout_ms": 0}
 	}`
 	got, err := UnmarshalProfileJSON([]byte(profileWithHTTP(t, 3, give)))
 	if err != nil {
@@ -368,8 +433,8 @@ func TestMarshalProfileJSONHTTPRejects(t *testing.T) {
 		},
 		{
 			name: "invalid stack",
-			give: HTTPStack{Conn: ConnPolicy{Retry: 7}},
-			want: "unknown retry mode 7",
+			give: HTTPStack{Conn: ConnPolicy{Retry: RetryPolicy{H2Stale: Resend{Mode: 7}}}},
+			want: "unknown mode 7",
 		},
 	}
 	for _, tt := range tests {

@@ -3,6 +3,8 @@ package wire
 import (
 	"errors"
 	"strconv"
+
+	"github.com/0xConstant1/wiredin"
 )
 
 var (
@@ -15,50 +17,25 @@ var (
 	ErrBodyNotReplayable = errors.New("httpc: request body cannot be sent again")
 )
 
-// ErrCode is an HTTP/2 error code as on the wire (RFC 9113 7).
-type ErrCode uint32
+// ErrCode is an HTTP/2 error code as on the wire (RFC 9113 7); String gives its name.
+type ErrCode = wiredin.H2ErrorCode
 
 const (
-	ErrCodeNo                 ErrCode = 0x0
-	ErrCodeProtocol           ErrCode = 0x1
-	ErrCodeInternal           ErrCode = 0x2
-	ErrCodeFlowControl        ErrCode = 0x3
-	ErrCodeSettingsTimeout    ErrCode = 0x4
-	ErrCodeStreamClosed       ErrCode = 0x5
-	ErrCodeFrameSize          ErrCode = 0x6
-	ErrCodeRefusedStream      ErrCode = 0x7
-	ErrCodeCancel             ErrCode = 0x8
-	ErrCodeCompression        ErrCode = 0x9
-	ErrCodeConnect            ErrCode = 0xa
-	ErrCodeEnhanceYourCalm    ErrCode = 0xb
-	ErrCodeInadequateSecurity ErrCode = 0xc
-	ErrCodeHTTP11Required     ErrCode = 0xd
+	ErrCodeNo                 = wiredin.H2NoError
+	ErrCodeProtocol           = wiredin.H2ProtocolError
+	ErrCodeInternal           = wiredin.H2InternalError
+	ErrCodeFlowControl        = wiredin.H2FlowControlError
+	ErrCodeSettingsTimeout    = wiredin.H2SettingsTimeout
+	ErrCodeStreamClosed       = wiredin.H2StreamClosed
+	ErrCodeFrameSize          = wiredin.H2FrameSizeError
+	ErrCodeRefusedStream      = wiredin.H2RefusedStream
+	ErrCodeCancel             = wiredin.H2Cancel
+	ErrCodeCompression        = wiredin.H2CompressionError
+	ErrCodeConnect            = wiredin.H2ConnectError
+	ErrCodeEnhanceYourCalm    = wiredin.H2EnhanceYourCalm
+	ErrCodeInadequateSecurity = wiredin.H2InadequateSecurity
+	ErrCodeHTTP11Required     = wiredin.H2HTTP11Required
 )
-
-var _errCodeNames = [...]string{
-	ErrCodeNo:                 "NO_ERROR",
-	ErrCodeProtocol:           "PROTOCOL_ERROR",
-	ErrCodeInternal:           "INTERNAL_ERROR",
-	ErrCodeFlowControl:        "FLOW_CONTROL_ERROR",
-	ErrCodeSettingsTimeout:    "SETTINGS_TIMEOUT",
-	ErrCodeStreamClosed:       "STREAM_CLOSED",
-	ErrCodeFrameSize:          "FRAME_SIZE_ERROR",
-	ErrCodeRefusedStream:      "REFUSED_STREAM",
-	ErrCodeCancel:             "CANCEL",
-	ErrCodeCompression:        "COMPRESSION_ERROR",
-	ErrCodeConnect:            "CONNECT_ERROR",
-	ErrCodeEnhanceYourCalm:    "ENHANCE_YOUR_CALM",
-	ErrCodeInadequateSecurity: "INADEQUATE_SECURITY",
-	ErrCodeHTTP11Required:     "HTTP_1_1_REQUIRED",
-}
-
-// String returns the code's RFC 9113 name, or its hex value when it has none.
-func (c ErrCode) String() string {
-	if int(c) < len(_errCodeNames) {
-		return _errCodeNames[c]
-	}
-	return "unknown error code 0x" + strconv.FormatUint(uint64(c), 16)
-}
 
 // StreamError is a RST_STREAM, the server's (Remote) or ours.
 type StreamError struct {

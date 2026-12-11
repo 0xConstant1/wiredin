@@ -1,16 +1,21 @@
 package h2
 
 import (
+	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/hpack"
 
 	"github.com/0xConstant1/wiredin"
+	"github.com/0xConstant1/wiredin/httpc/internal/wire"
 )
 
 // goldenConn is the part of a conformance lab capture (transcript.HTTPConn) this test reads.
@@ -30,7 +35,91 @@ type goldenConn struct {
 			Name  string `json:"name"`
 			Value string `json:"value"`
 		} `json:"fields"`
+		Error string `json:"error"` // a GOAWAY's code
+		Debug string `json:"debug"`
 	} `json:"frames"`
+}
+
+// TestLabGoAway checks the GOAWAY each browser preset writes against its client's capture
+// on the lab's ports 8474 (a 5-octet SETTINGS after the request) and 8475 (a PUSH_PROMISE
+// on the request's stream): the code and the debug data, byte for byte.
+func TestLabGoAway(t *testing.T) {
+	probes := []struct {
+		port    string
+		provoke func(s *fakeServer, id uint32)
+	}{
+		{
+			port: "8474",
+			provoke: func(s *fakeServer, _ uint32) {
+				s.check(s.fr.WriteRawFrame(http2.FrameSettings, 0, 0, make([]byte, 5)))
+			},
+		},
+		{
+			port: "8475",
+			provoke: func(s *fakeServer, id uint32) {
+				s.check(s.fr.WritePushPromise(http2.PushPromiseParam{
+					StreamID:  id,
+					PromiseID: 2,
+					BlockFragment: s.block(":method", "GET", ":scheme", "https",
+						":authority", _authority, ":path", "/pushed"),
+					EndHeaders: true,
+				}))
+			},
+		},
+	}
+	presets := []struct{ preset, client string }{
+		{preset: "chrome-158", client: "chrome"},
+		{preset: "firefox-161", client: "firefox"},
+	}
+	for _, p := range presets {
+		for _, probe := range probes {
+			t.Run(p.preset+"/"+probe.port, func(t *testing.T) {
+				want := goldenGoAway(t, filepath.Join("..", "..", "..", "conformance", "golden",
+					p.client, "http", probe.port+".json"))
+				pr, err := wiredin.Preset(p.preset)
+				if err != nil {
+					t.Fatal(err)
+				}
+				tc := newTestConn(t, *pr.HTTP.H2, time.Minute)
+				tc.s.until(http2.FrameSettings)
+				tc.s.check(tc.s.fr.WriteSettings(
+					http2.Setting{ID: http2.SettingMaxConcurrentStreams, Val: 100}))
+				rt := tc.start(context.Background(), get("/api?t=caps"))
+				probe.provoke(tc.s, tc.s.until(http2.FrameHeaders).id)
+				f := tc.s.until(http2.FrameGoAway)
+				if got := fmt.Sprintf("%v %q", f.code, f.debug); got != want {
+					t.Errorf("GOAWAY = %s, want %s", got, want)
+				}
+				if _, ok := errors.AsType[*wire.ConnError](await(t, rt).err); !ok {
+					t.Error("the request did not fail with a ConnError")
+				}
+			})
+		}
+	}
+}
+
+// goldenGoAway describes the capture's first client GOAWAY as its code and quoted debug
+// data.
+func goldenGoAway(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var capture struct{ Conns []goldenConn }
+	if err := json.Unmarshal(b, &capture); err != nil {
+		t.Fatal(err)
+	}
+	if len(capture.Conns) == 0 {
+		t.Fatalf("%s holds no connection", path)
+	}
+	for _, f := range capture.Conns[0].Frames {
+		if f.Type == "GOAWAY" {
+			return fmt.Sprintf("%s %q", f.Error, f.Debug)
+		}
+	}
+	t.Fatalf("%s's first connection has no GOAWAY", path)
+	return ""
 }
 
 // TestLabFirstFlight checks each measured preset's first flight against its client's

@@ -55,6 +55,7 @@ type (
 	}
 	// inConnError is a frame the reader rejected for the whole connection.
 	inConnError struct {
+		cause  wiredin.ConnErrorCause
 		code   wire.ErrCode
 		reason string
 	}

@@ -16,17 +16,17 @@ import (
 var _referencePolicies = map[string]wiredin.HPACKPolicy{
 	"dotnet": {
 		Huffman:     wiredin.HuffmanNever,
-		IndexStatic: wiredin.StaticRange{First: 1, Last: 14},
+		IndexStatic: wiredin.StaticSpan(1, 14),
 		Insert:      wiredin.InsertNone,
 	},
 	"okhttp": {
 		Huffman:     wiredin.HuffmanShorter,
-		IndexStatic: wiredin.StaticRange{First: 2, Last: 7},
+		IndexStatic: wiredin.StaticSpan(2, 7),
 		Insert:      wiredin.InsertRegular,
 	},
 	"chromium": {
 		Huffman:     wiredin.HuffmanShorter,
-		IndexStatic: wiredin.StaticRange{First: 1, Last: 61},
+		IndexStatic: wiredin.StaticSpan(1, 61),
 		Insert:      wiredin.InsertRegular,
 	},
 }
@@ -67,12 +67,12 @@ func fields(kv ...string) []wiredin.HeaderField {
 func blocks(bs ...[]wiredin.HeaderField) [][]wiredin.HeaderField { return bs }
 
 func TestAppend(t *testing.T) {
-	raw := func(r wiredin.StaticRange, i wiredin.Insert) wiredin.HPACKPolicy {
+	raw := func(r wiredin.StaticSet, i wiredin.Insert) wiredin.HPACKPolicy {
 		return wiredin.HPACKPolicy{Huffman: wiredin.HuffmanNever, IndexStatic: r, Insert: i}
 	}
-	all := wiredin.StaticRange{First: 1, Last: 61}
-	pseudo := wiredin.StaticRange{First: 1, Last: 14}
-	none := wiredin.StaticRange{}
+	all := wiredin.StaticSpan(1, 61)
+	pseudo := wiredin.StaticSpan(1, 14)
+	none := wiredin.StaticSet(0)
 
 	tests := []struct {
 		name   string
@@ -83,19 +83,19 @@ func TestAppend(t *testing.T) {
 		want   string
 	}{
 		{
-			name:   "static match in range is indexed",
+			name:   "static match in the set is indexed",
 			policy: raw(all, wiredin.InsertNone),
 			give:   fields(":method", "GET"),
 			want:   "82",
 		},
 		{
-			name:   "static match outside range keeps its name index",
+			name:   "static match outside the set keeps its name index",
 			policy: raw(pseudo, wiredin.InsertNone),
 			give:   fields("accept-encoding", "gzip, deflate"),
 			want:   "0f010d" + hex.EncodeToString([]byte("gzip, deflate")),
 		},
 		{
-			name:   "empty range indexes nothing",
+			name:   "empty set indexes nothing",
 			policy: raw(none, wiredin.InsertNone),
 			give:   fields(":method", "GET"),
 			want:   "0203474554",
@@ -107,6 +107,34 @@ func TestAppend(t *testing.T) {
 			want:   "0304504f5354",
 		},
 		{
+			name: "NameFirst names the first static entry with the name",
+			policy: wiredin.HPACKPolicy{
+				Huffman: wiredin.HuffmanNever,
+				Insert:  wiredin.InsertNone,
+				Literal: wiredin.NameFirst,
+			},
+			give: fields(":method", "POST"),
+			want: "0204504f5354",
+		},
+		{
+			name: "a set that skips an entry sends its match as a literal",
+			policy: wiredin.HPACKPolicy{
+				Huffman:     wiredin.HuffmanNever,
+				IndexStatic: wiredin.StaticIndexes(2, 3, 4, 6, 7),
+				Insert:      wiredin.InsertNone,
+				Literal:     wiredin.NameFirst,
+			},
+			give: fields(":method", "POST", ":path", "/", ":path", "/index.html",
+				":scheme", "http"),
+			want: "83" + "84" + "040b" + hex.EncodeToString([]byte("/index.html")) + "86",
+		},
+		{
+			name:   "the same set names a skipped match by itself under NameMatching",
+			policy: raw(wiredin.StaticIndexes(2, 3, 4, 6, 7), wiredin.InsertNone),
+			give:   fields(":path", "/index.html"),
+			want:   "050b" + hex.EncodeToString([]byte("/index.html")),
+		},
+		{
 			name:   "inserted field is indexed next time",
 			policy: raw(none, wiredin.InsertRegular),
 			prime:  blocks(fields("x-a", "b")),
@@ -114,8 +142,8 @@ func TestAppend(t *testing.T) {
 			want:   "be",
 		},
 		{
-			name:   "dynamic match is indexed although outside the static range",
-			policy: raw(wiredin.StaticRange{First: 2, Last: 7}, wiredin.InsertRegular),
+			name:   "dynamic match is indexed although outside the static set",
+			policy: raw(wiredin.StaticSpan(2, 7), wiredin.InsertRegular),
 			prime:  blocks(fields("accept-encoding", "gzip, deflate")),
 			give:   fields("accept-encoding", "gzip, deflate"),
 			want:   "be",
@@ -239,9 +267,9 @@ func TestAppend(t *testing.T) {
 		{
 			name: "last name match takes the last static entry",
 			policy: wiredin.HPACKPolicy{
-				Huffman:       wiredin.HuffmanNever,
-				Insert:        wiredin.InsertNone,
-				LastNameMatch: true,
+				Huffman: wiredin.HuffmanNever,
+				Insert:  wiredin.InsertNone,
+				Literal: wiredin.NameLast,
 			},
 			give: fields(":path", "/x"),
 			want: "05022f78",
@@ -249,9 +277,9 @@ func TestAppend(t *testing.T) {
 		{
 			name: "last name match takes the oldest dynamic entry over a static one",
 			policy: wiredin.HPACKPolicy{
-				Huffman:       wiredin.HuffmanNever,
-				Insert:        wiredin.InsertRegular,
-				LastNameMatch: true,
+				Huffman: wiredin.HuffmanNever,
+				Insert:  wiredin.InsertRegular,
+				Literal: wiredin.NameLast,
 			},
 			prime: blocks(fields("user-agent", "a", "user-agent", "b")),
 			give:  fields("user-agent", "c"),
@@ -339,6 +367,38 @@ func TestAppend(t *testing.T) {
 	}
 }
 
+// TestDotNetPresetStaticSet checks .NET's encoder as its source writes a request: GET,
+// POST, "/" and the schemes indexed, any other path a literal named by :path's first
+// entry (4), never by "/index.html"'s own (5).
+func TestDotNetPresetStaticSet(t *testing.T) {
+	p, err := wiredin.Preset("dotnet")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := New(p.HTTP.H2.HPACK)
+	tests := []struct {
+		give []wiredin.HeaderField
+		want string
+	}{
+		{give: fields(":method", "GET", ":scheme", "https", ":path", "/"), want: "828784"},
+		{give: fields(":method", "POST", ":scheme", "http"), want: "8386"},
+		{
+			give: fields(":path", "/index.html"),
+			want: "040b" + hex.EncodeToString([]byte("/index.html")),
+		},
+		{give: fields(":method", "PUT"), want: "0203" + hex.EncodeToString([]byte("PUT"))},
+		{
+			give: fields(":authority", ""),
+			want: "0100",
+		},
+	}
+	for _, tt := range tests {
+		if got := hex.EncodeToString(e.Append(nil, tt.give)); got != tt.want {
+			t.Errorf("Append(%q) = %s, want %s", tt.give, got, tt.want)
+		}
+	}
+}
+
 func TestAppendMatchesReference(t *testing.T) {
 	for _, v := range loadVectors(t) {
 		t.Run(v.Policy+"/"+v.Scenario, func(t *testing.T) {
@@ -361,7 +421,7 @@ func TestAppendRoundTrip(t *testing.T) {
 	policies := map[string]wiredin.HPACKPolicy{
 		"never-indexed and small cap": {
 			Huffman:      wiredin.HuffmanShorter,
-			IndexStatic:  wiredin.StaticRange{First: 1, Last: 61},
+			IndexStatic:  wiredin.StaticSpan(1, 61),
 			Insert:       wiredin.InsertAll,
 			Never:        []string{"cookie", "authorization"},
 			MaxTableSize: 512,

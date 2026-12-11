@@ -97,6 +97,7 @@ func (r *reader) next() (inbound, error) {
 	fh := f.Header()
 	if r.blockID != 0 && (fh.Type != http2.FrameContinuation || fh.StreamID != r.blockID) {
 		return inConnError{
+			cause:  wiredin.CauseHeaderBlock,
 			code:   wire.ErrCodeProtocol,
 			reason: "a header block ended before END_HEADERS",
 		}, nil
@@ -118,6 +119,7 @@ func (r *reader) next() (inbound, error) {
 	case *http2.ContinuationFrame:
 		if r.blockID == 0 {
 			return inConnError{
+				cause:  wiredin.CauseHeaderBlock,
 				code:   wire.ErrCodeProtocol,
 				reason: "a CONTINUATION outside a header block",
 			}, nil
@@ -155,6 +157,7 @@ func (r *reader) frameErr(err error) (inbound, error) {
 	switch {
 	case errors.Is(err, http2.ErrFrameTooLarge):
 		return inConnError{
+			cause:  wiredin.CauseFrameTooLarge,
 			code:   wire.ErrCodeFrameSize,
 			reason: "a frame above SETTINGS_MAX_FRAME_SIZE",
 		}, nil
@@ -163,11 +166,24 @@ func (r *reader) frameErr(err error) (inbound, error) {
 		if d := r.fr.ErrorDetail(); d != nil {
 			reason = d.Error()
 		}
-		return inConnError{code: wire.ErrCode(ce), reason: reason}, nil
+		return inConnError{cause: frameCause(ce), code: wire.ErrCode(ce), reason: reason}, nil
 	case errors.As(err, &se):
 		return inStreamError{id: se.StreamID, code: wire.ErrCode(se.Code)}, nil
 	}
 	return nil, err
+}
+
+// frameCause is the cause of a frame x/net's Framer rejected: FRAME_SIZE_ERROR for a length
+// its type forbids, FLOW_CONTROL_ERROR for SETTINGS_INITIAL_WINDOW_SIZE above 2^31-1, and
+// PROTOCOL_ERROR for the rest.
+func frameCause(ce http2.ConnectionError) wiredin.ConnErrorCause {
+	switch http2.ErrCode(ce) {
+	case http2.ErrCodeFrameSize:
+		return wiredin.CauseFrameSize
+	case http2.ErrCodeFlowControl:
+		return wiredin.CauseSettings
+	}
+	return wiredin.CauseMalformedFrame
 }
 
 func (r *reader) startBlock(push bool, promise uint32, end bool) {
@@ -182,7 +198,9 @@ func (r *reader) startBlock(push bool, promise uint32, end bool) {
 // so that the decoder's table stays in step with the server's encoder.
 func (r *reader) decode(id uint32, fragment []byte, last bool) (inbound, error) {
 	if _, err := r.dec.Write(fragment); err != nil {
-		return inConnError{code: wire.ErrCodeCompression, reason: err.Error()}, nil
+		return inConnError{
+			cause: wiredin.CauseCompression, code: wire.ErrCodeCompression, reason: err.Error(),
+		}, nil
 	}
 	if !last {
 		r.blockID = id
@@ -190,7 +208,9 @@ func (r *reader) decode(id uint32, fragment []byte, last bool) (inbound, error) 
 	}
 	r.blockID = 0
 	if err := r.dec.Close(); err != nil {
-		return inConnError{code: wire.ErrCodeCompression, reason: err.Error()}, nil
+		return inConnError{
+			cause: wiredin.CauseCompression, code: wire.ErrCodeCompression, reason: err.Error(),
+		}, nil
 	}
 	switch {
 	case r.push:

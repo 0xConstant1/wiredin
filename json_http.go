@@ -28,16 +28,28 @@ type (
 	}
 
 	fieldJSON struct {
-		Name  string `json:"name,omitempty"`
-		Value string `json:"value,omitempty"`
-		Kind  string `json:"kind"`
-		Pin   bool   `json:"pin,omitempty"`
+		Name     string `json:"name,omitempty"`
+		Value    string `json:"value,omitempty"`
+		Kind     string `json:"kind"`
+		Pin      bool   `json:"pin,omitempty"`
+		OnCaller string `json:"on_caller,omitempty"`
 	}
 
 	connJSON struct {
-		IdleTimeoutMS  int64  `json:"idle_timeout_ms,omitempty"`
-		TCPKeepAliveMS int64  `json:"tcp_keep_alive_ms,omitempty"`
-		Retry          string `json:"retry,omitempty"`
+		IdleTimeoutMS  int64      `json:"idle_timeout_ms,omitempty"`
+		TCPKeepAliveMS int64      `json:"tcp_keep_alive_ms,omitempty"`
+		Retry          *retryJSON `json:"retry,omitempty"`
+	}
+
+	retryJSON struct {
+		H1Stale   *resendJSON `json:"h1_stale,omitempty"`
+		H2Stale   *resendJSON `json:"h2_stale,omitempty"`
+		ConnError *resendJSON `json:"conn_error,omitempty"`
+	}
+
+	resendJSON struct {
+		Mode string `json:"mode"`
+		Max  int    `json:"max,omitempty"`
 	}
 
 	h2JSON struct {
@@ -76,12 +88,12 @@ type (
 	}
 
 	hpackJSON struct {
-		Huffman       string   `json:"huffman"`
-		IndexStatic   []int    `json:"index_static,omitempty"`
-		Insert        string   `json:"insert"`
-		Never         []string `json:"never,omitempty"`
-		MaxTableSize  uint32   `json:"max_table_size,omitempty"`
-		LastNameMatch bool     `json:"last_name_match,omitempty"`
+		Huffman      string   `json:"huffman"`
+		IndexStatic  [][]int  `json:"index_static,omitempty"` // runs of [first, last]
+		Insert       string   `json:"insert"`
+		Never        []string `json:"never,omitempty"`
+		MaxTableSize uint32   `json:"max_table_size,omitempty"`
+		Literal      string   `json:"literal,omitempty"`
 	}
 
 	writesJSON struct {
@@ -105,9 +117,16 @@ type (
 	}
 
 	goAwayJSON struct {
-		Drain   string `json:"drain,omitempty"`
-		OnError string `json:"on_error,omitempty"`
-		OnClose string `json:"on_close,omitempty"`
+		Drain     string         `json:"drain,omitempty"`
+		OnError   string         `json:"on_error,omitempty"`
+		OnClose   string         `json:"on_close,omitempty"`
+		Overrides []overrideJSON `json:"overrides,omitempty"`
+	}
+
+	overrideJSON struct {
+		Cause string `json:"cause"`
+		Code  string `json:"code,omitempty"`
+		Debug string `json:"debug,omitempty"`
 	}
 )
 
@@ -135,9 +154,20 @@ var (
 		what: "field kind", first: FieldCaller,
 		names: []string{"caller", "computed", "default"},
 	}
+	_callerValueNames = enumNames[CallerValue]{
+		what: "caller value", first: CallerKeep,
+		names: []string{"keep", "override", "append"},
+	}
 	_retryNames = enumNames[RetryMode]{
 		what: "retry mode", first: RetryNone,
-		names: []string{"none", "unanswered", "idempotent"},
+		names: []string{"none", "unanswered", "idempotent", "no_body"},
+	}
+	_causeNames = enumNames[ConnErrorCause]{
+		what: "connection error cause", first: CauseFrameSize,
+		names: []string{
+			"frame_size", "frame_too_large", "malformed_frame", "header_block", "compression",
+			"preface", "settings", "flow_control", "push",
+		},
 	}
 	_pseudoNames = enumNames[PseudoHeader]{
 		what: "pseudo-header", first: PseudoMethod,
@@ -154,6 +184,10 @@ var (
 	_insertNames = enumNames[Insert]{
 		what: "insert mode", first: InsertNone,
 		names: []string{"none", "regular", "all"},
+	}
+	_literalNames = enumNames[LiteralName]{
+		what: "literal name", first: NameMatching,
+		names: []string{"matching", "first", "last"},
 	}
 	_payloadNames = enumNames[PingPayload]{
 		what: "ping payload", first: PayloadCountDown,
@@ -230,6 +264,77 @@ func settingID(name string) (H2SettingID, error) {
 	return 0, fmt.Errorf("unknown setting %q", name)
 }
 
+// errorCodeName names c as RFC 9113 does, or as 0x and eight hex digits; "" for 0, which
+// the JSON leaves out.
+func errorCodeName(c H2ErrorCode) string {
+	switch {
+	case c == 0:
+		return ""
+	case int(c) < len(_h2ErrorCodeNames):
+		return _h2ErrorCodeNames[c]
+	}
+	return fmt.Sprintf("0x%08x", uint32(c))
+}
+
+func errorCode(name string) (H2ErrorCode, error) {
+	if name == "" {
+		return 0, nil
+	}
+	for c, n := range _h2ErrorCodeNames {
+		if n == name {
+			return H2ErrorCode(c), nil
+		}
+	}
+	if h, ok := strings.CutPrefix(name, "0x"); ok && len(h) == 8 {
+		if v, err := strconv.ParseUint(h, 16, 32); err == nil {
+			return H2ErrorCode(v), nil
+		}
+	}
+	return 0, fmt.Errorf("unknown error code %q", name)
+}
+
+// staticRuns writes s as its runs of consecutive indexes, each [first, last].
+func staticRuns(s StaticSet) [][]int {
+	var runs [][]int
+	for i := 1; i <= _staticTableLen; i++ {
+		if !s.Has(i) {
+			continue
+		}
+		if n := len(runs); n > 0 && runs[n-1][1] == i-1 {
+			runs[n-1][1] = i
+			continue
+		}
+		runs = append(runs, []int{i, i})
+	}
+	return runs
+}
+
+func staticSet(runs [][]int) (StaticSet, error) {
+	var s StaticSet
+	for _, r := range runs {
+		if len(r) != 2 || r[0] < 1 || r[0] > r[1] || r[1] > _staticTableLen {
+			return 0, fmt.Errorf("index_static run %v is not [first, last] within 1..61", r)
+		}
+		s |= StaticSpan(r[0], r[1])
+	}
+	return s, nil
+}
+
+func resendToJSON(r Resend) *resendJSON {
+	if r == (Resend{}) {
+		return nil
+	}
+	return &resendJSON{Mode: _retryNames.name(r.Mode), Max: r.Max}
+}
+
+func (r *resendJSON) resend() (Resend, error) {
+	if r == nil {
+		return Resend{}, nil
+	}
+	mode, err := _retryNames.value(r.Mode)
+	return Resend{Mode: mode, Max: r.Max}, err
+}
+
 func millis(d time.Duration, what string) (int64, error) {
 	if d%time.Millisecond != 0 {
 		return 0, fmt.Errorf("%s %v is not a whole number of milliseconds", what, d)
@@ -283,8 +388,14 @@ func httpToJSON(s HTTPStack) (httpJSON, error) {
 		Conn: connJSON{
 			IdleTimeoutMS:  idle,
 			TCPKeepAliveMS: keepAlive,
-			Retry:          _retryNames.name(s.Conn.Retry),
 		},
+	}
+	if r := s.Conn.Retry; r != (RetryPolicy{}) {
+		out.Conn.Retry = &retryJSON{
+			H1Stale:   resendToJSON(r.H1Stale),
+			H2Stale:   resendToJSON(r.H2Stale),
+			ConnError: resendToJSON(r.ConnError),
+		}
 	}
 	if s.H2 != nil {
 		if out.H2, err = h2ToJSON(s.H2); err != nil {
@@ -298,10 +409,11 @@ func templateToJSON(t HeaderTemplate) []fieldJSON {
 	var out []fieldJSON
 	for _, f := range t {
 		out = append(out, fieldJSON{
-			Name:  f.Name,
-			Value: f.Value,
-			Kind:  _fieldKindNames.name(f.Kind),
-			Pin:   f.Pin,
+			Name:     f.Name,
+			Value:    f.Value,
+			Kind:     _fieldKindNames.name(f.Kind),
+			Pin:      f.Pin,
+			OnCaller: _callerValueNames.name(f.OnCaller),
 		})
 	}
 	return out
@@ -315,11 +427,12 @@ func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 		Priority:              priorityToJSON(h.Priority),
 		Headers:               templateToJSON(h.Headers),
 		HPACK: hpackJSON{
-			Huffman:       _huffmanNames.name(h.HPACK.Huffman),
-			Insert:        _insertNames.name(h.HPACK.Insert),
-			Never:         h.HPACK.Never,
-			MaxTableSize:  h.HPACK.MaxTableSize,
-			LastNameMatch: h.HPACK.LastNameMatch,
+			Huffman:      _huffmanNames.name(h.HPACK.Huffman),
+			IndexStatic:  staticRuns(h.HPACK.IndexStatic),
+			Insert:       _insertNames.name(h.HPACK.Insert),
+			Never:        h.HPACK.Never,
+			MaxTableSize: h.HPACK.MaxTableSize,
+			Literal:      _literalNames.name(h.HPACK.Literal),
 		},
 		Start:          _startNames.name(h.Start),
 		EndStreamAlone: h.EndStreamAlone,
@@ -336,9 +449,6 @@ func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 	}
 	for _, p := range h.PseudoOrder {
 		out.PseudoOrder = append(out.PseudoOrder, _pseudoNames.name(p))
-	}
-	if r := h.HPACK.IndexStatic; r != (StaticRange{}) {
-		out.HPACK.IndexStatic = []int{int(r.First), int(r.Last)}
 	}
 	if h.Writes != (H2Writes{}) {
 		out.Writes = &writesJSON{RequestWithPreface: h.Writes.RequestWithPreface}
@@ -361,11 +471,18 @@ func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 			CarryWindowUpdate: p.CarryWindowUpdate,
 		}
 	}
-	if h.GoAway != (GoAwayPolicy{}) {
+	if g := h.GoAway; g.Drain != 0 || g.OnError != 0 || g.OnClose != 0 || len(g.Overrides) > 0 {
 		out.GoAway = &goAwayJSON{
-			Drain:   _drainNames.name(h.GoAway.Drain),
-			OnError: _errorActionNames.name(h.GoAway.OnError),
-			OnClose: _closeActionNames.name(h.GoAway.OnClose),
+			Drain:   _drainNames.name(g.Drain),
+			OnError: _errorActionNames.name(g.OnError),
+			OnClose: _closeActionNames.name(g.OnClose),
+		}
+		for _, o := range g.Overrides {
+			out.GoAway.Overrides = append(out.GoAway.Overrides, overrideJSON{
+				Cause: _causeNames.name(o.Cause),
+				Code:  errorCodeName(o.Code),
+				Debug: o.Debug,
+			})
 		}
 	}
 	return out, nil
@@ -432,8 +549,16 @@ func (in httpJSON) stack() (HTTPStack, error) {
 	if s.Conn.TCPKeepAlive, err = duration(in.Conn.TCPKeepAliveMS, "TCP keep-alive"); err != nil {
 		return s, err
 	}
-	if s.Conn.Retry, err = _retryNames.value(in.Conn.Retry); err != nil {
-		return s, err
+	if r := in.Conn.Retry; r != nil {
+		if s.Conn.Retry.H1Stale, err = r.H1Stale.resend(); err != nil {
+			return s, err
+		}
+		if s.Conn.Retry.H2Stale, err = r.H2Stale.resend(); err != nil {
+			return s, err
+		}
+		if s.Conn.Retry.ConnError, err = r.ConnError.resend(); err != nil {
+			return s, err
+		}
 	}
 	if in.H2 != nil {
 		if s.H2, err = in.H2.stack(); err != nil {
@@ -450,7 +575,13 @@ func templateFromJSON(in []fieldJSON) (HeaderTemplate, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, TemplateField{Name: f.Name, Value: f.Value, Kind: kind, Pin: f.Pin})
+		onCaller, err := _callerValueNames.value(f.OnCaller)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, TemplateField{
+			Name: f.Name, Value: f.Value, Kind: kind, Pin: f.Pin, OnCaller: onCaller,
+		})
 	}
 	return out, nil
 }
@@ -462,9 +593,8 @@ func (in *h2JSON) stack() (*H2Stack, error) {
 		FirstStreamID:         in.FirstStreamID,
 		Priority:              in.Priority.priority(),
 		HPACK: HPACKPolicy{
-			Never:         in.HPACK.Never,
-			MaxTableSize:  in.HPACK.MaxTableSize,
-			LastNameMatch: in.HPACK.LastNameMatch,
+			Never:        in.HPACK.Never,
+			MaxTableSize: in.HPACK.MaxTableSize,
 		},
 		EndStreamAlone: in.EndStreamAlone,
 	}
@@ -499,12 +629,11 @@ func (in *h2JSON) stack() (*H2Stack, error) {
 	if h.HPACK.Insert, err = _insertNames.value(in.HPACK.Insert); err != nil {
 		return nil, err
 	}
-	if r := in.HPACK.IndexStatic; r != nil {
-		b, err := bytesOf(r)
-		if err != nil || len(b) != 2 {
-			return nil, fmt.Errorf("index_static %v is not two indexes", r)
-		}
-		h.HPACK.IndexStatic = StaticRange{First: b[0], Last: b[1]}
+	if h.HPACK.Literal, err = _literalNames.value(in.HPACK.Literal); err != nil {
+		return nil, err
+	}
+	if h.HPACK.IndexStatic, err = staticSet(in.HPACK.IndexStatic); err != nil {
+		return nil, err
 	}
 	if h.Start, err = _startNames.value(in.Start); err != nil {
 		return nil, err
@@ -536,6 +665,18 @@ func (in *h2JSON) stack() (*H2Stack, error) {
 		}
 		if h.GoAway.OnClose, err = _closeActionNames.value(g.OnClose); err != nil {
 			return nil, err
+		}
+		for _, o := range g.Overrides {
+			cause, err := _causeNames.value(o.Cause)
+			if err != nil {
+				return nil, err
+			}
+			code, err := errorCode(o.Code)
+			if err != nil {
+				return nil, err
+			}
+			h.GoAway.Overrides = append(h.GoAway.Overrides,
+				GoAwayOverride{Cause: cause, Code: code, Debug: o.Debug})
 		}
 	}
 	if h.Refused, err = _refusalNames.value(in.Refused); err != nil {

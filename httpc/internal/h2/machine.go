@@ -377,7 +377,8 @@ func (m *machine) onFrame(now time.Time, in inbound) {
 		return
 	}
 	if m.phase == phasePreface && !startsConn(in) {
-		m.connError(wire.ErrCodeProtocol, "the server's first frame is not SETTINGS")
+		m.connError(wiredin.CausePreface, wire.ErrCodeProtocol,
+			"the server's first frame is not SETTINGS")
 		m.after(now)
 		return
 	}
@@ -406,14 +407,15 @@ func (m *machine) onFrame(now time.Time, in inbound) {
 		m.onGoAway(now, in)
 	case inPushPromise:
 		if m.pushDisabled {
-			m.connError(wire.ErrCodeProtocol, "PUSH_PROMISE after SETTINGS_ENABLE_PUSH=0")
+			m.connError(wiredin.CausePush, wire.ErrCodeProtocol,
+				"PUSH_PROMISE after SETTINGS_ENABLE_PUSH=0")
 			break
 		}
 		m.out = appendRSTStream(m.out, in.promised, wire.ErrCodeCancel)
 	case inStreamError:
 		m.streamError(now, in.id, in.code)
 	case inConnError:
-		m.connError(in.code, in.reason)
+		m.connError(in.cause, in.code, in.reason)
 	}
 	m.after(now)
 }
@@ -445,7 +447,8 @@ func (m *machine) onSettings(in inSettings) {
 			}
 		case wiredin.SettingMaxFrameSize:
 			if s.Value < _defaultMaxFrame || s.Value > _maxFrameSize {
-				m.connError(wire.ErrCodeProtocol, "SETTINGS_MAX_FRAME_SIZE out of range")
+				m.connError(wiredin.CauseSettings, wire.ErrCodeProtocol,
+					"SETTINGS_MAX_FRAME_SIZE out of range")
 				return
 			}
 			m.peerMaxFrame = s.Value
@@ -469,7 +472,8 @@ func (m *machine) onSettings(in inSettings) {
 // HEADERS went out (RFC 9113 6.9.2), and reports false after a connection error.
 func (m *machine) setPeerWindow(v int64) bool {
 	if v > _maxWindow {
-		m.connError(wire.ErrCodeFlowControl, "SETTINGS_INITIAL_WINDOW_SIZE above 2^31-1")
+		m.connError(wiredin.CauseSettings, wire.ErrCodeFlowControl,
+			"SETTINGS_INITIAL_WINDOW_SIZE above 2^31-1")
 		return false
 	}
 	delta := v - m.peerWindow
@@ -478,7 +482,8 @@ func (m *machine) setPeerWindow(v int64) bool {
 			continue
 		}
 		if s.sendWindow += delta; s.sendWindow > _maxWindow {
-			m.connError(wire.ErrCodeFlowControl, "SETTINGS grow a stream window past 2^31-1")
+			m.connError(wiredin.CauseFlowControl, wire.ErrCodeFlowControl,
+				"SETTINGS grow a stream window past 2^31-1")
 			return false
 		}
 	}
@@ -548,7 +553,8 @@ func responseStatus(pseudo []wiredin.HeaderField) (int, bool) {
 func (m *machine) onData(now time.Time, in inData) {
 	length := max(int64(in.length), int64(len(in.data)))
 	if m.recvAvail -= length; m.recvAvail < 0 {
-		m.connError(wire.ErrCodeFlowControl, "DATA beyond the connection window")
+		m.connError(wiredin.CauseFlowControl, wire.ErrCodeFlowControl,
+			"DATA beyond the connection window")
 		return
 	}
 	s := m.live(in.id)
@@ -619,7 +625,8 @@ func (m *machine) windowBound(now time.Time, s *stream) bool {
 func (m *machine) onWindowUpdate(now time.Time, in inWindowUpdate) {
 	if in.id == 0 {
 		if m.sendWindow += int64(in.increment); m.sendWindow > _maxWindow {
-			m.connError(wire.ErrCodeFlowControl, "WINDOW_UPDATE grows the connection past 2^31-1")
+			m.connError(wiredin.CauseFlowControl, wire.ErrCodeFlowControl,
+				"WINDOW_UPDATE grows the connection past 2^31-1")
 			return
 		}
 		m.emit(sendCredit{})
@@ -704,18 +711,31 @@ func (m *machine) streamError(now time.Time, id uint32, code wire.ErrCode) {
 
 // connError ends the connection on a broken rule. ErrorGoAwayAndResets writes GOAWAY and
 // then RST_STREAM per open stream, both PROTOCOL_ERROR whatever the rule, as OkHttp does;
-// ErrorGoAway writes GOAWAY with the rule's code.
-func (m *machine) connError(code wire.ErrCode, reason string) {
+// ErrorGoAway writes GOAWAY with the rule's code. The stack's override for the cause
+// changes the GOAWAY's code and debug data; the streams' error keeps the rule's code.
+func (m *machine) connError(cause wiredin.ConnErrorCause, code wire.ErrCode, reason string) {
+	goAway, debug := code, ""
+	if m.stack.GoAway.OnError == wiredin.ErrorGoAwayAndResets {
+		goAway = wire.ErrCodeProtocol
+	}
+	for _, o := range m.stack.GoAway.Overrides {
+		if o.Cause == cause {
+			if o.Code != 0 {
+				goAway = o.Code
+			}
+			debug = o.Debug
+		}
+	}
 	switch m.stack.GoAway.OnError {
 	case wiredin.ErrorGoAwayAndResets:
-		m.goAwayOnce(wire.ErrCodeProtocol)
+		m.goAwayOnce(goAway, debug)
 		for _, id := range m.ids() {
 			if m.streams[id].send != sendHeld {
 				m.out = appendRSTStream(m.out, id, wire.ErrCodeProtocol)
 			}
 		}
 	case wiredin.ErrorGoAway:
-		m.out = appendGoAway(m.out, code)
+		m.out = appendGoAway(m.out, goAway, debug)
 	}
 	m.finish(&wire.ConnError{Code: code, Reason: reason})
 }
@@ -724,18 +744,18 @@ func (m *machine) connError(code wire.ErrCode, reason string) {
 func (m *machine) closeWith(reason error) {
 	switch m.stack.GoAway.OnClose {
 	case wiredin.CloseGoAway:
-		m.goAwayOnce(wire.ErrCodeNo)
+		m.goAwayOnce(wire.ErrCodeNo, "")
 	case wiredin.CloseGoAwayAlways:
-		m.out = appendGoAway(m.out, wire.ErrCodeNo)
+		m.out = appendGoAway(m.out, wire.ErrCodeNo, "")
 	}
 	m.finish(reason)
 }
 
 // goAwayOnce writes our GOAWAY unless the server's arrived: OkHttp's shutdown counts a
 // received GOAWAY as its own and writes none.
-func (m *machine) goAwayOnce(code wire.ErrCode) {
+func (m *machine) goAwayOnce(code wire.ErrCode, debug string) {
 	if m.goAway == nil {
-		m.out = appendGoAway(m.out, code)
+		m.out = appendGoAway(m.out, code, debug)
 	}
 }
 

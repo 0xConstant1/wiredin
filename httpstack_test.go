@@ -18,7 +18,8 @@ func fullHTTPStack() HTTPStack {
 				{Name: "User-Agent", Kind: FieldCaller},
 				{Kind: FieldCaller},
 				{Name: "Accept-Encoding", Value: "identity", Kind: FieldDefault, Pin: true},
-				{Name: "Content-Length", Kind: FieldComputed},
+				{Name: "Content-Length", Kind: FieldComputed, Pin: true, OnCaller: CallerOverride},
+				{Name: "Connection", Value: "close", Kind: FieldDefault, OnCaller: CallerOverride},
 			},
 			Case:      CaseTitle,
 			BodyWrite: BodyApart,
@@ -48,13 +49,14 @@ func fullHTTPStack() HTTPStack {
 			Headers: HeaderTemplate{
 				{Kind: FieldCaller},
 				{Name: "priority", Value: "u=0, i", Kind: FieldDefault},
+				{Name: "accept-encoding", Value: "gzip, br", Kind: FieldDefault, OnCaller: CallerAppend},
 			},
 			HPACK: HPACKPolicy{
-				Huffman:       HuffmanShorter,
-				IndexStatic:   StaticRange{First: 1, Last: 61},
-				Insert:        InsertRegular,
-				Never:         []string{"cookie"},
-				LastNameMatch: true,
+				Huffman:     HuffmanShorter,
+				IndexStatic: StaticIndexes(2, 3, 4, 6, 7, 16),
+				Insert:      InsertRegular,
+				Never:       []string{"cookie"},
+				Literal:     NameLast,
 			},
 			EndStreamAlone: true,
 			Flow:           FlowPolicy{UpdateDivisor: 8, Growth: &WindowGrowth{Max: 16 << 20}},
@@ -64,10 +66,25 @@ func fullHTTPStack() HTTPStack {
 				Payload:           PayloadCountDown,
 				CarryWindowUpdate: true,
 			},
-			GoAway:  GoAwayPolicy{Drain: DrainClose, OnError: ErrorGoAwayAndResets},
+			GoAway: GoAwayPolicy{
+				Drain:   DrainClose,
+				OnError: ErrorGoAwayAndResets,
+				Overrides: []GoAwayOverride{
+					{Cause: CauseFrameSize, Debug: "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
+					{Cause: CausePush, Code: H2InternalError},
+					{Cause: CauseFlowControl, Code: 0x1234},
+				},
+			},
 			Refused: RefusalNoALPN,
 		},
-		Conn: ConnPolicy{IdleTimeout: time.Minute, Retry: RetryUnanswered},
+		Conn: ConnPolicy{
+			IdleTimeout: time.Minute,
+			Retry: RetryPolicy{
+				H1Stale:   Resend{Mode: RetryNoBody, Max: 3},
+				H2Stale:   Resend{Mode: RetryUnanswered},
+				ConnError: Resend{Mode: RetryIdempotent, Max: 9},
+			},
+		},
 	}
 }
 
@@ -91,6 +108,15 @@ func TestHTTPStackValidateAccepts(t *testing.T) {
 			give: HTTPStack{H1: H1Stack{
 				Version: H1Version10,
 				Headers: HeaderTemplate{{Kind: FieldCaller}},
+			}},
+		},
+		{
+			name: "static set of all 61",
+			give: HTTPStack{H2: &H2Stack{
+				PseudoOrder: [4]PseudoHeader{PseudoMethod, PseudoScheme, PseudoAuthority, PseudoPath},
+				HPACK: HPACKPolicy{
+					Huffman: HuffmanNever, Insert: InsertNone, IndexStatic: StaticSpan(1, 61),
+				},
 			}},
 		},
 		{
@@ -210,19 +236,24 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 			want: "h2: pseudo order [1 2 3 1] is not a permutation",
 		},
 		{
-			name: "static range starts at 0",
-			give: func(s *HTTPStack) { s.H2.HPACK.IndexStatic = StaticRange{First: 0, Last: 14} },
-			want: "h2: hpack: static range 0..14 is not within 1..61",
+			name: "static index 0",
+			give: func(s *HTTPStack) { s.H2.HPACK.IndexStatic = StaticIndexes(0, 2) },
+			want: "h2: hpack: static set 0x5 holds an index outside 1..61",
 		},
 		{
-			name: "static range past 61",
-			give: func(s *HTTPStack) { s.H2.HPACK.IndexStatic = StaticRange{First: 2, Last: 62} },
-			want: "h2: hpack: static range 2..62",
+			name: "static span past 61",
+			give: func(s *HTTPStack) { s.H2.HPACK.IndexStatic = StaticSpan(2, 62) },
+			want: "h2: hpack: static set",
 		},
 		{
-			name: "static range reversed",
-			give: func(s *HTTPStack) { s.H2.HPACK.IndexStatic = StaticRange{First: 7, Last: 2} },
-			want: "h2: hpack: static range 7..2",
+			name: "static bit 62",
+			give: func(s *HTTPStack) { s.H2.HPACK.IndexStatic = 1 << 62 },
+			want: "h2: hpack: static set 0x4000000000000000 holds an index outside 1..61",
+		},
+		{
+			name: "unknown literal name",
+			give: func(s *HTTPStack) { s.H2.HPACK.Literal = NameLast + 1 },
+			want: "h2: hpack: unknown literal name 3",
 		},
 		{
 			name: "zero huffman",
@@ -423,8 +454,55 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		},
 		{
 			name: "unknown retry mode",
-			give: func(s *HTTPStack) { s.Conn.Retry = RetryIdempotent + 1 },
-			want: "conn: unknown retry mode 3",
+			give: func(s *HTTPStack) { s.Conn.Retry.H1Stale.Mode = RetryNoBody + 1 },
+			want: "conn: retry h1 stale: unknown mode 4",
+		},
+		{
+			name: "negative resend max",
+			give: func(s *HTTPStack) { s.Conn.Retry.ConnError.Max = -1 },
+			want: "conn: retry conn error: negative max -1",
+		},
+		{
+			name: "resend max with no mode",
+			give: func(s *HTTPStack) { s.Conn.Retry.H2Stale = Resend{Max: 2} },
+			want: "conn: retry h2 stale: max 2 with no mode",
+		},
+		{
+			name: "unknown caller value",
+			give: func(s *HTTPStack) { s.H1.Headers[4].OnCaller = CallerAppend + 1 },
+			want: `h1: headers: field "Content-Length" has unknown caller value 3`,
+		},
+		{
+			name: "caller field changes the caller's value",
+			give: func(s *HTTPStack) { s.H1.Headers[1].OnCaller = CallerOverride },
+			want: `h1: headers: caller field "User-Agent" changes the caller's value`,
+		},
+		{
+			name: "computed field appends",
+			give: func(s *HTTPStack) { s.H1.Headers[4].OnCaller = CallerAppend },
+			want: `h1: headers: field "Content-Length" appends but is not FieldDefault`,
+		},
+		{
+			name: "goaway override under ErrorClose",
+			give: func(s *HTTPStack) { s.H2.GoAway.OnError = ErrorClose },
+			want: "h2: GOAWAY overrides under ErrorClose",
+		},
+		{
+			name: "goaway override for unknown cause",
+			give: func(s *HTTPStack) { s.H2.GoAway.Overrides[0].Cause = CausePush + 1 },
+			want: "h2: GOAWAY override for unknown cause 10",
+		},
+		{
+			name: "goaway override twice",
+			give: func(s *HTTPStack) { s.H2.GoAway.Overrides[1].Cause = CauseFrameSize },
+			want: "h2: GOAWAY override for cause 1 appears twice",
+		},
+		{
+			name: "goaway debug past a frame",
+			give: func(s *HTTPStack) {
+				s.H2.GoAway.Overrides[0].Debug = strings.Repeat("x", 1<<14-7)
+			},
+			want: "h2: GOAWAY debug data of 16377 bytes is above 16376",
 		},
 	}
 	for _, tt := range tests {

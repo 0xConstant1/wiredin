@@ -495,8 +495,8 @@ func TestRoundTripperOneShotBodyNotResent(t *testing.T) {
 				return "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"
 			})
 			p := preset(t, "okhttp-jvm-25", nil)
-			if p.HTTP.Conn.Retry != wiredin.RetryUnanswered {
-				t.Fatalf("okhttp-jvm-25 Retry = %v, want RetryUnanswered", p.HTTP.Conn.Retry)
+			if m := p.HTTP.Conn.Retry.H1Stale.Mode; m != wiredin.RetryUnanswered {
+				t.Fatalf("okhttp-jvm-25 H1Stale mode = %v, want RetryUnanswered", m)
 			}
 			hc := httpClient(newClient(t, p))
 			resp, err := hc.Get(u)

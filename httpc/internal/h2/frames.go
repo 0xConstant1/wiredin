@@ -129,10 +129,11 @@ func appendRSTStream(b []byte, id uint32, code wire.ErrCode) []byte {
 	return binary.BigEndian.AppendUint32(b, uint32(code))
 }
 
-// appendGoAway writes a GOAWAY with no debug data. A client's last stream id is the
-// highest server-initiated stream it processed, which is always 0, since it accepts no push.
-func appendGoAway(b []byte, code wire.ErrCode) []byte {
-	b = appendFrameHeader(b, 8, frameGoAway, 0, 0)
+// appendGoAway writes a GOAWAY. A client's last stream id is the highest server-initiated
+// stream it processed, which is always 0, since it accepts no push.
+func appendGoAway(b []byte, code wire.ErrCode, debug string) []byte {
+	b = appendFrameHeader(b, 8+len(debug), frameGoAway, 0, 0)
 	b = binary.BigEndian.AppendUint32(b, 0)
-	return binary.BigEndian.AppendUint32(b, uint32(code))
+	b = binary.BigEndian.AppendUint32(b, uint32(code))
+	return append(b, debug...)
 }

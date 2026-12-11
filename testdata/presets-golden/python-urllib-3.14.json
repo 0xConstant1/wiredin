@@ -310,7 +310,8 @@
 				{
 					"name": "Connection",
 					"value": "close",
-					"kind": "default"
+					"kind": "default",
+					"on_caller": "override"
 				}
 			],
 			"case": "title"

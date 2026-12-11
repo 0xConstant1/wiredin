@@ -23,9 +23,6 @@ const (
 	// _maxRefusedResends bounds the resends of a request the server refused or left
 	// unprocessed. The server never saw those sends; curl tries six times in all.
 	_maxRefusedResends = 5
-	// _maxStaleResends bounds the resends after a reused connection failed before any
-	// response byte.
-	_maxStaleResends = 1
 	// _sessionCacheSize is the number of TLS sessions a Client keeps by default.
 	_sessionCacheSize = 64
 )
@@ -113,19 +110,20 @@ func offersH2(p wiredin.Profile) bool {
 // Every error is a *RequestError.
 //
 // A request is resent, on any connection, up to five times when the server refused its
-// HTTP/2 stream (REFUSED_STREAM) or left it unprocessed under GOAWAY. It is also resent
-// once on a newer connection when it failed on a reused one before any response byte, if
-// the profile's Conn.Retry allows it for the method. A resend needs ctx live and Body, if
-// any, to open again; when Body does not, Do returns the first attempt's error.
+// HTTP/2 stream (REFUSED_STREAM) or left it unprocessed under GOAWAY. It is also resent on
+// a newer connection, as the profile's Conn.Retry says per cause, when it failed before
+// any response byte on a reused connection or on an HTTP/2 connection error. A resend
+// needs ctx live and Body, if any, to open again; when Body does not, Do returns the
+// first attempt's error.
 func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 	rt, wreq, err := c.prepare(req)
 	if err != nil {
 		return nil, &RequestError{Err: fmt.Errorf("invalid request: %w", err)}
 	}
 	var (
-		first          *RequestError
-		after          uint64 // a resend takes only connections numbered above this
-		refused, stale int
+		first *RequestError
+		after uint64 // a resend takes only connections numbered above this
+		sent  [_resendCauses]int
 	)
 	for {
 		b, err := openBody(req.Body)
@@ -144,18 +142,15 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 		if rerr == nil {
 			return resp, nil
 		}
-		switch c.resend(req.Method, rerr) {
-		case _resendRefused:
-			if refused++; refused > _maxRefusedResends {
-				return nil, rerr
-			}
-		case _resendStale:
-			if stale++; stale > _maxStaleResends {
-				return nil, rerr
-			}
-			after = seq
-		default:
+		cause, limit := c.resend(req, rerr)
+		if cause == _resendNone {
 			return nil, rerr
+		}
+		if sent[cause]++; sent[cause] > limit {
+			return nil, rerr
+		}
+		if cause != _resendRefused {
+			after = seq
 		}
 		if ctx.Err() != nil {
 			return nil, rerr
@@ -166,41 +161,67 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 	}
 }
 
-// resendKind is why a failed attempt may be sent again.
-type resendKind int
+// resendCause is why a failed attempt may be sent again; each counts its own resends.
+type resendCause int
 
 const (
-	_resendNone resendKind = iota
+	_resendNone resendCause = iota
 	// _resendRefused: the server never processed it, so any connection may carry it.
 	_resendRefused
-	// _resendStale: a reused connection failed before any response byte, so only a newer
-	// connection may carry it.
-	_resendStale
+	// _resendH1Stale, _resendH2Stale: a reused connection of that protocol failed before
+	// any response byte, so only a newer connection may carry it.
+	_resendH1Stale
+	_resendH2Stale
+	// _resendConnError: we found an HTTP/2 connection error before the response head, so
+	// only a newer connection may carry it.
+	_resendConnError
+	_resendCauses
 )
 
-func (c *Client) resend(method string, rerr *RequestError) resendKind {
+// resend returns why rerr may be sent again, and how many resends that cause allows.
+func (c *Client) resend(req *Request, rerr *RequestError) (resendCause, int) {
 	err := rerr.Err
 	if se, ok := errors.AsType[*StreamError](err); ok {
 		if se.Remote && se.Code == ErrCodeRefusedStream {
-			return _resendRefused
+			return _resendRefused, _maxRefusedResends
 		}
-		return _resendNone
+		return _resendNone, 0
 	}
 	if _, ok := errors.AsType[*GoAwayError](err); ok {
-		return _resendRefused
+		return _resendRefused, _maxRefusedResends
 	}
-	if !rerr.Reused || !errors.Is(err, ErrConnClosed) {
-		return _resendNone
+	retry := c.profile.HTTP.Conn.Retry
+	var (
+		cause resendCause
+		r     wiredin.Resend
+	)
+	switch _, connErr := errors.AsType[*ConnError](err); {
+	case connErr:
+		cause, r = _resendConnError, retry.ConnError
+	case !rerr.Reused || !errors.Is(err, ErrConnClosed):
+		return _resendNone, 0
+	case rerr.Proto == ProtoH2:
+		cause, r = _resendH2Stale, retry.H2Stale
+	default:
+		cause, r = _resendH1Stale, retry.H1Stale
 	}
-	switch c.profile.HTTP.Conn.Retry {
+	if !allows(r.Mode, req) {
+		return _resendNone, 0
+	}
+	return cause, max(r.Max, 1)
+}
+
+// allows reports whether mode resends req.
+func allows(mode wiredin.RetryMode, req *Request) bool {
+	switch mode {
 	case wiredin.RetryUnanswered:
-		return _resendStale
+		return true
 	case wiredin.RetryIdempotent:
-		if idempotent(method) {
-			return _resendStale
-		}
+		return idempotent(req.Method)
+	case wiredin.RetryNoBody:
+		return req.Body == nil
 	}
-	return _resendNone
+	return false
 }
 
 func idempotent(method string) bool {
