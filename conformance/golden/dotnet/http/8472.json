@@ -10,11 +10,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.3:45328",
-			"accepted": "2026-12-11T08:50:16.15699497Z",
+			"remote": "172.21.0.3:35360",
+			"accepted": "2026-12-11T23:55:11.037302047Z",
 			"frames": [
 				{
-					"at": 80.625,
+					"at": 77.198,
 					"server_bytes": 21,
 					"type": "SETTINGS",
 					"len": 12,
@@ -30,21 +30,21 @@
 					]
 				},
 				{
-					"at": 80.654,
+					"at": 77.231,
 					"server_bytes": 21,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 67043329
 				},
 				{
-					"at": 81.312,
+					"at": 77.781,
 					"server_bytes": 30,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 86.51,
+					"at": 82.446,
 					"server_bytes": 30,
 					"type": "HEADERS",
 					"flags": 5,
@@ -90,21 +90,21 @@
 					]
 				},
 				{
-					"at": 88.827,
+					"at": 84.83,
 					"server_bytes": 79,
 					"type": "PING",
 					"len": 8,
 					"ping": "ffffffffffffffff"
 				},
 				{
-					"at": 90.249,
+					"at": 85.978,
 					"server_bytes": 96,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 126.911,
+					"at": 122.559,
 					"server_bytes": 96,
 					"type": "HEADERS",
 					"flags": 5,
@@ -150,21 +150,21 @@
 					]
 				},
 				{
-					"at": 127.811,
+					"at": 123.51,
 					"server_bytes": 120,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 3
 				},
 				{
-					"at": 127.836,
+					"at": 123.532,
 					"server_bytes": 120,
 					"type": "PING",
 					"len": 8,
 					"ping": "fffffffffffffffe"
 				},
 				{
-					"at": 129.277,
+					"at": 124.794,
 					"server_bytes": 137,
 					"type": "HEADERS",
 					"flags": 5,
@@ -210,14 +210,14 @@
 					]
 				},
 				{
-					"at": 129.63,
+					"at": 125.199,
 					"server_bytes": 161,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 3
 				},
 				{
-					"at": 129.651,
+					"at": 125.225,
 					"server_bytes": 161,
 					"type": "PING",
 					"len": 8,
@@ -226,7 +226,7 @@
 			],
 			"server": [
 				{
-					"at": 22.955,
+					"at": 22.881,
 					"end": 21,
 					"type": "SETTINGS",
 					"len": 12,
@@ -242,14 +242,14 @@
 					]
 				},
 				{
-					"at": 80.773,
+					"at": 77.338,
 					"end": 30,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 86.639,
+					"at": 82.55,
 					"end": 79,
 					"type": "HEADERS",
 					"flags": 4,
@@ -257,7 +257,7 @@
 					"len": 13
 				},
 				{
-					"at": 86.639,
+					"at": 82.55,
 					"end": 79,
 					"type": "SETTINGS",
 					"len": 6,
@@ -269,7 +269,7 @@
 					]
 				},
 				{
-					"at": 86.639,
+					"at": 82.55,
 					"end": 79,
 					"type": "DATA",
 					"flags": 1,
@@ -277,7 +277,7 @@
 					"len": 3
 				},
 				{
-					"at": 88.928,
+					"at": 84.909,
 					"end": 96,
 					"type": "PING",
 					"flags": 1,
@@ -285,7 +285,7 @@
 					"ping": "ffffffffffffffff"
 				},
 				{
-					"at": 127.013,
+					"at": 122.682,
 					"end": 120,
 					"type": "HEADERS",
 					"flags": 4,
@@ -293,7 +293,7 @@
 					"len": 3
 				},
 				{
-					"at": 127.013,
+					"at": 122.682,
 					"end": 120,
 					"type": "DATA",
 					"flags": 1,
@@ -301,7 +301,7 @@
 					"len": 3
 				},
 				{
-					"at": 127.902,
+					"at": 123.605,
 					"end": 137,
 					"type": "PING",
 					"flags": 1,
@@ -309,7 +309,7 @@
 					"ping": "fffffffffffffffe"
 				},
 				{
-					"at": 129.36,
+					"at": 124.92,
 					"end": 161,
 					"type": "HEADERS",
 					"flags": 4,
@@ -317,7 +317,7 @@
 					"len": 3
 				},
 				{
-					"at": 129.36,
+					"at": 124.92,
 					"end": 161,
 					"type": "DATA",
 					"flags": 1,
@@ -325,7 +325,7 @@
 					"len": 3
 				},
 				{
-					"at": 129.721,
+					"at": 125.298,
 					"end": 178,
 					"type": "PING",
 					"flags": 1,
@@ -335,9 +335,31 @@
 			],
 			"close": {
 				"how": "fin",
-				"at": 134.871,
-				"idle": 5.150000000000006
-			}
+				"at": 131.237,
+				"idle": 5.938999999999993
+			},
+			"records": [
+				58,
+				9,
+				84,
+				17,
+				9,
+				84,
+				30,
+				84,
+				30
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
 		}
 	]
 }

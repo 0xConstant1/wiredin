@@ -1,0 +1,73 @@
+{
+	"client": "curl",
+	"port": 8482,
+	"conns": [
+		{
+			"port": 8482,
+			"sni": "http-curl.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:54646",
+			"accepted": "2026-12-11T23:55:30.167776339Z",
+			"requests": [
+				{
+					"at": 3.271,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-curl.lab:8482\r\nUser-Agent: lab/curl/h1-stale-post\r\nAccept: */*\r\n\r\n"
+				},
+				{
+					"at": 3.575,
+					"server_bytes": 67,
+					"head": "POST /api?t=post HTTP/1.1\r\nHost: http-curl.lab:8482\r\nUser-Agent: lab/curl/h1-stale-post\r\nAccept: */*\r\nContent-Type: application/octet-stream\r\nContent-Length: 1024\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 3.589,
+				"idle": 0.01399999999999979
+			},
+			"records": [
+				103,
+				1190
+			],
+			"writes": [
+				1,
+				1
+			]
+		},
+		{
+			"port": 8482,
+			"sni": "http-curl.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:54652",
+			"accepted": "2026-12-11T23:55:30.171825009Z",
+			"requests": [
+				{
+					"at": 2.269,
+					"server_bytes": 0,
+					"head": "POST /api?t=post HTTP/1.1\r\nHost: http-curl.lab:8482\r\nUser-Agent: lab/curl/h1-stale-post\r\nAccept: */*\r\nContent-Type: application/octet-stream\r\nContent-Length: 1024\r\n\r\n",
+					"body": "length",
+					"body_len": 1024
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 2.548,
+				"idle": 0.20000000000000018
+			},
+			"records": [
+				1190
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

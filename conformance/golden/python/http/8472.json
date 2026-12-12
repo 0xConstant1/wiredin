@@ -9,20 +9,26 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.21.0.3:48096",
-			"accepted": "2026-12-11T08:50:27.812464681Z",
+			"remote": "172.21.0.3:42518",
+			"accepted": "2026-12-11T23:55:24.630334122Z",
 			"requests": [
 				{
-					"at": 2.098,
+					"at": 2.255,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.1\r\nAccept-Encoding: identity\r\nHost: http-python.lab:8472\r\nUser-Agent: lab/python/h2-table-size\r\nConnection: close\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "server",
-				"at": 2.121,
+				"at": 2.281,
 				"idle": 0
-			}
+			},
+			"records": [
+				140
+			],
+			"writes": [
+				1
+			]
 		},
 		{
 			"port": 8472,
@@ -31,20 +37,26 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.21.0.3:48110",
-			"accepted": "2026-12-11T08:50:27.816146296Z",
+			"remote": "172.21.0.3:42520",
+			"accepted": "2026-12-11T23:55:24.634295408Z",
 			"requests": [
 				{
-					"at": 1.764,
+					"at": 1.767,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.1\r\nAccept-Encoding: identity\r\nHost: http-python.lab:8472\r\nUser-Agent: lab/python/h2-table-size\r\nConnection: close\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "server",
-				"at": 1.797,
-				"idle": 0.0009999999999998899
-			}
+				"at": 1.79,
+				"idle": 0
+			},
+			"records": [
+				140
+			],
+			"writes": [
+				1
+			]
 		},
 		{
 			"port": 8472,
@@ -53,20 +65,26 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.21.0.3:48122",
-			"accepted": "2026-12-11T08:50:27.819807893Z",
+			"remote": "172.21.0.3:42532",
+			"accepted": "2026-12-11T23:55:24.637422333Z",
 			"requests": [
 				{
-					"at": 1.764,
+					"at": 1.641,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.1\r\nAccept-Encoding: identity\r\nHost: http-python.lab:8472\r\nUser-Agent: lab/python/h2-table-size\r\nConnection: close\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "server",
-				"at": 1.793,
+				"at": 1.662,
 				"idle": 0
-			}
+			},
+			"records": [
+				140
+			],
+			"writes": [
+				1
+			]
 		}
 	]
 }

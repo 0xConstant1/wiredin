@@ -1,0 +1,66 @@
+{
+	"client": "python",
+	"port": 8482,
+	"conns": [
+		{
+			"port": 8482,
+			"sni": "http-python.lab",
+			"offered": [
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:54612",
+			"accepted": "2026-12-11T23:55:25.386200319Z",
+			"requests": [
+				{
+					"at": 2.326,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nAccept-Encoding: identity\r\nHost: http-python.lab:8482\r\nUser-Agent: lab/python/h1-stale-post\r\nConnection: close\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 2.357,
+				"idle": 0
+			},
+			"records": [
+				140
+			],
+			"writes": [
+				1
+			]
+		},
+		{
+			"port": 8482,
+			"sni": "http-python.lab",
+			"offered": [
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:54626",
+			"accepted": "2026-12-11T23:55:25.39014542Z",
+			"requests": [
+				{
+					"at": 1.856,
+					"server_bytes": 0,
+					"head": "POST /api?t=post HTTP/1.1\r\nAccept-Encoding: identity\r\nContent-Length: 1024\r\nHost: http-python.lab:8482\r\nUser-Agent: lab/python/h1-stale-post\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n",
+					"body": "length",
+					"body_len": 1024
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 1.89,
+				"idle": 0
+			},
+			"records": [
+				203,
+				1024
+			],
+			"writes": [
+				1,
+				1
+			]
+		}
+	]
+}

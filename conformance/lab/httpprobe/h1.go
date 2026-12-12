@@ -19,7 +19,7 @@ var _errBadRequest = errors.New("bad request")
 // serveH1 answers HTTP/1.x requests until the client closes, or after a
 // response that says Connection: close.
 func serveH1(s *session, p probe) {
-	br := bufio.NewReader(s.tc)
+	br := bufio.NewReader(s.in)
 	for {
 		head, err := readHead(br)
 		if err != nil {
@@ -33,6 +33,12 @@ func serveH1(s *session, p probe) {
 		req := transcript.H1Request{At: s.since(), ServerBytes: s.sent.Load(), Head: string(head)}
 		s.last = req.At
 		h, err := parseHead(head)
+		if err == nil && p.twist == twistStalePost && h.method == "POST" && len(s.rec.Requests) > 0 {
+			// A connection gone stale: the client learns only from the close.
+			s.rec.Requests = append(s.rec.Requests, req)
+			s.end("server", "")
+			return
+		}
 		if err == nil {
 			err = readBody(br, h, &req)
 		}
@@ -111,6 +117,7 @@ func readLine(br *bufio.Reader, buf *[]byte) ([]byte, error) {
 func blank(line []byte) bool { return string(line) == "\r\n" || string(line) == "\n" }
 
 type h1Head struct {
+	method  string
 	path    string
 	length  int64 // -1: none given
 	chunked bool
@@ -123,7 +130,7 @@ func parseHead(head []byte) (h1Head, error) {
 	if len(fields) != 3 {
 		return h1Head{}, fmt.Errorf("%w: request line %q", _errBadRequest, lines[0])
 	}
-	h := h1Head{path: fields[1], length: -1, close: fields[2] == "HTTP/1.0"}
+	h := h1Head{method: fields[0], path: fields[1], length: -1, close: fields[2] == "HTTP/1.0"}
 	for _, line := range lines[1:] {
 		name, value, ok := strings.Cut(strings.TrimSuffix(line, "\r"), ":")
 		if !ok {

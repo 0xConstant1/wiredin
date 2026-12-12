@@ -10,11 +10,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.3:33884",
-			"accepted": "2026-12-11T08:50:21.24654976Z",
+			"remote": "172.21.0.3:53404",
+			"accepted": "2026-12-11T23:55:16.963689708Z",
 			"frames": [
 				{
-					"at": 121.529,
+					"at": 120.035,
 					"server_bytes": 15,
 					"type": "SETTINGS",
 					"len": 12,
@@ -30,21 +30,21 @@
 					]
 				},
 				{
-					"at": 121.562,
+					"at": 120.066,
 					"server_bytes": 15,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 67043329
 				},
 				{
-					"at": 128.064,
+					"at": 126.136,
 					"server_bytes": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 134.524,
+					"at": 132.85,
 					"server_bytes": 24,
 					"type": "HEADERS",
 					"flags": 5,
@@ -90,7 +90,7 @@
 					]
 				},
 				{
-					"at": 136.811,
+					"at": 135.359,
 					"server_bytes": 75,
 					"type": "PING",
 					"len": 8,
@@ -99,7 +99,7 @@
 			],
 			"server": [
 				{
-					"at": 30.442,
+					"at": 30.631,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -111,14 +111,14 @@
 					]
 				},
 				{
-					"at": 121.699,
+					"at": 120.172,
 					"end": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 134.65,
+					"at": 132.988,
 					"end": 75,
 					"type": "HEADERS",
 					"flags": 4,
@@ -126,7 +126,7 @@
 					"len": 13
 				},
 				{
-					"at": 134.65,
+					"at": 132.988,
 					"end": 75,
 					"type": "GOAWAY",
 					"len": 8,
@@ -134,7 +134,7 @@
 					"last_stream": 1
 				},
 				{
-					"at": 134.65,
+					"at": 132.988,
 					"end": 75,
 					"type": "DATA",
 					"flags": 1,
@@ -142,7 +142,7 @@
 					"len": 3
 				},
 				{
-					"at": 136.903,
+					"at": 135.464,
 					"end": 92,
 					"type": "PING",
 					"flags": 1,
@@ -152,9 +152,21 @@
 			],
 			"close": {
 				"how": "fin",
-				"at": 142.368,
-				"idle": 5.465000000000003
-			}
+				"at": 141.643,
+				"idle": 6.179000000000002
+			},
+			"records": [
+				58,
+				9,
+				81,
+				17
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
 		},
 		{
 			"port": 8473,
@@ -164,11 +176,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.3:33892",
-			"accepted": "2026-12-11T08:50:21.459230972Z",
+			"remote": "172.21.0.3:53406",
+			"accepted": "2026-12-11T23:55:17.178148222Z",
 			"frames": [
 				{
-					"at": 3.407,
+					"at": 2.978,
 					"server_bytes": 15,
 					"type": "SETTINGS",
 					"len": 12,
@@ -184,21 +196,21 @@
 					]
 				},
 				{
-					"at": 3.429,
+					"at": 3.005,
 					"server_bytes": 15,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 67043329
 				},
 				{
-					"at": 3.64,
+					"at": 3.191,
 					"server_bytes": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 3.971,
+					"at": 3.575,
 					"server_bytes": 24,
 					"type": "HEADERS",
 					"flags": 5,
@@ -244,7 +256,7 @@
 					]
 				},
 				{
-					"at": 4.326,
+					"at": 3.945,
 					"server_bytes": 75,
 					"type": "PING",
 					"len": 8,
@@ -253,7 +265,7 @@
 			],
 			"server": [
 				{
-					"at": 2.534,
+					"at": 2.35,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -265,14 +277,14 @@
 					]
 				},
 				{
-					"at": 3.482,
+					"at": 3.064,
 					"end": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 4.054,
+					"at": 3.653,
 					"end": 75,
 					"type": "HEADERS",
 					"flags": 4,
@@ -280,7 +292,7 @@
 					"len": 13
 				},
 				{
-					"at": 4.054,
+					"at": 3.653,
 					"end": 75,
 					"type": "GOAWAY",
 					"len": 8,
@@ -288,7 +300,7 @@
 					"last_stream": 1
 				},
 				{
-					"at": 4.054,
+					"at": 3.653,
 					"end": 75,
 					"type": "DATA",
 					"flags": 1,
@@ -296,7 +308,7 @@
 					"len": 3
 				},
 				{
-					"at": 4.414,
+					"at": 4.02,
 					"end": 92,
 					"type": "PING",
 					"flags": 1,
@@ -306,9 +318,21 @@
 			],
 			"close": {
 				"how": "fin",
-				"at": 4.516,
-				"idle": 0.10200000000000031
-			}
+				"at": 4.135,
+				"idle": 0.11500000000000021
+			},
+			"records": [
+				58,
+				9,
+				81,
+				17
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
 		}
 	]
 }

@@ -150,7 +150,7 @@ func (c *h2conn) read(events chan<- readEvent, quit <-chan struct{}) {
 		}
 	}
 	var preface [len(http2.ClientPreface)]byte
-	if _, err := io.ReadFull(c.tc, preface[:]); err != nil {
+	if _, err := io.ReadFull(c.in, preface[:]); err != nil {
 		send(readEvent{err: err})
 		return
 	}
@@ -158,7 +158,7 @@ func (c *h2conn) read(events chan<- readEvent, quit <-chan struct{}) {
 		send(readEvent{err: fmt.Errorf("%w: %q", _errPreface, preface[:])})
 		return
 	}
-	fr := http2.NewFramer(nil, c.tc)
+	fr := http2.NewFramer(nil, c.in)
 	fr.SetMaxReadFrameSize(1<<24 - 1)
 	fr.AllowIllegalReads = true
 	walker := transcript.NewHPACKWalker(4096)
@@ -262,7 +262,7 @@ func (c *h2conn) handle(f transcript.ClientFrame) {
 		}
 	case "HEADERS":
 		if st == nil {
-			st = c.open(f.Stream, fieldValue(f.Fields, ":path"))
+			st = c.open(f.Stream, fieldValue(f.Fields, ":method"), fieldValue(f.Fields, ":path"))
 		}
 		st.requestDone = st.requestDone || f.Flags&uint8(http2.FlagHeadersEndStream) != 0
 		c.headers(st, f)
@@ -303,7 +303,7 @@ func (c *h2conn) applySettings(settings []transcript.H2Setting) {
 	}
 }
 
-func (c *h2conn) open(id uint32, path string) *h2stream {
+func (c *h2conn) open(id uint32, method, path string) *h2stream {
 	st := &h2stream{id: id, window: c.peerWindow}
 	c.rec.Page = c.rec.Page || len(c.order) == 0 && path == _pagePath
 	c.streams[id] = st
@@ -315,7 +315,8 @@ func (c *h2conn) open(id uint32, path string) *h2stream {
 	case c.p.twist == twistRefuse && len(c.order) == 1:
 		st.ignored = true
 		c.resets = append(c.resets, id)
-	case c.p.twist == twistRefuse && len(c.order) == 3:
+	case c.p.twist == twistRefuse && len(c.order) == 3,
+		c.p.twist == twistStalePost && method == "POST" && len(c.order) > 1:
 		c.closeHow = "server"
 	}
 	return st

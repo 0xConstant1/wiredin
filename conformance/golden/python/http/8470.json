@@ -9,20 +9,26 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.21.0.3:38520",
-			"accepted": "2026-12-11T08:50:27.607041681Z",
+			"remote": "172.21.0.3:37910",
+			"accepted": "2026-12-11T23:55:24.405165543Z",
 			"requests": [
 				{
-					"at": 5.182,
+					"at": 3.826,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.1\r\nAccept-Encoding: identity\r\nHost: http-python.lab:8470\r\nUser-Agent: lab/python/h2\r\nConnection: close\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "server",
-				"at": 5.206,
+				"at": 3.85,
 				"idle": 0
-			}
+			},
+			"records": [
+				129
+			],
+			"writes": [
+				1
+			]
 		},
 		{
 			"port": 8470,
@@ -31,20 +37,26 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.21.0.3:38522",
-			"accepted": "2026-12-11T08:50:27.614321005Z",
+			"remote": "172.21.0.3:37912",
+			"accepted": "2026-12-11T23:55:24.410743021Z",
 			"requests": [
 				{
-					"at": 1.644,
+					"at": 1.782,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.1\r\nAccept-Encoding: identity\r\nHost: http-python.lab:8470\r\nUser-Agent: lab/python/h2\r\nConnection: close\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "server",
-				"at": 1.666,
+				"at": 1.815,
 				"idle": 0
-			}
+			},
+			"records": [
+				129
+			],
+			"writes": [
+				1
+			]
 		},
 		{
 			"port": 8470,
@@ -53,11 +65,11 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.21.0.3:38538",
-			"accepted": "2026-12-11T08:50:27.617344376Z",
+			"remote": "172.21.0.3:37928",
+			"accepted": "2026-12-11T23:55:24.413983191Z",
 			"requests": [
 				{
-					"at": 1.567,
+					"at": 1.617,
 					"server_bytes": 0,
 					"head": "POST /api?t=post HTTP/1.1\r\nAccept-Encoding: identity\r\nContent-Length: 1024\r\nHost: http-python.lab:8470\r\nUser-Agent: lab/python/h2\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n",
 					"body": "length",
@@ -66,9 +78,17 @@
 			],
 			"close": {
 				"how": "server",
-				"at": 1.605,
+				"at": 1.696,
 				"idle": 0
-			}
+			},
+			"records": [
+				192,
+				1024
+			],
+			"writes": [
+				1,
+				1
+			]
 		},
 		{
 			"port": 8470,
@@ -77,20 +97,26 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.21.0.3:38552",
-			"accepted": "2026-12-11T08:50:27.620247621Z",
+			"remote": "172.21.0.3:37942",
+			"accepted": "2026-12-11T23:55:24.416896027Z",
 			"requests": [
 				{
-					"at": 1.536,
+					"at": 1.63,
 					"server_bytes": 0,
 					"head": "GET /big HTTP/1.1\r\nAccept-Encoding: identity\r\nHost: http-python.lab:8470\r\nUser-Agent: lab/python/h2\r\nConnection: close\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "server",
-				"at": 30.556,
-				"idle": 0.0010000000000012221
-			}
+				"at": 32.435,
+				"idle": 0.0010000000000047748
+			},
+			"records": [
+				122
+			],
+			"writes": [
+				1
+			]
 		}
 	]
 }

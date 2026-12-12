@@ -5,20 +5,26 @@
 		{
 			"port": 8475,
 			"sni": "http-openssl.lab",
-			"remote": "172.21.0.3:43252",
-			"accepted": "2026-12-11T08:50:30.422531799Z",
+			"remote": "172.21.0.3:60754",
+			"accepted": "2026-12-11T23:55:27.380079821Z",
 			"requests": [
 				{
-					"at": 53.053,
+					"at": 54.279,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.0\r\nHost: http-openssl.lab\r\nUser-Agent: lab/openssl/h2-push\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "server",
-				"at": 53.143,
+				"at": 54.36,
 				"idle": 0
-			}
+			},
+			"records": [
+				85
+			],
+			"writes": [
+				1
+			]
 		}
 	]
 }

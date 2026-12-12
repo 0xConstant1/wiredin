@@ -1,7 +1,7 @@
-// Command httpprobe terminates TLS under the lab CA on ports 8470 to 8479
+// Command httpprobe terminates TLS under the lab CA on ports 8470 to 8482
 // and records every HTTP/1 and HTTP/2 connection, one JSON file each
-// (transcript.HTTPConn). Each port behaves as _probes
-// lists; see the conformance README.
+// (transcript.HTTPConn). Each port behaves as the conformance README
+// lists under HTTP probes.
 //
 //	httpprobe -out results/http -ca-cert certs/ca.pem -ca-key certs/ca.key
 package main
@@ -59,8 +59,10 @@ func run(args []string, stdout io.Writer) error {
 	}
 	slices.Sort(ports)
 	lns := make([]net.Listener, 0, len(ports))
+	// No keep-alive probes of the probe's own, so the pcap's are the client's.
+	lc := net.ListenConfig{KeepAlive: -1}
 	for _, p := range ports {
-		ln, err := net.Listen("tcp", net.JoinHostPort(*host, fmt.Sprint(p)))
+		ln, err := lc.Listen(ctx, "tcp", net.JoinHostPort(*host, fmt.Sprint(p)))
 		if err != nil {
 			for _, l := range lns {
 				l.Close()

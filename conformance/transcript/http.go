@@ -29,6 +29,15 @@ type HTTPConn struct {
 	// Page marks the connection that loaded the page a browser fetches the
 	// probe's URLs from; it is not part of the client's run.
 	Page bool `json:"page,omitempty"`
+	// Records is the plaintext octets of each application-data record the
+	// client sent, in order, as the probe read them.
+	Records []int `json:"records,omitempty"`
+	// Writes and KeepAlives come from the pcap (AttachCapture). Writes is
+	// how many of Records each client socket write carried; KeepAlives is
+	// each TCP keep-alive probe the client sent, as milliseconds since
+	// either side last sent data.
+	Writes     []int     `json:"writes,omitempty"`
+	KeepAlives []float64 `json:"keepalives,omitempty"`
 }
 
 // HTTPTranscript is one client's connections to one HTTP probe, in the
@@ -129,8 +138,15 @@ func NormalizeHTTP(c HTTPConn) []string {
 	for _, r := range c.Requests {
 		steps = append(steps, h1Steps(r)...)
 	}
+	var grants map[int]bool
 	if len(c.Frames) > 0 || len(c.Server) > 0 {
-		steps = append(steps, newH2Normalizer(c).steps()...)
+		n := newH2Normalizer(c)
+		steps = append(steps, n.steps()...)
+		grants = n.grants
+	}
+	steps = append(steps, writeSteps(c, grants)...)
+	if s := keepAliveStep(c.KeepAlives); s != "" {
+		steps = append(steps, s)
 	}
 	return append(steps, closeHTTPStep(c.Close))
 }
@@ -197,6 +213,8 @@ type h2Normalizer struct {
 	refilled map[uint32]bool       // windows refilled at least once
 	refills  map[uint32]*refillRun // the current run's, by stream
 	pings    []ClientFrame
+	frame    int          // the index in c.Frames of the frame at hand
+	grants   map[int]bool // the WINDOW_UPDATEs that were grants, by index
 }
 
 // refillRun is a run of WINDOW_UPDATEs on one stream: the smallest, as a
@@ -220,7 +238,7 @@ func newH2Normalizer(c HTTPConn) *h2Normalizer {
 	n := &h2Normalizer{
 		c: c, initial: _defaultWindow, conn: _defaultWindow,
 		granted: map[uint32]int64{}, reset: map[uint32]bool{}, refilled: map[uint32]bool{},
-		refills: map[uint32]*refillRun{},
+		refills: map[uint32]*refillRun{}, grants: map[int]bool{},
 	}
 	for _, f := range c.Server {
 		switch f.Type {
@@ -241,9 +259,10 @@ func newH2Normalizer(c HTTPConn) *h2Normalizer {
 }
 
 func (n *h2Normalizer) steps() []string {
-	for _, f := range n.c.Frames {
+	for i, f := range n.c.Frames {
 		n.placeMarkers(f.ServerBytes)
-		n.frame(f)
+		n.frame = i
+		n.handle(f)
 	}
 	n.placeMarkers(math.MaxInt64)
 	n.flushRun()
@@ -275,7 +294,7 @@ func serverStep(f ServerFrame) string {
 	return fmt.Sprintf("s:push_promise s%d promised=%d", f.Stream, f.Promised)
 }
 
-func (n *h2Normalizer) frame(f ClientFrame) {
+func (n *h2Normalizer) handle(f ClientFrame) {
 	switch f.Type {
 	case "SETTINGS":
 		if f.Flags&_flagAck != 0 {
@@ -350,6 +369,7 @@ func (n *h2Normalizer) windowUpdate(f ClientFrame) {
 			n.conn += int64(f.Increment)
 		}
 		n.granted[f.Stream] += int64(f.Increment)
+		n.grants[n.frame] = true
 		n.emit(fmt.Sprintf("c:wu s%d +%d", f.Stream, f.Increment))
 		return
 	}

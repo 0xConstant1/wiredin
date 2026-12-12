@@ -9,20 +9,26 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.21.0.3:54994",
-			"accepted": "2026-12-11T08:50:28.027176656Z",
+			"remote": "172.21.0.3:35878",
+			"accepted": "2026-12-11T23:55:24.810618739Z",
 			"requests": [
 				{
-					"at": 2.151,
+					"at": 2.062,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.1\r\nAccept-Encoding: identity\r\nHost: http-python.lab:8474\r\nUser-Agent: lab/python/h2-malformed\r\nConnection: close\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "server",
-				"at": 2.175,
+				"at": 2.086,
 				"idle": 0
-			}
+			},
+			"records": [
+				139
+			],
+			"writes": [
+				1
+			]
 		}
 	]
 }

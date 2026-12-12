@@ -1,0 +1,432 @@
+{
+	"client": "curl",
+	"port": 8481,
+	"conns": [
+		{
+			"port": 8481,
+			"sni": "http-curl.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.3:43126",
+			"accepted": "2026-12-11T23:55:30.152558723Z",
+			"frames": [
+				{
+					"at": 3.338,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 18,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						},
+						{
+							"id": 4,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						}
+					]
+				},
+				{
+					"at": 3.361,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 1048510465
+				},
+				{
+					"at": 3.419,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 1,
+					"len": 50,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-curl.lab:8481",
+							"huffman_value": true
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/curl/h2-stale-post",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						}
+					]
+				},
+				{
+					"at": 3.458,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 3.534,
+					"server_bytes": 58,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 10420225
+				},
+				{
+					"at": 3.543,
+					"server_bytes": 58,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 10420225
+				},
+				{
+					"at": 3.792,
+					"server_bytes": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 39,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 3,
+							"name": ":method",
+							"value": "POST"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": ":authority",
+							"value": "http-curl.lab:8481"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=post",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "user-agent",
+							"value": "lab/curl/h2-stale-post"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"index": 31,
+							"name": "content-type",
+							"value": "application/octet-stream",
+							"huffman_value": true
+						},
+						{
+							"rep": "without",
+							"index": 28,
+							"name": "content-length",
+							"value": "1024",
+							"huffman_value": true
+						}
+					]
+				}
+			],
+			"server": [
+				{
+					"at": 3.083,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 3.393,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 3.528,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 3.528,
+					"end": 58,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 3.831,
+				"idle": 0.039000000000000146
+			},
+			"records": [
+				123,
+				35,
+				1081
+			],
+			"writes": [
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8481,
+			"sni": "http-curl.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.3:43140",
+			"accepted": "2026-12-11T23:55:30.156921399Z",
+			"frames": [
+				{
+					"at": 1.99,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 18,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						},
+						{
+							"id": 4,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						}
+					]
+				},
+				{
+					"at": 2.013,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 1048510465
+				},
+				{
+					"at": 2.07,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 74,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 3,
+							"name": ":method",
+							"value": "POST"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-curl.lab:8481",
+							"huffman_value": true
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=post",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/curl/h2-stale-post",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"index": 31,
+							"name": "content-type",
+							"value": "application/octet-stream",
+							"huffman_value": true
+						},
+						{
+							"rep": "without",
+							"index": 28,
+							"name": "content-length",
+							"value": "1024",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 2.079,
+					"server_bytes": 24,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 1024
+				},
+				{
+					"at": 2.185,
+					"server_bytes": 71,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 2.192,
+					"server_bytes": 71,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 10420225
+				},
+				{
+					"at": 2.202,
+					"server_bytes": 71,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 10420225
+				},
+				{
+					"at": 2.351,
+					"server_bytes": 71,
+					"type": "GOAWAY",
+					"len": 17,
+					"error": "NO_ERROR",
+					"debug": "shutdown\u0000"
+				}
+			],
+			"server": [
+				{
+					"at": 1.869,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 2.044,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 2.149,
+					"end": 71,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 1024
+				},
+				{
+					"at": 2.149,
+					"end": 71,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 2.149,
+					"end": 71,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 2.382,
+				"idle": 0.03100000000000014
+			},
+			"records": [
+				1180,
+				35,
+				26
+			],
+			"writes": [
+				1,
+				1,
+				1
+			]
+		}
+	]
+}

@@ -1,0 +1,93 @@
+{
+	"client": "firefox-nav",
+	"port": 8476,
+	"conns": [
+		{
+			"port": 8476,
+			"sni": "http-firefox-nav.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:42272",
+			"accepted": "2026-12-11T23:52:32.471821591Z",
+			"requests": [
+				{
+					"at": 3.739,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox-nav.lab:8476\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\nUpgrade-Insecure-Requests: 1\r\nSec-Fetch-Dest: document\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-Site: none\r\nSec-Fetch-User: ?1\r\nPriority: u=0, i\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 3.851,
+				"idle": 0
+			},
+			"records": [
+				459
+			],
+			"writes": [
+				1
+			]
+		},
+		{
+			"port": 8476,
+			"sni": "http-firefox-nav.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:42274",
+			"accepted": "2026-12-11T23:52:32.572705597Z",
+			"requests": [
+				{
+					"at": 2.402,
+					"server_bytes": 0,
+					"head": "GET /favicon.ico HTTP/1.1\r\nHost: http-firefox-nav.lab:8476\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\nReferer: https://http-firefox-nav.lab:8476/api?t=caps\r\nSec-Fetch-Dest: image\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=6\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 2.432,
+				"idle": 0
+			},
+			"records": [
+				481
+			],
+			"writes": [
+				1
+			]
+		},
+		{
+			"port": 8476,
+			"sni": "http-firefox-nav.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:42278",
+			"accepted": "2026-12-11T23:52:32.578511125Z",
+			"requests": [
+				{
+					"at": 2.576,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox-nav.lab:8476\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\nUpgrade-Insecure-Requests: 1\r\nSec-Fetch-Dest: document\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-Site: none\r\nSec-Fetch-User: ?1\r\nPriority: u=0, i\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 2.603,
+				"idle": 0
+			},
+			"records": [
+				459
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

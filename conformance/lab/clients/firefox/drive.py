@@ -6,10 +6,13 @@ With LAB_HTTP=1 it loads /lab/page from the first URL's origin instead, which
 httpprobe answers on a connection of its own, and fetch()es each URL from
 that page in turn, reading each body to its end, as a page calling its own
 API does. post: URLs POST 1 KiB as application/octet-stream. LAB_HTTP=nav
-navigates to each GET URL instead, as typing it in the address bar does."""
+navigates to each GET URL instead, as typing it in the address bar does.
+LAB_HTTP=idle fetches as LAB_HTTP=1 does, then keeps the session open for
+LAB_SLEEP seconds, so its connections sit idle."""
 import json
 import os
 import sys
+import time
 
 from selenium import webdriver
 from selenium.common.exceptions import WebDriverException
@@ -69,7 +72,7 @@ def visit(u):
 
 
 try:
-    if mode == "1":
+    if mode in ("1", "idle"):
         first = urls[0].removeprefix("post:")
         origin = first[:first.index("/", len("https://"))]
         # Chrome now and then shows an error page for the first load.
@@ -83,6 +86,8 @@ try:
             recs = [{"url": u, "ok": False, "error": str(e).splitlines()[0]} for u in urls]
         for r in recs:
             print(json.dumps({"client": browser, "test": tag, **r}), flush=True)
+        if mode == "idle":
+            time.sleep(int(os.environ.get("LAB_SLEEP", "0")))
     else:
         for u in urls:
             if not (mode == "nav" and u.startswith("post:")):

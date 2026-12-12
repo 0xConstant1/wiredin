@@ -10,11 +10,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.3:43500",
-			"accepted": "2026-12-11T19:22:53.531270014Z",
+			"remote": "172.21.0.3:37156",
+			"accepted": "2026-12-11T23:55:35.586677825Z",
 			"frames": [
 				{
-					"at": 1.241,
+					"at": 3.629,
 					"server_bytes": 15,
 					"type": "SETTINGS",
 					"len": 24,
@@ -38,21 +38,21 @@
 					]
 				},
 				{
-					"at": 1.268,
+					"at": 3.659,
 					"server_bytes": 15,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 15663105
 				},
 				{
-					"at": 1.408,
+					"at": 3.883,
 					"server_bytes": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 1.518,
+					"at": 3.95,
 					"server_bytes": 24,
 					"type": "HEADERS",
 					"flags": 37,
@@ -174,14 +174,14 @@
 					]
 				},
 				{
-					"at": 2.131,
+					"at": 4.569,
 					"server_bytes": 72,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 2.158,
+					"at": 4.594,
 					"server_bytes": 72,
 					"type": "GOAWAY",
 					"len": 53,
@@ -191,7 +191,7 @@
 			],
 			"server": [
 				{
-					"at": 1.196,
+					"at": 3.575,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -203,14 +203,14 @@
 					]
 				},
 				{
-					"at": 1.32,
+					"at": 3.695,
 					"end": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 1.632,
+					"at": 4.073,
 					"end": 72,
 					"type": "HEADERS",
 					"flags": 4,
@@ -218,14 +218,14 @@
 					"len": 13
 				},
 				{
-					"at": 1.632,
+					"at": 4.073,
 					"end": 72,
 					"type": "DATA",
 					"stream": 1,
 					"len": 3
 				},
 				{
-					"at": 1.632,
+					"at": 4.073,
 					"end": 72,
 					"type": "SETTINGS",
 					"len": 5
@@ -233,9 +233,23 @@
 			],
 			"close": {
 				"how": "fin",
-				"at": 2.179,
-				"idle": 0.020999999999999908
-			}
+				"at": 4.635,
+				"idle": 0.04099999999999948
+			},
+			"records": [
+				70,
+				9,
+				368,
+				9,
+				62
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1,
+				1
+			]
 		}
 	]
 }

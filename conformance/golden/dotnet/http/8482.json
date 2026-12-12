@@ -1,0 +1,42 @@
+{
+	"client": "dotnet",
+	"port": 8482,
+	"conns": [
+		{
+			"port": 8482,
+			"sni": "http-dotnet.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:53792",
+			"accepted": "2026-12-11T23:55:13.876742849Z",
+			"requests": [
+				{
+					"at": 76.363,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-dotnet.lab:8482\r\nUser-Agent: lab/dotnet/h1-stale-post\r\nAccept-Encoding: gzip, br\r\n\r\n"
+				},
+				{
+					"at": 117.66,
+					"server_bytes": 67,
+					"head": "POST /api?t=post HTTP/1.1\r\nHost: http-dotnet.lab:8482\r\nUser-Agent: lab/dotnet/h1-stale-post\r\nAccept-Encoding: gzip, br\r\nContent-Type: application/octet-stream\r\nContent-Length: 1024\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 117.671,
+				"idle": 0.01100000000000989
+			},
+			"records": [
+				121,
+				1208
+			],
+			"writes": [
+				1,
+				1
+			]
+		}
+	]
+}

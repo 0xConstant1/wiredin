@@ -10,11 +10,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.3:57578",
-			"accepted": "2026-12-11T08:50:32.945890068Z",
+			"remote": "172.21.0.3:35904",
+			"accepted": "2026-12-11T23:55:30.041364126Z",
 			"frames": [
 				{
-					"at": 2.858,
+					"at": 2.892,
 					"server_bytes": 15,
 					"type": "SETTINGS",
 					"len": 18,
@@ -34,14 +34,14 @@
 					]
 				},
 				{
-					"at": 2.879,
+					"at": 2.916,
 					"server_bytes": 15,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 1048510465
 				},
 				{
-					"at": 2.931,
+					"at": 2.977,
 					"server_bytes": 24,
 					"type": "HEADERS",
 					"flags": 5,
@@ -90,14 +90,14 @@
 					]
 				},
 				{
-					"at": 3.029,
+					"at": 3.009,
 					"server_bytes": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 3.107,
+					"at": 3.07,
 					"server_bytes": 72,
 					"type": "WINDOW_UPDATE",
 					"stream": 1,
@@ -105,7 +105,7 @@
 					"increment": 10420225
 				},
 				{
-					"at": 3.108,
+					"at": 3.071,
 					"server_bytes": 72,
 					"type": "WINDOW_UPDATE",
 					"stream": 1,
@@ -113,7 +113,7 @@
 					"increment": 10420225
 				},
 				{
-					"at": 3.227,
+					"at": 3.259,
 					"server_bytes": 72,
 					"type": "GOAWAY",
 					"len": 8,
@@ -122,7 +122,7 @@
 			],
 			"server": [
 				{
-					"at": 2.613,
+					"at": 2.637,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -134,14 +134,14 @@
 					]
 				},
 				{
-					"at": 2.906,
+					"at": 2.95,
 					"end": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 3.075,
+					"at": 3.063,
 					"end": 72,
 					"type": "HEADERS",
 					"flags": 4,
@@ -149,14 +149,14 @@
 					"len": 13
 				},
 				{
-					"at": 3.075,
+					"at": 3.063,
 					"end": 72,
 					"type": "DATA",
 					"stream": 1,
 					"len": 3
 				},
 				{
-					"at": 3.075,
+					"at": 3.063,
 					"end": 72,
 					"type": "SETTINGS",
 					"len": 5
@@ -164,9 +164,19 @@
 			],
 			"close": {
 				"how": "fin",
-				"at": 3.341,
-				"idle": 0.11400000000000032
-			}
+				"at": 3.398,
+				"idle": 0.13900000000000023
+			},
+			"records": [
+				123,
+				35,
+				17
+			],
+			"writes": [
+				1,
+				1,
+				1
+			]
 		}
 	]
 }

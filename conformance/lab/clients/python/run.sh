@@ -15,7 +15,9 @@ if [ -n "$LAB_HTTP" ]; then
 # One curl for the run's URLs, so they share its connections; curl offers
 # h2 unless told otherwise.
 head -c 1024 /dev/zero > /tmp/post.bin
-run() { tag=$1; shift 2; n=$#
+# A sleep spaces the URLs that far apart (--rate), so the first's connection
+# sits idle in curl's cache meanwhile.
+run() { tag=$1; rate=$2; shift 2; n=$#
   for u in "$@"; do
     [ $# -gt $n ] && set -- "$@" --next
     set -- "$@" -s -o /dev/null --cacert /certs/ca.pem -A "lab/curl/$tag" -w '%{http_code}/%{http_version} '
@@ -25,6 +27,7 @@ run() { tag=$1; shift 2; n=$#
     esac
   done
   shift $n
+  [ "$rate" -gt 0 ] && set -- --rate 1/${rate}s "$@"
   r=$(curl "$@" 2>&1); rc=$?
   echo "{\"client\":\"curl-openssl\",\"test\":\"$tag\",\"ok\":$([ $rc = 0 ] && echo true || echo false),\"detail\":\"rc=$rc $r\"}" >> /out/curl.jsonl
 }

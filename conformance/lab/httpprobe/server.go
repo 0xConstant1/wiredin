@@ -134,11 +134,13 @@ func (s *server) handle(ctx context.Context, raw net.Conn, port int, p probe) {
 		return
 	}
 	sess.rec.ALPN = sess.tc.ConnectionState().NegotiatedProtocol
+	sess.in = &recordReader{r: sess.tc, buf: make([]byte, _maxRecord)}
 	if sess.rec.ALPN == "h2" {
 		serveH2(sess, p)
-		return
+	} else {
+		serveH1(sess, p)
 	}
-	serveH1(sess, p)
+	sess.rec.Records = sess.in.sizes
 }
 
 // number counts a connection among its server name's on its port, in
@@ -226,6 +228,7 @@ type session struct {
 	ctx      context.Context
 	raw      *rawConn
 	tc       *tls.Conn
+	in       *recordReader // reads tc
 	accepted time.Time
 	sent     atomic.Int64 // HTTP octets written
 	last     float64      // when either side last sent a frame or message
@@ -281,4 +284,34 @@ func (c *rawConn) Read(b []byte) (int, error) {
 		c.eof = true
 	}
 	return n, err
+}
+
+// _maxRecord is the most plaintext a TLS record holds.
+const _maxRecord = 1 << 14
+
+// recordReader reads a TLS connection a record at a time and notes each
+// record's size: crypto/tls returns at most one record's plaintext per Read,
+// all of it when the buffer holds a record.
+type recordReader struct {
+	r       io.Reader
+	buf     []byte // _maxRecord octets
+	pending []byte
+	err     error
+	sizes   []int
+}
+
+func (r *recordReader) Read(b []byte) (int, error) {
+	for len(r.pending) == 0 {
+		if r.err != nil {
+			return 0, r.err
+		}
+		n, err := r.r.Read(r.buf)
+		r.pending, r.err = r.buf[:n], err
+		if n > 0 {
+			r.sizes = append(r.sizes, n)
+		}
+	}
+	n := copy(b, r.pending)
+	r.pending = r.pending[n:]
+	return n, nil
 }

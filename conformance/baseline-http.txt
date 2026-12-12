@@ -7,3 +7,42 @@ wiredin-curl 8475 missing
 wiredin-curl 8476 missing
 wiredin-curl 8477 missing
 wiredin-curl 8479 missing
+wiredin-curl 8480 missing
+wiredin-curl 8481 missing
+wiredin-curl 8482 missing
+wiredin-dotnet 8470 conn0 step47 want=c:w[headers+data+data] got=
+wiredin-dotnet 8470 conn0 step49 want= got=c:w[data],c:w[data],c:w[headers]
+wiredin-dotnet 8481 conn0 step24 want= got=c:w[~]
+wiredin-dotnet6 8470 conn0 step44 want=c:w[headers+data+data] got=
+wiredin-dotnet6 8470 conn0 step46 want= got=c:w[data],c:w[data],c:w[headers]
+wiredin-dotnet6 8481 conn0 step24 want= got=c:w[~]
+wiredin-okhttp 8470 conn0 step35 want=c:w[pre settings wu headers] got=c:w[pre+settings+wu]
+wiredin-okhttp 8470 conn0 step37 want=c:w[headers+data] got=
+wiredin-okhttp 8470 conn0 step39 want= got=c:w[headers],c:w[data],c:w[headers]
+wiredin-okhttp 8471 conn0 step18 want=c:w[pre settings wu headers] got=c:w[pre+settings+wu]
+wiredin-okhttp 8471 conn0 step20 want= got=c:w[headers]
+wiredin-okhttp 8472 conn0 step28 want=c:w[pre settings wu headers] got=c:w[pre+settings+wu]
+wiredin-okhttp 8472 conn0 step31 want= got=c:w[headers]
+wiredin-okhttp 8473 conn0 step12 want=c:w[pre settings wu headers] got=c:w[pre+settings+wu],c:w[headers]
+wiredin-okhttp 8473 conn1 step12 want=c:w[pre settings wu headers] got=c:w[pre+settings+wu],c:w[headers]
+wiredin-okhttp 8474 conn0 step14 want=c:w[pre settings wu headers],c:w[goaway rst] got=c:w[pre+settings+wu],c:w[headers],c:w[goaway+rst]
+wiredin-okhttp 8475 conn0 step13 want=c:w[pre settings wu headers] got=c:w[pre+settings+wu],c:w[headers]
+wiredin-okhttp 8479 conn0 step26 want=c:w[pre settings wu headers] got=c:w[pre+settings+wu]
+wiredin-okhttp 8479 conn0 step29 want= got=c:w[headers]
+wiredin-okhttp 8479 conn1 step26 want=c:w[pre settings wu headers] got=c:w[pre+settings+wu]
+wiredin-okhttp 8479 conn1 step29 want= got=c:w[headers]
+wiredin-okhttp 8479 conn2 step19 want=c:w[pre settings wu headers] got=c:w[pre+settings+wu]
+wiredin-okhttp 8479 conn2 step21 want= got=c:w[headers]
+wiredin-okhttp 8480 conn0 step19 want=c:w[pre settings wu headers] got=c:w[pre+settings+wu]
+wiredin-okhttp 8480 conn0 step21 want= got=c:w[headers]
+wiredin-okhttp 8481 conn0 step20 want=c:w[pre settings wu headers] got=c:w[pre+settings+wu]
+wiredin-okhttp 8481 conn0 step22 want= got=c:w[headers],c:w[~]
+wiredin-okhttp 8481 conn1 step14 want=c:w[pre settings wu headers+data] got=c:w[pre+settings+wu],c:w[headers],c:w[data]
+wiredin-openssl 8470 conn2 step7 want=c:w[head body] got=c:w[head+body]
+wiredin-openssl 8477 conn1 step7 want=c:w[head body] got=c:w[head+body]
+wiredin-openssl 8481 conn1 step7 want=c:w[head body] got=c:w[head+body]
+wiredin-openssl 8482 conn1 step7 want=c:w[head body] got=c:w[head+body]
+wiredin-python 8470 conn2 step9 want=c:w[head],c:w[body] got=c:w[head+body]
+wiredin-python 8477 conn1 step9 want=c:w[head],c:w[body] got=c:w[head+body]
+wiredin-python 8481 conn1 step9 want=c:w[head],c:w[body] got=c:w[head+body]
+wiredin-python 8482 conn1 step9 want=c:w[head],c:w[body] got=c:w[head+body]

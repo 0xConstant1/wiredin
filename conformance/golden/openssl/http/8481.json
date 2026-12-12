@@ -1,0 +1,57 @@
+{
+	"client": "openssl",
+	"port": 8481,
+	"conns": [
+		{
+			"port": 8481,
+			"sni": "http-openssl.lab",
+			"remote": "172.21.0.3:43114",
+			"accepted": "2026-12-11T23:55:28.010944882Z",
+			"requests": [
+				{
+					"at": 53.117,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.0\r\nHost: http-openssl.lab\r\nUser-Agent: lab/openssl/h2-stale-post\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 53.217,
+				"idle": 0.0009999999999976694
+			},
+			"records": [
+				91
+			],
+			"writes": [
+				1
+			]
+		},
+		{
+			"port": 8481,
+			"sni": "http-openssl.lab",
+			"remote": "172.21.0.3:43124",
+			"accepted": "2026-12-11T23:55:28.06635914Z",
+			"requests": [
+				{
+					"at": 57.233,
+					"server_bytes": 0,
+					"head": "POST /api?t=post HTTP/1.0\r\nHost: http-openssl.lab\r\nUser-Agent: lab/openssl/h2-stale-post\r\nContent-Type: application/octet-stream\r\nContent-Length: 1024\r\n\r\n",
+					"body": "length",
+					"body_len": 1024
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 57.304,
+				"idle": 0
+			},
+			"records": [
+				154,
+				1024
+			],
+			"writes": [
+				2
+			]
+		}
+	]
+}

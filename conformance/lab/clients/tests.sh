@@ -7,6 +7,16 @@ if [ -n "$LAB_HELLOS" ]; then
   run hellos 0 https://hello-$C.lab:8443/ https://hello-$C.lab:8443/
   return 0
 fi
+# capture-http.sh idle: the client keeps its connections to 8478 (h2) and
+# 8477 (HTTP/1.1) idle for LAB_IDLE seconds, at http-$C-idle.lab, both runs
+# at once.
+if [ "$LAB_HTTP" = idle ]; then
+  H=https://http-$C-idle.lab
+  run h2-idle ${LAB_IDLE:-400} $H:8478/api?t=caps $H:8478/api?t=caps &
+  run h1-idle ${LAB_IDLE:-400} $H:8477/api?t=caps $H:8477/api?t=caps &
+  wait
+  return 0
+fi
 # capture-http.sh: a run per HTTP probe, each sharing one client's
 # connections, at http-$C.lab so the records name the client. 8478 idles
 # for minutes and is left out.
@@ -21,6 +31,9 @@ if [ -n "$LAB_HTTP" ]; then
   run h1-close       0 $H:8476/api?t=caps $H:8476/api?t=caps
   run h1             0 $H:8477/api?t=caps post:$H:8477/api?t=post $H:8477/api?t=caps
   run h2-refused     0 $H:8479/api?t=caps $H:8479/api?t=caps $H:8479/api?t=caps
+  run h2-table-64k   0 $H:8480/api?t=caps $H:8480/api?t=caps
+  run h2-stale-post  0 $H:8481/api?t=caps post:$H:8481/api?t=post
+  run h1-stale-post  0 $H:8482/api?t=caps post:$H:8482/api?t=post
   return 0
 fi
 run control      0 $T:8441/api?t=caps

@@ -1,0 +1,119 @@
+package transcript
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestParseConnsKeepAlive(t *testing.T) {
+	c := &conn{cliIP: cliIP, cliPort: 40000, srvPort: 8478}
+	ch := record(22, hsMsg(1, 100))
+	pkts := append(open(c, 0),
+		pk{c, seg{fromClient: true, seq: 1, payload: ch, at: 1}},
+		pk{c, seg{seq: 1, payload: record(23, make([]byte, 40)), at: 2}},
+		// Probes repeat the last octet sent: the next sequence number less one.
+		pk{c, seg{fromClient: true, seq: uint32(len(ch)), at: 45002}},
+		pk{c, seg{fromClient: true, seq: uint32(len(ch)), payload: []byte{0}, at: 90002}},
+		pk{c, seg{seq: 1 + 45, at: 90003}},
+	)
+	conns, err := ParseConns(writePcap(t, pkts))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(conns) != 1 || conns[0].Client.String() != cliIP+":40000" || conns[0].Server.Port() != 8478 {
+		t.Fatalf("conns: %+v", conns)
+	}
+	if got, want := keepAlives(conns[0].Events), []float64{45000, 90000}; !slices.Equal(got, want) {
+		t.Errorf("keep-alives %v, want %v", got, want)
+	}
+	if got, want := keepAliveStep(keepAlives(conns[0].Events)), "tcp:keepalive after=45s every=45s"; got != want {
+		t.Errorf("step %q, want %q", got, want)
+	}
+}
+
+func TestRecordWrites(t *testing.T) {
+	w := func(n int) Event { return Event{Dir: "c", Kind: "write", Len: n} }
+	rec := func(typ, n int) Event { return Event{Dir: "c", Kind: "record", Type: typ, Len: n} }
+	// TLS 1.3: the ClientHello; then CCS, Finished and two records in one
+	// write; then a record split over two segments.
+	tls13 := []Event{
+		w(105), rec(22, 100), {Dir: "c", Kind: "hs", Type: 1},
+		{Dir: "s", Kind: "write", Len: 500}, {Dir: "s", Kind: "record", Type: 22, Len: 495},
+		w(6 + 58 + 75 + 45), {Dir: "c", Kind: "ccs"}, rec(23, 53), rec(23, 70), rec(23, 40),
+		w(1000),
+		w(1005), rec(23, 2000),
+	}
+	tests := []struct {
+		name    string
+		events  []Event
+		records []int
+		want    []int
+	}{
+		{name: "tls 1.3", events: tls13, records: []int{53, 23, 1983}, want: []int{2, 1}},
+		{name: "padded", events: tls13, records: []int{37, 7, 1967}, want: []int{2, 1}},
+		{name: "overhead differs", events: tls13, records: []int{53, 24, 1983}},
+		{name: "more than the capture holds", events: tls13, records: []int{53, 23, 1983, 10}},
+		{
+			name:    "tls 1.2",
+			events:  []Event{w(105), rec(22, 100), w(39), rec(23, 24+10), w(39), rec(23, 24+10)},
+			records: []int{10, 10},
+			want:    []int{1, 1},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := recordWrites(tt.records, tt.events); !slices.Equal(got, tt.want) {
+				t.Errorf("writes %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestWriteSteps(t *testing.T) {
+	frame := func(typ string, flags uint8, n int) ClientFrame {
+		return ClientFrame{H2Frame: H2Frame{Type: typ, Flags: flags, Len: n}}
+	}
+	tests := []struct {
+		name   string
+		give   HTTPConn
+		grants map[int]bool
+		want   []string
+	}{
+		{
+			name: "h2",
+			give: HTTPConn{
+				Frames: []ClientFrame{
+					frame("SETTINGS", 0, 12), frame("WINDOW_UPDATE", 0, 4), frame("HEADERS", 0x5, 50),
+					frame("SETTINGS", 0x1, 0), frame("DATA", 0, 100), frame("WINDOW_UPDATE", 0, 4),
+					frame("PING", 0, 8), frame("DATA", 0x1, 20000),
+				},
+				// pre+settings+wu | headers+ack, data | refill | ping | a DATA frame over two records
+				Records: []int{24 + 21 + 13, 59 + 9, 109, 13, 17, 16384, 20009 - 16384},
+				Writes:  []int{1, 2, 1, 1, 2},
+			},
+			grants: map[int]bool{1: true},
+			want:   []string{"c:w[pre+settings+wu]", "c:w[headers data]", "c:w[~ data]"},
+		},
+		{
+			name: "h1",
+			give: HTTPConn{
+				Requests: []H1Request{
+					{Head: "GET / HTTP/1.1\r\n\r\n"},
+					{Head: "POST / HTTP/1.1\r\n\r\n", Body: "length", BodyLen: 10},
+					{Head: "POST / HTTP/1.1\r\n\r\n", Body: "chunked", Chunks: []int{16}},
+				},
+				Records: []int{18, 19 + 10, 19, 4 + 16 + 2 + 5},
+				Writes:  []int{1, 1, 2},
+			},
+			want: []string{"c:w[head]", "c:w[head+body]", "c:w[head body]"},
+		},
+		{name: "no capture", give: HTTPConn{Requests: []H1Request{{Head: "GET / HTTP/1.1\r\n\r\n"}}, Records: []int{18}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := writeSteps(tt.give, tt.grants); !slices.Equal(got, tt.want) {
+				t.Errorf("steps %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

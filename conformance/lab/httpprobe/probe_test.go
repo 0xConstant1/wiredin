@@ -221,6 +221,32 @@ func TestNetHTTPH1(t *testing.T) {
 	if len(rec.Requests) != 4 {
 		t.Errorf("%d requests on one connection, want 4", len(rec.Requests))
 	}
+	// Records holds every octet of the requests, one record at a time.
+	var sent, read int
+	for _, r := range rec.Requests {
+		sent += len(r.Head) + int(r.BodyLen)
+	}
+	for _, n := range rec.Records {
+		read += n
+	}
+	if read != sent || len(rec.Records) < len(rec.Requests) {
+		t.Errorf("records %v hold %d octets, want %d", rec.Records, read, sent)
+	}
+}
+
+// TestStalePostH1 checks 8482's HTTP/1.1 twist: a POST on a connection that
+// carried a request meets a close in place of a response.
+func TestStalePostH1(t *testing.T) {
+	verifyNoLeaks(t)
+	l := startLab(t, 8482)
+	l.run(false, []request{{method: "GET", path: "/a"}, {method: "POST", path: "/b", body: []byte("x")}})
+	rec := l.record(8482, 1)
+	if len(rec.Requests) != 2 || rec.Close.How != "server" {
+		t.Fatalf("%d requests, close %q; want 2 and server", len(rec.Requests), rec.Close.How)
+	}
+	if !strings.HasPrefix(rec.Requests[1].Head, "POST /b ") || rec.Requests[1].Body != "" {
+		t.Errorf("second request %+v, want the POST's head alone", rec.Requests[1])
+	}
 }
 
 // TestTwists checks each HTTP/2 probe's server side against Go's client:
@@ -272,6 +298,20 @@ func TestTwists(t *testing.T) {
 			give:  get[:1],
 			want:  []int{-1},
 			steps: []string{"c:headers s1", "s:push_promise s1 promised=2", "close:"},
+		},
+		{
+			name:  "table 64 KiB",
+			port:  8480,
+			give:  get,
+			want:  []int{3, 3},
+			steps: []string{"s:settings 1=65536,3=100", "c:headers s1", "c:headers s3", "close:close_notify"},
+		},
+		{
+			name:  "stale post",
+			port:  8481,
+			give:  []request{get[0], {method: "POST", path: "/b", body: []byte("x")}},
+			want:  []int{3, -1},
+			steps: []string{"c:headers s1", "c:headers s3", "close:server"},
 		},
 		{
 			name: "refused then stale",

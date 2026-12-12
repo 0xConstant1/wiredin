@@ -10,11 +10,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.3:34902",
-			"accepted": "2026-12-11T08:50:16.806968105Z",
+			"remote": "172.21.0.3:45106",
+			"accepted": "2026-12-11T23:55:11.657126853Z",
 			"frames": [
 				{
-					"at": 78.376,
+					"at": 74.06,
 					"server_bytes": 15,
 					"type": "SETTINGS",
 					"len": 12,
@@ -30,21 +30,21 @@
 					]
 				},
 				{
-					"at": 78.404,
+					"at": 74.089,
 					"server_bytes": 15,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 67043329
 				},
 				{
-					"at": 79.02,
+					"at": 74.647,
 					"server_bytes": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 83.775,
+					"at": 79.965,
 					"server_bytes": 24,
 					"type": "HEADERS",
 					"flags": 5,
@@ -90,7 +90,7 @@
 					]
 				},
 				{
-					"at": 85.702,
+					"at": 82.523,
 					"server_bytes": 72,
 					"type": "PING",
 					"len": 8,
@@ -99,7 +99,7 @@
 			],
 			"server": [
 				{
-					"at": 23.144,
+					"at": 21.151,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -111,14 +111,14 @@
 					]
 				},
 				{
-					"at": 78.488,
+					"at": 74.177,
 					"end": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 83.889,
+					"at": 80.101,
 					"end": 72,
 					"type": "HEADERS",
 					"flags": 4,
@@ -126,20 +126,20 @@
 					"len": 13
 				},
 				{
-					"at": 83.889,
+					"at": 80.101,
 					"end": 72,
 					"type": "DATA",
 					"stream": 1,
 					"len": 3
 				},
 				{
-					"at": 83.889,
+					"at": 80.101,
 					"end": 72,
 					"type": "SETTINGS",
 					"len": 5
 				},
 				{
-					"at": 85.811,
+					"at": 82.65,
 					"end": 89,
 					"type": "PING",
 					"flags": 1,
@@ -149,9 +149,21 @@
 			],
 			"close": {
 				"how": "fin",
-				"at": 88.424,
-				"idle": 2.6129999999999995
-			}
+				"at": 85.537,
+				"idle": 2.8870000000000005
+			},
+			"records": [
+				58,
+				9,
+				83,
+				17
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
 		}
 	]
 }

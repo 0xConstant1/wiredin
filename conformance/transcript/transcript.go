@@ -16,11 +16,11 @@ import (
 
 type Event struct {
 	Dir   string  `json:"dir"`             // "c" client→server, "s" server→client
-	Kind  string  `json:"kind"`            // "write", "record", "enc", "hs", "alert", "ccs", "fin", "rst"
+	Kind  string  `json:"kind"`            // "write", "record", "enc", "hs", "alert", "ccs", "fin", "rst", "keepalive"
 	Type  int     `json:"type,omitempty"`  // record content type, handshake msg type, alert description
 	Level int     `json:"level,omitempty"` // alert level
 	Len   int     `json:"len,omitempty"`   // write payload or record length
-	At    float64 `json:"at,omitempty"`    // write/fin/rst: milliseconds since the connection started
+	At    float64 `json:"at,omitempty"`    // write/fin/rst/keepalive: milliseconds since the connection started
 }
 
 type Conn struct {
@@ -64,12 +64,60 @@ func ByIP(m map[string]string) Who {
 // Connections who does not know are dropped and counted. A nil who keeps
 // every connection, named by IP.
 func Parse(r io.Reader, who Who) (ts []Transcript, dropped int, err error) {
+	order, dropped, err := track(r, who)
+	if err != nil {
+		return nil, 0, err
+	}
+	byKey := map[string]*Transcript{}
+	var keys []string
+	for _, t := range order {
+		name := t.name
+		k := fmt.Sprintf("%s\x00%05d", name, t.server.Port())
+		tr := byKey[k]
+		if tr == nil {
+			tr = &Transcript{Client: name, Port: int(t.server.Port())}
+			byKey[k] = tr
+			keys = append(keys, k)
+		}
+		tr.Conns = append(tr.Conns, t.conn)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		tr := byKey[k]
+		sort.SliceStable(tr.Conns, func(i, j int) bool { return tr.Conns[i].Start.Before(tr.Conns[j].Start) })
+		ts = append(ts, *tr)
+	}
+	return ts, dropped, nil
+}
+
+// PcapConn is one TCP connection in a capture, with its endpoints.
+type PcapConn struct {
+	Client, Server netip.AddrPort
+	Conn
+}
+
+// ParseConns reads a pcap and returns every TCP connection in it, in the
+// order each was first seen.
+func ParseConns(r io.Reader) ([]PcapConn, error) {
+	order, _, err := track(r, nil)
+	if err != nil {
+		return nil, err
+	}
+	conns := make([]PcapConn, len(order))
+	for i, t := range order {
+		conns[i] = PcapConn{Client: t.client, Server: t.server, Conn: t.conn}
+	}
+	return conns, nil
+}
+
+// track follows each TCP connection in a pcap, in the order each was first
+// seen, dropping and counting those who does not know.
+func track(r io.Reader, who Who) (order []*tracked, dropped int, err error) {
 	pr, err := pcapgo.NewReader(r)
 	if err != nil {
 		return nil, 0, err
 	}
 	conns := map[tuple]*tracked{}
-	var order []*tracked
 	droppedKeys := map[tuple]bool{}
 	for {
 		data, ci, err := pr.ReadPacketData()
@@ -124,26 +172,7 @@ func Parse(r io.Reader, who Who) (ts []Transcript, dropped int, err error) {
 		}
 		t.packet(src == t.client, tcp, ci.Timestamp)
 	}
-	byKey := map[string]*Transcript{}
-	var keys []string
-	for _, t := range order {
-		name := t.name
-		k := fmt.Sprintf("%s\x00%05d", name, t.server.Port())
-		tr := byKey[k]
-		if tr == nil {
-			tr = &Transcript{Client: name, Port: int(t.server.Port())}
-			byKey[k] = tr
-			keys = append(keys, k)
-		}
-		tr.Conns = append(tr.Conns, t.conn)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
-		tr := byKey[k]
-		sort.SliceStable(tr.Conns, func(i, j int) bool { return tr.Conns[i].Start.Before(tr.Conns[j].Start) })
-		ts = append(ts, *tr)
-	}
-	return ts, dropped, nil
+	return order, dropped, nil
 }
 
 func (t *tracked) packet(fromClient bool, tcp *layers.TCP, at time.Time) {
@@ -156,6 +185,12 @@ func (t *tracked) packet(fromClient bool, tcp *layers.TCP, at time.Time) {
 		return
 	}
 	ms := float64(at.Sub(t.conn.Start).Microseconds()) / 1000
+	// A keep-alive probe repeats the last octet already acknowledged, with no
+	// payload or a byte of it.
+	if s := &t.streams[d]; s.started && len(tcp.Payload) <= 1 && !tcp.FIN && !tcp.RST && tcp.Seq == s.next-1 {
+		t.conn.Events = append(t.conn.Events, Event{Dir: dir, Kind: "keepalive", At: ms})
+		return
+	}
 	if len(tcp.Payload) > 0 {
 		fresh, ready := t.streams[d].add(tcp.Seq, tcp.Payload)
 		if fresh {

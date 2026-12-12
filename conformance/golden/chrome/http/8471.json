@@ -10,11 +10,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.3:59510",
-			"accepted": "2026-12-11T19:22:51.136039746Z",
+			"remote": "172.21.0.3:58476",
+			"accepted": "2026-12-11T23:55:33.306660371Z",
 			"frames": [
 				{
-					"at": 1.021,
+					"at": 3.039,
 					"server_bytes": 0,
 					"type": "SETTINGS",
 					"len": 24,
@@ -38,14 +38,14 @@
 					]
 				},
 				{
-					"at": 1.046,
+					"at": 3.067,
 					"server_bytes": 0,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 15663105
 				},
 				{
-					"at": 1.214,
+					"at": 3.192,
 					"server_bytes": 0,
 					"type": "HEADERS",
 					"flags": 37,
@@ -167,14 +167,14 @@
 					]
 				},
 				{
-					"at": 503.076,
+					"at": 504.378,
 					"server_bytes": 58,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 504.805,
+					"at": 506.666,
 					"server_bytes": 58,
 					"type": "HEADERS",
 					"flags": 37,
@@ -288,7 +288,7 @@
 			],
 			"server": [
 				{
-					"at": 502.18,
+					"at": 504.068,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -300,14 +300,14 @@
 					]
 				},
 				{
-					"at": 502.226,
+					"at": 504.21,
 					"end": 58,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 502.226,
+					"at": 504.21,
 					"end": 58,
 					"type": "HEADERS",
 					"flags": 4,
@@ -315,7 +315,7 @@
 					"len": 13
 				},
 				{
-					"at": 502.226,
+					"at": 504.21,
 					"end": 58,
 					"type": "DATA",
 					"flags": 1,
@@ -323,7 +323,7 @@
 					"len": 3
 				},
 				{
-					"at": 504.907,
+					"at": 506.78,
 					"end": 82,
 					"type": "HEADERS",
 					"flags": 4,
@@ -331,7 +331,7 @@
 					"len": 3
 				},
 				{
-					"at": 504.907,
+					"at": 506.78,
 					"end": 82,
 					"type": "DATA",
 					"flags": 1,
@@ -341,9 +341,21 @@
 			],
 			"close": {
 				"how": "fin",
-				"at": 521.942,
-				"idle": 17.035000000000025
-			}
+				"at": 522.297,
+				"idle": 15.517000000000053
+			},
+			"records": [
+				70,
+				368,
+				9,
+				39
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
 		}
 	]
 }

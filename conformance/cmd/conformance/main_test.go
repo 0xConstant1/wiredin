@@ -292,12 +292,15 @@ func TestRecordHTTP(t *testing.T) {
 	page.Page, page.Close.At = true, 1000
 	writeJSON(t, filepath.Join(res, "http", "http-dotnet.lab-8477-3.json"), page)
 	writeJSON(t, filepath.Join(res, "http", "http-dotnet.lab-8477-4.json"), httpConn("http-dotnet.lab", 8477, t0.Add(-1500*time.Millisecond), "fin"))
+	spare := httpConn("http-dotnet.lab", 8477, t0.Add(2*time.Second), "fin")
+	spare.Requests = nil
+	writeJSON(t, filepath.Join(res, "http", "http-dotnet.lab-8477-5.json"), spare)
 	writeJSON(t, filepath.Join(res, "transcripts", "dotnet", "http", "8470.json"), transcript.HTTPTranscript{}) // stale
 	var out bytes.Buffer
 	if code := run([]string{"record", "-layer", "http", "-lab", lab}, &out); code != 0 {
 		t.Fatalf("code %d: %s", code, out.String())
 	}
-	if want := "5 records: 1 transcripts, 2 browser page loads, 1 connections from unknown clients\n"; out.String() != want {
+	if want := "6 records: 1 transcripts, 2 browser page loads, 1 connections from unknown clients\n1 connections that carried no request\n"; out.String() != want {
 		t.Errorf("output %q, want %q", out.String(), want)
 	}
 	if _, err := os.Stat(filepath.Join(res, "transcripts", "dotnet", "http", "8470.json")); !os.IsNotExist(err) {
@@ -365,5 +368,44 @@ func TestUnknownLayer(t *testing.T) {
 	var out bytes.Buffer
 	if code := run([]string{"diff", "-layer", "quic"}, &out); code != 2 {
 		t.Fatalf("code %d, output %q", code, out.String())
+	}
+}
+
+// TestHTTPDiffOptionalSteps checks that write steps are checked only where
+// the golden has them.
+func TestHTTPDiffOptionalSteps(t *testing.T) {
+	lab := newLab(t, dotnetRefs)
+	// Each request head goes out in two records, in writes as given.
+	tr := func(client string, writes []int) transcript.HTTPTranscript {
+		c := httpConn("http-"+client+".lab", 8477, time.Time{}, "fin")
+		if writes != nil {
+			c.Records, c.Writes = []int{10, len(c.Requests[0].Head) - 10}, writes
+		}
+		return transcript.HTTPTranscript{Client: client, Port: 8477, Conns: []transcript.HTTPConn{c}}
+	}
+	golden := filepath.Join(lab, "..", "golden", "dotnet", "http", "8477.json")
+	got := filepath.Join(lab, "results", "transcripts", "wiredin-dotnet", "http", "8477.json")
+	tests := []struct {
+		name       string
+		want, got  transcript.HTTPTranscript
+		code       int
+		wantOutput string
+	}{
+		{name: "golden without writes", want: tr("dotnet", nil), got: tr("wiredin-dotnet", []int{1, 1})},
+		{name: "same writes", want: tr("dotnet", []int{2}), got: tr("wiredin-dotnet", []int{2})},
+		{
+			name: "other writes", want: tr("dotnet", []int{2}), got: tr("wiredin-dotnet", []int{1, 1}), code: 1,
+			wantOutput: "wiredin-dotnet 8477 conn0 step3 want=c:w[~ head] got=c:w[~],c:w[head]\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			writeJSON(t, golden, tt.want)
+			writeJSON(t, got, tt.got)
+			var out bytes.Buffer
+			if code := run([]string{"diff", "-layer", "http", "-lab", lab, "-tier", "ci"}, &out); code != tt.code || out.String() != tt.wantOutput {
+				t.Fatalf("diff: code %d, output %q; want %d, %q", code, out.String(), tt.code, tt.wantOutput)
+			}
+		})
 	}
 }

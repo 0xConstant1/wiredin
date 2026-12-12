@@ -10,32 +10,44 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.21.0.3:35326",
-			"accepted": "2026-12-11T19:22:55.379875047Z",
+			"remote": "172.21.0.3:59588",
+			"accepted": "2026-12-11T23:55:37.314741271Z",
 			"requests": [
 				{
-					"at": 4.988,
+					"at": 3.205,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-chrome.lab:8477\r\nConnection: keep-alive\r\nsec-ch-ua-platform: \"Linux\"\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?0\r\nAccept: */*\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Dest: empty\r\nReferer: https://http-chrome.lab:8477/lab/page\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
 				},
 				{
-					"at": 6.802,
+					"at": 4.919,
 					"server_bytes": 67,
 					"head": "POST /api?t=post HTTP/1.1\r\nHost: http-chrome.lab:8477\r\nConnection: keep-alive\r\nContent-Length: 1024\r\nsec-ch-ua-platform: \"Linux\"\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\ncontent-type: application/octet-stream\r\nsec-ch-ua-mobile: ?0\r\nAccept: */*\r\nOrigin: https://http-chrome.lab:8477\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Dest: empty\r\nReferer: https://http-chrome.lab:8477/lab/page\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n",
 					"body": "length",
 					"body_len": 1024
 				},
 				{
-					"at": 8.167,
+					"at": 6.028,
 					"server_bytes": 134,
 					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-chrome.lab:8477\r\nConnection: keep-alive\r\nsec-ch-ua-platform: \"Linux\"\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?0\r\nAccept: */*\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Dest: empty\r\nReferer: https://http-chrome.lab:8477/lab/page\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "fin",
-				"at": 26.409,
-				"idle": 18.174
-			}
+				"at": 23.845,
+				"idle": 17.746
+			},
+			"records": [
+				541,
+				642,
+				1024,
+				541
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
 		}
 	]
 }

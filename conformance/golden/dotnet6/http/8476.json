@@ -10,38 +10,50 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.21.0.3:39118",
-			"accepted": "2026-12-11T08:50:22.210381491Z",
+			"remote": "172.21.0.3:48276",
+			"accepted": "2026-12-11T23:55:17.903142531Z",
 			"requests": [
 				{
-					"at": 127.935,
+					"at": 133.68,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-dotnet6.lab:8476\r\nUser-Agent: lab/dotnet/h1-close\r\nAccept-Encoding: gzip, br\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "server",
-				"at": 128.007,
+				"at": 133.771,
 				"idle": 0
-			}
+			},
+			"records": [
+				117
+			],
+			"writes": [
+				1
+			]
 		},
 		{
 			"port": 8476,
 			"sni": "http-dotnet6.lab",
-			"remote": "172.21.0.3:39124",
-			"accepted": "2026-12-11T08:50:22.426565406Z",
+			"remote": "172.21.0.3:48284",
+			"accepted": "2026-12-11T23:55:18.115178697Z",
 			"requests": [
 				{
-					"at": 4.586,
+					"at": 4.695,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-dotnet6.lab:8476\r\nUser-Agent: lab/dotnet/h1-close\r\nAccept-Encoding: gzip, br\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "server",
-				"at": 4.635,
+				"at": 4.749,
 				"idle": 0.0009999999999994458
-			}
+			},
+			"records": [
+				117
+			],
+			"writes": [
+				1
+			]
 		}
 	]
 }

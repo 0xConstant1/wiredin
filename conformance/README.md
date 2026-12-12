@@ -38,7 +38,9 @@ and compares them.
   per URL and dotnet, dotnet6 and okhttp exit with their pooled connections
   open.
 - `capture-*` sidecars run tcpdump in each probe server's network namespace
-  with segmentation offloads off, so each TCP segment is one socket write.
+  with segmentation offloads off, so each TCP segment is one socket write,
+  and a 64 MiB buffer, so the HTTP probes' 4 MiB responses drop nothing
+  (`results/pcap/http.log` has tcpdump's count).
 - Each client writes `results/ip/<name>.txt`: its address and start time, and
   an `end` line when it finishes. Docker reuses the addresses of exited
   containers, so connections are attributed by address and time: to the
@@ -94,6 +96,9 @@ connections' TCP segments and TLS records into `results/pcap/http.pcap`.
 | 8477 | HTTP/1.1 keep-alive |
 | 8478 | h2 or HTTP/1.1, then idle until the client closes (the probe's cap is 10 minutes) |
 | 8479 | h2, RST_STREAM(REFUSED_STREAM) on the first stream, the second answered, the TCP connection dropped when the third opens |
+| 8480 | h2, `HEADER_TABLE_SIZE` 65536: the table size each encoder then announces |
+| 8481 | h2, the TCP connection dropped when a POST opens a stream on a connection that already carried a request |
+| 8482 | ALPN `http/1.1` only, the TCP connection dropped on the head of a POST on a reused connection |
 
 Every port answers HTTP/1.1 to a client that agrees on it, any method on any
 path, with `ok\n`, or 4 MiB for paths starting `/big`. `/lab/page`, as a
@@ -101,6 +106,12 @@ connection's first request, is the page a browser fetches from (below): the
 probe answers it with a little HTML page and ends that connection as 8473 ends
 its first response (GOAWAY, or `Connection: close` over HTTP/1.1), whatever the
 port's twist, and marks the record `page`.
+
+The probe reads TLS a record at a time and keeps each record's plaintext
+length (`records`); `record` lines them up with the client's records in
+`http.pcap` to see how they were grouped into socket writes, and notes the
+client's TCP keep-alive probes. The probe sends no keep-alive probes of its
+own.
 
 ```sh
 sh lab/capture-http.sh                                   # about 8 minutes
@@ -116,7 +127,8 @@ openssl, curl) once against `http-<client>.lab`, with `LAB_HTTP=1` picking the
 HTTP branch of `tests.sh`: one `run` per port, so a run's requests share the
 client's connections as the app's would. `post:` before a URL POSTs 1 KiB as
 `application/octet-stream`. In this mode curl takes all of a run's URLs in one
-process and offers h2. 8478 is left out: it idles for minutes.
+process and offers h2. 8478 is left out: it idles for minutes (the `idle` set
+below).
 
 It then runs `wiredin-<profile>` for the same clients but curl, whose profile
 has no HTTP stack: one `httpc.Client` built from the profile per run, sending
@@ -142,10 +154,37 @@ diffs those.
 `sh lab/capture-http.sh ref` runs only the ci reference clients, `browser`
 only the browsers, `wiredin` the ci profiles' wiredin clients and
 `wiredin-browser` those of chrome and firefox; any mix of the four, all by
-default.
+default. Two more sets run only when named:
+
+- `nav`: the browsers with `LAB_HTTP=nav`, as `chrome-nav` and
+  `firefox-nav`. Their goldens are a tier of their own, `nav`
+  (`golden -layer http -tier nav`); no wiredin client is diffed against them.
+  They hold what three runs agreed on: every port for Firefox; for Chrome
+  8470, 8473–8476 and 8481. On 8471, 8472, 8477, 8480 and 8482 Chrome sent
+  its first `/favicon.ico` on a connection of its own in one run of three
+  and on the navigation's in the others, and on 8479 which connection the
+  refused and stale requests are resent on varies.
+- `idle`: every reference client at once, as `<client>-idle`
+  (`http-<client>-idle.lab`), each with two runs side by side: two GETs on
+  8478 (h2) and two on 8477 (HTTP/1.1), after which the client keeps its
+  pool for `LAB_IDLE` seconds (400 by default) before it exits. The
+  browsers keep their session open that long; curl, which exits once its
+  transfers end, waits that long between its two (`--rate`). The sets
+  named after `idle` run meanwhile, and the script waits for it at the
+  end. Nothing is diffed: `steps` shows each connection's close
+  (`close:fin idle=60s`), any GOAWAY ahead of it and the client's TCP
+  keep-alive probes.
+
+```sh
+sh lab/capture-http.sh idle ref browser wiredin wiredin-browser nav   # about 12 minutes
+go run ./cmd/conformance record -layer http -lab lab
+go run ./cmd/conformance steps -layer http lab/results/transcripts/dotnet-idle/http/8478.json
+```
 
 `record -layer http` groups the records by client (the server name) and port,
-in accept order. `golden`, `diff`, `steps` and `compare` take `-layer http` as
+in accept order. It drops connections that carried no request: sockets a
+browser opened ahead of need and closed unused, which Chrome opens or not
+from one run to the next. `golden`, `diff`, `steps` and `compare` take `-layer http` as
 well; the goldens are `golden/<client>/http/<port>.json`.
 
 ### HTTP steps
@@ -170,7 +209,13 @@ frame order, priorities and HPACK representations are exact; the values of
 | `c:priority s3 dep=0 w=200` | PRIORITY |
 | `c:rst s3 CANCEL`, `c:goaway last=0 NO_ERROR debug=9` | RST_STREAM, GOAWAY (debug data length) |
 | `c:h1 GET /a HTTP/1.1`, `c:h1h Accept: */*`, `c:h1body chunked=1000,24` | an HTTP/1 request line, each header line as sent (` (lf)` without its CR), and the body's framing |
+| `c:w[pre+settings+wu headers]` | a client socket write (from the pcap) and the TLS records in it, space-separated; each record names the pieces of plaintext that end in it, `+`-joined: `pre` (the preface), `settings`, `wu` (a grant), `headers`, `cont`, `data`, `prio`, `rst`, `goaway`, or `head` and `body` over HTTP/1; `~` a record nothing ends in. SETTINGS ACKs, PINGs and refills are left out, and a write left with nothing is dropped: when they leave follows how the client reads. A record split over TCP segments joins them into one write |
+| `tcp:keepalive after=45s every=45s` | the client's TCP keep-alive probes (from the pcap): how long the connection sat idle before the first, and the median time between them |
 | `close:close_notify idle=90s` | how it ended: `close_notify` or `fin` (the client), `reset`, `error`, `server` (the probe), `cap`, `shutdown`; `idle=` rounds the time since the last frame either side sent, when over a second |
+
+The write and keep-alive steps follow the frame steps, ahead of the close.
+`diff` checks them only in a connection whose golden has one of the kind,
+so a golden recorded without the pcap is still compared on the rest.
 
 A run is the WINDOW_UPDATE and PING frames between two other steps: how many
 the client sends and where they fall follows how fast it reads, so a run
@@ -188,6 +233,16 @@ three.
 `baseline-http.txt` holds what the wiredin clients do not yet match:
 
 - `wiredin-curl`: the captured curl profile has no HTTP stack, so it is not run.
+- Socket writes (`c:w[...]`), which the stacks do not model yet:
+  - .NET writes a POST's HEADERS and both DATA frames in one record;
+    httpc writes each frame on its own, and on 8481 the DATA it wrote before
+    the probe closed shows as a record nothing ends in.
+  - OkHttp writes its preface, SETTINGS, WINDOW_UPDATE and first HEADERS as
+    four records in one socket write, and a POST's HEADERS and DATA in one
+    record; httpc writes the first three in one record, then the HEADERS
+    alone, and a POST's DATA apart.
+  - urllib writes an HTTP/1 head and its body in two writes, and the OpenSSL
+    client in two records of one write; httpc writes both in one record.
 
 `baseline-http-browser.txt` holds what `wiredin-chrome` and `wiredin-firefox`
 do not yet match:
@@ -198,16 +253,13 @@ do not yet match:
   and puts both updates (0, then 1024) in the second block. Both are correct
   (RFC 7541 4.2); which one a client sends turns on its dispatch latency
   against the round trip, which `Start` has no value for.
-- `wiredin-chrome 8474` and `8475`: Chrome's GOAWAY carries a debug text of its
-  own per error ("Framer error: 9 (INVALID_CONTROL_FRAME_SIZE).", "PUSH_PROMISE
-  received"); `GoAwayPolicy` has none.
-- `wiredin-firefox 8474` and `8475`: Firefox's GOAWAY codes are its own,
-  PROTOCOL_ERROR for the malformed frame and INTERNAL_ERROR for the push,
-  where `ErrorGoAway` writes the error's code (FRAME_SIZE_ERROR,
-  PROTOCOL_ERROR).
-- `wiredin-firefox 8475` conn1 to conn9: Firefox retries a request whose
-  connection failed with an error on new connections, up to
-  `network.http.request.max-attempts` (10 in all); `RetryPolicy` has no count.
+- `8480`: Chrome and Firefox announce the server's 65536 as their table size
+  in the first block after its SETTINGS; httpc keeps 4096 and announces
+  nothing.
+- `wiredin-chrome 8477`: Chrome writes an HTTP/1 POST's head and body in two
+  writes, where httpc writes them together; `wiredin-firefox 8482` the
+  other way round: Firefox writes them together and httpc, resending the
+  POST on a new connection, in two.
 
 ## Tiers
 

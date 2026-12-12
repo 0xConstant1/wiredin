@@ -5,29 +5,35 @@
 		{
 			"port": 8477,
 			"sni": "http-openssl.lab",
-			"remote": "172.21.0.3:36460",
-			"accepted": "2026-12-11T08:50:30.591999845Z",
+			"remote": "172.21.0.3:52484",
+			"accepted": "2026-12-11T23:55:27.570823075Z",
 			"requests": [
 				{
-					"at": 53.545,
+					"at": 52.856,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.0\r\nHost: http-openssl.lab\r\nUser-Agent: lab/openssl/h1\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "server",
-				"at": 53.618,
-				"idle": 0.0010000000000047748
-			}
+				"at": 52.947,
+				"idle": 0
+			},
+			"records": [
+				80
+			],
+			"writes": [
+				1
+			]
 		},
 		{
 			"port": 8477,
 			"sni": "http-openssl.lab",
-			"remote": "172.21.0.3:36474",
-			"accepted": "2026-12-11T08:50:30.647010187Z",
+			"remote": "172.21.0.3:52498",
+			"accepted": "2026-12-11T23:55:27.625340063Z",
 			"requests": [
 				{
-					"at": 58.531,
+					"at": 48.716,
 					"server_bytes": 0,
 					"head": "POST /api?t=post HTTP/1.0\r\nHost: http-openssl.lab\r\nUser-Agent: lab/openssl/h1\r\nContent-Type: application/octet-stream\r\nContent-Length: 1024\r\n\r\n",
 					"body": "length",
@@ -36,27 +42,40 @@
 			],
 			"close": {
 				"how": "server",
-				"at": 58.6,
+				"at": 48.832,
 				"idle": 0
-			}
+			},
+			"records": [
+				143,
+				1024
+			],
+			"writes": [
+				2
+			]
 		},
 		{
 			"port": 8477,
 			"sni": "http-openssl.lab",
-			"remote": "172.21.0.3:36488",
-			"accepted": "2026-12-11T08:50:30.707328804Z",
+			"remote": "172.21.0.3:52512",
+			"accepted": "2026-12-11T23:55:27.67584088Z",
 			"requests": [
 				{
-					"at": 48.217,
+					"at": 47.969,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.0\r\nHost: http-openssl.lab\r\nUser-Agent: lab/openssl/h1\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "server",
-				"at": 48.294,
+				"at": 48.074,
 				"idle": 0
-			}
+			},
+			"records": [
+				80
+			],
+			"writes": [
+				1
+			]
 		}
 	]
 }

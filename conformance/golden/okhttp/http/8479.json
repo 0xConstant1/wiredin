@@ -10,11 +10,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.3:56866",
-			"accepted": "2026-12-11T08:50:25.726701036Z",
+			"remote": "172.21.0.3:59538",
+			"accepted": "2026-12-11T23:55:22.384832901Z",
 			"frames": [
 				{
-					"at": 49.089,
+					"at": 49.009,
 					"server_bytes": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -26,14 +26,14 @@
 					]
 				},
 				{
-					"at": 49.12,
+					"at": 49.047,
 					"server_bytes": 15,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 16711681
 				},
 				{
-					"at": 49.22,
+					"at": 49.149,
 					"server_bytes": 24,
 					"type": "HEADERS",
 					"flags": 5,
@@ -83,14 +83,14 @@
 					]
 				},
 				{
-					"at": 49.507,
+					"at": 49.354,
 					"server_bytes": 37,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 98.847,
+					"at": 99.371,
 					"server_bytes": 37,
 					"type": "HEADERS",
 					"flags": 5,
@@ -137,7 +137,7 @@
 					]
 				},
 				{
-					"at": 100.428,
+					"at": 100.695,
 					"server_bytes": 71,
 					"type": "HEADERS",
 					"flags": 5,
@@ -186,7 +186,7 @@
 			],
 			"server": [
 				{
-					"at": 49.025,
+					"at": 48.947,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -198,14 +198,14 @@
 					]
 				},
 				{
-					"at": 49.173,
+					"at": 49.118,
 					"end": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 49.343,
+					"at": 49.264,
 					"end": 37,
 					"type": "RST_STREAM",
 					"stream": 3,
@@ -213,7 +213,7 @@
 					"error": "REFUSED_STREAM"
 				},
 				{
-					"at": 98.998,
+					"at": 99.524,
 					"end": 71,
 					"type": "HEADERS",
 					"flags": 4,
@@ -221,7 +221,7 @@
 					"len": 13
 				},
 				{
-					"at": 98.998,
+					"at": 99.524,
 					"end": 71,
 					"type": "DATA",
 					"flags": 1,
@@ -231,9 +231,24 @@
 			],
 			"close": {
 				"how": "server",
-				"at": 100.465,
-				"idle": 0.03700000000000614
-			}
+				"at": 100.735,
+				"idle": 0.04000000000000625
+			},
+			"records": [
+				24,
+				15,
+				13,
+				60,
+				9,
+				24,
+				24
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
 		},
 		{
 			"port": 8479,
@@ -243,11 +258,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.3:56874",
-			"accepted": "2026-12-11T08:50:25.828336939Z",
+			"remote": "172.21.0.3:59552",
+			"accepted": "2026-12-11T23:55:22.486918219Z",
 			"frames": [
 				{
-					"at": 47.414,
+					"at": 56.929,
 					"server_bytes": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -259,14 +274,14 @@
 					]
 				},
 				{
-					"at": 47.447,
+					"at": 56.932,
 					"server_bytes": 15,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 16711681
 				},
 				{
-					"at": 47.519,
+					"at": 56.968,
 					"server_bytes": 24,
 					"type": "HEADERS",
 					"flags": 5,
@@ -316,14 +331,14 @@
 					]
 				},
 				{
-					"at": 47.851,
+					"at": 57.386,
 					"server_bytes": 37,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 97.249,
+					"at": 106.793,
 					"server_bytes": 37,
 					"type": "HEADERS",
 					"flags": 5,
@@ -370,7 +385,7 @@
 					]
 				},
 				{
-					"at": 98.26,
+					"at": 108.031,
 					"server_bytes": 71,
 					"type": "HEADERS",
 					"flags": 5,
@@ -419,7 +434,7 @@
 			],
 			"server": [
 				{
-					"at": 47.337,
+					"at": 56.862,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -431,14 +446,14 @@
 					]
 				},
 				{
-					"at": 47.496,
+					"at": 56.963,
 					"end": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 47.665,
+					"at": 57.016,
 					"end": 37,
 					"type": "RST_STREAM",
 					"stream": 3,
@@ -446,7 +461,7 @@
 					"error": "REFUSED_STREAM"
 				},
 				{
-					"at": 97.369,
+					"at": 107.003,
 					"end": 71,
 					"type": "HEADERS",
 					"flags": 4,
@@ -454,7 +469,7 @@
 					"len": 13
 				},
 				{
-					"at": 97.369,
+					"at": 107.003,
 					"end": 71,
 					"type": "DATA",
 					"flags": 1,
@@ -464,9 +479,24 @@
 			],
 			"close": {
 				"how": "server",
-				"at": 98.295,
-				"idle": 0.03499999999999659
-			}
+				"at": 108.067,
+				"idle": 0.03599999999998715
+			},
+			"records": [
+				24,
+				15,
+				13,
+				60,
+				9,
+				24,
+				24
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
 		},
 		{
 			"port": 8479,
@@ -476,11 +506,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.3:56884",
-			"accepted": "2026-12-11T08:50:25.927536081Z",
+			"remote": "172.21.0.3:59560",
+			"accepted": "2026-12-11T23:55:22.595926608Z",
 			"frames": [
 				{
-					"at": 48.19,
+					"at": 47.819,
 					"server_bytes": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -492,14 +522,14 @@
 					]
 				},
 				{
-					"at": 48.193,
+					"at": 47.85,
 					"server_bytes": 15,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 16711681
 				},
 				{
-					"at": 48.255,
+					"at": 47.912,
 					"server_bytes": 24,
 					"type": "HEADERS",
 					"flags": 5,
@@ -549,14 +579,14 @@
 					]
 				},
 				{
-					"at": 48.644,
+					"at": 48.103,
 					"server_bytes": 37,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 107.991,
+					"at": 97.581,
 					"server_bytes": 37,
 					"type": "HEADERS",
 					"flags": 5,
@@ -605,7 +635,7 @@
 			],
 			"server": [
 				{
-					"at": 48.133,
+					"at": 47.745,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -617,14 +647,14 @@
 					]
 				},
 				{
-					"at": 48.226,
+					"at": 47.88,
 					"end": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 48.295,
+					"at": 48.005,
 					"end": 37,
 					"type": "RST_STREAM",
 					"stream": 3,
@@ -632,7 +662,7 @@
 					"error": "REFUSED_STREAM"
 				},
 				{
-					"at": 108.116,
+					"at": 97.715,
 					"end": 71,
 					"type": "HEADERS",
 					"flags": 4,
@@ -640,7 +670,7 @@
 					"len": 13
 				},
 				{
-					"at": 108.116,
+					"at": 97.715,
 					"end": 71,
 					"type": "DATA",
 					"flags": 1,
@@ -650,9 +680,22 @@
 			],
 			"close": {
 				"how": "fin",
-				"at": 110.35,
-				"idle": 2.2339999999999947
-			}
+				"at": 99.88,
+				"idle": 2.164999999999992
+			},
+			"records": [
+				24,
+				15,
+				13,
+				60,
+				9,
+				24
+			],
+			"writes": [
+				4,
+				1,
+				1
+			]
 		}
 	]
 }

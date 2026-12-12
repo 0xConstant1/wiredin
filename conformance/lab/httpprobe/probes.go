@@ -8,7 +8,8 @@ import (
 )
 
 // probe is how one port behaves. A client that agrees on HTTP/1.1 gets
-// plain HTTP/1.1 on any port; the twists act on HTTP/2.
+// plain HTTP/1.1 on any port; the twists act on HTTP/2, but for
+// twistStalePost.
 type probe struct {
 	protos        []string // ALPN the server accepts, in preference order
 	settings      []http2.Setting
@@ -40,6 +41,10 @@ const (
 	// second, and on the third stream's HEADERS closes the TCP connection
 	// without a word, as a connection gone stale in a pool looks.
 	twistRefuse
+	// twistStalePost closes the TCP connection without a word when a POST
+	// arrives on a connection that already carried a request, over HTTP/2
+	// or HTTP/1.1: a pooled connection gone stale under a POST.
+	twistStalePost
 )
 
 var (
@@ -49,7 +54,7 @@ var (
 	_settings = []http2.Setting{{ID: http2.SettingMaxConcurrentStreams, Val: 100}}
 )
 
-// _probes says what each port serves.
+// _probes is the table in the conformance README's HTTP probes.
 var _probes = map[int]probe{
 	8470: {protos: _h2AndH1, settings: _settings},
 	8471: {protos: _h2AndH1, settings: _settings, settingsDelay: 500 * time.Millisecond},
@@ -65,6 +70,12 @@ var _probes = map[int]probe{
 	8477: {protos: _h1Only},
 	8478: {protos: _h2AndH1, settings: _settings},
 	8479: {protos: _h2AndH1, settings: _settings, twist: twistRefuse},
+	8480: {
+		protos:   _h2AndH1,
+		settings: []http2.Setting{{ID: http2.SettingHeaderTableSize, Val: 65536}, {ID: http2.SettingMaxConcurrentStreams, Val: 100}},
+	},
+	8481: {protos: _h2AndH1, settings: _settings, twist: twistStalePost},
+	8482: {protos: _h1Only, twist: twistStalePost},
 }
 
 const (

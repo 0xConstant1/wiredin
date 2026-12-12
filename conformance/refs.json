@@ -6,5 +6,7 @@
   "dotnet6": {"ci": "dotnet6"},
   "openssl": {"ci": "openssl"},
   "chrome":  {"browser": "chrome"},
-  "firefox": {"browser": "firefox"}
+  "firefox": {"browser": "firefox"},
+  "chrome-nav":  {"nav": "chrome-nav"},
+  "firefox-nav": {"nav": "firefox-nav"}
 }

@@ -1,0 +1,73 @@
+{
+	"client": "firefox",
+	"port": 8482,
+	"conns": [
+		{
+			"port": 8482,
+			"sni": "http-firefox.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:51586",
+			"accepted": "2026-12-11T23:57:13.905037241Z",
+			"requests": [
+				{
+					"at": 2.403,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox.lab:8482\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox.lab:8482/lab/page\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n"
+				},
+				{
+					"at": 5.875,
+					"server_bytes": 67,
+					"head": "POST /api?t=post HTTP/1.1\r\nHost: http-firefox.lab:8482\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox.lab:8482/lab/page\r\ncontent-type: application/octet-stream\r\nContent-Length: 1024\r\nOrigin: https://http-firefox.lab:8482\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 5.884,
+				"idle": 0.009000000000000341
+			},
+			"records": [
+				391,
+				1517
+			],
+			"writes": [
+				1,
+				1
+			]
+		},
+		{
+			"port": 8482,
+			"sni": "http-firefox.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:51588",
+			"accepted": "2026-12-11T23:57:13.911636045Z",
+			"requests": [
+				{
+					"at": 1.855,
+					"server_bytes": 0,
+					"head": "POST /api?t=post HTTP/1.1\r\nHost: http-firefox.lab:8482\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox.lab:8482/lab/page\r\ncontent-type: application/octet-stream\r\nContent-Length: 1024\r\nOrigin: https://http-firefox.lab:8482\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n",
+					"body": "length",
+					"body_len": 1024
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 236.365,
+				"idle": 234.465
+			},
+			"records": [
+				1517
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

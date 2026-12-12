@@ -10,11 +10,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.3:49624",
-			"accepted": "2026-12-11T19:22:54.140379775Z",
+			"remote": "172.21.0.3:57950",
+			"accepted": "2026-12-11T23:55:36.16548017Z",
 			"frames": [
 				{
-					"at": 3.564,
+					"at": 3.59,
 					"server_bytes": 15,
 					"type": "SETTINGS",
 					"len": 24,
@@ -38,21 +38,21 @@
 					]
 				},
 				{
-					"at": 3.589,
+					"at": 3.617,
 					"server_bytes": 15,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 15663105
 				},
 				{
-					"at": 3.822,
+					"at": 3.827,
 					"server_bytes": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 3.877,
+					"at": 3.894,
 					"server_bytes": 24,
 					"type": "HEADERS",
 					"flags": 37,
@@ -174,7 +174,7 @@
 					]
 				},
 				{
-					"at": 4.377,
+					"at": 4.422,
 					"server_bytes": 97,
 					"type": "GOAWAY",
 					"len": 29,
@@ -184,7 +184,7 @@
 			],
 			"server": [
 				{
-					"at": 3.515,
+					"at": 3.542,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -196,14 +196,14 @@
 					]
 				},
 				{
-					"at": 3.619,
+					"at": 3.65,
 					"end": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 3.985,
+					"at": 4.014,
 					"end": 97,
 					"type": "PUSH_PROMISE",
 					"flags": 4,
@@ -212,7 +212,7 @@
 					"promised": 2
 				},
 				{
-					"at": 3.985,
+					"at": 4.014,
 					"end": 97,
 					"type": "HEADERS",
 					"flags": 4,
@@ -220,7 +220,7 @@
 					"len": 13
 				},
 				{
-					"at": 3.985,
+					"at": 4.014,
 					"end": 97,
 					"type": "DATA",
 					"flags": 1,
@@ -230,9 +230,21 @@
 			],
 			"close": {
 				"how": "fin",
-				"at": 4.415,
-				"idle": 0.038000000000000256
-			}
+				"at": 4.461,
+				"idle": 0.03900000000000059
+			},
+			"records": [
+				70,
+				9,
+				368,
+				38
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
 		}
 	]
 }

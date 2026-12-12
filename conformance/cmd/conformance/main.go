@@ -34,11 +34,18 @@ type layer struct {
 	dir    string
 	record func(lab string, stdout io.Writer) error
 	shape  func(path string) (transcript.Shape, error)
+	// optional are step prefixes diff checks only in a connection whose
+	// golden has such a step: goldens recorded before the pcap was read
+	// have none.
+	optional []string
 }
 
 var _layers = map[string]layer{
-	"tls":  {record: record, shape: tlsShape},
-	"http": {dir: "http", record: recordHTTP, shape: httpShape},
+	"tls": {record: record, shape: tlsShape},
+	"http": {
+		dir: "http", record: recordHTTP, shape: httpShape,
+		optional: []string{"c:w[", "tcp:keepalive"},
+	},
 }
 
 const _usage = "usage: conformance record|golden|diff [-layer tls|http] -lab <dir> ... | steps [-layer http] <transcript.json> | compare [-layer http] <transcripts A> <transcripts B>"
@@ -272,7 +279,7 @@ func diff(l layer, lab, tier, prefix, baseline string, stdout io.Writer) (int, e
 			case err != nil:
 				return 0, err
 			default:
-				lines = diffLines(client, portOf(g), want, got)
+				lines = diffLines(client, portOf(g), want, dropOptional(l.optional, want, got))
 			}
 			for _, line := range lines {
 				fmt.Fprintln(stdout, line)
@@ -283,6 +290,26 @@ func diff(l layer, lab, tier, prefix, baseline string, stdout io.Writer) (int, e
 		}
 	}
 	return code, nil
+}
+
+// dropOptional removes from each of got's connections the optional steps
+// of a kind its golden connection has none of.
+func dropOptional(prefixes []string, want, got transcript.Shape) transcript.Shape {
+	out := transcript.Shape{Conns: make([]transcript.ConnShape, len(got.Conns))}
+	for i, c := range got.Conns {
+		var w []string
+		if i < len(want.Conns) {
+			w = want.Conns[i].Steps
+		}
+		steps := c.Steps
+		for _, p := range prefixes {
+			if !slices.ContainsFunc(w, func(s string) bool { return strings.HasPrefix(s, p) }) {
+				steps = slices.DeleteFunc(slices.Clone(steps), func(s string) bool { return strings.HasPrefix(s, p) })
+			}
+		}
+		out.Conns[i] = transcript.ConnShape{Steps: steps}
+	}
+	return out
 }
 
 func portOf(path string) int {
@@ -334,8 +361,12 @@ func recordHTTP(lab string, stdout io.Writer) error {
 		client string
 		port   int
 	}
+	pcap, err := httpCaptures(filepath.Join(res, "pcap", "http.pcap"))
+	if err != nil {
+		return err
+	}
 	byKey := map[key][]transcript.HTTPConn{}
-	dropped, pages := 0, 0
+	dropped, pages, unaligned := 0, 0, 0
 	for _, f := range files {
 		var c transcript.HTTPConn
 		if err := readJSON(f, &c); err != nil {
@@ -346,6 +377,9 @@ func recordHTTP(lab string, stdout io.Writer) error {
 			dropped++
 			continue
 		}
+		if p, ok := pcap.find(c); ok && !transcript.AttachCapture(&c, p) {
+			unaligned++
+		}
 		k := key{client: name, port: c.Port}
 		byKey[k] = append(byKey[k], c)
 	}
@@ -355,10 +389,14 @@ func recordHTTP(lab string, stdout io.Writer) error {
 			return err
 		}
 	}
+	spares := 0
 	for k, conns := range byKey {
 		var n int
 		conns, n = dropPageLoad(conns)
 		pages += n
+		n = len(conns)
+		conns = slices.DeleteFunc(conns, isSpare)
+		spares += n - len(conns)
 		slices.SortStableFunc(conns, func(a, b transcript.HTTPConn) int { return a.Accepted.Compare(b.Accepted) })
 		t := transcript.HTTPTranscript{Client: k.client, Port: k.port, Conns: conns}
 		if err := saveJSON(filepath.Join(res, "transcripts", k.client, "http", fmt.Sprintf("%d.json", k.port)), t); err != nil {
@@ -366,7 +404,56 @@ func recordHTTP(lab string, stdout io.Writer) error {
 		}
 	}
 	fmt.Fprintf(stdout, "%d records: %d transcripts, %d browser page loads, %d connections from unknown clients\n", len(files), len(byKey), pages, dropped)
+	if spares > 0 {
+		fmt.Fprintf(stdout, "%d connections that carried no request\n", spares)
+	}
+	if unaligned > 0 {
+		fmt.Fprintf(stdout, "%d connections whose records the pcap did not line up\n", unaligned)
+	}
 	return nil
+}
+
+// captures holds a pcap's connections by client address and server port.
+type captures map[string][]transcript.PcapConn
+
+// httpCaptures reads capture-http's pcap, if there is one.
+func httpCaptures(path string) (captures, error) {
+	f, err := os.Open(path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	conns, err := transcript.ParseConns(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	caps := captures{}
+	for _, c := range conns {
+		k := captureKey(c.Client.String(), int(c.Server.Port()))
+		caps[k] = append(caps[k], c)
+	}
+	return caps, nil
+}
+
+func captureKey(client string, port int) string { return fmt.Sprintf("%s>%d", client, port) }
+
+// find returns the captured connection the probe recorded as c: the one
+// from its address to its port that started nearest its accept, within a
+// second, as a client may reuse a port.
+func (caps captures) find(c transcript.HTTPConn) (transcript.Conn, bool) {
+	var (
+		best transcript.Conn
+		gap  = time.Second
+	)
+	for _, p := range caps[captureKey(c.Remote, c.Port)] {
+		if d := p.Start.Sub(c.Accepted).Abs(); d < gap {
+			best, gap = p.Conn, d
+		}
+	}
+	return best, gap < time.Second
 }
 
 // dropPageLoad removes the connections of a browser's page load from one
@@ -388,6 +475,13 @@ func dropPageLoad(conns []transcript.HTTPConn) ([]transcript.HTTPConn, int) {
 		return c.Page || c.Accepted.Before(end)
 	})
 	return kept, len(conns) - len(kept)
+}
+
+// isSpare reports whether a connection carried no request: a socket a
+// browser opened ahead of need (Chrome opens one or two per navigation) and
+// closed unused. Whether it opens one is timing.
+func isSpare(c transcript.HTTPConn) bool {
+	return len(c.Requests) == 0 && !slices.ContainsFunc(c.Frames, func(f transcript.ClientFrame) bool { return f.Type == "HEADERS" })
 }
 
 // pageEnd is when the probe finished answering a page connection: its last
