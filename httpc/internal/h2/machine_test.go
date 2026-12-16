@@ -315,6 +315,80 @@ func TestRequestWithPreface(t *testing.T) {
 	})
 }
 
+func TestHeadersWithBody(t *testing.T) {
+	held := plain(func(s *wiredin.H2Stack) { s.Writes.HeadersWithBody = true })
+	dotNet := plain(func(s *wiredin.H2Stack) {
+		s.Writes.HeadersWithBody = true
+		s.EndStreamAlone = true
+	})
+	okHTTP := plain(func(s *wiredin.H2Stack) {
+		s.Writes = wiredin.H2Writes{RequestWithPreface: true, HeadersWithBody: true}
+	})
+	runScripts(t, []script{
+		{
+			name:       "a request's HEADERS share its first DATA's write",
+			stack:      held,
+			give:       []step{recv(settings()), openReq(post(1024)), sendData(1, 1024, true)},
+			want:       []string{_preface, _ack, _postSent + "; DATA 1 1024 END_STREAM"},
+			wantEvents: []string{"credit 0", "open 1", "sent 1 1024 end"},
+		},
+		{
+			name:  "with EndStreamAlone the empty END_STREAM frame joins them",
+			stack: dotNet,
+			give:  []step{recv(settings()), openReq(post(1024)), sendData(1, 1024, true)},
+			want: []string{
+				_preface, _ack, _postSent + "; DATA 1 1024; DATA 1 0 END_STREAM",
+			},
+			wantEvents: []string{"credit 0", "open 1", "sent 1 1024 end"},
+		},
+		{
+			name:  "frames written while they wait join the write",
+			stack: held,
+			give: []step{
+				openReq(post(10)), recv(settings()), mark("send"), sendData(1, 10, true),
+			},
+			want: []string{
+				_preface, "-- send", _postSent + "; " + _ack + "; DATA 1 10 END_STREAM",
+			},
+			wantEvents: []string{"open 1", "credit 0", "sent 1 10 end"},
+		},
+		{
+			name:  "a send the windows refuse lets them go alone",
+			stack: held,
+			give: []step{
+				recv(settings(_window, 0)), openReq(post(10)), mark("send"), sendData(1, 10, true),
+			},
+			want:       []string{_preface, _ack, "-- send", _postSent},
+			wantEvents: []string{"credit 0", "open 1", "sent 1 0"},
+		},
+		{
+			name:  "a reset lets them go with its RST_STREAM",
+			stack: held,
+			give: []step{
+				recv(settings()), openReq(post(10)), resetStream(1, wire.ErrCodeCancel),
+			},
+			want:       []string{_preface, _ack, _postSent + "; RST_STREAM 1 CANCEL"},
+			wantEvents: []string{"credit 0", "open 1", "closed 1"},
+		},
+		{
+			name:       "a request without a body goes out at once",
+			stack:      held,
+			give:       []step{recv(settings()), openReq(get("/"))},
+			want:       []string{_preface, _ack, _getSent},
+			wantEvents: []string{"credit 0", "open 1"},
+		},
+		{
+			name:  "a first POST joins the preface's write under RequestWithPreface",
+			stack: okHTTP,
+			give:  []step{openReq(post(10)), mark("send"), sendData(1, 10, true)},
+			want: []string{
+				"-- send", _preface + "; " + _postSent + "; DATA 1 10 END_STREAM",
+			},
+			wantEvents: []string{"open 1", "sent 1 10 end"},
+		},
+	})
+}
+
 func TestHeaderBlock(t *testing.T) {
 	big := strings.Repeat("a", 40000)
 	tests := []struct {
@@ -542,10 +616,10 @@ func TestSend(t *testing.T) {
 			},
 		},
 		{
-			name:       "EndStreamAlone ends the body with an empty DATA frame of its own",
+			name:       "EndStreamAlone ends the body with an empty DATA frame after it",
 			stack:      alone,
 			give:       []step{recv(settings()), openReq(post(1024)), sendData(1, 1024, true)},
-			want:       []string{_preface, _ack, _postSent, "DATA 1 1024", "DATA 1 0 END_STREAM"},
+			want:       []string{_preface, _ack, _postSent, "DATA 1 1024; DATA 1 0 END_STREAM"},
 			wantEvents: []string{"credit 0", "open 1", "sent 1 1024 end"},
 		},
 		{
@@ -556,7 +630,7 @@ func TestSend(t *testing.T) {
 				recv(inWindowUpdate{id: 1, increment: 24}), sendData(1, 24, true),
 			},
 			want: []string{
-				_preface, _ack, _postSent, "DATA 1 1000", "DATA 1 24", "DATA 1 0 END_STREAM",
+				_preface, _ack, _postSent, "DATA 1 1000", "DATA 1 24; DATA 1 0 END_STREAM",
 			},
 			wantEvents: []string{
 				"credit 0", "open 1", "sent 1 1000", "credit 1", "sent 1 24 end",
@@ -1344,6 +1418,44 @@ func TestIdleAndClose(t *testing.T) {
 			wantEvents: []string{
 				"credit 0", "open 1", "failed 1 closed", "ended closed", "deadline none",
 			},
+		},
+	})
+}
+
+func TestIdlePing(t *testing.T) {
+	stack := plain(func(s *wiredin.H2Stack) { s.Idle = &wiredin.H2Idle{Ping: 20 * time.Second} })
+	runScripts(t, []script{
+		{
+			name:  "a PING once nothing was read for Ping, again after the next frame",
+			stack: stack,
+			give: []step{
+				recv(settings()), expectDeadline(), wait(20 * time.Second), tickNow(),
+				expectDeadline(), wait(time.Second), recv(inPing{ack: true}), expectDeadline(),
+				wait(20 * time.Second), tickNow(), wait(19 * time.Second), tickNow(),
+			},
+			want: []string{
+				_preface, _ack, "PING 0000000000000000", "PING 0000000000000000",
+			},
+			wantEvents: []string{
+				"credit 0", "deadline 20s", "deadline 1m0s", "deadline 41s", "ended idle",
+			},
+		},
+		{
+			name:  "frames from the server put it off",
+			stack: stack,
+			give: []step{
+				recv(settings()), wait(15 * time.Second), recv(inWindowUpdate{increment: 1}),
+				expectDeadline(), wait(5 * time.Second), tickNow(),
+			},
+			want:       []string{_preface, _ack},
+			wantEvents: []string{"credit 0", "credit 0", "deadline 35s"},
+		},
+		{
+			name:       "none before the server's SETTINGS",
+			stack:      stack,
+			give:       []step{expectDeadline()},
+			want:       []string{_preface},
+			wantEvents: []string{"deadline 1m0s"},
 		},
 	})
 }

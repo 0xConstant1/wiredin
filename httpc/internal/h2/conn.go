@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -39,6 +40,8 @@ type Conn struct {
 	nc     net.Conn
 	gate   gate
 	onGone func(*Conn, error)
+	// controlRecords cuts each write into records as H2Writes.ControlRecords says.
+	controlRecords bool
 
 	ops     chan op       // unbuffered: callers → loop
 	frames  chan inbound  // unbuffered: reader → loop, frames in memory the loop may keep
@@ -72,16 +75,17 @@ func New(
 	nc net.Conn, s wiredin.H2Stack, idleTimeout time.Duration, onGone func(*Conn, error),
 ) *Conn {
 	c := &Conn{
-		nc:      nc,
-		onGone:  onGone,
-		ops:     make(chan op),
-		frames:  make(chan inbound),
-		ioErr:   make(chan error, 2),
-		kick:    make(chan struct{}, 1),
-		drained: make(chan struct{}, 1),
-		quit:    make(chan struct{}),
-		looped:  make(chan struct{}),
-		done:    make(chan struct{}),
+		nc:             nc,
+		onGone:         onGone,
+		controlRecords: s.Writes.ControlRecords,
+		ops:            make(chan op),
+		frames:         make(chan inbound),
+		ioErr:          make(chan error, 2),
+		kick:           make(chan struct{}, 1),
+		drained:        make(chan struct{}, 1),
+		quit:           make(chan struct{}),
+		looped:         make(chan struct{}),
+		done:           make(chan struct{}),
 	}
 	l := &loop{
 		c:         c,
@@ -214,7 +218,7 @@ func (c *Conn) writeOut() error {
 	c.pending = nil
 	c.wmu.Unlock()
 	for _, w := range batch {
-		if _, err := c.nc.Write(w); err != nil {
+		if err := c.writeOne(w); err != nil {
 			return err
 		}
 		c.wmu.Lock()
@@ -230,6 +234,45 @@ func (c *Conn) writeOut() error {
 		}
 	}
 	return nil
+}
+
+// writeOne makes one socket write of w, in the TLS records the stack gives it.
+func (c *Conn) writeOne(w []byte) error {
+	if c.controlRecords {
+		if recs := controlRecords(w); len(recs) > 1 {
+			return wire.WriteRecords(c.nc, recs...)
+		}
+	}
+	_, err := c.nc.Write(w)
+	return err
+}
+
+// controlRecords cuts a socket write into the records H2Writes.ControlRecords gives it: the
+// preface, each control frame, and each run of HEADERS, CONTINUATION and DATA frames.
+func controlRecords(w []byte) [][]byte {
+	var recs [][]byte
+	start, i := 0, 0
+	if strings.HasPrefix(string(w), _clientPreface) {
+		i = len(_clientPreface)
+		recs, start = append(recs, w[:i]), i
+	}
+	for i+_frameHeaderLen <= len(w) {
+		length := int(w[i])<<16 | int(w[i+1])<<8 | int(w[i+2])
+		end := min(len(w), i+_frameHeaderLen+length)
+		switch frameType(w[i+3]) {
+		case frameHeaders, frameContinuation, frameData:
+		default:
+			if i > start {
+				recs = append(recs, w[start:i])
+			}
+			recs, start = append(recs, w[i:end]), end
+		}
+		i = end
+	}
+	if start < len(w) {
+		recs = append(recs, w[start:])
+	}
+	return recs
 }
 
 // op is an input from a caller to the loop.
@@ -350,12 +393,10 @@ func (l *loop) settle(now time.Time) {
 	}
 }
 
-// expire ends an idle connection, unless a reservation is about to open a stream on it.
+// expire hands the machine its deadline: an idle PING, or the end of an idle connection
+// unless a reservation is about to open a stream on it.
 func (l *loop) expire(now time.Time) {
-	if d := l.m.deadline(); d.IsZero() || now.Before(d) {
-		return
-	}
-	if !l.c.gate.closeIdle() {
+	if d := l.m.closeAt(); !d.IsZero() && !now.Before(d) && !l.c.gate.closeIdle() {
 		l.idleHeld = true
 		return
 	}

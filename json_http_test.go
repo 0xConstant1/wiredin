@@ -90,14 +90,16 @@ func TestProfileJSONHTTPExample(t *testing.T) {
 			"conn_window_increment": 67043329,
 			"pseudo_order": [":method", ":scheme", ":authority", ":path"],
 			"hpack": {"huffman": "never", "index_static": [[2, 4], [6, 7]], "insert": "none"},
-			"start": "after_settings", "flow": {"update_divisor": 8, "growth": {"max": 16777216}},
+			"start": "after_settings", "writes": {"headers_with_body": true},
+			"end_stream_alone": true, "flow": {"update_divisor": 8, "growth": {"max": 16777216}},
 			"ping": {"burst": 4, "interval_ms": 2000, "payload": "count_down",
 				"carry_window_update": true},
 			"goaway": {"drain": "close", "on_error": "goaway", "overrides": [
 				{"cause": "push", "code": "INTERNAL_ERROR"},
 				{"cause": "frame_size", "debug": "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
 				{"cause": "flow_control", "code": "0x00001234"}]},
-			"refused": "no_alpn", "first_stream_id": 1},
+			"refused": "no_alpn", "first_stream_id": 1,
+			"idle": {"timeout_ms": 170000, "tcp_keep_alive_ms": 600000, "ping_ms": 58000}},
 		"conn": {"idle_timeout_ms": 60000, "retry": {"h1_stale": {"mode": "no_body", "max": 3},
 			"conn_error": {"mode": "idempotent", "max": 9}}}
 	}`
@@ -124,8 +126,10 @@ func TestProfileJSONHTTPExample(t *testing.T) {
 				IndexStatic: StaticIndexes(2, 3, 4, 6, 7),
 				Insert:      InsertNone,
 			},
-			Start: StartAfterSettings,
-			Flow:  FlowPolicy{UpdateDivisor: 8, Growth: &WindowGrowth{Max: 16 << 20}},
+			Start:          StartAfterSettings,
+			Writes:         H2Writes{HeadersWithBody: true},
+			EndStreamAlone: true,
+			Flow:           FlowPolicy{UpdateDivisor: 8, Growth: &WindowGrowth{Max: 16 << 20}},
 			Ping: &RTTProbe{
 				Burst:             4,
 				Interval:          2 * time.Second,
@@ -142,6 +146,9 @@ func TestProfileJSONHTTPExample(t *testing.T) {
 				},
 			},
 			Refused: RefusalNoALPN,
+			Idle: &H2Idle{
+				Timeout: 170 * time.Second, TCPKeepAlive: 10 * time.Minute, Ping: 58 * time.Second,
+			},
 		},
 		Conn: ConnPolicy{
 			IdleTimeout: time.Minute,
@@ -354,6 +361,18 @@ func TestProfileJSONHTTPRejects(t *testing.T) {
 			version: 3,
 			give:    `{"conn": {"tcp_keep_alive_ms": -1}}`,
 			want:    "negative TCP keep-alive",
+		},
+		{
+			name:    "negative h2 idle duration",
+			version: 3,
+			give:    `{"h2": {` + h2 + `, "idle": {"ping_ms": -1}}}`,
+			want:    "negative idle ping",
+		},
+		{
+			name:    "bad body write",
+			version: 3,
+			give:    `{"h1": {"body_write": "records"}}`,
+			want:    `body write "records"`,
 		},
 		{
 			name:    "overflowing duration",

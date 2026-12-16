@@ -6,13 +6,15 @@
 # (tcpdump's log, with its drop count, in results/pcap/http.log).
 # Then: go run ./cmd/conformance record -layer http -lab lab
 #
-# capture-http.sh [ref] [browser] [wiredin] [wiredin-browser] [nav] [idle]:
-# ref runs the ci reference clients, browser Chrome and Firefox, wiredin the
-# wiredin-<profile> clients on httpc for the ci profiles, and wiredin-browser
-# those for chrome and firefox; all four by default. nav runs the browsers'
-# navigations (chrome-nav, firefox-nav). idle runs every reference client at
-# once against 8478 and 8477, keeping its connections idle for LAB_IDLE
-# seconds (400 by default), as <client>-idle, alongside the sets after it.
+# capture-http.sh [ref] [browser] [wiredin] [wiredin-browser] [nav] [idle]
+# [wiredin-idle]: ref runs the ci reference clients, browser Chrome and
+# Firefox, wiredin the wiredin-<profile> clients on httpc for the ci profiles,
+# and wiredin-browser those for chrome and firefox; all four by default. nav
+# runs the browsers' navigations (chrome-nav, firefox-nav). idle runs every
+# reference client at once against 8478 and 8477, keeping its connections
+# idle for LAB_IDLE seconds (400 by default), as <client>-idle, alongside the
+# sets after it; wiredin-idle does the same for every wiredin-<profile> but
+# curl, as wiredin-<profile>-idle.
 set -e
 cd "$(dirname "$0")"
 P="--profile clients --profile browsers --profile http"
@@ -27,7 +29,7 @@ for s in $SETS; do
     ref) BUILD="$BUILD $CI" ;;
     browser|nav) BUILD="$BUILD $BROWSERS" ;;
     idle) BUILD="$BUILD $CI $BROWSERS" ;;
-    wiredin|wiredin-browser) BUILD="$BUILD wiredin" ;;
+    wiredin|wiredin-browser|wiredin-idle) BUILD="$BUILD wiredin" ;;
     *) echo "unknown set $s" >&2; exit 2 ;;
   esac
 done
@@ -65,6 +67,11 @@ for s in $SETS; do
         docker compose $P run --rm -T -e LAB_HTTP=idle -e LAB_IDLE=$IDLE $c > results/clients/$c.idle.log 2>&1 &
       done
       docker compose $P run --rm -T -e LAB_HTTP=idle -e LAB_IDLE=$IDLE -e LAB_CLIENT=curl python > results/clients/curl.idle.log 2>&1 &
+      ;;
+    wiredin-idle)
+      for p in $CI $BROWSERS; do
+        docker compose $P run --rm -T -e LAB_HTTP=idle -e LAB_IDLE=$IDLE -e LAB_PROFILE=$p wiredin > results/clients/wiredin-$p.idle.log 2>&1 &
+      done
       ;;
     wiredin-browser)
       for p in $BROWSERS; do

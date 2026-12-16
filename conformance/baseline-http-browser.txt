@@ -1,6 +1,4 @@
 wiredin-chrome 8472 conn0 step5 want=c:hf size=0 got=
 wiredin-chrome 8472 conn0 step24 want= got=c:hf size=0
-wiredin-chrome 8477 conn0 step48 want=c:w[head],c:w[body] got=c:w[head+body]
 wiredin-chrome 8480 conn0 step5 want=c:hf size=65536 got=
-wiredin-firefox 8480 conn0 step21 want=c:hf size=65536 got=
-wiredin-firefox 8482 conn1 step17 want=c:w[head+body] got=c:w[head],c:w[body]
+wiredin-chrome 8480 conn0 step23 want= got=c:hf size=65536

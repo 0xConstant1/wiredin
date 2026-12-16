@@ -158,7 +158,10 @@ func (c *Client) dialNew(
 				"server chose h2, which the profile cannot speak")}
 		}
 		cn := &conn2{key: rt.key, tls: st, seq: c.seq}
-		cn.c = h2.New(nc, *c.profile.HTTP.H2, c.profile.HTTP.Conn.IdleTimeout, func(*h2.Conn, error) { c.gone(cn) })
+		if tc, ok := nc.(*tlsConn); ok && c.profile.HTTP.H2.Idle != nil {
+			tc.setKeepAlive(c.profile.HTTP.H2.Idle.TCPKeepAlive)
+		}
+		cn.c = h2.New(nc, *c.profile.HTTP.H2, c.h2IdleTimeout(), func(*h2.Conn, error) { c.gone(cn) })
 		if !cn.c.Reserve() {
 			c.mu.Unlock()
 			cn.c.Close()
@@ -215,7 +218,8 @@ func (c *Client) connect(
 			opts = append(slices.Clip(opts), wiredin.WithALPN("http/1.1"))
 		}
 	}
-	uc, err := wiredin.UClient(raw, cfg, c.profile, opts...)
+	ck := &corkConn{Conn: raw}
+	uc, err := wiredin.UClient(ck, cfg, c.profile, opts...)
 	if err != nil {
 		raw.Close()
 		return nil, nil, &RequestError{Phase: PhaseTLS, Err: err}
@@ -225,7 +229,7 @@ func (c *Client) connect(
 		return nil, nil, &RequestError{Phase: PhaseTLS, Err: err}
 	}
 	st := uc.ConnectionState()
-	return uc, &st, nil
+	return &tlsConn{UConn: uc, raw: ck}, &st, nil
 }
 
 // park keeps an h1 connection whose response ended for the next request, until the
@@ -265,12 +269,21 @@ func (c *Client) expire(k poolKey, cn *conn1, gen uint64) {
 	}
 }
 
-// streamDone ends a stream's hold on its h2 connection. Under IdleTimeout 0 the last
+// h2IdleTimeout is how long an h2 connection without streams stays open: H2Stack.Idle's,
+// else ConnPolicy's.
+func (c *Client) h2IdleTimeout() time.Duration {
+	if idle := c.profile.HTTP.H2.Idle; idle != nil {
+		return idle.Timeout
+	}
+	return c.profile.HTTP.Conn.IdleTimeout
+}
+
+// streamDone ends a stream's hold on its h2 connection. Under an idle timeout of 0 the last
 // stream to end closes the connection.
 func (c *Client) streamDone(cn *conn2) {
 	c.mu.Lock()
 	cn.active--
-	last := cn.active == 0 && c.profile.HTTP.Conn.IdleTimeout == 0 && c.removeH2(cn)
+	last := cn.active == 0 && c.h2IdleTimeout() == 0 && c.removeH2(cn)
 	c.mu.Unlock()
 	if last {
 		cn.c.Close()

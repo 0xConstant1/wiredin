@@ -307,7 +307,8 @@
 					"kind": "computed",
 					"pin": true
 				}
-			]
+			],
+			"body_write": "record_apart"
 		},
 		"conn": {}
 	}

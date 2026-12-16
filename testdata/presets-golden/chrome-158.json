@@ -411,7 +411,8 @@
 					"kind": "default",
 					"pin": true
 				}
-			]
+			],
+			"body_write": "apart"
 		},
 		"h2": {
 			"settings": [
@@ -540,7 +541,8 @@
 						61
 					]
 				],
-				"insert": "regular"
+				"insert": "regular",
+				"max_table_size": 65536
 			},
 			"goaway": {
 				"drain": "close",

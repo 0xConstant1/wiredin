@@ -73,6 +73,7 @@ func TestBrowserStacks(t *testing.T) {
 			Writes:         WriteShaping{HRRCCS: HRRCCSWithHello, LateCCS: true},
 			Resumption:     ResumePerHostPort,
 			RenegAppData:   true,
+			FullRecords:    true,
 		}},
 	} {
 		if !reflect.DeepEqual(c.got, c.want) {

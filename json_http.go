@@ -69,6 +69,13 @@ type (
 		Ping                  *pingJSON           `json:"ping,omitempty"`
 		GoAway                *goAwayJSON         `json:"goaway,omitempty"`
 		Refused               string              `json:"refused,omitempty"`
+		Idle                  *h2IdleJSON         `json:"idle,omitempty"`
+	}
+
+	h2IdleJSON struct {
+		TimeoutMS      int64 `json:"timeout_ms,omitempty"`
+		TCPKeepAliveMS int64 `json:"tcp_keep_alive_ms,omitempty"`
+		PingMS         int64 `json:"ping_ms,omitempty"`
 	}
 
 	settingJSON struct {
@@ -98,6 +105,8 @@ type (
 
 	writesJSON struct {
 		RequestWithPreface bool `json:"request_with_preface,omitempty"`
+		HeadersWithBody    bool `json:"headers_with_body,omitempty"`
+		ControlRecords     bool `json:"control_records,omitempty"`
 	}
 
 	flowJSON struct {
@@ -148,7 +157,7 @@ var (
 	}
 	_bodyWriteNames = enumNames[BodyWrite]{
 		what: "body write", first: BodyWithHead,
-		names: []string{"with_head", "apart"},
+		names: []string{"with_head", "apart", "record_apart"},
 	}
 	_fieldKindNames = enumNames[FieldKind]{
 		what: "field kind", first: FieldCaller,
@@ -450,8 +459,12 @@ func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 	for _, p := range h.PseudoOrder {
 		out.PseudoOrder = append(out.PseudoOrder, _pseudoNames.name(p))
 	}
-	if h.Writes != (H2Writes{}) {
-		out.Writes = &writesJSON{RequestWithPreface: h.Writes.RequestWithPreface}
+	if w := h.Writes; w != (H2Writes{}) {
+		out.Writes = &writesJSON{
+			RequestWithPreface: w.RequestWithPreface,
+			HeadersWithBody:    w.HeadersWithBody,
+			ControlRecords:     w.ControlRecords,
+		}
 	}
 	if h.Flow.UpdateDivisor != 0 || h.Flow.Growth != nil {
 		out.Flow = &flowJSON{UpdateDivisor: h.Flow.UpdateDivisor}
@@ -469,6 +482,24 @@ func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 			IntervalMS:        interval,
 			Payload:           _payloadNames.name(p.Payload),
 			CarryWindowUpdate: p.CarryWindowUpdate,
+		}
+	}
+	if i := h.Idle; i != nil {
+		out.Idle = &h2IdleJSON{}
+		for _, d := range []struct {
+			dst  *int64
+			d    time.Duration
+			what string
+		}{
+			{&out.Idle.TimeoutMS, i.Timeout, "h2 idle timeout"},
+			{&out.Idle.TCPKeepAliveMS, i.TCPKeepAlive, "h2 TCP keep-alive"},
+			{&out.Idle.PingMS, i.Ping, "h2 idle ping"},
+		} {
+			ms, err := millis(d.d, d.what)
+			if err != nil {
+				return nil, err
+			}
+			*d.dst = ms
 		}
 	}
 	if g := h.GoAway; g.Drain != 0 || g.OnError != 0 || g.OnClose != 0 || len(g.Overrides) > 0 {
@@ -638,8 +669,28 @@ func (in *h2JSON) stack() (*H2Stack, error) {
 	if h.Start, err = _startNames.value(in.Start); err != nil {
 		return nil, err
 	}
-	if in.Writes != nil {
-		h.Writes = H2Writes{RequestWithPreface: in.Writes.RequestWithPreface}
+	if w := in.Writes; w != nil {
+		h.Writes = H2Writes{
+			RequestWithPreface: w.RequestWithPreface,
+			HeadersWithBody:    w.HeadersWithBody,
+			ControlRecords:     w.ControlRecords,
+		}
+	}
+	if i := in.Idle; i != nil {
+		h.Idle = &H2Idle{}
+		for _, d := range []struct {
+			dst  *time.Duration
+			ms   int64
+			what string
+		}{
+			{&h.Idle.Timeout, i.TimeoutMS, "h2 idle timeout"},
+			{&h.Idle.TCPKeepAlive, i.TCPKeepAliveMS, "h2 TCP keep-alive"},
+			{&h.Idle.Ping, i.PingMS, "h2 idle ping"},
+		} {
+			if *d.dst, err = duration(d.ms, d.what); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if in.Flow != nil {
 		h.Flow.UpdateDivisor = in.Flow.UpdateDivisor

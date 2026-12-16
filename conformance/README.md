@@ -174,9 +174,14 @@ default. Two more sets run only when named:
   end. Nothing is diffed: `steps` shows each connection's close
   (`close:fin idle=60s`), any GOAWAY ahead of it and the client's TCP
   keep-alive probes.
+- `wiredin-idle`: the same for every `wiredin-<profile>` but curl, as
+  `wiredin-<profile>-idle`, so its steps sit beside its reference's. They
+  agree but for Chrome: it closed nothing within 400 s, since it only drops a
+  connection idle past 300 s when the next request comes, and httpc closes it
+  at 300 s on a timer.
 
 ```sh
-sh lab/capture-http.sh idle ref browser wiredin wiredin-browser nav   # about 12 minutes
+sh lab/capture-http.sh idle wiredin-idle ref browser wiredin wiredin-browser nav   # about 12 minutes
 go run ./cmd/conformance record -layer http -lab lab
 go run ./cmd/conformance steps -layer http lab/results/transcripts/dotnet-idle/http/8478.json
 ```
@@ -230,36 +235,26 @@ three.
 
 ## What the HTTP baseline holds
 
-`baseline-http.txt` holds what the wiredin clients do not yet match:
+`baseline-http.txt` holds what the wiredin clients do not match:
 
-- `wiredin-curl`: the captured curl profile has no HTTP stack, so it is not run.
-- Socket writes (`c:w[...]`), which the stacks do not model yet:
-  - .NET writes a POST's HEADERS and both DATA frames in one record;
-    httpc writes each frame on its own, and on 8481 the DATA it wrote before
-    the probe closed shows as a record nothing ends in.
-  - OkHttp writes its preface, SETTINGS, WINDOW_UPDATE and first HEADERS as
-    four records in one socket write, and a POST's HEADERS and DATA in one
-    record; httpc writes the first three in one record, then the HEADERS
-    alone, and a POST's DATA apart.
-  - urllib writes an HTTP/1 head and its body in two writes, and the OpenSSL
-    client in two records of one write; httpc writes both in one record.
+- `wiredin-curl`: the captured curl profile has no HTTP stack, so it is not
+  run.
+- `wiredin-dotnet6 8471` ending in `close:reset` instead of `close:fin`: the
+  lab client exits with its pool open, as the .NET process does, and when the
+  server's answer to its last PING is still in flight the kernel answers it
+  with a reset. Go exits sooner than the .NET runtime, so it loses that race
+  now and then (one wiredin run in three); httpc sends nothing different.
 
 `baseline-http-browser.txt` holds what `wiredin-chrome` and `wiredin-firefox`
-do not yet match:
+do not match:
 
-- `wiredin-chrome 8472`: Chrome wrote its first request after it had read the
-  server's SETTINGS (0.7 ms after its preface, in all four runs), so its first
-  block carries the table size update to 0; httpc writes the request at once
-  and puts both updates (0, then 1024) in the second block. Both are correct
-  (RFC 7541 4.2); which one a client sends turns on its dispatch latency
-  against the round trip, which `Start` has no value for.
-- `8480`: Chrome and Firefox announce the server's 65536 as their table size
-  in the first block after its SETTINGS; httpc keeps 4096 and announces
-  nothing.
-- `wiredin-chrome 8477`: Chrome writes an HTTP/1 POST's head and body in two
-  writes, where httpc writes them together; `wiredin-firefox 8482` the
-  other way round: Firefox writes them together and httpc, resending the
-  POST on a new connection, in two.
+- `wiredin-chrome 8472` and `8480`: Chrome wrote its first request after it
+  had read the server's SETTINGS (0.7 ms after its preface, in every run), so
+  its first block carries the table size update (to 0 on 8472, to 65536 on
+  8480); httpc writes the request at once and announces the size in the
+  second block. Both are correct (RFC 7541 4.2); which one a client sends
+  turns on its dispatch latency against the round trip, which `Start` has no
+  value for: on 8471, whose SETTINGS come 500 ms late, Chrome does not wait.
 
 ## Tiers
 

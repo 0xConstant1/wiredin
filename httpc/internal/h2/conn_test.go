@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -867,4 +868,64 @@ func TestConnClose(t *testing.T) {
 		}
 		tc.Close()
 	})
+}
+
+// recordConn logs each socket write as the length of each record in it.
+type recordConn struct {
+	net.Conn // nil: the methods writeOne never calls
+	writes   [][]int
+}
+
+func (c *recordConn) Write(p []byte) (int, error) {
+	c.writes = append(c.writes, []int{len(p)})
+	return len(p), nil
+}
+
+func (c *recordConn) WriteRecords(records ...[]byte) error {
+	var lens []int
+	for _, r := range records {
+		lens = append(lens, len(r))
+	}
+	c.writes = append(c.writes, lens)
+	return nil
+}
+
+func TestWriteOneControlRecords(t *testing.T) {
+	var flight []byte
+	flight = append(flight, _clientPreface...)
+	flight = appendSettings(flight, nil)
+	flight = appendWindowUpdate(flight, 0, 1)
+	flight = appendHeaders(flight, 1, flagEndHeaders, nil, []byte{0x82})
+	flight = appendData(flight, 1, true, make([]byte, 10))
+	var abort []byte
+	abort = appendGoAway(abort, wire.ErrCodeProtocol, "")
+	abort = appendRSTStream(abort, 1, wire.ErrCodeProtocol)
+
+	tests := []struct {
+		name    string
+		records bool
+		give    []byte
+		want    []int
+	}{
+		{
+			name:    "preface, control frames and a request's frames each end a record",
+			records: true,
+			give:    flight,
+			want:    []int{24, 9, 13, 10 + 19},
+		},
+		{name: "GOAWAY and RST_STREAM as two", records: true, give: abort, want: []int{17, 13}},
+		{name: "one record without ControlRecords", give: abort, want: []int{30}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			nc := &recordConn{}
+			c := &Conn{nc: nc, controlRecords: tt.records}
+			if err := c.writeOne(tt.give); err != nil {
+				t.Fatal(err)
+			}
+			if len(nc.writes) != 1 || !slices.Equal(nc.writes[0], tt.want) {
+				t.Errorf("writes = %v, want one of records %v", nc.writes, tt.want)
+			}
+		})
+	}
 }

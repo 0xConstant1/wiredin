@@ -767,17 +767,24 @@ func TestDefaultDialerKeepAlive(t *testing.T) {
 	tests := []struct {
 		name string
 		give time.Duration
-		want time.Duration
+		want net.Dialer
 	}{
-		{name: "zero sends no probes", give: 0, want: -1},
-		{name: "profile's period", give: 15 * time.Second, want: 15 * time.Second},
+		{name: "zero sends no probes", give: 0, want: net.Dialer{KeepAlive: -1}},
+		{
+			name: "profile's period for idle and interval",
+			give: 10 * time.Second,
+			want: net.Dialer{KeepAliveConfig: net.KeepAliveConfig{
+				Enable: true, Idle: 10 * time.Second, Interval: 10 * time.Second,
+			}},
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := defaultDialer(wiredin.ConnPolicy{TCPKeepAlive: tt.give}).KeepAlive
-			if got != tt.want {
-				t.Errorf("KeepAlive = %v, want %v", got, tt.want)
+			d := defaultDialer(wiredin.ConnPolicy{TCPKeepAlive: tt.give})
+			if d.KeepAlive != tt.want.KeepAlive || d.KeepAliveConfig != tt.want.KeepAliveConfig {
+				t.Errorf("KeepAlive, KeepAliveConfig = %v, %+v, want %v, %+v",
+					d.KeepAlive, d.KeepAliveConfig, tt.want.KeepAlive, tt.want.KeepAliveConfig)
 			}
 		})
 	}

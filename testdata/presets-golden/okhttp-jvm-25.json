@@ -404,10 +404,14 @@
 				"insert": "regular",
 				"max_table_size": 16384
 			},
+			"writes": {
+				"request_with_preface": true,
+				"headers_with_body": true,
+				"control_records": true
+			},
 			"goaway": {
 				"drain": "until_next_request",
-				"on_error": "goaway_and_resets",
-				"on_close": "goaway"
+				"on_error": "goaway_and_resets"
 			}
 		},
 		"conn": {

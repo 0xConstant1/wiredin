@@ -131,13 +131,15 @@ func (c *Config) direct(ctx context.Context, target string, addrs []netip.Addr) 
 	return nil, fmt.Errorf("dial %s: %w", target, first)
 }
 
-// defaultDialer sends no keepalive probes unless the profile's client does.
+// defaultDialer sends no keepalive probes unless the profile's client does. The probe
+// interval matches the idle time, as Chromium sets it: Go's 15 s default would stretch a
+// shorter period to 15 s, since Linux waits for the interval after each answered probe.
 func defaultDialer(p wiredin.ConnPolicy) *net.Dialer {
 	ka := p.TCPKeepAlive
 	if ka == 0 {
-		ka = -1
+		return &net.Dialer{KeepAlive: -1}
 	}
-	return &net.Dialer{KeepAlive: ka}
+	return &net.Dialer{KeepAliveConfig: net.KeepAliveConfig{Enable: true, Idle: ka, Interval: ka}}
 }
 
 func (c *Config) connect(ctx context.Context, proxyURL *url.URL, target string) (net.Conn, error) {

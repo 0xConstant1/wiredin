@@ -111,7 +111,9 @@ type machine struct {
 	cuts []int // where each socket write in out ends
 	// holdFirst keeps the preface's write open for the first HEADERS (RequestWithPreface).
 	holdFirst bool
-	events    []delivery
+	// bodyWait keeps the write open for these streams' first DATA (HeadersWithBody).
+	bodyWait []uint32
+	events   []delivery
 
 	phase   phase
 	reason  error             // why the connection ended
@@ -122,6 +124,10 @@ type machine struct {
 	// idleSince is when the last stream left; the connection ends idleTimeout later, or
 	// never under 0.
 	idleSince time.Time
+	// lastRead is when the last frame arrived; idlePinged is set once H2Idle.Ping's PING
+	// went out since.
+	lastRead   time.Time
+	idlePinged bool
 
 	peerWindow     int64 // the server's SETTINGS_INITIAL_WINDOW_SIZE
 	peerMaxFrame   uint32
@@ -154,6 +160,7 @@ func newMachine(s wiredin.H2Stack, idleTimeout time.Duration, now time.Time) *ma
 		streams:        make(map[uint32]*stream, _defaultMaxStreams),
 		nextID:         max(s.FirstStreamID, 1),
 		idleSince:      now,
+		lastRead:       now,
 		peerWindow:     _defaultWindow,
 		peerMaxFrame:   _defaultMaxFrame,
 		peerMaxStreams: _defaultMaxStreams,
@@ -226,22 +233,44 @@ func (m *machine) accepting() bool {
 // maxStreams returns the server's SETTINGS_MAX_CONCURRENT_STREAMS as last seen.
 func (m *machine) maxStreams() uint32 { return m.peerMaxStreams }
 
-// deadline returns when tick ends an idle connection, or the zero time while a stream is
-// open, once the connection has ended, or under an idle timeout of 0.
+// deadline returns when tick next has something to do, or the zero time for never.
 func (m *machine) deadline() time.Time {
+	c, p := m.closeAt(), m.pingAt()
+	if c.IsZero() || !p.IsZero() && p.Before(c) {
+		return p
+	}
+	return c
+}
+
+// closeAt returns when tick ends an idle connection, or the zero time while a stream is
+// open, once the connection has ended, or under an idle timeout of 0.
+func (m *machine) closeAt() time.Time {
 	if m.idleTimeout == 0 || m.phase == phaseClosed || len(m.streams) > 0 {
 		return time.Time{}
 	}
 	return m.idleSince.Add(m.idleTimeout)
 }
 
-// tick ends the connection once it has been idle for the idle timeout, with a GOAWAY when
-// the stack's OnClose says so. The caller makes sure no stream is about to open.
-func (m *machine) tick(now time.Time) {
-	if d := m.deadline(); d.IsZero() || now.Before(d) {
-		return
+// pingAt returns when tick sends H2Idle.Ping's PING, or the zero time for never.
+func (m *machine) pingAt() time.Time {
+	idle := m.stack.Idle
+	if idle == nil || idle.Ping == 0 || m.idlePinged || m.phase != phaseReady {
+		return time.Time{}
 	}
-	m.closeWith(errIdle)
+	return m.lastRead.Add(idle.Ping)
+}
+
+// tick sends the idle PING once it is due, and ends the connection once it has been idle
+// for the idle timeout, with a GOAWAY when the stack's OnClose says so. The caller makes
+// sure no stream is about to open.
+func (m *machine) tick(now time.Time) {
+	if d := m.pingAt(); !d.IsZero() && !now.Before(d) {
+		m.out = appendPing(m.out, false, [8]byte{})
+		m.idlePinged = true
+	}
+	if d := m.closeAt(); !d.IsZero() && !now.Before(d) {
+		m.closeWith(errIdle)
+	}
 	m.after(now)
 }
 
@@ -304,10 +333,10 @@ func (m *machine) open(now time.Time, req *wire.Request) (uint32, error) {
 // send writes as much of p as the connection's and the stream's send windows allow, as
 // DATA frames no larger than the server's max frame size. It returns how much of p that
 // was, and done once END_STREAM went out too. Once all of p went out and end is set,
-// END_STREAM goes on the last frame, or with EndStreamAlone on an empty DATA frame in a
-// write of its own, as .NET's went out apart in the lab. An empty p with end is that
-// empty frame either way. 0 without done or an error means waiting for a sendCredit,
-// which a stream whose HEADERS are held also gets once they go out.
+// END_STREAM goes on the last frame, or with EndStreamAlone on an empty DATA frame after
+// it. An empty p with end is that empty frame either way. 0 without done or an error
+// means waiting for a sendCredit, which a stream whose HEADERS are held also gets once
+// they go out. The first send releases the HEADERS HeadersWithBody holds.
 func (m *machine) send(now time.Time, id uint32, p []byte, end bool) (n int, done bool, err error) {
 	if m.phase == phaseClosed {
 		return 0, false, m.reason
@@ -319,8 +348,10 @@ func (m *machine) send(now time.Time, id uint32, p []byte, end bool) (n int, don
 	case s.send == sendHeld:
 		return 0, false, nil
 	}
+	m.unwait(id)
 	n = int(max(0, min(int64(len(p)), m.sendWindow, s.sendWindow)))
 	if n == 0 && (len(p) > 0 || !end) {
+		m.after(now)
 		return 0, false, nil
 	}
 	m.sendWindow -= int64(n)
@@ -335,7 +366,6 @@ func (m *machine) send(now time.Time, id uint32, p []byte, end bool) (n int, don
 		}
 	}
 	if alone {
-		m.cut()
 		m.out = appendData(m.out, id, true, nil)
 	}
 	if last {
@@ -376,6 +406,7 @@ func (m *machine) onFrame(now time.Time, in inbound) {
 	if m.phase == phaseClosed {
 		return
 	}
+	m.lastRead, m.idlePinged = now, false
 	if m.phase == phasePreface && !startsConn(in) {
 		m.connError(wiredin.CausePreface, wire.ErrCodeProtocol,
 			"the server's first frame is not SETTINGS")
@@ -769,6 +800,7 @@ func (m *machine) finish(reason error) {
 	m.phase = phaseClosed
 	m.reason = reason
 	m.holdFirst = false
+	m.bodyWait = nil
 }
 
 // after ends an input: its frames become one socket write, held HEADERS that may now go
@@ -833,6 +865,14 @@ func (m *machine) writeHeaders(id uint32, s *stream, fields []wiredin.HeaderFiel
 		s.recvAvail += int64(inc)
 	}
 	m.holdFirst = false
+	if !end && m.stack.Writes.HeadersWithBody {
+		m.bodyWait = append(m.bodyWait, id)
+	}
+}
+
+// unwait stops holding the write for stream id's first DATA.
+func (m *machine) unwait(id uint32) {
+	m.bodyWait = slices.DeleteFunc(m.bodyWait, func(w uint32) bool { return w == id })
 }
 
 func cutAt(b []byte, n int) (head, tail []byte) {
@@ -904,6 +944,7 @@ func (m *machine) closeIfDone(now time.Time, id uint32, s *stream) {
 
 func (m *machine) remove(now time.Time, id uint32) {
 	delete(m.streams, id)
+	m.unwait(id)
 	m.held = slices.DeleteFunc(m.held, func(h heldHeaders) bool { return h.id == id })
 	if len(m.streams) == 0 {
 		m.idleSince = now
@@ -917,9 +958,9 @@ func (m *machine) ids() []uint32 {
 
 func (m *machine) emit(d delivery) { m.events = append(m.events, d) }
 
-// cut ends the current socket write.
+// cut ends the current socket write, unless it is held for a request's frames.
 func (m *machine) cut() {
-	if m.holdFirst {
+	if m.holdFirst || len(m.bodyWait) > 0 {
 		return
 	}
 	last := 0

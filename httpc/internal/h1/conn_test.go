@@ -71,6 +71,16 @@ func (s *scriptConn) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// WriteRecords logs records sent in one socket write as one write, "|" between them.
+func (s *scriptConn) WriteRecords(records ...[]byte) error {
+	parts := make([]string, len(records))
+	for i, r := range records {
+		parts[i] = string(r)
+	}
+	_, err := s.Write([]byte(strings.Join(parts, "|")))
+	return err
+}
+
 func (s *scriptConn) Close() error {
 	s.closed = true
 	return nil
@@ -176,6 +186,17 @@ func TestRoundTripWritesHead(t *testing.T) {
 			wantWrites: []string{
 				"POST / HTTP/1.1\r\nHost: h\r\nContent-Length: 5\r\n\r\n",
 				"hello",
+			},
+		},
+		{
+			name:      "body record apart writes head and body as records of one write",
+			giveStack: wiredin.H1Stack{Headers: _dotnet.Headers, BodyWrite: wiredin.BodyRecordApart},
+			giveReq: &wire.Request{
+				Method: "POST", Authority: "h", Path: "/", Body: bodyOf(big), ContentLength: 20000,
+			},
+			wantWrites: []string{
+				"POST / HTTP/1.1\r\nHost: h\r\nContent-Length: 20000\r\n\r\n|" + big[:16384],
+				big[16384:],
 			},
 		},
 		{

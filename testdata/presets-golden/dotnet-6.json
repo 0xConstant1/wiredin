@@ -344,6 +344,9 @@
 				"insert": "none",
 				"literal": "first"
 			},
+			"writes": {
+				"headers_with_body": true
+			},
 			"end_stream_alone": true,
 			"flow": {
 				"update_divisor": 8,
@@ -362,7 +365,7 @@
 			"refused": "no_alpn"
 		},
 		"conn": {
-			"idle_timeout_ms": 60000,
+			"idle_timeout_ms": 75000,
 			"retry": {
 				"h1_stale": {
 					"mode": "no_body",

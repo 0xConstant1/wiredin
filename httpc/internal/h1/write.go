@@ -139,8 +139,9 @@ func expectsBody(method string) bool {
 }
 
 // send writes head and the body per the stack's BodyWrite: each write carries at most
-// _maxBodyWrite body bytes, the first one the head too unless BodyApart flushes it alone.
-// A socket failure is a *writeError; any other error is the body's.
+// _maxBodyWrite body bytes, the first one the head too unless BodyApart flushes it alone;
+// under BodyRecordApart the head and those bytes are records of their own. A socket
+// failure is a *writeError; any other error is the body's.
 func (c *Conn) send(head []byte, src *bodySource) error {
 	if src == nil {
 		if _, err := c.nc.Write(head); err != nil {
@@ -162,7 +163,7 @@ func (c *Conn) send(head []byte, src *bodySource) error {
 		if err != nil {
 			return err
 		}
-		if _, err := c.nc.Write(b); err != nil {
+		if err := c.write(b, len(head), headSent); err != nil {
 			return &writeError{err: err, afterHead: headSent}
 		}
 		if done {
@@ -170,6 +171,16 @@ func (c *Conn) send(head []byte, src *bodySource) error {
 		}
 		b, headSent = c.buf[:0], true
 	}
+}
+
+// write sends b, whose first headLen bytes are the head unless headSent, as one socket
+// write: under BodyRecordApart the head and the body in records of their own.
+func (c *Conn) write(b []byte, headLen int, headSent bool) error {
+	if !headSent && c.stack.BodyWrite == wiredin.BodyRecordApart {
+		return wire.WriteRecords(c.nc, b[:headLen], b[headLen:])
+	}
+	_, err := c.nc.Write(b)
+	return err
 }
 
 // bodySource frames a request body into socket writes.

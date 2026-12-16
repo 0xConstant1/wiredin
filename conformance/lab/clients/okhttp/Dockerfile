@@ -17,7 +17,7 @@ RUN M=https://repo1.maven.org/maven2 && \
              org/jetbrains/kotlin/kotlin-stdlib-common/1.8.21/kotlin-stdlib-common-1.8.21.jar \
              org/jetbrains/kotlin/kotlin-stdlib-jdk8/1.8.21/kotlin-stdlib-jdk8-1.8.21.jar \
              org/jetbrains/kotlin/kotlin-stdlib-jdk7/1.8.21/kotlin-stdlib-jdk7-1.8.21.jar; do \
-      curl -fsSLO $M/$j; done
+      curl -fsSLO $M/$j || exit 1; done
 COPY Client.java ./
 RUN /graal/bin/javac -cp '*' Client.java && \
     /graal/bin/native-image -cp '.:*' --no-fallback -H:+StaticExecutableWithDynamicLibC -march=compatibility -o client Client

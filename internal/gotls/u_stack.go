@@ -197,7 +197,8 @@ func BoringSSL() Stack {
 	}
 }
 
-// NSS is Firefox's, measured.
+// NSS is Firefox's, measured. Firefox wrote an HTTP/1 head and its 1 KiB body as one
+// record on a new connection, which Go's small first records would split.
 func NSS() Stack {
 	return Stack{
 		Alerts:         AlertMap{FailureUnofferedSuite: 47},
@@ -206,6 +207,7 @@ func NSS() Stack {
 		Writes:         WriteShaping{HRRCCS: HRRCCSWithHello, LateCCS: true},
 		Resumption:     ResumePerHostPort,
 		RenegAppData:   true,
+		FullRecords:    true,
 	}
 }
 

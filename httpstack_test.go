@@ -58,6 +58,9 @@ func fullHTTPStack() HTTPStack {
 				Never:       []string{"cookie"},
 				Literal:     NameLast,
 			},
+			Writes: H2Writes{
+				RequestWithPreface: true, HeadersWithBody: true, ControlRecords: true,
+			},
 			EndStreamAlone: true,
 			Flow:           FlowPolicy{UpdateDivisor: 8, Growth: &WindowGrowth{Max: 16 << 20}},
 			Ping: &RTTProbe{
@@ -76,6 +79,9 @@ func fullHTTPStack() HTTPStack {
 				},
 			},
 			Refused: RefusalNoALPN,
+			Idle: &H2Idle{
+				Timeout: 170 * time.Second, TCPKeepAlive: 10 * time.Minute, Ping: 58 * time.Second,
+			},
 		},
 		Conn: ConnPolicy{
 			IdleTimeout: time.Minute,
@@ -439,8 +445,13 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		},
 		{
 			name: "unknown body write",
-			give: func(s *HTTPStack) { s.H1.BodyWrite = BodyApart + 1 },
-			want: "h1: unknown body write 2",
+			give: func(s *HTTPStack) { s.H1.BodyWrite = BodyRecordApart + 1 },
+			want: "h1: unknown body write 3",
+		},
+		{
+			name: "negative h2 idle ping",
+			give: func(s *HTTPStack) { s.H2.Idle = &H2Idle{Ping: -time.Second} },
+			want: "h2: negative idle ping -1s",
 		},
 		{
 			name: "negative idle timeout",

@@ -306,7 +306,7 @@
 		"LateVerify": 0,
 		"TLS13Padding": 0,
 		"CloseUserCanceled": false,
-		"FullRecords": false
+		"FullRecords": true
 	},
 	"HTTP": {
 		"h1": {
@@ -503,6 +503,7 @@
 				"never": [
 					"authorization"
 				],
+				"max_table_size": 65536,
 				"literal": "last"
 			},
 			"flow": {
@@ -522,11 +523,16 @@
 						"code": "INTERNAL_ERROR"
 					}
 				]
+			},
+			"idle": {
+				"timeout_ms": 170000,
+				"tcp_keep_alive_ms": 600000,
+				"ping_ms": 58000
 			}
 		},
 		"conn": {
 			"idle_timeout_ms": 115000,
-			"tcp_keep_alive_ms": 600000,
+			"tcp_keep_alive_ms": 10000,
 			"retry": {
 				"h1_stale": {
 					"mode": "unanswered"

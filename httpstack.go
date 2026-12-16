@@ -86,12 +86,15 @@ const (
 	CaseTitle
 )
 
-// BodyWrite is how the body is grouped into socket writes; it shows in TLS records.
+// BodyWrite is how the head and body are grouped into TLS records and socket writes.
 type BodyWrite int
 
 const (
-	BodyWithHead BodyWrite = iota // head and up to 16 KiB of body in one write
-	BodyApart                     // head flushed alone, then the body
+	BodyWithHead BodyWrite = iota // head and up to 16 KiB of body in one record
+	BodyApart                     // head flushed alone, then the body (urllib, Chrome)
+	// BodyRecordApart puts the head and the body's first 16 KiB in records of their own,
+	// in one socket write (the OpenSSL client's two SSL_writes).
+	BodyRecordApart
 )
 
 // HeaderTemplate places the headers the client's library writes itself around the
@@ -175,6 +178,20 @@ type H2Stack struct {
 	Ping           *RTTProbe // nil: sends no PING of its own
 	GoAway         GoAwayPolicy
 	Refused        RefusalMode // what the hello offers after an origin refused h2
+	// Idle is how an idle h2 connection differs from Conn's; nil keeps Conn's IdleTimeout
+	// and TCPKeepAlive, and sends no idle PING.
+	Idle *H2Idle
+}
+
+// H2Idle is how an idle HTTP/2 connection behaves where the client treats it apart from
+// HTTP/1 (Firefox).
+type H2Idle struct {
+	Timeout      time.Duration // 0 keeps none idle, as ConnPolicy.IdleTimeout
+	TCPKeepAlive time.Duration // set once h2 is negotiated; 0 sends no probes
+	// Ping sends a PING once the connection has read nothing for this long, and again that
+	// long after the next frame arrives; 0 sends none. The idle timeout still counts from
+	// the last stream.
+	Ping time.Duration
 }
 
 type (
@@ -198,9 +215,19 @@ type (
 		StreamID uint32
 		Priority H2Priority
 	}
-	// H2Writes is how frames group into socket writes; it shows as TLS records.
+	// H2Writes is how frames group into TLS records and socket writes. By default each
+	// input's frames leave as one record in one write: the preface with SETTINGS and
+	// WINDOW_UPDATE, each request's HEADERS, each run of request body DATA.
 	H2Writes struct {
-		RequestWithPreface bool // the first HEADERS shares the preface's write
+		// RequestWithPreface holds the preface's write for the first request's HEADERS.
+		RequestWithPreface bool
+		// HeadersWithBody holds a request's HEADERS for its body's first DATA frames, and
+		// with EndStreamAlone the empty END_STREAM frame, in one record (.NET, OkHttp).
+		HeadersWithBody bool
+		// ControlRecords ends a record after the preface and after each frame other than
+		// HEADERS, CONTINUATION and DATA, so a write carries a record per control frame
+		// and per run of request frames (OkHttp's writer flushes each).
+		ControlRecords bool
 	}
 )
 
@@ -568,7 +595,7 @@ func (h H1Stack) validate() error {
 		return fmt.Errorf("unknown version %d", h.Version)
 	case h.Case < CaseAsGiven || h.Case > CaseTitle:
 		return fmt.Errorf("unknown header case %d", h.Case)
-	case h.BodyWrite < BodyWithHead || h.BodyWrite > BodyApart:
+	case h.BodyWrite < BodyWithHead || h.BodyWrite > BodyRecordApart:
 		return fmt.Errorf("unknown body write %d", h.BodyWrite)
 	}
 	if err := h.Headers.validate(false); err != nil {
@@ -718,10 +745,32 @@ func (h *H2Stack) validate() error {
 	if err := h.GoAway.validateOverrides(); err != nil {
 		return err
 	}
+	if err := h.Idle.validate(); err != nil {
+		return err
+	}
 	if h.Ping == nil {
 		return nil
 	}
 	return h.Ping.validate()
+}
+
+func (i *H2Idle) validate() error {
+	if i == nil {
+		return nil
+	}
+	for _, d := range []struct {
+		what string
+		d    time.Duration
+	}{
+		{"idle timeout", i.Timeout},
+		{"idle TCP keep-alive", i.TCPKeepAlive},
+		{"idle ping", i.Ping},
+	} {
+		if d.d < 0 {
+			return fmt.Errorf("negative %s %v", d.what, d.d)
+		}
+	}
+	return nil
 }
 
 func (g GoAwayPolicy) validateOverrides() error {
@@ -841,6 +890,7 @@ func (s HTTPStack) Clone() HTTPStack {
 		h2.Flow.Growth = clonePtr(h2.Flow.Growth)
 		h2.Ping = clonePtr(h2.Ping)
 		h2.GoAway.Overrides = slices.Clone(h2.GoAway.Overrides)
+		h2.Idle = clonePtr(h2.Idle)
 		s.H2 = &h2
 	}
 	return s
