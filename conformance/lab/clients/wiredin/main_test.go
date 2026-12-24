@@ -81,6 +81,7 @@ func TestFetchHTTP(t *testing.T) {
 		{name: "okhttp", ua: "lab/okhttp/t", proto: "HTTP/2.0"},
 		{name: "python", ua: "lab/python/t", proto: "HTTP/1.1"},
 		{name: "openssl", ua: "lab/openssl/t", proto: "HTTP/1.0"},
+		{name: "curl", ua: "lab/curl/t", proto: "HTTP/2.0"},
 		{
 			name:   "chrome",
 			ua:     profiles["chrome"]().HTTP.H2.Headers[3].Value,
@@ -97,7 +98,7 @@ func TestFetchHTTP(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got = nil
-			c, err := httpc.New(profiles[tt.name](), httpc.WithTLSConfig(tlsConf))
+			c, err := httpc.New(httpProfile(tt.name), httpc.WithTLSConfig(tlsConf))
 			if err != nil {
 				t.Fatal(err)
 			}

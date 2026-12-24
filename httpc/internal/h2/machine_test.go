@@ -3,6 +3,7 @@ package h2
 import (
 	"encoding/hex"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -342,15 +343,41 @@ func TestHeadersWithBody(t *testing.T) {
 			wantEvents: []string{"credit 0", "open 1", "sent 1 1024 end"},
 		},
 		{
-			name:  "frames written while they wait join the write",
+			name:  "a SETTINGS ACK takes waiting HEADERS along",
 			stack: held,
 			give: []step{
 				openReq(post(10)), recv(settings()), mark("send"), sendData(1, 10, true),
 			},
 			want: []string{
-				_preface, "-- send", _postSent + "; " + _ack + "; DATA 1 10 END_STREAM",
+				_preface, _postSent + "; " + _ack, "-- send", "DATA 1 10 END_STREAM",
 			},
 			wantEvents: []string{"open 1", "credit 0", "sent 1 10 end"},
+		},
+		{
+			name:  "a PING ACK takes them along",
+			stack: held,
+			give: []step{
+				recv(settings()), openReq(post(10)), mark("ping"), recv(inPing{}),
+				mark("send"), sendData(1, 10, true),
+			},
+			want: []string{
+				_preface, _ack, "-- ping", _postSent + "; PING ACK 0000000000000000",
+				"-- send", "DATA 1 10 END_STREAM",
+			},
+			wantEvents: []string{"credit 0", "open 1", "sent 1 10 end"},
+		},
+		{
+			name:  "a request without a body takes them along",
+			stack: held,
+			give: []step{
+				recv(settings()), openReq(post(10)), mark("get"), openReq(get("/")),
+				mark("send"), sendData(1, 10, true),
+			},
+			want: []string{
+				_preface, _ack, "-- get", _postSent + "; HEADERS 3 END_STREAM END_HEADERS",
+				"-- send", "DATA 1 10 END_STREAM",
+			},
+			wantEvents: []string{"credit 0", "open 1", "open 3", "sent 1 10 end"},
 		},
 		{
 			name:  "a send the windows refuse lets them go alone",
@@ -385,6 +412,159 @@ func TestHeadersWithBody(t *testing.T) {
 				"-- send", _preface + "; " + _postSent + "; DATA 1 10 END_STREAM",
 			},
 			wantEvents: []string{"open 1", "sent 1 10 end"},
+		},
+	})
+}
+
+func TestDataBuffered(t *testing.T) {
+	stack := plain(func(s *wiredin.H2Stack) {
+		s.Writes = wiredin.H2Writes{HeadersWithBody: true, Data: wiredin.DataBuffered}
+		s.EndStreamAlone = true
+	})
+	runScripts(t, []script{
+		{
+			name:  "chunks wait for the body's end",
+			stack: stack,
+			give: []step{
+				recv(settings()), openReq(post(-1)), sendData(1, 10, false),
+				sendData(1, 20, false), mark("end"), sendData(1, 0, true),
+			},
+			want: []string{
+				_preface, _ack, "-- end",
+				_postSent + "; DATA 1 10; DATA 1 20; DATA 1 0 END_STREAM",
+			},
+			wantEvents: []string{"credit 0", "open 1", "sent 1 10", "sent 1 20", "sent 1 0 end"},
+		},
+		{
+			name:  "a PING ACK takes them along",
+			stack: stack,
+			give: []step{
+				recv(settings()), openReq(post(-1)), sendData(1, 10, false), mark("ping"),
+				recv(inPing{}), mark("send"), sendData(1, 20, false), mark("end"),
+				sendData(1, 0, true),
+			},
+			want: []string{
+				_preface, _ack, "-- ping", _postSent + "; DATA 1 10; PING ACK 0000000000000000",
+				"-- send", "-- end", "DATA 1 20; DATA 1 0 END_STREAM",
+			},
+			wantEvents: []string{"credit 0", "open 1", "sent 1 10", "sent 1 20", "sent 1 0 end"},
+		},
+		{
+			// .NET 9 wrote HEADERS and three DATA frames when the fourth came.
+			name:  "a frame that would fill 32 KiB sends what waits",
+			stack: stack,
+			give: []step{
+				recv(settings()), openReq(post(-1)), sendData(1, 10000, false),
+				sendData(1, 10000, false), sendData(1, 10000, false), mark("fourth"),
+				sendData(1, 10000, false), mark("end"), sendData(1, 0, true),
+			},
+			want: []string{
+				_preface, _ack, "-- fourth",
+				_postSent + "; DATA 1 10000; DATA 1 10000; DATA 1 10000",
+				"-- end", "DATA 1 10000; DATA 1 0 END_STREAM",
+			},
+			wantEvents: []string{
+				"credit 0", "open 1", "sent 1 10000", "sent 1 10000", "sent 1 10000",
+				"sent 1 10000", "sent 1 0 end",
+			},
+		},
+		{
+			name:  "a spent window sends what waits",
+			stack: stack,
+			give: []step{
+				recv(settings(_window, 30)), openReq(post(-1)), sendData(1, 10, false),
+				mark("spend"), sendData(1, 40, false),
+			},
+			want: []string{
+				_preface, _ack, "-- spend", _postSent + "; DATA 1 10; DATA 1 20",
+			},
+			wantEvents: []string{"credit 0", "open 1", "sent 1 10", "sent 1 20"},
+		},
+		{
+			name: "without it each send is a write",
+			stack: plain(func(s *wiredin.H2Stack) {
+				s.Writes.HeadersWithBody = true
+			}),
+			give: []step{
+				recv(settings()), openReq(post(-1)), sendData(1, 10, false),
+				sendData(1, 20, false),
+			},
+			want:       []string{_preface, _ack, _postSent + "; DATA 1 10", "DATA 1 20"},
+			wantEvents: []string{"credit 0", "open 1", "sent 1 10", "sent 1 20"},
+		},
+	})
+}
+
+// TestStreamWindowSize checks curl's two WINDOW_UPDATEs per stream against the increments
+// its captures hold: they leave with the next frame read, or soon without one.
+func TestStreamWindowSize(t *testing.T) {
+	stack := plain(func(s *wiredin.H2Stack) {
+		s.Settings = []wiredin.H2Setting{{ID: wiredin.SettingInitialWindowSize, Value: 65536}}
+		s.StreamWindowSize = 10 << 20
+		s.Writes = wiredin.H2Writes{RequestWithPreface: true, HeadersWithBody: true}
+	})
+	const (
+		preface = _preface + " INITIAL_WINDOW_SIZE=65536"
+		first   = "WINDOW_UPDATE 1 +10420225; WINDOW_UPDATE 1 +10420225"
+	)
+	runScripts(t, []script{
+		{
+			name:  "against 65535 before the server acknowledged our SETTINGS",
+			stack: stack,
+			give: []step{
+				openReq(get("/")), expectDeadline(), recv(settings()), expectDeadline(),
+			},
+			want:       []string{preface + "; " + _getSent, _ack + "; " + first},
+			wantEvents: []string{"open 1", "deadline 500µs", "credit 0", "deadline none"},
+		},
+		{
+			name:  "without a frame from the server",
+			stack: stack,
+			give: []step{
+				openReq(get("/")), wait(_raiseDelay), tickNow(), expectDeadline(),
+				mark("settings"), recv(settings()),
+			},
+			want:       []string{preface + "; " + _getSent, first, "-- settings", _ack},
+			wantEvents: []string{"open 1", "deadline none", "credit 0"},
+		},
+		{
+			name:  "against our own window after it, once per stream",
+			stack: stack,
+			give: []step{
+				openReq(get("/")), recv(settings()), recv(inSettings{ack: true}),
+				openReq(get("/")), recv(head(3, "200", false)), recv(data(3, 1, false)),
+			},
+			want: []string{
+				preface + "; " + _getSent, _ack + "; " + first,
+				"HEADERS 3 END_STREAM END_HEADERS",
+				"WINDOW_UPDATE 3 +10420224; WINDOW_UPDATE 3 +10420224",
+			},
+			wantEvents: []string{"open 1", "credit 0", "open 3", "head 3 200 []", "data 3 1"},
+		},
+		{
+			name:  "not while the HEADERS wait for their body",
+			stack: stack,
+			give: []step{
+				openReq(post(10)), expectDeadline(), sendData(1, 10, true), expectDeadline(),
+			},
+			want:       []string{preface + "; " + _postSent + "; DATA 1 10 END_STREAM"},
+			wantEvents: []string{"open 1", "deadline none", "sent 1 10 end", "deadline 500µs"},
+		},
+		{
+			name:  "not on a stream that frame ended, nor on a closed connection",
+			stack: stack,
+			give: []step{
+				openReq(get("/")), recv(settings()), openReq(get("/")),
+				recv(head(3, "200", true)), openReq(get("/")), closeConn(), expectDeadline(),
+			},
+			want: []string{
+				preface + "; " + _getSent, _ack + "; " + first,
+				"HEADERS 3 END_STREAM END_HEADERS", "HEADERS 5 END_STREAM END_HEADERS",
+			},
+			wantEvents: []string{
+				"open 1", "credit 0", "open 3", "head 3 200 [] end", "closed 3", "open 5",
+				"failed 1 closed", "failed 5 closed", "ended closed", "deadline none",
+			},
 		},
 	})
 }
@@ -1391,6 +1571,25 @@ func TestIdleAndClose(t *testing.T) {
 			wantEvents: []string{"credit 0", "deadline 1m0s", "ended idle"},
 		},
 		{
+			name: "CloseDebug goes with CloseGoAwayAlways's GOAWAY",
+			stack: plain(func(s *wiredin.H2Stack) {
+				s.GoAway.OnClose = wiredin.CloseGoAwayAlways
+				s.GoAway.CloseDebug = "shutdown\x00"
+			}),
+			give:       []step{recv(settings()), closeConn()},
+			want:       []string{_preface, _ack, `GOAWAY 0 NO_ERROR debug="shutdown\x00"`},
+			wantEvents: []string{"credit 0", "ended closed"},
+		},
+		{
+			name: "CloseDebug goes with CloseGoAway's too",
+			stack: plain(func(s *wiredin.H2Stack) {
+				s.GoAway.OnClose, s.GoAway.CloseDebug = wiredin.CloseGoAway, "bye"
+			}),
+			give:       []step{recv(settings()), closeConn()},
+			want:       []string{_preface, _ack, `GOAWAY 0 NO_ERROR debug="bye"`},
+			wantEvents: []string{"credit 0", "ended closed"},
+		},
+		{
 			name:       "CloseQuiet writes nothing",
 			stack:      plain(),
 			give:       []step{recv(settings()), wait(time.Minute), tickNow()},
@@ -1456,6 +1655,53 @@ func TestIdlePing(t *testing.T) {
 			give:       []step{expectDeadline()},
 			want:       []string{_preface},
 			wantEvents: []string{"deadline 1m0s"},
+		},
+	})
+}
+
+func TestIdlePingTimeout(t *testing.T) {
+	stack := func(onError wiredin.ErrorAction) wiredin.H2Stack {
+		return plain(func(s *wiredin.H2Stack) {
+			s.Idle = &wiredin.H2Idle{Ping: 20 * time.Second, PingTimeout: 8 * time.Second}
+			s.GoAway.OnError = onError
+		})
+	}
+	const ping = "PING 0000000000000000"
+	// silent leaves the PING of the 20th second unanswered until just before it times out.
+	silent := []step{
+		recv(settings()), openReq(get("/")), wait(20 * time.Second), tickNow(),
+		expectDeadline(), wait(8*time.Second - 1), tickNow(), mark("timeout"),
+	}
+	runScripts(t, []script{
+		{
+			name:  "an unanswered PING ends the connection and its streams",
+			stack: stack(wiredin.ErrorGoAway),
+			give:  append(slices.Clone(silent), wait(1), tickNow(), expectDeadline()),
+			want: []string{
+				_preface, _ack, _getSent, ping, "-- timeout", "GOAWAY 0 INTERNAL_ERROR",
+			},
+			wantEvents: []string{
+				"credit 0", "open 1", "deadline 28s", "failed 1 h2: PING timed out",
+				"ended h2: PING timed out", "deadline none",
+			},
+		},
+		{
+			name:  "ErrorClose writes nothing",
+			stack: stack(wiredin.ErrorClose),
+			give:  append(slices.Clone(silent), wait(1), tickNow()),
+			want:  []string{_preface, _ack, _getSent, ping, "-- timeout"},
+			wantEvents: []string{
+				"credit 0", "open 1", "deadline 28s", "failed 1 h2: PING timed out",
+				"ended h2: PING timed out",
+			},
+		},
+		{
+			name:  "any frame answers it",
+			stack: stack(wiredin.ErrorGoAway),
+			give: append(slices.Clone(silent),
+				recv(inWindowUpdate{increment: 1}), wait(1), tickNow(), expectDeadline()),
+			want:       []string{_preface, _ack, _getSent, ping, "-- timeout"},
+			wantEvents: []string{"credit 0", "open 1", "deadline 28s", "credit 0", "deadline 47.999999999s"},
 		},
 	})
 }

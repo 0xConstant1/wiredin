@@ -2,6 +2,7 @@ package wiredin
 
 import (
 	"reflect"
+	"strings"
 	"time"
 )
 
@@ -14,23 +15,30 @@ import (
 // Accept-Encoding is what AutomaticDecompression = GZip | Brotli writes, as the lab client
 // and the *arr apps it stands for configure it; .NET itself sends none. DecompressionHandler
 // appends each encoding a caller's Accept-Encoding lacks (EncodingExists compares the token,
-// case aside), so the field appends. Host is pinned: SocketsHttpHandler writes Host first
-// even when the caller set it. .NET writes content headers (Content-Type) after the request
-// headers, and Content-Length, pinned, last.
+// case aside), so the field appends, and parsing the caller's value respells it. That holds
+// for Accept-Encoding whichever way the app set it. Of the other headers .NET respells only
+// those the app adds with HttpHeaders.Add or a typed property, before the client sees them,
+// so a caller passes those as .NET would write them. Host is pinned: SocketsHttpHandler
+// writes Host first even when the caller set it. .NET writes content headers (Content-Type)
+// after the request headers, and Content-Length, pinned, last.
 //
 // Its HPACK encoder indexes only :method GET and POST, :path "/" and :scheme (static 2, 3,
 // 4, 6 and 7); any other method or path is a literal named by entry 2 or 4.
 //
 // On port 8479 it resent a refused stream on the same connection but failed a request whose
 // connection dropped with no response, so its HTTP/2 resends nothing stale. Its HTTP/1 does,
-// from source: HttpConnection marks a request retryable when the server closed the
-// connection before any response byte and the request has no content (or its
-// Expect: 100-continue was not yet released), and HttpConnectionPool resends such a request
-// up to MaxConnectionFailureRetries (3) times, whatever its method. On ports 8481 and 8482
-// it failed a POST whose reused connection dropped, over either protocol.
+// from source: HttpConnection marks a request retryable when its first read finds the
+// server closed the connection cleanly, reused or not, and the request has no content (or
+// its Expect: 100-continue was not yet released); a reset or a failed write is final.
+// HttpConnectionPool resends up to MaxConnectionFailureRetries (3) times, counting refused
+// streams with the rest. On ports 8481 and 8482 it failed a POST whose reused connection
+// dropped, over either protocol.
 //
 // It holds a request's HEADERS for its body: HEADERS, DATA and the empty END_STREAM frame
-// went out as one record (port 8470).
+// went out as one record (port 8470). From source, Http2Connection flushes its 32 KiB
+// buffer when it is full, the body ends, a window runs out or another frame asks for it, so
+// a slow body's HEADERS and DATA wait; .NET 9 did so against a local server that logged
+// each read.
 //
 // It closed connections idle since the start of their pool at 75 s, h1 and h2 alike, with
 // a bare FIN: PooledConnectionIdleTimeout (1 min) is checked every quarter of it from the
@@ -68,7 +76,7 @@ func dotNetHTTP() HTTPStack {
 				Insert:      InsertNone,
 				Literal:     NameFirst,
 			},
-			Writes:         H2Writes{HeadersWithBody: true},
+			Writes:         H2Writes{HeadersWithBody: true, Data: DataBuffered},
 			EndStreamAlone: true,
 			// Growth's cap is SocketsHttpHandler's MaxHttp2StreamWindowSize default; a 4 MiB
 			// body does not reach it.
@@ -85,7 +93,11 @@ func dotNetHTTP() HTTPStack {
 		},
 		Conn: ConnPolicy{
 			IdleTimeout: 75 * time.Second,
-			Retry:       RetryPolicy{H1Stale: Resend{Mode: RetryNoBody, Max: 3}},
+			Retry: RetryPolicy{
+				MaxAttempts: 4,
+				H1Stale:     Resend{Mode: RetryNoBody, EOFOnly: true},
+				H1New:       Resend{Mode: RetryNoBody, EOFOnly: true},
+			},
 		},
 	}
 }
@@ -113,8 +125,10 @@ func dotNet6HTTP() HTTPStack {
 // Its Http2Writer flushes after the preface and each control frame, and a request's HEADERS
 // with its body: the preface, SETTINGS, WINDOW_UPDATE and first request went out as four
 // records in one write, a POST's HEADERS and DATA as one record, and on port 8474 GOAWAY and
-// RST_STREAM as two records in one write. Under a 64 KiB HEADER_TABLE_SIZE (port 8480) it
-// announced its Hpack.Writer cap, 16384.
+// RST_STREAM as two records in one write. A body leaves in 16 KiB frames (from source,
+// Http2Stream's EMIT_BUFFER_SIZE), and OkHttp 4.11 held a slow body's HEADERS until the
+// first of them, the body's end or another write, against a local server. Under a 64 KiB
+// HEADER_TABLE_SIZE (port 8480) it announced its Hpack.Writer cap, 16384.
 //
 // ConnectionPool closed connections idle for its 5-minute keep-alive, at 300 s, by closing
 // the socket: close_notify and no GOAWAY. From source, evictAll closes them the same way.
@@ -153,7 +167,12 @@ func okHTTP4() HTTPStack {
 				Insert:       InsertRegular,
 				MaxTableSize: 16384,
 			},
-			Writes: H2Writes{RequestWithPreface: true, HeadersWithBody: true, ControlRecords: true},
+			Writes: H2Writes{
+				RequestWithPreface: true,
+				HeadersWithBody:    true,
+				Data:               DataFilled,
+				ControlRecords:     true,
+			},
 			// UpdateDivisor 2 is OkHttp's; a 4 MiB body inside a 16 MiB window needs no refill.
 			GoAway: GoAwayPolicy{
 				Drain:   DrainUntilNextRequest,
@@ -212,11 +231,101 @@ func http10() HTTPStack {
 	}
 }
 
+// curlHTTP is curl 8.23.0's, the command-line tool on nghttp2 1.70 and OpenSSL.
+//
+// curl writes Host, User-Agent (-A) and Accept, then the -H headers, then the body's length.
+// Its first request shares the preface's record, a POST's DATA included. It opens streams
+// with a 64 KiB window and raises each to 10 MiB as it first reads the connection for it,
+// some 0.1 ms after the request, server frame or not (port 8471): nghttp2 and curl both
+// send the difference, so it goes out twice.
+//
+// nghttp2's encoder indexes every field but the ones NoIndex lists, and announces its table
+// size after each HEADER_TABLE_SIZE. From source, it also leaves a cookie under 20 bytes
+// never-indexed and a field above three quarters of the table unindexed, which are not
+// modelled.
+//
+// It resent each refused stream on a connection of its own, six sends in all (port 8479),
+// and closed the refusing one with its usual GOAWAY, but the sixth with a bare FIN, as it
+// does after a connection error (8474, 8475). It resent a POST whose reused connection
+// dropped (8481, 8482). From source, one counter (CONN_MAX_RETRIES, 5) covers both.
+//
+// It has no idle timer: a request first closes every connection idle past 118 s
+// (CURLOPT_MAXAGE_CONN's default). It closes with GOAWAY, whose debug data is "shutdown"
+// with its NUL, and close_notify. The tool turns TCP keep-alive on at 60 s; the lab saw its
+// probes 61 s apart.
+func curlHTTP() HTTPStack {
+	const ua = "curl/8.23.0"
+	return HTTPStack{
+		H1: H1Stack{
+			Headers: HeaderTemplate{
+				{Name: "Host", Kind: FieldComputed, Pin: true},
+				{Name: "User-Agent", Value: ua, Kind: FieldDefault, Pin: true},
+				{Name: "Accept", Value: "*/*", Kind: FieldDefault},
+				{Name: "Transfer-Encoding", Kind: FieldComputed},
+				{Kind: FieldCaller},
+				{Name: "Content-Length", Kind: FieldComputed},
+			},
+		},
+		H2: &H2Stack{
+			Settings: []H2Setting{
+				{ID: SettingMaxConcurrentStreams, Value: 100},
+				{ID: SettingInitialWindowSize, Value: 65536},
+				{ID: SettingEnablePush, Value: 0},
+			},
+			ConnWindowIncrement: 1048510465,
+			StreamWindowSize:    10 << 20,
+			FirstStreamID:       1,
+			PseudoOrder: [4]PseudoHeader{
+				PseudoMethod, PseudoScheme, PseudoAuthority, PseudoPath,
+			},
+			Headers: HeaderTemplate{
+				{Name: "user-agent", Value: ua, Kind: FieldDefault, Pin: true},
+				{Name: "accept", Value: "*/*", Kind: FieldDefault},
+				{Kind: FieldCaller},
+				{Name: "content-length", Kind: FieldComputed},
+			},
+			HPACK: HPACKPolicy{
+				Huffman:     HuffmanShorter,
+				IndexStatic: StaticSpan(1, 61),
+				Insert:      InsertAll,
+				Never:       []string{"authorization"},
+				NoIndex: []string{
+					":path", "age", "content-length", "etag", "if-modified-since", "if-none-match",
+					"location", "set-cookie",
+				},
+				AnnounceUnchanged: true,
+				Literal:           NameFirst,
+			},
+			Writes: H2Writes{RequestWithPreface: true, HeadersWithBody: true},
+			GoAway: GoAwayPolicy{
+				Drain:         DrainClose,
+				OnError:       ErrorGoAway,
+				OnClose:       CloseGoAwayAlways,
+				CloseDebug:    "shutdown\x00",
+				ErrorNoNotify: true,
+				Overrides: []GoAwayOverride{
+					{Cause: CausePush, Debug: "PUSH_PROMISE: push disabled"},
+				},
+			},
+		},
+		Conn: ConnPolicy{
+			IdleTimeout:  118 * time.Second,
+			IdleCheck:    IdleOnRequest,
+			TCPKeepAlive: time.Minute,
+			Retry: RetryPolicy{
+				MaxAttempts:   6,
+				H1Stale:       Resend{Mode: RetryUnanswered},
+				H2Stale:       Resend{Mode: RetryUnanswered},
+				RefusedCloses: true,
+			},
+		},
+	}
+}
+
 // The browser stacks are what a page's fetch() sends, same-origin, as the lab's Chrome
 // and Firefox send it (drive.py): the request a site's own scripts make, and what an
-// API client stands in for. A navigation differs in more than headers: Chrome sends
-// weight 256 and Firefox 42 in place of 220 and 22, and both send their navigation
-// Accept, Upgrade-Insecure-Requests, Sec-Fetch-User and "priority: u=0, i".
+// API client stands in for. chrome-nav and firefox-nav are the same browsers opening a URL
+// from their address bar, which differs in the header template and the stream's weight.
 //
 // Each template field the browser writes itself is pinned, so a caller's value for it
 // (a different Accept-Language, say) goes where the browser puts its own. Referer,
@@ -229,6 +338,11 @@ func http10() HTTPStack {
 // The values that name the browser (User-Agent, sec-ch-ua) are those of the lab's
 // browser, without headless Chrome's "Headless" prefix, and its platform is Linux, as
 // the lab's is.
+const (
+	_chromeUA    = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+	_chromeSecUA = `"Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"`
+	_firefoxUA   = "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0"
+)
 
 // chromeHTTP is Chrome 159's, on Linux.
 //
@@ -244,15 +358,11 @@ func http10() HTTPStack {
 // that its encoder follows a server is unmeasured.
 //
 // It closed no idle connection, h1 or h2, within 400 s. Chromium has no idle timer: a
-// request closes its pool's sockets idle past 300 s (used_idle_socket_timeout) before it
-// looks for one, and an h2 session stays until the server ends it. IdleTimeout is that
-// 300 s, which httpc applies on a timer. Its TCP keep-alive (kTCPKeepAliveSeconds, 45)
+// request that no h2 session takes closes every socket of its proxy's pool idle for 300 s
+// (used_idle_socket_timeout) before it looks for one, and an h2 session stays until the
+// server ends it. Its TCP keep-alive (kTCPKeepAliveSeconds, 45)
 // probed first after 49 s idle and then every 46 s.
 func chromeHTTP() HTTPStack {
-	const (
-		ua    = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
-		secUA = `"Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"`
-	)
 	return HTTPStack{
 		H1: H1Stack{
 			BodyWrite: BodyApart,
@@ -262,8 +372,8 @@ func chromeHTTP() HTTPStack {
 				{Name: "Content-Length", Kind: FieldComputed, Pin: true},
 				{Name: "sec-ch-ua-platform", Value: `"Linux"`, Kind: FieldDefault, Pin: true},
 				{Kind: FieldCaller},
-				{Name: "User-Agent", Value: ua, Kind: FieldDefault, Pin: true},
-				{Name: "sec-ch-ua", Value: secUA, Kind: FieldDefault, Pin: true},
+				{Name: "User-Agent", Value: _chromeUA, Kind: FieldDefault, Pin: true},
+				{Name: "sec-ch-ua", Value: _chromeSecUA, Kind: FieldDefault, Pin: true},
 				{Name: "Content-Type", Kind: FieldCaller},
 				{Name: "sec-ch-ua-mobile", Value: "?0", Kind: FieldDefault, Pin: true},
 				{Name: "Accept", Value: "*/*", Kind: FieldDefault, Pin: true},
@@ -294,8 +404,8 @@ func chromeHTTP() HTTPStack {
 				{Name: "content-length", Kind: FieldComputed, Pin: true},
 				{Name: "sec-ch-ua-platform", Value: `"Linux"`, Kind: FieldDefault, Pin: true},
 				{Kind: FieldCaller},
-				{Name: "user-agent", Value: ua, Kind: FieldDefault, Pin: true},
-				{Name: "sec-ch-ua", Value: secUA, Kind: FieldDefault, Pin: true},
+				{Name: "user-agent", Value: _chromeUA, Kind: FieldDefault, Pin: true},
+				{Name: "sec-ch-ua", Value: _chromeSecUA, Kind: FieldDefault, Pin: true},
 				{Name: "content-type", Kind: FieldCaller},
 				{Name: "sec-ch-ua-mobile", Value: "?0", Kind: FieldDefault, Pin: true},
 				{Name: "accept", Value: "*/*", Kind: FieldDefault, Pin: true},
@@ -324,9 +434,11 @@ func chromeHTTP() HTTPStack {
 					{Cause: CausePush, Debug: "PUSH_PROMISE received"},
 				},
 			},
+			Idle: &H2Idle{NoTimeout: true, TCPKeepAlive: 45 * time.Second},
 		},
 		Conn: ConnPolicy{
 			IdleTimeout:  5 * time.Minute,
+			IdleCheck:    IdleOnSocketRequest,
 			TCPKeepAlive: 45 * time.Second,
 			Retry: RetryPolicy{
 				H1Stale: Resend{Mode: RetryUnanswered},
@@ -349,11 +461,16 @@ func chromeHTTP() HTTPStack {
 // after the server's, and closes every connection with GOAWAY(NO_ERROR). On a control
 // frame of the wrong size (port 8474) it writes GOAWAY(PROTOCOL_ERROR), and on a
 // PUSH_PROMISE (8475) GOAWAY(INTERNAL_ERROR). It sent the push probe's GET on nine new
-// connections after the first, network.http.request.max-attempts (10) in all.
-// nsHttpTransaction restarts a request with no response byte that is safe, was not yet
-// sent or went out on a reused connection; RetryIdempotent is the nearest mode, and its
-// shared count over every cause is not modelled. On ports 8481 and 8482 it resent a POST
+// connections after the first, network.http.request.max-attempts (10) in all, which one
+// counter per request enforces over every cause. On ports 8481 and 8482 it resent a POST
 // whose reused connection dropped.
+//
+// From source, nsHttpTransaction::Close restarts a request with no response byte when its
+// method is safe, it was not yet sent, or its connection was reused. An h2 connection
+// always counts as reused (nsHttpConnection::StartSpdy), so over h2 any method is resent,
+// on a new connection too and after a RST_STREAM that is not an answer. Of the connection
+// errors Firefox detects only the push leaves its streams a restartable error; the ones
+// that set mGoAwayReason fail them (Http2Session::ShutdownStream).
 //
 // Over h2 it writes each HEADERS with its stream's WINDOW_UPDATE in one record, and a
 // POST's DATA apart; over HTTP/1 a head and its body together. Under a 64 KiB
@@ -361,18 +478,20 @@ func chromeHTTP() HTTPStack {
 //
 // It treats idle connections by protocol. Over HTTP/1 it closed one idle for 115 s
 // (network.http.keep-alive.timeout) with close_notify, and probed it with TCP keep-alive
-// every 10 s from 10 s (network.http.tcp_keepalive.short_lived_idle_time; it switches to
-// the long-lived 600 s after short_lived_time, 60 s, which is not modelled). Over h2 it
-// sent PINGs at about 60 s and 119 s (network.http.http2.ping-threshold, 58 s), then
-// GOAWAY(NO_ERROR) and close_notify at 170 s (network.http.http2.timeout), and no TCP
-// keep-alive probe in 400 s (long_lived_idle_time, 600 s).
+// every 10 s from 10 s to the close (network.http.tcp_keepalive.short_lived_idle_time).
+// The switch to 600 s after 60 s leaves idle connections alone, from source
+// (nsHttpConnection::UpdateTCPKeepalive): it reaches only a connection whose request is
+// still in flight then, which is not modelled. Over h2 it sent PINGs at about 60 s and
+// 119 s (network.http.http2.ping-threshold, 58 s), then GOAWAY(NO_ERROR) and close_notify
+// at 170 s (network.http.http2.timeout), and no TCP keep-alive probe, which StartSpdy turns
+// off. From source, it gives up a PING unanswered for 8 s (network.http.http2.ping-timeout)
+// with GOAWAY(INTERNAL_ERROR).
 func firefoxHTTP() HTTPStack {
-	const ua = "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0"
 	return HTTPStack{
 		H1: H1Stack{
 			Headers: HeaderTemplate{
 				{Name: "Host", Kind: FieldComputed, Pin: true},
-				{Name: "User-Agent", Value: ua, Kind: FieldDefault, Pin: true},
+				{Name: "User-Agent", Value: _firefoxUA, Kind: FieldDefault, Pin: true},
 				{Name: "Accept", Value: "*/*", Kind: FieldDefault, Pin: true},
 				{Name: "Accept-Language", Value: "en-US,en;q=0.9", Kind: FieldDefault, Pin: true},
 				{Name: "Accept-Encoding", Value: "gzip, deflate, br, zstd", Kind: FieldDefault, Pin: true},
@@ -403,7 +522,7 @@ func firefoxHTTP() HTTPStack {
 			// fetch()'s weight 22.
 			Priority: &H2Priority{Weight: 21},
 			Headers: HeaderTemplate{
-				{Name: "user-agent", Value: ua, Kind: FieldDefault, Pin: true},
+				{Name: "user-agent", Value: _firefoxUA, Kind: FieldDefault, Pin: true},
 				{Name: "accept", Value: "*/*", Kind: FieldDefault, Pin: true},
 				{Name: "accept-language", Value: "en-US,en;q=0.9", Kind: FieldDefault, Pin: true},
 				{Name: "accept-encoding", Value: "gzip, deflate, br, zstd", Kind: FieldDefault, Pin: true},
@@ -436,21 +555,107 @@ func firefoxHTTP() HTTPStack {
 				},
 			},
 			Idle: &H2Idle{
-				Timeout:      170 * time.Second,
-				TCPKeepAlive: 10 * time.Minute,
-				Ping:         58 * time.Second,
+				Timeout:     170 * time.Second,
+				Ping:        58 * time.Second,
+				PingTimeout: 8 * time.Second,
 			},
 		},
 		Conn: ConnPolicy{
 			IdleTimeout:  115 * time.Second,
 			TCPKeepAlive: 10 * time.Second,
 			Retry: RetryPolicy{
-				H1Stale:   Resend{Mode: RetryUnanswered},
-				H2Stale:   Resend{Mode: RetryUnanswered},
-				ConnError: Resend{Mode: RetryIdempotent, Max: 9},
+				MaxAttempts:     10,
+				H1Stale:         Resend{Mode: RetryUnanswered},
+				H2Stale:         Resend{Mode: RetryUnanswered},
+				H1New:           Resend{Mode: RetrySafe},
+				H2New:           Resend{Mode: RetryUnanswered},
+				H2Reset:         Resend{Mode: RetryUnanswered},
+				ConnError:       Resend{Mode: RetryUnanswered},
+				ConnErrorCauses: []ConnErrorCause{CausePush},
 			},
 		},
 	}
+}
+
+// chromeNavHTTP is Chrome's opening a URL from the address bar: weight 256 and a
+// navigation's headers. The lab measured a GET with no headers of its own, so where the
+// caller's fields, Referer and a form's Origin, Content-Type and Content-Length go is
+// inferred, not measured.
+func chromeNavHTTP() HTTPStack {
+	const accept = "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif," +
+		"image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+	s := chromeHTTP()
+	s.H1.Headers = HeaderTemplate{
+		{Name: "Host", Kind: FieldComputed, Pin: true},
+		{Name: "Connection", Value: "keep-alive", Kind: FieldDefault, Pin: true},
+		{Name: "Content-Length", Kind: FieldComputed, Pin: true},
+		{Name: "sec-ch-ua", Value: _chromeSecUA, Kind: FieldDefault, Pin: true},
+		{Name: "sec-ch-ua-mobile", Value: "?0", Kind: FieldDefault, Pin: true},
+		{Name: "sec-ch-ua-platform", Value: `"Linux"`, Kind: FieldDefault, Pin: true},
+		{Name: "Origin", Kind: FieldCaller},
+		{Name: "Content-Type", Kind: FieldCaller},
+		{Name: "Upgrade-Insecure-Requests", Value: "1", Kind: FieldDefault, Pin: true},
+		{Name: "User-Agent", Value: _chromeUA, Kind: FieldDefault, Pin: true},
+		{Name: "Accept", Value: accept, Kind: FieldDefault, Pin: true},
+		{Name: "Sec-Fetch-Site", Value: "none", Kind: FieldDefault, Pin: true},
+		{Name: "Sec-Fetch-Mode", Value: "navigate", Kind: FieldDefault, Pin: true},
+		{Name: "Sec-Fetch-User", Value: "?1", Kind: FieldDefault, Pin: true},
+		{Name: "Sec-Fetch-Dest", Value: "document", Kind: FieldDefault, Pin: true},
+		{Name: "Referer", Kind: FieldCaller},
+		{Name: "Accept-Encoding", Value: "gzip, deflate, br, zstd", Kind: FieldDefault, Pin: true},
+		{Name: "Accept-Language", Value: "en-US,en;q=0.9", Kind: FieldDefault, Pin: true},
+		{Kind: FieldCaller},
+	}
+	s.H2.Headers = append(h2Template(s.H1.Headers),
+		TemplateField{Name: "priority", Value: "u=0, i", Kind: FieldDefault, Pin: true})
+	s.H2.Priority.Weight = 255
+	return s
+}
+
+// firefoxNavHTTP is Firefox's opening a URL from the address bar: weight 42 and a
+// navigation's headers. As in chromeNavHTTP, the places of the caller's fields are
+// inferred.
+func firefoxNavHTTP() HTTPStack {
+	s := firefoxHTTP()
+	s.H1.Headers = HeaderTemplate{
+		{Name: "Host", Kind: FieldComputed, Pin: true},
+		{Name: "User-Agent", Value: _firefoxUA, Kind: FieldDefault, Pin: true},
+		{
+			Name:  "Accept",
+			Value: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+			Kind:  FieldDefault, Pin: true,
+		},
+		{Name: "Accept-Language", Value: "en-US,en;q=0.9", Kind: FieldDefault, Pin: true},
+		{Name: "Accept-Encoding", Value: "gzip, deflate, br, zstd", Kind: FieldDefault, Pin: true},
+		{Name: "Content-Type", Kind: FieldCaller},
+		{Name: "Content-Length", Kind: FieldComputed, Pin: true},
+		{Name: "Origin", Kind: FieldCaller},
+		{Name: "Connection", Value: "keep-alive", Kind: FieldDefault, Pin: true},
+		{Name: "Referer", Kind: FieldCaller},
+		{Kind: FieldCaller},
+		{Name: "Upgrade-Insecure-Requests", Value: "1", Kind: FieldDefault, Pin: true},
+		{Name: "Sec-Fetch-Dest", Value: "document", Kind: FieldDefault, Pin: true},
+		{Name: "Sec-Fetch-Mode", Value: "navigate", Kind: FieldDefault, Pin: true},
+		{Name: "Sec-Fetch-Site", Value: "none", Kind: FieldDefault, Pin: true},
+		{Name: "Sec-Fetch-User", Value: "?1", Kind: FieldDefault, Pin: true},
+		{Name: "Priority", Value: "u=0, i", Kind: FieldDefault, Pin: true},
+	}
+	s.H2.Headers = append(h2Template(s.H1.Headers),
+		TemplateField{Name: "te", Value: "trailers", Kind: FieldDefault, Pin: true})
+	s.H2.Priority.Weight = 41
+	return s
+}
+
+// h2Template is an HTTP/1 template's fields in lowercase, without Host and Connection.
+func h2Template(h1 HeaderTemplate) HeaderTemplate {
+	var out HeaderTemplate
+	for _, f := range h1 {
+		f.Name = strings.ToLower(f.Name)
+		if f.Name != "host" && f.Name != "connection" {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 var _namedHTTPStacks = []struct {
@@ -464,9 +669,15 @@ var _namedHTTPStacks = []struct {
 	{name: "http10", stack: http10},
 	{name: "chrome", stack: chromeHTTP},
 	{name: "firefox", stack: firefoxHTTP},
+	{name: "chrome-nav", stack: chromeNavHTTP},
+	{name: "firefox-nav", stack: firefoxNavHTTP},
+	{name: "curl", stack: curlHTTP},
 }
 
-func httpStackByName(name string) (HTTPStack, bool) {
+// HTTPStackByName returns the built-in HTTP stack a profile's JSON calls name, for a caller
+// to assign to Profile.HTTP: "chrome-nav" and "firefox-nav" send navigations where the
+// browser presets' own stacks send fetch() requests.
+func HTTPStackByName(name string) (HTTPStack, bool) {
 	for _, n := range _namedHTTPStacks {
 		if n.name == name {
 			return n.stack(), true

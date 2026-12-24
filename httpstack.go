@@ -20,28 +20,61 @@ type HTTPStack struct {
 // ConnPolicy is how the client keeps and reuses connections.
 type ConnPolicy struct {
 	IdleTimeout  time.Duration // 0 keeps none idle: every request dials, as urllib
+	IdleCheck    IdleCheck     // when a connection idle past IdleTimeout closes
 	TCPKeepAlive time.Duration // 0 sends no probes, as .NET, the JDK and Python
 	Retry        RetryPolicy
 }
 
+// IdleCheck is when the client closes the connections idle past their timeout.
+type IdleCheck int
+
+const (
+	IdleOnTimer IdleCheck = iota // once the timeout passes
+	// IdleOnSocketRequest closes them when a request that no open h2 connection takes looks
+	// for a connection: every idle one that goes through the request's proxy, or every
+	// direct one, whatever its origin (Chrome's socket pools).
+	IdleOnSocketRequest
+	// IdleOnRequest closes every idle one when any request starts (curl).
+	IdleOnRequest
+)
+
 // RetryPolicy is which requests that failed before any response byte are sent again on
-// another connection, per cause; each cause counts its own resends. A refused h2 stream
-// (REFUSED_STREAM, or above the server's GOAWAY) is always resent, up to five times: the
-// server did not process it.
+// another connection, per cause. A refused h2 stream (REFUSED_STREAM, or above the
+// server's GOAWAY) is always resent, up to five times unless MaxAttempts says otherwise:
+// the server did not process it.
 type RetryPolicy struct {
-	// H1Stale and H2Stale resend on a newer connection after a reused connection of that
-	// protocol closed or failed.
+	// MaxAttempts is how many times a request is sent in all, whatever the causes of its
+	// resends (Firefox, .NET, curl). 0 has each cause count its own resends, up to its Max.
+	MaxAttempts int
+	// H1Stale and H2Stale resend after a reused connection of that protocol closed or
+	// failed.
 	H1Stale Resend
 	H2Stale Resend
-	// ConnError resends on a new connection after the client detected an HTTP/2
-	// connection error.
-	ConnError Resend
+	// H1New and H2New resend after a connection's first request ended the same way.
+	H1New Resend
+	H2New Resend
+	// H2Reset resends, on any connection, after a RST_STREAM whose code is not
+	// REFUSED_STREAM, CANCEL, NO_ERROR or HTTP_1_1_REQUIRED (Firefox).
+	H2Reset Resend
+	// ConnError resends after the client detected an HTTP/2 connection error, of the causes
+	// ConnErrorCauses lists, or of any when it is empty.
+	ConnError       Resend
+	ConnErrorCauses []ConnErrorCause
+	// RefusedCloses gives up a connection that refused a stream: it closes once its other
+	// streams end, and the resend goes out on another. When no resend is left it closes
+	// with neither GOAWAY nor close_notify (curl).
+	RefusedCloses bool
 }
 
 // Resend is which failed requests a cause sends again, and how many times.
 type Resend struct {
 	Mode RetryMode
-	Max  int // resends at most; 0 means 1, and must be 0 under RetryNone
+	// Max is how many times the cause resends a request; 0 means 1. It must be 0 under
+	// RetryNone and under RetryPolicy.MaxAttempts.
+	Max int
+	// EOFOnly resends only after the server closed the connection cleanly, and not after a
+	// reset or any other failure (.NET). It applies to HTTP/1 alone.
+	EOFOnly bool
 }
 
 // RetryMode is which failed requests are sent again.
@@ -50,8 +83,10 @@ type RetryMode int
 const (
 	RetryNone       RetryMode = iota // none
 	RetryUnanswered                  // any
-	RetryIdempotent                  // those of an idempotent method
-	RetryNoBody                      // those without a body, whatever the method
+	// RetrySafe is those of a safe method (GET, HEAD, OPTIONS, TRACE, PROPFIND, REPORT and
+	// SEARCH) and those whose head the socket never took (Firefox).
+	RetrySafe
+	RetryNoBody // those without a body, whatever the method
 )
 
 // H1Stack is how the client writes HTTP/1 requests.
@@ -129,7 +164,10 @@ const (
 	CallerOverride
 	// CallerAppend appends each comma-separated item of the field's Value that the caller's
 	// value does not list, as .NET's AutomaticDecompression does to Accept-Encoding. Items
-	// compare by their token, case aside; only a FieldDefault has items to append.
+	// compare by their token, case aside; only a FieldDefault has items to append. Looking
+	// parses the caller's value, so it goes out as .NET writes the parsed one:
+	// "gzip;q=0.5,br" is "gzip; q=0.5, br". A value that is not a list of tokens with
+	// optional q-values stays as given and lists nothing.
 	CallerAppend
 )
 
@@ -161,7 +199,12 @@ type H2Stack struct {
 	// StreamWindowIncrement is a WINDOW_UPDATE each stream gets right after its HEADERS,
 	// raising its receive window above SETTINGS_INITIAL_WINDOW_SIZE (Firefox); 0: none.
 	StreamWindowIncrement uint32
-	PriorityFrames        []H2PriorityFrame // PRIORITY frames after the preface
+	// StreamWindowSize raises each stream's receive window right after its HEADERS went out,
+	// with the next frame read or within a millisecond: two WINDOW_UPDATEs that each hold the
+	// whole difference between this size and SETTINGS_INITIAL_WINDOW_SIZE, or 65535 before
+	// the server acknowledged ours (curl); 0: none.
+	StreamWindowSize uint32
+	PriorityFrames   []H2PriorityFrame // PRIORITY frames after the preface
 	// FirstStreamID is the first request's stream; 0 means 1. OkHttp starts at 3, keeping 1
 	// for an h2c upgrade.
 	FirstStreamID uint32
@@ -187,11 +230,16 @@ type H2Stack struct {
 // HTTP/1 (Firefox).
 type H2Idle struct {
 	Timeout      time.Duration // 0 keeps none idle, as ConnPolicy.IdleTimeout
+	NoTimeout    bool          // idle ones stay until the server ends them (Chrome); Timeout is 0
 	TCPKeepAlive time.Duration // set once h2 is negotiated; 0 sends no probes
 	// Ping sends a PING once the connection has read nothing for this long, and again that
 	// long after the next frame arrives; 0 sends none. The idle timeout still counts from
 	// the last stream.
 	Ping time.Duration
+	// PingTimeout ends the connection when nothing arrives for this long after that PING,
+	// streams open or not, with GOAWAY(INTERNAL_ERROR) unless OnError is ErrorClose; 0
+	// waits forever.
+	PingTimeout time.Duration
 }
 
 type (
@@ -221,14 +269,29 @@ type (
 	H2Writes struct {
 		// RequestWithPreface holds the preface's write for the first request's HEADERS.
 		RequestWithPreface bool
-		// HeadersWithBody holds a request's HEADERS for its body's first DATA frames, and
-		// with EndStreamAlone the empty END_STREAM frame, in one record (.NET, OkHttp).
+		// HeadersWithBody holds the HEADERS of a request with a body for its first DATA
+		// frames, and with EndStreamAlone the empty END_STREAM frame, in one record. Any
+		// other write on the connection takes them along sooner (.NET, OkHttp).
 		HeadersWithBody bool
+		// Data is how much of a body waits before it goes out.
+		Data DataWrite
 		// ControlRecords ends a record after the preface and after each frame other than
 		// HEADERS, CONTINUATION and DATA, so a write carries a record per control frame
 		// and per run of request frames (OkHttp's writer flushes each).
 		ControlRecords bool
 	}
+)
+
+// DataWrite is when the DATA of a body that arrives in pieces goes out.
+type DataWrite int
+
+const (
+	DataAtOnce DataWrite = iota // as the body yields it
+	// DataBuffered holds DATA frames, and HEADERS held before them, until 32 KiB wait, the
+	// body ends, a send window runs out or the connection writes anything else (.NET).
+	DataBuffered
+	// DataFilled fills each frame but the last to 16 KiB before it goes (OkHttp).
+	DataFilled
 )
 
 const (
@@ -268,8 +331,12 @@ type HPACKPolicy struct {
 	IndexStatic  StaticSet
 	Insert       Insert
 	Never        []string // lowercase names always sent never-indexed
+	NoIndex      []string // lowercase names, pseudo-headers included, Insert leaves out
 	MaxTableSize uint32   // the encoder's own cap; 0 means 4096
-	Literal      LiteralName
+	// AnnounceUnchanged announces the table size after every SETTINGS_HEADER_TABLE_SIZE,
+	// even one that leaves it as it was (nghttp2).
+	AnnounceUnchanged bool
+	Literal           LiteralName
 }
 
 // LiteralName is which table entry names a literal whose name a table holds.
@@ -379,6 +446,10 @@ type GoAwayPolicy struct {
 	Drain   DrainMode
 	OnError ErrorAction
 	OnClose CloseAction
+	// CloseDebug is the debug data of OnClose's GOAWAY.
+	CloseDebug string
+	// ErrorNoNotify closes the socket after a connection error without close_notify (curl).
+	ErrorNoNotify bool
 	// Overrides changes the GOAWAY that OnError writes for the causes it lists. Any other
 	// cause's GOAWAY carries the broken rule's code and no debug data.
 	Overrides []GoAwayOverride
@@ -559,20 +630,59 @@ func (c ConnPolicy) validate() error {
 	switch {
 	case c.IdleTimeout < 0:
 		return fmt.Errorf("negative idle timeout %v", c.IdleTimeout)
+	case c.IdleCheck < IdleOnTimer || c.IdleCheck > IdleOnRequest:
+		return fmt.Errorf("unknown idle check %d", c.IdleCheck)
+	case c.IdleCheck != IdleOnTimer && c.IdleTimeout == 0:
+		return errors.New("idle check without an idle timeout, which keeps none idle")
 	case c.TCPKeepAlive < 0:
 		return fmt.Errorf("negative TCP keep-alive %v", c.TCPKeepAlive)
+	}
+	if err := c.Retry.validate(); err != nil {
+		return fmt.Errorf("retry %w", err)
+	}
+	return nil
+}
+
+func (p RetryPolicy) validate() error {
+	if p.MaxAttempts < 0 {
+		return fmt.Errorf("max attempts: negative %d", p.MaxAttempts)
 	}
 	for _, r := range []struct {
 		what string
 		r    Resend
+		h1   bool
 	}{
-		{"h1 stale", c.Retry.H1Stale},
-		{"h2 stale", c.Retry.H2Stale},
-		{"conn error", c.Retry.ConnError},
+		{what: "h1 stale", r: p.H1Stale, h1: true},
+		{what: "h2 stale", r: p.H2Stale},
+		{what: "h1 new", r: p.H1New, h1: true},
+		{what: "h2 new", r: p.H2New},
+		{what: "h2 reset", r: p.H2Reset},
+		{what: "conn error", r: p.ConnError},
 	} {
-		if err := r.r.validate(); err != nil {
-			return fmt.Errorf("retry %s: %w", r.what, err)
+		err := r.r.validate()
+		switch {
+		case err != nil:
+		case p.MaxAttempts > 0 && r.r.Max != 0:
+			err = fmt.Errorf("max %d under max attempts %d", r.r.Max, p.MaxAttempts)
+		case r.r.EOFOnly && !r.h1:
+			err = errors.New("EOF only applies to HTTP/1")
 		}
+		if err != nil {
+			return fmt.Errorf("%s: %w", r.what, err)
+		}
+	}
+	if len(p.ConnErrorCauses) > 0 && p.ConnError.Mode == RetryNone {
+		return errors.New("conn error: causes with no mode")
+	}
+	seen := make(map[ConnErrorCause]bool, len(p.ConnErrorCauses))
+	for _, c := range p.ConnErrorCauses {
+		switch {
+		case c < CauseFrameSize || c > CausePush:
+			return fmt.Errorf("conn error: unknown cause %d", c)
+		case seen[c]:
+			return fmt.Errorf("conn error: cause %d appears twice", c)
+		}
+		seen[c] = true
 	}
 	return nil
 }
@@ -585,6 +695,8 @@ func (r Resend) validate() error {
 		return fmt.Errorf("negative max %d", r.Max)
 	case r.Mode == RetryNone && r.Max != 0:
 		return fmt.Errorf("max %d with no mode", r.Max)
+	case r.Mode == RetryNone && r.EOFOnly:
+		return errors.New("EOF only with no mode")
 	}
 	return nil
 }
@@ -704,6 +816,9 @@ func (h *H2Stack) validate() error {
 		return fmt.Errorf("stream window increment %d grows a stream's window past 2^31-1",
 			h.StreamWindowIncrement)
 	}
+	if err := h.validateWindowSize(); err != nil {
+		return err
+	}
 	for _, p := range h.PriorityFrames {
 		if err := p.validate(); err != nil {
 			return err
@@ -729,6 +844,8 @@ func (h *H2Stack) validate() error {
 		return fmt.Errorf("unknown start mode %d", h.Start)
 	case h.Writes.RequestWithPreface && h.Start == StartAfterSettings:
 		return errors.New("a request cannot share the preface's write and wait for SETTINGS")
+	case h.Writes.Data < DataAtOnce || h.Writes.Data > DataFilled:
+		return fmt.Errorf("unknown data write %d", h.Writes.Data)
 	case h.Flow.Growth != nil && h.Ping == nil:
 		return errors.New("window growth needs Ping to measure the round trip")
 	case h.Flow.Growth != nil && (h.Flow.Growth.Max == 0 || h.Flow.Growth.Max > _maxWindow):
@@ -742,7 +859,7 @@ func (h *H2Stack) validate() error {
 	case h.Refused < RefusalKeepOffering || h.Refused > RefusalH1Only:
 		return fmt.Errorf("unknown refusal mode %d", h.Refused)
 	}
-	if err := h.GoAway.validateOverrides(); err != nil {
+	if err := h.GoAway.validateDebug(); err != nil {
 		return err
 	}
 	if err := h.Idle.validate(); err != nil {
@@ -765,15 +882,49 @@ func (i *H2Idle) validate() error {
 		{"idle timeout", i.Timeout},
 		{"idle TCP keep-alive", i.TCPKeepAlive},
 		{"idle ping", i.Ping},
+		{"idle ping timeout", i.PingTimeout},
 	} {
 		if d.d < 0 {
 			return fmt.Errorf("negative %s %v", d.what, d.d)
 		}
 	}
+	switch {
+	case i.NoTimeout && i.Timeout != 0:
+		return fmt.Errorf("idle timeout %v under NoTimeout", i.Timeout)
+	case i.PingTimeout > 0 && i.Ping == 0:
+		return errors.New("idle ping timeout without an idle ping")
+	}
 	return nil
 }
 
-func (g GoAwayPolicy) validateOverrides() error {
+// validateWindowSize checks that StreamWindowSize raises the window, and that its two
+// updates keep it below 2^31.
+func (h *H2Stack) validateWindowSize() error {
+	target := int64(h.StreamWindowSize)
+	if target == 0 {
+		return nil
+	}
+	own := h.initialWindow()
+	if h.StreamWindowIncrement > 0 {
+		return errors.New("both a stream window increment and a stream window size")
+	}
+	if target <= max(own, _initialWindow) {
+		return fmt.Errorf("stream window size %d does not raise the initial window", target)
+	}
+	if own+2*(target-min(own, _initialWindow)) > _maxWindow {
+		return fmt.Errorf("stream window size %d grows a stream's window past 2^31-1", target)
+	}
+	return nil
+}
+
+func (g GoAwayPolicy) validateDebug() error {
+	switch {
+	case g.CloseDebug != "" && g.OnClose == CloseQuiet:
+		return errors.New("GOAWAY close debug data under CloseQuiet, which writes no GOAWAY")
+	case len(g.CloseDebug) > _maxGoAwayDebug:
+		return fmt.Errorf("GOAWAY close debug data of %d bytes is above %d", len(g.CloseDebug),
+			_maxGoAwayDebug)
+	}
 	if len(g.Overrides) > 0 && g.OnError == ErrorClose {
 		return errors.New("GOAWAY overrides under ErrorClose, which writes no GOAWAY")
 	}
@@ -861,6 +1012,11 @@ func (p HPACKPolicy) validate() error {
 			return fmt.Errorf("never-indexed name %q is not a lowercase token", name)
 		}
 	}
+	for _, name := range p.NoIndex {
+		if bare := strings.TrimPrefix(name, ":"); !isToken(bare) || strings.ToLower(bare) != bare {
+			return fmt.Errorf("unindexed name %q is not a lowercase token", name)
+		}
+	}
 	return nil
 }
 
@@ -880,6 +1036,7 @@ func (p *RTTProbe) validate() error {
 func (s HTTPStack) Clone() HTTPStack {
 	s.H1.Headers = slices.Clone(s.H1.Headers)
 	s.H1.Connect = slices.Clone(s.H1.Connect)
+	s.Conn.Retry.ConnErrorCauses = slices.Clone(s.Conn.Retry.ConnErrorCauses)
 	if s.H2 != nil {
 		h2 := *s.H2
 		h2.Settings = slices.Clone(h2.Settings)
@@ -887,6 +1044,7 @@ func (s HTTPStack) Clone() HTTPStack {
 		h2.Priority = clonePtr(h2.Priority)
 		h2.Headers = slices.Clone(h2.Headers)
 		h2.HPACK.Never = slices.Clone(h2.HPACK.Never)
+		h2.HPACK.NoIndex = slices.Clone(h2.HPACK.NoIndex)
 		h2.Flow.Growth = clonePtr(h2.Flow.Growth)
 		h2.Ping = clonePtr(h2.Ping)
 		h2.GoAway.Overrides = slices.Clone(h2.GoAway.Overrides)

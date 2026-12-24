@@ -90,18 +90,21 @@ func TestProfileJSONHTTPExample(t *testing.T) {
 			"conn_window_increment": 67043329,
 			"pseudo_order": [":method", ":scheme", ":authority", ":path"],
 			"hpack": {"huffman": "never", "index_static": [[2, 4], [6, 7]], "insert": "none"},
-			"start": "after_settings", "writes": {"headers_with_body": true},
+			"start": "after_settings", "writes": {"headers_with_body": true, "data": "buffered"},
 			"end_stream_alone": true, "flow": {"update_divisor": 8, "growth": {"max": 16777216}},
 			"ping": {"burst": 4, "interval_ms": 2000, "payload": "count_down",
 				"carry_window_update": true},
-			"goaway": {"drain": "close", "on_error": "goaway", "overrides": [
+			"goaway": {"drain": "close", "on_error": "goaway", "on_close": "goaway_always",
+				"close_debug": "bye", "overrides": [
 				{"cause": "push", "code": "INTERNAL_ERROR"},
 				{"cause": "frame_size", "debug": "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
 				{"cause": "flow_control", "code": "0x00001234"}]},
 			"refused": "no_alpn", "first_stream_id": 1,
-			"idle": {"timeout_ms": 170000, "tcp_keep_alive_ms": 600000, "ping_ms": 58000}},
-		"conn": {"idle_timeout_ms": 60000, "retry": {"h1_stale": {"mode": "no_body", "max": 3},
-			"conn_error": {"mode": "idempotent", "max": 9}}}
+			"idle": {"timeout_ms": 170000, "tcp_keep_alive_ms": 600000, "ping_ms": 58000,
+				"ping_timeout_ms": 8000}},
+		"conn": {"idle_timeout_ms": 60000, "idle_check": "request",
+			"retry": {"max_attempts": 4, "h1_stale": {"mode": "no_body", "eof_only": true},
+				"conn_error": {"mode": "safe"}, "conn_error_causes": ["push"]}}
 	}`
 	want := HTTPStack{
 		H1: H1Stack{Headers: HeaderTemplate{
@@ -127,7 +130,7 @@ func TestProfileJSONHTTPExample(t *testing.T) {
 				Insert:      InsertNone,
 			},
 			Start:          StartAfterSettings,
-			Writes:         H2Writes{HeadersWithBody: true},
+			Writes:         H2Writes{HeadersWithBody: true, Data: DataBuffered},
 			EndStreamAlone: true,
 			Flow:           FlowPolicy{UpdateDivisor: 8, Growth: &WindowGrowth{Max: 16 << 20}},
 			Ping: &RTTProbe{
@@ -139,6 +142,7 @@ func TestProfileJSONHTTPExample(t *testing.T) {
 			GoAway: GoAwayPolicy{
 				Drain:   DrainClose,
 				OnError: ErrorGoAway,
+				OnClose: CloseGoAwayAlways, CloseDebug: "bye",
 				Overrides: []GoAwayOverride{
 					{Cause: CausePush, Code: H2InternalError},
 					{Cause: CauseFrameSize, Debug: "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
@@ -148,13 +152,17 @@ func TestProfileJSONHTTPExample(t *testing.T) {
 			Refused: RefusalNoALPN,
 			Idle: &H2Idle{
 				Timeout: 170 * time.Second, TCPKeepAlive: 10 * time.Minute, Ping: 58 * time.Second,
+				PingTimeout: 8 * time.Second,
 			},
 		},
 		Conn: ConnPolicy{
 			IdleTimeout: time.Minute,
+			IdleCheck:   IdleOnRequest,
 			Retry: RetryPolicy{
-				H1Stale:   Resend{Mode: RetryNoBody, Max: 3},
-				ConnError: Resend{Mode: RetryIdempotent, Max: 9},
+				MaxAttempts:     4,
+				H1Stale:         Resend{Mode: RetryNoBody, EOFOnly: true},
+				ConnError:       Resend{Mode: RetrySafe},
+				ConnErrorCauses: []ConnErrorCause{CausePush},
 			},
 		},
 	}
@@ -220,7 +228,7 @@ func TestProfileJSONHTTPRejects(t *testing.T) {
 		want    string
 	}{
 		{name: "http in v2", version: 2, give: `"dotnet"`, want: "version 2 has no http"},
-		{name: "unknown name", version: 3, give: `"curl"`, want: `unknown http stack "curl"`},
+		{name: "unknown name", version: 3, give: `"wget"`, want: `unknown http stack "wget"`},
 		{name: "unknown field", version: 3, give: `{"h1": {"bogus": 1}}`, want: "bogus"},
 		{name: "unknown h2 field", version: 3, give: `{"h2": {` + h2 + `, "x": 1}}`, want: `"x"`},
 		{
@@ -317,6 +325,24 @@ func TestProfileJSONHTTPRejects(t *testing.T) {
 			version: 3,
 			give:    `{"conn": {"retry": {"h2_stale": {"mode": "always"}}}}`,
 			want:    `retry mode "always"`,
+		},
+		{
+			name:    "bad idle check",
+			version: 3,
+			give:    `{"conn": {"idle_check": "never"}}`,
+			want:    `idle check "never"`,
+		},
+		{
+			name:    "bad conn error cause",
+			version: 3,
+			give:    `{"conn": {"retry": {"conn_error_causes": ["ping"]}}}`,
+			want:    `connection error cause "ping"`,
+		},
+		{
+			name:    "bad data write",
+			version: 3,
+			give:    `{"h2": {` + h2 + `, "writes": {"data": "later"}}}`,
+			want:    `data write "later"`,
 		},
 		{
 			name:    "bad override cause",

@@ -56,7 +56,12 @@ type tlsConn struct {
 	raw *corkConn
 }
 
-var _ wire.RecordWriter = (*tlsConn)(nil)
+var (
+	_ wire.RecordWriter = (*tlsConn)(nil)
+	_ wire.SocketCloser = (*tlsConn)(nil)
+)
+
+func (c *tlsConn) CloseSocket() { c.raw.Conn.Close() }
 
 func (c *tlsConn) WriteRecords(records ...[]byte) error {
 	c.raw.cork()

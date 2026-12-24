@@ -10,6 +10,7 @@ import (
 	"net"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -87,6 +88,14 @@ type testConn struct {
 // then check that no goroutine leaked.
 func newTestConn(t *testing.T, s wiredin.H2Stack, idle time.Duration) *testConn {
 	t.Helper()
+	return newTestConnOver(t, s, idle, func(nc net.Conn) net.Conn { return nc })
+}
+
+// newTestConnOver is newTestConn with the client's end of the pipe wrapped.
+func newTestConnOver(
+	t *testing.T, s wiredin.H2Stack, idle time.Duration, wrap func(net.Conn) net.Conn,
+) *testConn {
+	t.Helper()
 	t.Cleanup(func() { goleak.VerifyNone(t) })
 	if err := (wiredin.HTTPStack{H2: &s}).Validate(); err != nil {
 		t.Fatal(err)
@@ -103,7 +112,7 @@ func newTestConn(t *testing.T, s wiredin.H2Stack, idle time.Duration) *testConn 
 	srv.enc = hpack.NewEncoder(&srv.encBuf)
 	go srv.read()
 	tc := &testConn{s: srv, gone: make(chan error, 1)}
-	tc.Conn = New(cnc, s, idle, func(_ *Conn, err error) { tc.gone <- err })
+	tc.Conn = New(wrap(cnc), s, idle, func(_ *Conn, err error) { tc.gone <- err })
 	t.Cleanup(func() {
 		tc.Close()
 		close(srv.stop)
@@ -271,7 +280,7 @@ func readAll(t *testing.T, r io.Reader) string {
 	return string(b)
 }
 
-// chunks is a request body that returns one chunk per Read, and EOF with the last.
+// chunks is a request body that returns at most one chunk per Read, and EOF with the last.
 type chunks []string
 
 func (c *chunks) Read(p []byte) (int, error) {
@@ -279,6 +288,10 @@ func (c *chunks) Read(p []byte) (int, error) {
 		return 0, io.EOF
 	}
 	n := copy(p, (*c)[0])
+	if n < len((*c)[0]) {
+		(*c)[0] = (*c)[0][n:]
+		return n, nil
+	}
 	*c = (*c)[1:]
 	if len(*c) == 0 {
 		return n, io.EOF
@@ -868,6 +881,193 @@ func TestConnClose(t *testing.T) {
 		}
 		tc.Close()
 	})
+}
+
+// TestLoopOpensWithFirstChunk checks that a body's start that came with the open goes out in
+// the HEADERS' write, whatever the server sends next.
+func TestLoopOpensWithFirstChunk(t *testing.T) {
+	stack := plain(func(s *wiredin.H2Stack) { s.Writes.HeadersWithBody = true })
+	h := newHarness(t, stack)
+	l := &loop{c: &Conn{}, m: h.m, calls: make(map[uint32]*call)}
+	if !l.c.Reserve() {
+		t.Fatal("Reserve() = false")
+	}
+	cl := newCall()
+	h.run(
+		func(h *harness) {
+			l.apply(h.now, opOpen{cl: cl, req: post(10), first: &opSend{
+				cl: cl, p: make([]byte, 10), end: true,
+			}})
+		},
+		recv(settings()),
+	)
+	assertLines(t, "writes", h.writes,
+		[]string{_preface, _postSent + "; DATA 1 10 END_STREAM", _ack})
+	if r := <-cl.sent; r.n != 10 || !r.done || r.err != nil {
+		t.Errorf("answer = %+v, want 10 bytes and done", r)
+	}
+}
+
+func TestAwaitFirst(t *testing.T) {
+	cl := newCall()
+	if o := cl.awaitFirst(); o != nil {
+		t.Errorf("awaitFirst() = %+v for a body that is not ready, want nil", o)
+	}
+	cl.first <- opSend{end: true}
+	if o := cl.awaitFirst(); o == nil || !o.end {
+		t.Errorf("awaitFirst() = %+v, want the first chunk", o)
+	}
+	close(cl.first)
+	if o := cl.awaitFirst(); o != nil {
+		t.Errorf("awaitFirst() = %+v for a body that failed, want nil", o)
+	}
+}
+
+// TestConnSlowBody checks a request whose body has nothing yet: its HEADERS wait until the
+// connection writes something else, which is not held back.
+func TestConnSlowBody(t *testing.T) {
+	tc := newTestConn(t, plain(func(s *wiredin.H2Stack) { s.Writes.HeadersWithBody = true }),
+		time.Minute)
+	tc.s.handshake()
+	body, pw := pipeBody()
+	rt := tc.start(context.Background(), postReq(body, 4))
+	// The PING may overtake the open, so ask until the HEADERS come along.
+	for f := (sframe{}); f.typ != http2.FrameHeaders; {
+		tc.s.check(tc.s.fr.WritePing(false, [8]byte{7}))
+		if f = tc.s.next(); f.typ == http2.FrameHeaders {
+			tc.s.expect("PING ACK")
+		}
+	}
+	if _, err := pw.Write([]byte("data")); err != nil {
+		t.Fatal(err)
+	}
+	tc.s.expect("DATA 1 4 END_STREAM")
+	tc.s.headers(1, true, ":status", "200")
+	if r := await(t, rt); r.err != nil {
+		t.Fatal(r.err)
+	}
+}
+
+// TestConnAbort checks that Abort closes the connection with nothing written, where the
+// stack's own close sends a GOAWAY.
+func TestConnAbort(t *testing.T) {
+	tc := newTestConn(t, plain(func(s *wiredin.H2Stack) {
+		s.GoAway.OnClose = wiredin.CloseGoAwayAlways
+	}), time.Minute)
+	tc.s.handshake()
+	rt := tc.start(context.Background(), get("/"))
+	tc.s.expect("HEADERS 1 END_STREAM")
+	tc.Abort()
+	tc.s.expect("EOF")
+	if r := await(t, rt); !errors.Is(r.err, wire.ErrConnClosed) {
+		t.Errorf("err = %v, want ErrConnClosed", r.err)
+	}
+}
+
+func TestConnRetire(t *testing.T) {
+	tc := newTestConn(t, plain(), time.Minute)
+	tc.s.handshake()
+	rt := tc.start(context.Background(), get("/"))
+	tc.s.expect("HEADERS 1 END_STREAM")
+	tc.Retire()
+	if tc.Reserve() {
+		t.Error("Reserve() = true after Retire")
+	}
+	tc.s.headers(1, true, ":status", "200")
+	if r := await(t, rt); r.err != nil {
+		t.Errorf("err = %v, want the open stream answered", r.err)
+	}
+}
+
+// notifyConn is a pipe that logs how its owner closes it.
+type notifyConn struct {
+	net.Conn
+	mu  sync.Mutex
+	log []string
+}
+
+func (c *notifyConn) CloseSocket() { c.note("socket"); c.Conn.Close() }
+
+func (c *notifyConn) Close() error { c.note("close"); return c.Conn.Close() }
+
+func (c *notifyConn) note(s string) {
+	c.mu.Lock()
+	c.log = append(c.log, s)
+	c.mu.Unlock()
+}
+
+// TestConnErrorNoNotify checks that a connection error closes the socket under TLS, and so
+// sends no close_notify, only under GoAwayPolicy.ErrorNoNotify.
+func TestConnErrorNoNotify(t *testing.T) {
+	tests := []struct {
+		name     string
+		noNotify bool
+		provoke  func(*fakeServer)
+		want     []string
+	}{
+		{name: "error", noNotify: true, want: []string{"socket", "close"},
+			provoke: func(s *fakeServer) {
+				s.check(s.fr.WriteRawFrame(http2.FrameSettings, 0, 0, make([]byte, 5)))
+				s.expect("GOAWAY FRAME_SIZE_ERROR", "EOF")
+			}},
+		{name: "error, notifying", want: []string{"close"},
+			provoke: func(s *fakeServer) {
+				s.check(s.fr.WriteRawFrame(http2.FrameSettings, 0, 0, make([]byte, 5)))
+				s.expect("GOAWAY FRAME_SIZE_ERROR", "EOF")
+			}},
+		{name: "own close", noNotify: true, want: []string{"close"},
+			provoke: func(*fakeServer) {}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var nc *notifyConn
+			tc := newTestConnOver(t, plain(func(s *wiredin.H2Stack) {
+				s.GoAway.OnError = wiredin.ErrorGoAway
+				s.GoAway.ErrorNoNotify = tt.noNotify
+			}), time.Minute, func(c net.Conn) net.Conn {
+				nc = &notifyConn{Conn: c}
+				return nc
+			})
+			tc.s.handshake()
+			tt.provoke(tc.s)
+			tc.Close()
+			nc.mu.Lock()
+			defer nc.mu.Unlock()
+			if !slices.Equal(nc.log, tt.want) {
+				t.Errorf("closed by %q, want %q", nc.log, tt.want)
+			}
+		})
+	}
+}
+
+// TestConnDataFilled checks OkHttp's DATA: whole 16 KiB frames, however small the body's
+// reads are, and the rest at its end.
+func TestConnDataFilled(t *testing.T) {
+	tests := []struct {
+		name string
+		data wiredin.DataWrite
+		want []string
+	}{
+		{name: "filled", data: wiredin.DataFilled,
+			want: []string{"HEADERS 1", "DATA 1 16384", "DATA 1 3616 END_STREAM"}},
+		{name: "at once", data: wiredin.DataAtOnce,
+			want: []string{"HEADERS 1", "DATA 1 5000", "DATA 1 5000", "DATA 1 5000",
+				"DATA 1 5000 END_STREAM"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tc := newTestConn(t, plain(func(s *wiredin.H2Stack) { s.Writes.Data = tt.data }),
+				time.Minute)
+			tc.s.handshake()
+			part := strings.Repeat("x", 5000)
+			rt := tc.start(context.Background(), postReq(chunked(part, part, part, part), -1))
+			tc.s.expect(tt.want...)
+			tc.s.headers(1, true, ":status", "200")
+			if r := await(t, rt); r.err != nil {
+				t.Fatal(r.err)
+			}
+		})
+	}
 }
 
 // recordConn logs each socket write as the length of each record in it.

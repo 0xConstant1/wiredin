@@ -110,9 +110,9 @@ func offersH2(p wiredin.Profile) bool {
 // Every error is a *RequestError.
 //
 // A request is resent, on any connection, up to five times when the server refused its
-// HTTP/2 stream (REFUSED_STREAM) or left it unprocessed under GOAWAY. It is also resent on
-// a newer connection, as the profile's Conn.Retry says per cause, when it failed before
-// any response byte on a reused connection or on an HTTP/2 connection error. A resend
+// HTTP/2 stream (REFUSED_STREAM) or left it unprocessed under GOAWAY. It is also resent, as
+// the profile's Conn.Retry says per cause, when it failed before any response byte. Under
+// Conn.Retry.MaxAttempts every resend shares that one budget. A resend
 // needs ctx live and Body, if any, to open again; when Body does not, Do returns the
 // first attempt's error.
 func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
@@ -124,8 +124,9 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 		first *RequestError
 		after uint64 // a resend takes only connections numbered above this
 		sent  [_resendCauses]int
+		retry = c.profile.HTTP.Conn.Retry
 	)
-	for {
+	for attempts := 1; ; attempts++ {
 		b, err := openBody(req.Body)
 		if err != nil {
 			if first != nil {
@@ -137,7 +138,7 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 		if b != nil {
 			w.Body = b.open
 		}
-		resp, seq, rerr := c.attempt(ctx, rt, &w, after)
+		resp, used, rerr := c.attempt(ctx, rt, &w, after)
 		b.closeUnopened()
 		if rerr == nil {
 			return resp, nil
@@ -146,14 +147,20 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 		if cause == _resendNone {
 			return nil, rerr
 		}
-		if sent[cause]++; sent[cause] > limit {
+		sent[cause]++
+		again := ctx.Err() == nil && sent[cause] <= limit
+		if retry.MaxAttempts > 0 {
+			again = ctx.Err() == nil && attempts < retry.MaxAttempts
+		}
+		if cause == _resendRefused && retry.RefusedCloses && used.h2 != nil {
+			c.retire(used.h2, !again)
+			after = used.seq
+		}
+		if !again {
 			return nil, rerr
 		}
-		if cause != _resendRefused {
-			after = seq
-		}
-		if ctx.Err() != nil {
-			return nil, rerr
+		if cause != _resendRefused && cause != _resendH2Reset {
+			after = used.seq
 		}
 		if first == nil {
 			first = rerr
@@ -168,10 +175,15 @@ const (
 	_resendNone resendCause = iota
 	// _resendRefused: the server never processed it, so any connection may carry it.
 	_resendRefused
-	// _resendH1Stale, _resendH2Stale: a reused connection of that protocol failed before
-	// any response byte, so only a newer connection may carry it.
+	// _resendH2Reset: the server reset the stream for another reason; any connection may
+	// carry it.
+	_resendH2Reset
+	// _resendH1Stale to _resendH2New: a connection of that protocol, reused or on its first
+	// request, failed before any response byte, so only a newer connection may carry it.
 	_resendH1Stale
 	_resendH2Stale
+	_resendH1New
+	_resendH2New
 	// _resendConnError: we found an HTTP/2 connection error before the response head, so
 	// only a newer connection may carry it.
 	_resendConnError
@@ -181,85 +193,110 @@ const (
 // resend returns why rerr may be sent again, and how many resends that cause allows.
 func (c *Client) resend(req *Request, rerr *RequestError) (resendCause, int) {
 	err := rerr.Err
-	if se, ok := errors.AsType[*StreamError](err); ok {
-		if se.Remote && se.Code == ErrCodeRefusedStream {
-			return _resendRefused, _maxRefusedResends
-		}
-		return _resendNone, 0
-	}
 	if _, ok := errors.AsType[*GoAwayError](err); ok {
 		return _resendRefused, _maxRefusedResends
 	}
-	retry := c.profile.HTTP.Conn.Retry
-	var (
-		cause resendCause
-		r     wiredin.Resend
-	)
-	switch _, connErr := errors.AsType[*ConnError](err); {
-	case connErr:
-		cause, r = _resendConnError, retry.ConnError
-	case !rerr.Reused || !errors.Is(err, ErrConnClosed):
-		return _resendNone, 0
-	case rerr.Proto == ProtoH2:
-		cause, r = _resendH2Stale, retry.H2Stale
-	default:
-		cause, r = _resendH1Stale, retry.H1Stale
-	}
-	if !allows(r.Mode, req) {
+	cause, r := failure(c.profile.HTTP.Conn.Retry, rerr)
+	switch {
+	case cause == _resendRefused:
+		return cause, _maxRefusedResends
+	case !allows(r.Mode, req, err), r.EOFOnly && !errors.Is(err, io.EOF):
 		return _resendNone, 0
 	}
 	return cause, max(r.Max, 1)
 }
 
-// allows reports whether mode resends req.
-func allows(mode wiredin.RetryMode, req *Request) bool {
+// failure returns the resend cause rerr falls under and what retry says about it.
+func failure(retry wiredin.RetryPolicy, rerr *RequestError) (resendCause, wiredin.Resend) {
+	if se, ok := errors.AsType[*StreamError](rerr.Err); ok {
+		switch {
+		case !se.Remote:
+			return _resendNone, wiredin.Resend{}
+		case se.Code == ErrCodeRefusedStream:
+			return _resendRefused, wiredin.Resend{}
+		case se.Code == ErrCodeCancel, se.Code == ErrCodeNo, se.Code == ErrCodeHTTP11Required:
+			return _resendNone, wiredin.Resend{}
+		}
+		return _resendH2Reset, retry.H2Reset
+	}
+	if ce, ok := errors.AsType[*ConnError](rerr.Err); ok {
+		if causes := retry.ConnErrorCauses; len(causes) > 0 && !slices.Contains(causes, ce.Cause) {
+			return _resendNone, wiredin.Resend{}
+		}
+		return _resendConnError, retry.ConnError
+	}
+	isH2 := rerr.Proto == ProtoH2
+	switch {
+	case !errors.Is(rerr.Err, ErrConnClosed):
+		return _resendNone, wiredin.Resend{}
+	case isH2 && rerr.Reused:
+		return _resendH2Stale, retry.H2Stale
+	case isH2:
+		return _resendH2New, retry.H2New
+	case rerr.Reused:
+		return _resendH1Stale, retry.H1Stale
+	}
+	return _resendH1New, retry.H1New
+}
+
+// allows reports whether mode resends req, which failed with err.
+func allows(mode wiredin.RetryMode, req *Request, err error) bool {
 	switch mode {
 	case wiredin.RetryUnanswered:
 		return true
-	case wiredin.RetryIdempotent:
-		return idempotent(req.Method)
+	case wiredin.RetrySafe:
+		_, unsent := errors.AsType[*wire.UnsentError](err)
+		return unsent || safe(req.Method)
 	case wiredin.RetryNoBody:
 		return req.Body == nil
 	}
 	return false
 }
 
-func idempotent(method string) bool {
+// safe reports whether method is one Firefox calls safe (nsHttpRequestHead::IsSafeMethod).
+func safe(method string) bool {
 	switch method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodTrace,
-		http.MethodPut, http.MethodDelete:
+		"PROPFIND", "REPORT", "SEARCH":
 		return true
 	}
 	return false
 }
 
-// attempt sends req once over a connection numbered above after, and returns the number
-// of the connection it used.
+// usedConn is the connection an attempt used: its number, and itself when it speaks h2.
+type usedConn struct {
+	seq uint64
+	h2  *conn2
+}
+
+// attempt sends req once over a connection numbered above after, and returns the
+// connection it used.
 func (c *Client) attempt(
 	ctx context.Context, rt route, req *wire.Request, after uint64,
-) (*Response, uint64, *RequestError) {
+) (*Response, usedConn, *RequestError) {
 	l, rerr := c.acquire(ctx, rt, after)
 	if rerr != nil {
-		return nil, 0, rerr
+		return nil, usedConn{}, rerr
 	}
 	if cn := l.h2; cn != nil {
 		resp, err := cn.c.RoundTrip(ctx, req)
 		if err != nil {
 			c.streamDone(cn)
-			return nil, cn.seq, &RequestError{
+			return nil, usedConn{seq: cn.seq, h2: cn}, &RequestError{
 				Phase: roundTripPhase(err), Proto: ProtoH2, Reused: l.reused, Err: err,
 			}
 		}
-		return newResponse(resp, cn.tls, l.reused, func() { c.streamDone(cn) }), cn.seq, nil
+		return newResponse(resp, cn.tls, l.reused, func() { c.streamDone(cn) }),
+			usedConn{seq: cn.seq, h2: cn}, nil
 	}
 	cn := l.h1
 	resp, err := cn.c.RoundTrip(ctx, req, func(*h1.Conn) { c.park(rt.key, cn) })
 	if err != nil {
-		return nil, cn.seq, &RequestError{
+		return nil, usedConn{seq: cn.seq}, &RequestError{
 			Phase: roundTripPhase(err), Proto: c.h1Proto(), Reused: l.reused, Err: err,
 		}
 	}
-	return newResponse(resp, cn.tls, l.reused, nil), cn.seq, nil
+	return newResponse(resp, cn.tls, l.reused, nil), usedConn{seq: cn.seq}, nil
 }
 
 func (c *Client) h1Proto() Proto {

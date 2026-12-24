@@ -317,7 +317,7 @@ func TestMergeCallerValue(t *testing.T) {
 			giveTemplate: dotnet,
 			giveCaller:   fields("Accept-Encoding", "GZIP;q=0.5"),
 			giveComputed: fields("Host", "h"),
-			want:         fields("Host", "h", "Accept-Encoding", "GZIP;q=0.5, br"),
+			want:         fields("Host", "h", "Accept-Encoding", "GZIP; q=0.5, br"),
 		},
 		{
 			name:         ".NET merges the caller's Accept-Encoding fields into the first",
@@ -380,6 +380,44 @@ func TestMergeCallerValue(t *testing.T) {
 			got := Merge(nil, tt.giveTemplate, tt.giveCaller, tt.giveComputed)
 			if !slices.Equal(got, tt.want) {
 				t.Errorf("Merge() =\n  %v\nwant\n  %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestMergeRespellsCallerValue holds what .NET 9 wrote for a caller's Accept-Encoding with
+// AutomaticDecompression set to GZip and Brotli.
+func TestMergeRespellsCallerValue(t *testing.T) {
+	template := wiredin.HeaderTemplate{
+		_slot,
+		{Name: "accept-encoding", Value: "gzip, br", Kind: wiredin.FieldDefault,
+			OnCaller: wiredin.CallerAppend},
+	}
+	tests := []struct{ give, want string }{
+		{give: "gzip;q=0.5", want: "gzip; q=0.5, br"},
+		{give: "gzip;q=0.5, , deflate;q=1", want: "gzip; q=0.5, deflate; q=1.0, br"},
+		{give: "gzip ; Q = 0.123", want: "gzip; q=0.123, br"},
+		{give: "gzip,br", want: "gzip, br"},
+		{give: "*;q=0", want: "*; q=0.0, gzip, br"},
+		{give: "gzip;q=0.12355,br;q=1.", want: "gzip; q=0.124, br; q=1.0"},
+		{give: "gzip;q=0.1234", want: "gzip; q=0.123, br"},
+		{give: "gzip;q=0.1235", want: "gzip; q=0.124, br"},
+		{give: "gzip;q=0.0005", want: "gzip; q=0.001, br"},
+		{give: "gzip;q=0.0004", want: "gzip; q=0.0, br"},
+		{give: "gzip;q=0.0625", want: "gzip; q=0.063, br"},
+		{give: "gzip;q=0.9995", want: "gzip; q=1.0, br"},
+		{give: "gzip;q=0.99949", want: "gzip; q=0.999, br"},
+		// Values it cannot read stay as they are and list nothing.
+		{give: "gzip;q=0.5;x=1", want: "gzip;q=0.5;x=1, gzip, br"},
+		{give: "identity, gzip;q=2", want: "identity, gzip;q=2, gzip, br"},
+		{give: "gzip;q=.5", want: "gzip;q=.5, gzip, br"},
+		{give: "", want: ", gzip, br"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.give, func(t *testing.T) {
+			got := Merge(nil, template, fields("accept-encoding", tt.give), nil)
+			if want := fields("accept-encoding", tt.want); !slices.Equal(got, want) {
+				t.Errorf("Merge() = %q, want %q", got, want)
 			}
 		})
 	}

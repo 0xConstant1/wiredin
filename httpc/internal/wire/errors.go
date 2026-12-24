@@ -17,6 +17,15 @@ var (
 	ErrBodyNotReplayable = errors.New("httpc: request body cannot be sent again")
 )
 
+// UnsentError marks a request that failed before the connection took any of it. It reads as
+// the failure it wraps.
+type UnsentError struct{ Err error }
+
+func (e *UnsentError) Error() string { return e.Err.Error() }
+
+// Unwrap returns the failure.
+func (e *UnsentError) Unwrap() error { return e.Err }
+
 // ErrCode is an HTTP/2 error code as on the wire (RFC 9113 7); String gives its name.
 type ErrCode = wiredin.H2ErrorCode
 
@@ -71,6 +80,7 @@ func (e *GoAwayError) Error() string {
 
 // ConnError is a connection error the client detected; Reason names the broken rule.
 type ConnError struct {
+	Cause  wiredin.ConnErrorCause
 	Code   ErrCode
 	Reason string
 }

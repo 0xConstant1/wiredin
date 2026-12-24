@@ -111,7 +111,7 @@ func (c *Conn) roundTrip(
 		case !errors.As(err, &we):
 			return nil, err
 		case !we.afterHead:
-			return nil, fmt.Errorf("%w: %w", wire.ErrConnClosed, we.err)
+			return nil, fmt.Errorf("%w: %w", wire.ErrConnClosed, &wire.UnsentError{Err: we.err})
 		}
 		// Servers answer early and close, so read on.
 		sent, sendErr = false, we.err

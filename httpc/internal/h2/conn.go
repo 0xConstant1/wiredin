@@ -41,14 +41,18 @@ type Conn struct {
 	gate   gate
 	onGone func(*Conn, error)
 	// controlRecords cuts each write into records as H2Writes.ControlRecords says.
-	controlRecords bool
+	controlRecords  bool
+	headersWithBody bool // H2Writes.HeadersWithBody
+	dataFilled      bool // H2Writes.Data is DataFilled
+	errorNoNotify   bool // GoAwayPolicy.ErrorNoNotify
 
 	ops     chan op       // unbuffered: callers → loop
 	frames  chan inbound  // unbuffered: reader → loop, frames in memory the loop may keep
 	ioErr   chan error    // size 2: the reader's and the writer's single failure each
 	kick    chan struct{} // size 1: loop → writer, "pending is not empty"
 	drained chan struct{} // size 1: writer → loop, queued fell under _writeHighWater
-	quit    chan struct{} // closed by Close
+	quit    chan struct{} // closed by Close and Abort
+	aborted atomic.Bool   // Abort came first
 	looped  chan struct{} // closed once the loop takes no more input
 	done    chan struct{} // closed once the loop, reader and writer returned
 
@@ -69,23 +73,26 @@ var _ io.Closer = (*Conn)(nil)
 // onGone, which may be nil, is called once from the connection's own goroutine after it
 // ended and its socket closed, holding no lock, with why it ended: the server's
 // *wire.GoAwayError once a drained connection closed, a *wire.ConnError, errIdle after
-// idleTimeout without streams (never under 0), errClosed after Close, or an error wrapping errConnLost.
-// onGone must not call Close.
+// idleTimeout without streams (never under 0), errPingTimeout, errClosed after Close or
+// Abort, or an error wrapping errConnLost. onGone must not call Close.
 func New(
 	nc net.Conn, s wiredin.H2Stack, idleTimeout time.Duration, onGone func(*Conn, error),
 ) *Conn {
 	c := &Conn{
-		nc:             nc,
-		onGone:         onGone,
-		controlRecords: s.Writes.ControlRecords,
-		ops:            make(chan op),
-		frames:         make(chan inbound),
-		ioErr:          make(chan error, 2),
-		kick:           make(chan struct{}, 1),
-		drained:        make(chan struct{}, 1),
-		quit:           make(chan struct{}),
-		looped:         make(chan struct{}),
-		done:           make(chan struct{}),
+		nc:              nc,
+		onGone:          onGone,
+		controlRecords:  s.Writes.ControlRecords,
+		headersWithBody: s.Writes.HeadersWithBody,
+		dataFilled:      s.Writes.Data == wiredin.DataFilled,
+		errorNoNotify:   s.GoAway.ErrorNoNotify,
+		ops:             make(chan op),
+		frames:          make(chan inbound),
+		ioErr:           make(chan error, 2),
+		kick:            make(chan struct{}, 1),
+		drained:         make(chan struct{}, 1),
+		quit:            make(chan struct{}),
+		looped:          make(chan struct{}),
+		done:            make(chan struct{}),
 	}
 	l := &loop{
 		c:         c,
@@ -113,6 +120,9 @@ func New(
 // stream waits on the connection until a slot frees.
 func (c *Conn) Reserve() bool { return c.gate.reserve() }
 
+// Retire makes every later Reserve fail; streams already taken go on.
+func (c *Conn) Retire() { c.gate.shut() }
+
 // RoundTrip sends req on the stream Reserve took and returns the response head. The
 // request body goes out from a goroutine of its own, in chunks as the windows allow.
 //
@@ -134,18 +144,26 @@ func (c *Conn) RoundTrip(ctx context.Context, req *wire.Request) (*wire.Response
 		}
 	}
 	cl := newCall()
-	select {
-	case c.ops <- opOpen{cl: cl, req: req}:
-	case <-c.looped:
-		if rc != nil {
-			rc.Close()
-		}
-		return nil, headErr(c.err)
-	}
+	open := opOpen{cl: cl, req: req}
 	if rc == nil {
 		close(cl.pumped)
 	} else {
 		go c.pump(cl, rc, req.ContentLength)
+		if c.headersWithBody {
+			open.first = cl.awaitFirst()
+		}
+	}
+	select {
+	case c.ops <- open:
+		cl.opened <- open.first != nil
+	case <-c.looped:
+		cl.leave()
+		<-cl.pumped
+		err := headErr(c.err)
+		if errors.Is(err, wire.ErrConnClosed) {
+			err = &wire.UnsentError{Err: err}
+		}
+		return nil, err
 	}
 	stop := context.AfterFunc(ctx, func() {
 		c.do(opReset{cl: cl, code: wire.ErrCodeCancel, err: ctx.Err()})
@@ -166,7 +184,7 @@ func (c *Conn) RoundTrip(ctx context.Context, req *wire.Request) (*wire.Response
 func headErr(err error) error {
 	switch {
 	case errors.Is(err, errConnLost), errors.Is(err, errClosed), errors.Is(err, errIdle),
-		errors.Is(err, errNoStreamIDs):
+		errors.Is(err, errPingTimeout), errors.Is(err, errNoStreamIDs):
 		return fmt.Errorf("%w: %w", wire.ErrConnClosed, err)
 	}
 	return err
@@ -178,6 +196,15 @@ func (c *Conn) Close() error {
 	c.closeOnce.Do(func() { close(c.quit) })
 	<-c.done
 	return nil
+}
+
+// Abort is Close with neither GOAWAY nor close_notify.
+func (c *Conn) Abort() {
+	c.closeOnce.Do(func() {
+		c.aborted.Store(true)
+		close(c.quit)
+	})
+	<-c.done
 }
 
 // do hands the loop an input, or drops it once the loop has ended.
@@ -279,10 +306,13 @@ func controlRecords(w []byte) [][]byte {
 type op interface{ isOp() }
 
 type (
-	// opOpen starts a stream for a reservation.
+	// opOpen starts a stream for a reservation. first, when set, is the start of the request
+	// body, so that nothing comes between its HEADERS and DATA; the loop answers it as an
+	// opSend.
 	opOpen struct {
-		cl  *call
-		req *wire.Request
+		cl    *call
+		req   *wire.Request
+		first *opSend
 	}
 	// opRelease gives back a reservation whose RoundTrip failed before opening.
 	opRelease struct{}
@@ -358,7 +388,11 @@ func (l *loop) run() {
 			l.expire(now)
 		case <-c.quit:
 			now = time.Now()
-			l.m.close(now)
+			if c.aborted.Load() {
+				l.m.abort(now, errClosed)
+			} else {
+				l.m.close(now)
+			}
 		}
 		l.settle(now)
 	}
@@ -415,6 +449,9 @@ func (l *loop) apply(now time.Time, o op) {
 		}
 		o.cl.id = id
 		l.calls[id] = o.cl
+		if o.first != nil {
+			o.cl.sent <- l.send(now, *o.first)
+		}
 	case opRelease:
 		l.c.gate.release()
 	case opSend:
@@ -551,6 +588,10 @@ func (l *loop) end() {
 	_ = c.nc.SetWriteDeadline(time.Now().Add(_closeFlush))
 	close(c.looped)
 	<-l.writeDone
+	_, broken := errors.AsType[*wire.ConnError](err)
+	if c.aborted.Load() || broken && c.errorNoNotify {
+		wire.CloseSocket(c.nc)
+	}
 	c.nc.Close()
 	<-l.readDone
 	if c.onGone != nil {

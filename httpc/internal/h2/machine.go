@@ -26,6 +26,11 @@ const (
 	// _defaultMaxStreams is the server's stream limit until its SETTINGS arrive, as .NET,
 	// Chrome and x/net assume.
 	_defaultMaxStreams = 100
+	// _raiseDelay is how soon after a request StreamWindowSize's WINDOW_UPDATEs go out when
+	// the server sends nothing. curl took 0.15 ms.
+	_raiseDelay = 500 * time.Microsecond
+	// _dataBuffer is the write buffer DataBuffered fills, .NET's.
+	_dataBuffer = 32 << 10
 )
 
 var (
@@ -35,6 +40,8 @@ var (
 	errIdle         = errors.New("h2: connection idle")
 	errNoStreamIDs  = errors.New("h2: no stream ids left")
 	errStreamClosed = errors.New("h2: stream closed")
+	// errPingTimeout is why the connection ended when an idle PING went unanswered.
+	errPingTimeout = errors.New("h2: PING timed out")
 )
 
 // phase is where the connection is in its life.
@@ -111,9 +118,10 @@ type machine struct {
 	cuts []int // where each socket write in out ends
 	// holdFirst keeps the preface's write open for the first HEADERS (RequestWithPreface).
 	holdFirst bool
-	// bodyWait keeps the write open for these streams' first DATA (HeadersWithBody).
-	bodyWait []uint32
-	events   []delivery
+	// lazyEnd is where the last frame in out that waits for more ends (HeadersWithBody,
+	// DataBuffered). While nothing follows it, its write stays open.
+	lazyEnd int
+	events  []delivery
 
 	phase   phase
 	reason  error             // why the connection ended
@@ -128,6 +136,7 @@ type machine struct {
 	// went out since.
 	lastRead   time.Time
 	idlePinged bool
+	pingedAt   time.Time // when that PING went out
 
 	peerWindow     int64 // the server's SETTINGS_INITIAL_WINDOW_SIZE
 	peerMaxFrame   uint32
@@ -139,8 +148,15 @@ type machine struct {
 	recvThreshold int64
 	ownWindow     int64 // our SETTINGS_INITIAL_WINDOW_SIZE
 	divisor       int64
-	pushDisabled  bool
-	ping          probe
+	// settingsAcked is set once the server acknowledged our SETTINGS.
+	settingsAcked bool
+	// opened is the streams whose HEADERS are in the current socket write, and toRaise those
+	// whose write ended, whose windows go up to StreamWindowSize at raiseAt or the next frame.
+	opened       []uint32
+	toRaise      []uint32
+	raiseAt      time.Time
+	pushDisabled bool
+	ping         probe
 
 	fields []wiredin.HeaderField // scratch for open
 	block  []byte                // scratch for HEADERS
@@ -210,6 +226,7 @@ func (m *machine) flush() [][]byte {
 		start = c
 	}
 	m.out = append([]byte(nil), m.out[start:]...)
+	m.lazyEnd = max(0, m.lazyEnd-start)
 	m.cuts = m.cuts[:0]
 	return writes
 }
@@ -235,11 +252,13 @@ func (m *machine) maxStreams() uint32 { return m.peerMaxStreams }
 
 // deadline returns when tick next has something to do, or the zero time for never.
 func (m *machine) deadline() time.Time {
-	c, p := m.closeAt(), m.pingAt()
-	if c.IsZero() || !p.IsZero() && p.Before(c) {
-		return p
+	var first time.Time
+	for _, d := range []time.Time{m.raiseAt, m.closeAt(), m.pingAt(), m.pingTimeoutAt()} {
+		if first.IsZero() || !d.IsZero() && d.Before(first) {
+			first = d
+		}
 	}
-	return c
+	return first
 }
 
 // closeAt returns when tick ends an idle connection, or the zero time while a stream is
@@ -260,13 +279,32 @@ func (m *machine) pingAt() time.Time {
 	return m.lastRead.Add(idle.Ping)
 }
 
-// tick sends the idle PING once it is due, and ends the connection once it has been idle
-// for the idle timeout, with a GOAWAY when the stack's OnClose says so. The caller makes
-// sure no stream is about to open.
+// pingTimeoutAt returns when tick gives up on H2Idle.Ping's PING, or the zero time for
+// never.
+func (m *machine) pingTimeoutAt() time.Time {
+	if !m.idlePinged || m.stack.Idle.PingTimeout == 0 || m.phase == phaseClosed {
+		return time.Time{}
+	}
+	return m.pingedAt.Add(m.stack.Idle.PingTimeout)
+}
+
+// tick raises new streams' windows, sends the idle PING once it is due, and ends the connection once that PING went
+// unanswered for its timeout, or once it has been idle for the idle timeout, with a GOAWAY
+// when the stack's OnClose says so. The caller makes sure no stream is about to open when
+// closeAt passed.
 func (m *machine) tick(now time.Time) {
+	if !m.raiseAt.IsZero() && !now.Before(m.raiseAt) {
+		m.raiseWindows()
+	}
+	if d := m.pingTimeoutAt(); !d.IsZero() && !now.Before(d) {
+		if m.stack.GoAway.OnError != wiredin.ErrorClose {
+			m.out = appendGoAway(m.out, wire.ErrCodeInternal, "")
+		}
+		m.finish(errPingTimeout)
+	}
 	if d := m.pingAt(); !d.IsZero() && !now.Before(d) {
 		m.out = appendPing(m.out, false, [8]byte{})
-		m.idlePinged = true
+		m.idlePinged, m.pingedAt = true, now
 	}
 	if d := m.closeAt(); !d.IsZero() && !now.Before(d) {
 		m.closeWith(errIdle)
@@ -336,7 +374,9 @@ func (m *machine) open(now time.Time, req *wire.Request) (uint32, error) {
 // END_STREAM goes on the last frame, or with EndStreamAlone on an empty DATA frame after
 // it. An empty p with end is that empty frame either way. 0 without done or an error
 // means waiting for a sendCredit, which a stream whose HEADERS are held also gets once
-// they go out. The first send releases the HEADERS HeadersWithBody holds.
+// they go out. Under DataBuffered the frames of a send that ends nothing wait for more. A
+// send that the windows refuse lets waiting HEADERS go, since a server may open a stream's
+// window only once it sees the stream.
 func (m *machine) send(now time.Time, id uint32, p []byte, end bool) (n int, done bool, err error) {
 	if m.phase == phaseClosed {
 		return 0, false, m.reason
@@ -348,9 +388,9 @@ func (m *machine) send(now time.Time, id uint32, p []byte, end bool) (n int, don
 	case s.send == sendHeld:
 		return 0, false, nil
 	}
-	m.unwait(id)
 	n = int(max(0, min(int64(len(p)), m.sendWindow, s.sendWindow)))
 	if n == 0 && (len(p) > 0 || !end) {
+		m.lazyEnd = 0
 		m.after(now)
 		return 0, false, nil
 	}
@@ -358,8 +398,13 @@ func (m *machine) send(now time.Time, id uint32, p []byte, end bool) (n int, don
 	s.sendWindow -= int64(n)
 	last := end && n == len(p)
 	alone := last && n > 0 && m.stack.EndStreamAlone
+	buffered := m.stack.Writes.Data == wiredin.DataBuffered
 	for rest := p[:n]; ; {
 		k := min(len(rest), int(m.peerMaxFrame))
+		if buffered && m.waiting()+_frameHeaderLen+k >= _dataBuffer {
+			m.lazyEnd = 0
+			m.cut()
+		}
 		m.out = appendData(m.out, id, last && !alone && k == len(rest), rest[:k])
 		if rest = rest[k:]; len(rest) == 0 {
 			break
@@ -367,6 +412,9 @@ func (m *machine) send(now time.Time, id uint32, p []byte, end bool) (n int, don
 	}
 	if alone {
 		m.out = appendData(m.out, id, true, nil)
+	}
+	if buffered && !last && m.sendWindow > 0 && s.sendWindow > 0 {
+		m.lazyEnd = len(m.out)
 	}
 	if last {
 		s.send = sendDone
@@ -448,6 +496,7 @@ func (m *machine) onFrame(now time.Time, in inbound) {
 	case inConnError:
 		m.connError(in.cause, in.code, in.reason)
 	}
+	m.raiseWindows()
 	m.after(now)
 }
 
@@ -465,6 +514,7 @@ func startsConn(in inbound) bool {
 
 func (m *machine) onSettings(in inSettings) {
 	if in.ack {
+		m.settingsAcked = true
 		return
 	}
 	limited := false
@@ -768,16 +818,16 @@ func (m *machine) connError(cause wiredin.ConnErrorCause, code wire.ErrCode, rea
 	case wiredin.ErrorGoAway:
 		m.out = appendGoAway(m.out, goAway, debug)
 	}
-	m.finish(&wire.ConnError{Code: code, Reason: reason})
+	m.finish(&wire.ConnError{Cause: cause, Code: code, Reason: reason})
 }
 
 // closeWith ends the connection on the client's side.
 func (m *machine) closeWith(reason error) {
 	switch m.stack.GoAway.OnClose {
 	case wiredin.CloseGoAway:
-		m.goAwayOnce(wire.ErrCodeNo, "")
+		m.goAwayOnce(wire.ErrCodeNo, m.stack.GoAway.CloseDebug)
 	case wiredin.CloseGoAwayAlways:
-		m.out = appendGoAway(m.out, wire.ErrCodeNo, "")
+		m.out = appendGoAway(m.out, wire.ErrCodeNo, m.stack.GoAway.CloseDebug)
 	}
 	m.finish(reason)
 }
@@ -800,12 +850,18 @@ func (m *machine) finish(reason error) {
 	m.phase = phaseClosed
 	m.reason = reason
 	m.holdFirst = false
-	m.bodyWait = nil
+	m.lazyEnd = 0
+	m.opened, m.toRaise, m.raiseAt = nil, nil, time.Time{}
 }
 
 // after ends an input: its frames become one socket write, held HEADERS that may now go
 // out each take their own, and a drained connection ends.
 func (m *machine) after(now time.Time) {
+	defer func() {
+		if len(m.toRaise) > 0 && m.raiseAt.IsZero() {
+			m.raiseAt = now.Add(_raiseDelay)
+		}
+	}()
 	m.cut()
 	for len(m.held) > 0 && m.canStart() {
 		h := m.held[0]
@@ -865,14 +921,12 @@ func (m *machine) writeHeaders(id uint32, s *stream, fields []wiredin.HeaderFiel
 		s.recvAvail += int64(inc)
 	}
 	m.holdFirst = false
-	if !end && m.stack.Writes.HeadersWithBody {
-		m.bodyWait = append(m.bodyWait, id)
+	if m.stack.StreamWindowSize > 0 {
+		m.opened = append(m.opened, id)
 	}
-}
-
-// unwait stops holding the write for stream id's first DATA.
-func (m *machine) unwait(id uint32) {
-	m.bodyWait = slices.DeleteFunc(m.bodyWait, func(w uint32) bool { return w == id })
+	if !end && m.stack.Writes.HeadersWithBody {
+		m.lazyEnd = len(m.out)
+	}
 }
 
 func cutAt(b []byte, n int) (head, tail []byte) {
@@ -944,7 +998,6 @@ func (m *machine) closeIfDone(now time.Time, id uint32, s *stream) {
 
 func (m *machine) remove(now time.Time, id uint32) {
 	delete(m.streams, id)
-	m.unwait(id)
 	m.held = slices.DeleteFunc(m.held, func(h heldHeaders) bool { return h.id == id })
 	if len(m.streams) == 0 {
 		m.idleSince = now
@@ -958,16 +1011,44 @@ func (m *machine) ids() []uint32 {
 
 func (m *machine) emit(d delivery) { m.events = append(m.events, d) }
 
-// cut ends the current socket write, unless it is held for a request's frames.
+// cut ends the current socket write, unless the preface waits for the first request or the
+// write ends in a frame that waits for more.
 func (m *machine) cut() {
-	if m.holdFirst || len(m.bodyWait) > 0 {
+	if m.holdFirst || m.waiting() == 0 || m.lazyEnd == len(m.out) {
 		return
 	}
-	last := 0
-	if len(m.cuts) > 0 {
-		last = m.cuts[len(m.cuts)-1]
+	m.cuts = append(m.cuts, len(m.out))
+	m.toRaise = append(m.toRaise, m.opened...)
+	m.opened = m.opened[:0]
+}
+
+// raiseWindows gives the streams whose HEADERS went out their StreamWindowSize. curl
+// compares its size with the window nghttp2 holds, which is 65535 until the server
+// acknowledges our SETTINGS, and sends the difference twice: once from
+// nghttp2_session_set_local_window_size and once from nghttp2_submit_window_update.
+func (m *machine) raiseWindows() {
+	window := int64(_defaultWindow)
+	if m.settingsAcked {
+		window = m.ownWindow
 	}
-	if len(m.out) > last {
-		m.cuts = append(m.cuts, len(m.out))
+	inc := int64(m.stack.StreamWindowSize) - window
+	for _, id := range m.toRaise {
+		s := m.live(id)
+		if s == nil || s.recv == recvDone || m.phase == phaseClosed {
+			continue
+		}
+		m.out = appendWindowUpdate(m.out, id, uint32(inc))
+		m.out = appendWindowUpdate(m.out, id, uint32(inc))
+		s.recvWindow += 2 * inc
+		s.recvAvail += 2 * inc
 	}
+	m.toRaise, m.raiseAt = m.toRaise[:0], time.Time{}
+}
+
+// waiting returns how many bytes the current socket write holds.
+func (m *machine) waiting() int {
+	if len(m.cuts) == 0 {
+		return len(m.out)
+	}
+	return len(m.out) - m.cuts[len(m.cuts)-1]
 }

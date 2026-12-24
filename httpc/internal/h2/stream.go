@@ -6,10 +6,16 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"time"
 
 	"github.com/0xConstant1/wiredin"
 	"github.com/0xConstant1/wiredin/httpc/internal/wire"
 )
+
+// _bodyGrace is how long a request waits for the start of its body under HeadersWithBody. A
+// body in memory is ready well within it. The clients that write both together do so from
+// one thread, where nothing else on the connection comes between them.
+const _bodyGrace = time.Millisecond
 
 // call is one request's stream as the loop, the RoundTrip, the request body's pump and the
 // response body share it. The loop owns id and headSent; mu guards the response.
@@ -17,6 +23,8 @@ type call struct {
 	id       uint32 // 0 until the loop opens the stream
 	headSent bool
 
+	first  chan opSend     // size 1: the request body's start, or closed when it failed
+	opened chan bool       // size 1: the stream's opOpen went out, with first or without
 	head   chan headResult // size 1: the loop sends exactly once
 	sent   chan sendResult // size 1: the loop answers each opSend
 	credit chan struct{}   // size 1: kicked when the send windows may have opened
@@ -49,6 +57,8 @@ type sendResult struct {
 func newCall() *call {
 	gone, leave := context.WithCancel(context.Background())
 	return &call{
+		first:  make(chan opSend, 1),
+		opened: make(chan bool, 1),
 		head:   make(chan headResult, 1),
 		sent:   make(chan sendResult, 1),
 		credit: make(chan struct{}, 1),
@@ -57,6 +67,21 @@ func newCall() *call {
 		leave:  leave,
 		pumped: make(chan struct{}),
 	}
+}
+
+// awaitFirst returns the start of the request body, or nil when it is not ready within
+// _bodyGrace, for then the HEADERS go to the loop without it.
+func (cl *call) awaitFirst() *opSend {
+	t := time.NewTimer(_bodyGrace)
+	defer t.Stop()
+	select {
+	case o, ok := <-cl.first:
+		if ok {
+			return &o
+		}
+	case <-t.C:
+	}
+	return nil
 }
 
 // push adds response body bytes, which the call now owns, and the end of the response.
@@ -210,38 +235,59 @@ func (c *Conn) pump(cl *call, rc io.ReadCloser, length int64) {
 }
 
 // sendBody reads one chunk ahead, so that END_STREAM rides on the last DATA frame rather
-// than on an empty one of its own, unless the stack says EndStreamAlone.
+// than on an empty one of its own, unless the stack says EndStreamAlone. It offers the first
+// chunk to the RoundTrip that opens the stream, and hands the loop nothing before that.
 func (c *Conn) sendBody(cl *call, r io.Reader, length int64) error {
-	src := bodySource{r: r, rest: length}
+	src := bodySource{r: r, rest: length, fill: c.dataFilled}
 	cur, next := make([]byte, _bodyChunk), make([]byte, _bodyChunk)
 	n, eof, err := src.read(cur)
-	for err == nil {
+	for started := false; ; started = true {
 		var m int
 		var nextEOF bool
-		if !eof {
-			if m, nextEOF, err = src.read(next); err != nil {
-				break
-			}
+		if err == nil && !eof {
+			m, nextEOF, err = src.read(next)
 			eof = m == 0
 		}
-		if !c.sendAll(cl, cur[:n], eof) || eof {
+		sent := false
+		if !started {
+			if err != nil {
+				close(cl.first)
+			} else {
+				cl.first <- opSend{cl: cl, p: cur[:n], end: eof}
+			}
+			select {
+			case sent = <-cl.opened:
+			case <-cl.gone.Done():
+				return nil
+			}
+		}
+		if err != nil {
+			return err
+		}
+		if !c.sendAll(cl, cur[:n], eof, sent) || eof {
 			return nil
 		}
 		cur, next, n, eof = next, cur, m, nextEOF
 	}
-	return err
 }
 
 // sendAll hands p to the loop until it all went out, waiting for credit between tries,
-// and reports false once the stream ended.
-func (c *Conn) sendAll(cl *call, p []byte, end bool) bool {
-	for {
+// and reports false once the stream ended. sent says that the loop has p already.
+func (c *Conn) sendAll(cl *call, p []byte, end, sent bool) bool {
+	for ; ; sent = false {
+		if !sent {
+			select {
+			case c.ops <- opSend{cl: cl, p: p, end: end}:
+			case <-c.looped:
+				return false
+			}
+		}
+		var r sendResult
 		select {
-		case c.ops <- opSend{cl: cl, p: p, end: end}:
-		case <-c.looped:
+		case r = <-cl.sent:
+		case <-cl.gone.Done():
 			return false
 		}
-		r := <-cl.sent
 		switch p = p[r.n:]; {
 		case r.err != nil:
 			return false
@@ -263,6 +309,7 @@ func (c *Conn) sendAll(cl *call, p []byte, end bool) bool {
 type bodySource struct {
 	r    io.Reader
 	rest int64
+	fill bool // read fills p unless the body ends first (DataFilled)
 }
 
 // read reads at least one byte unless the body ended, and reports whether it did.
@@ -274,8 +321,10 @@ func (s *bodySource) read(p []byte) (int, bool, error) {
 		p = p[:s.rest]
 	}
 	n, err := s.r.Read(p)
-	for n == 0 && err == nil {
-		n, err = s.r.Read(p)
+	for err == nil && (n == 0 || s.fill && n < len(p)) {
+		var k int
+		k, err = s.r.Read(p[n:])
+		n += k
 	}
 	eof := errors.Is(err, io.EOF)
 	if err != nil && !eof {

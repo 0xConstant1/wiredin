@@ -21,3 +21,14 @@ func WriteRecords(nc net.Conn, records ...[]byte) error {
 	_, err := nc.Write(slices.Concat(records...))
 	return err
 }
+
+// CloseSocket closes the socket under nc with no TLS alert, when nc is a SocketCloser. The
+// caller still closes nc.
+func CloseSocket(nc net.Conn) {
+	if sc, ok := nc.(SocketCloser); ok {
+		sc.CloseSocket()
+	}
+}
+
+// SocketCloser is a TLS connection that can close its socket without a close_notify.
+type SocketCloser interface{ CloseSocket() }

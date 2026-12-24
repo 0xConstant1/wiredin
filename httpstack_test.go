@@ -56,10 +56,14 @@ func fullHTTPStack() HTTPStack {
 				IndexStatic: StaticIndexes(2, 3, 4, 6, 7, 16),
 				Insert:      InsertRegular,
 				Never:       []string{"cookie"},
+				NoIndex:     []string{":path", "etag"},
 				Literal:     NameLast,
+
+				AnnounceUnchanged: true,
 			},
 			Writes: H2Writes{
-				RequestWithPreface: true, HeadersWithBody: true, ControlRecords: true,
+				RequestWithPreface: true, HeadersWithBody: true, Data: DataBuffered,
+				ControlRecords: true,
 			},
 			EndStreamAlone: true,
 			Flow:           FlowPolicy{UpdateDivisor: 8, Growth: &WindowGrowth{Max: 16 << 20}},
@@ -72,6 +76,7 @@ func fullHTTPStack() HTTPStack {
 			GoAway: GoAwayPolicy{
 				Drain:   DrainClose,
 				OnError: ErrorGoAwayAndResets,
+				OnClose: CloseGoAway, CloseDebug: "bye\x00", ErrorNoNotify: true,
 				Overrides: []GoAwayOverride{
 					{Cause: CauseFrameSize, Debug: "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
 					{Cause: CausePush, Code: H2InternalError},
@@ -81,14 +86,21 @@ func fullHTTPStack() HTTPStack {
 			Refused: RefusalNoALPN,
 			Idle: &H2Idle{
 				Timeout: 170 * time.Second, TCPKeepAlive: 10 * time.Minute, Ping: 58 * time.Second,
+				PingTimeout: 8 * time.Second,
 			},
 		},
 		Conn: ConnPolicy{
 			IdleTimeout: time.Minute,
+			IdleCheck:   IdleOnSocketRequest,
 			Retry: RetryPolicy{
-				H1Stale:   Resend{Mode: RetryNoBody, Max: 3},
-				H2Stale:   Resend{Mode: RetryUnanswered},
-				ConnError: Resend{Mode: RetryIdempotent, Max: 9},
+				H1Stale:         Resend{Mode: RetryNoBody, Max: 3, EOFOnly: true},
+				H2Stale:         Resend{Mode: RetryUnanswered},
+				H1New:           Resend{Mode: RetrySafe},
+				H2New:           Resend{Mode: RetryUnanswered, Max: 2},
+				H2Reset:         Resend{Mode: RetryNoBody, Max: 4},
+				ConnError:       Resend{Mode: RetrySafe, Max: 9},
+				ConnErrorCauses: []ConnErrorCause{CausePush, CauseFrameSize},
+				RefusedCloses:   true,
 			},
 		},
 	}
@@ -124,6 +136,17 @@ func TestHTTPStackValidateAccepts(t *testing.T) {
 					Huffman: HuffmanNever, Insert: InsertNone, IndexStatic: StaticSpan(1, 61),
 				},
 			}},
+		},
+		{
+			name: "h2 without an idle limit",
+			give: HTTPStack{
+				H2: &H2Stack{
+					PseudoOrder: minimalH2().PseudoOrder,
+					HPACK:       minimalH2().HPACK,
+					Idle:        &H2Idle{NoTimeout: true},
+				},
+				Conn: ConnPolicy{IdleTimeout: time.Minute, IdleCheck: IdleOnRequest},
+			},
 		},
 		{
 			name: "named caller fields and default with empty value",
@@ -479,6 +502,105 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 			want: "conn: retry h2 stale: max 2 with no mode",
 		},
 		{
+			name: "unknown idle check",
+			give: func(s *HTTPStack) { s.Conn.IdleCheck = IdleOnRequest + 1 },
+			want: "conn: unknown idle check 3",
+		},
+		{
+			name: "idle check with nothing kept idle",
+			give: func(s *HTTPStack) { s.Conn.IdleTimeout = 0 },
+			want: "conn: idle check without an idle timeout",
+		},
+		{
+			name: "h2 idle timeout that never comes",
+			give: func(s *HTTPStack) { s.H2.Idle.NoTimeout = true },
+			want: "h2: idle timeout 2m50s under NoTimeout",
+		},
+		{
+			name: "negative h2 idle ping timeout",
+			give: func(s *HTTPStack) { s.H2.Idle.PingTimeout = -time.Second },
+			want: "h2: negative idle ping timeout -1s",
+		},
+		{
+			name: "h2 idle ping timeout without a ping",
+			give: func(s *HTTPStack) { s.H2.Idle.Ping = 0 },
+			want: "h2: idle ping timeout without an idle ping",
+		},
+		{
+			name: "negative max attempts",
+			give: func(s *HTTPStack) { s.Conn.Retry.MaxAttempts = -1 },
+			want: "conn: retry max attempts: negative -1",
+		},
+		{
+			name: "resend max under max attempts",
+			give: func(s *HTTPStack) { s.Conn.Retry.MaxAttempts = 10 },
+			want: "conn: retry h1 stale: max 3 under max attempts 10",
+		},
+		{
+			name: "EOF only over h2",
+			give: func(s *HTTPStack) { s.Conn.Retry.H2New.EOFOnly = true },
+			want: "conn: retry h2 new: EOF only applies to HTTP/1",
+		},
+		{
+			name: "EOF only with no mode",
+			give: func(s *HTTPStack) { s.Conn.Retry.H1New = Resend{EOFOnly: true} },
+			want: "conn: retry h1 new: EOF only with no mode",
+		},
+		{
+			name: "conn error causes with no mode",
+			give: func(s *HTTPStack) { s.Conn.Retry.ConnError = Resend{} },
+			want: "conn: retry conn error: causes with no mode",
+		},
+		{
+			name: "unknown conn error cause",
+			give: func(s *HTTPStack) { s.Conn.Retry.ConnErrorCauses[0] = CausePush + 1 },
+			want: "conn: retry conn error: unknown cause 10",
+		},
+		{
+			name: "conn error cause twice",
+			give: func(s *HTTPStack) { s.Conn.Retry.ConnErrorCauses[0] = CauseFrameSize },
+			want: "conn: retry conn error: cause 1 appears twice",
+		},
+		{
+			name: "unknown data write",
+			give: func(s *HTTPStack) { s.H2.Writes.Data = DataFilled + 1 },
+			want: "h2: unknown data write 3",
+		},
+		{
+			name: "stream window raised two ways",
+			give: func(s *HTTPStack) { s.H2.StreamWindowSize = 10 << 20 },
+			want: "h2: both a stream window increment and a stream window size",
+		},
+		{
+			name: "stream window size below the initial window",
+			give: func(s *HTTPStack) {
+				s.H2.StreamWindowIncrement, s.H2.StreamWindowSize = 0, 6291456
+			},
+			want: "h2: stream window size 6291456 does not raise",
+		},
+		{
+			name: "stream window size that overflows twice over",
+			give: func(s *HTTPStack) {
+				s.H2.StreamWindowIncrement, s.H2.StreamWindowSize = 0, 1<<30
+			},
+			want: "h2: stream window size 1073741824 grows a stream's window past 2^31-1",
+		},
+		{
+			name: "uppercase unindexed name",
+			give: func(s *HTTPStack) { s.H2.HPACK.NoIndex = []string{"ETag"} },
+			want: `h2: hpack: unindexed name "ETag"`,
+		},
+		{
+			name: "close debug with no goaway",
+			give: func(s *HTTPStack) { s.H2.GoAway.OnClose = CloseQuiet },
+			want: "h2: GOAWAY close debug data under CloseQuiet",
+		},
+		{
+			name: "close debug past a frame",
+			give: func(s *HTTPStack) { s.H2.GoAway.CloseDebug = strings.Repeat("x", 1<<14-7) },
+			want: "h2: GOAWAY close debug data of 16377 bytes is above 16376",
+		},
+		{
 			name: "unknown caller value",
 			give: func(s *HTTPStack) { s.H1.Headers[4].OnCaller = CallerAppend + 1 },
 			want: `h1: headers: field "Content-Length" has unknown caller value 3`,
@@ -570,6 +692,38 @@ func assertDisjoint(t *testing.T, path string, a, b reflect.Value) {
 		}
 	case reflect.Map, reflect.Interface, reflect.Func, reflect.Chan:
 		t.Errorf("%s: assertDisjoint does not handle %s", path, a.Kind())
+	}
+}
+
+// TestNavigationStacks checks that a navigation differs from the same browser's fetch() only
+// in its header templates and stream weight.
+func TestNavigationStacks(t *testing.T) {
+	for _, browser := range []string{"chrome", "firefox"} {
+		t.Run(browser, func(t *testing.T) {
+			fetch, ok := HTTPStackByName(browser)
+			nav, navOK := HTTPStackByName(browser + "-nav")
+			if !ok || !navOK {
+				t.Fatalf("HTTPStackByName found %v, %v", ok, navOK)
+			}
+			if err := nav.Validate(); err != nil {
+				t.Fatal(err)
+			}
+			if nav.H2.Priority.Weight <= fetch.H2.Priority.Weight {
+				t.Errorf("weight = %d, want above fetch's %d", nav.H2.Priority.Weight,
+					fetch.H2.Priority.Weight)
+			}
+			nav.H1.Headers, nav.H2.Headers = fetch.H1.Headers, fetch.H2.Headers
+			nav.H2.Priority.Weight = fetch.H2.Priority.Weight
+			if !reflect.DeepEqual(nav, fetch) {
+				t.Errorf("stack = %+v, want fetch's %+v", nav, fetch)
+			}
+		})
+	}
+}
+
+func TestHTTPStackByNameUnknown(t *testing.T) {
+	if s, ok := HTTPStackByName("wget"); ok || !reflect.DeepEqual(s, HTTPStack{}) {
+		t.Errorf("HTTPStackByName(wget) = %+v, %v; want none", s, ok)
 	}
 }
 

@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -253,6 +256,50 @@ func TestRoundTripWritesHead(t *testing.T) {
 }
 
 // TestRoundTripTitleCase checks CaseTitle against Python's str.title() of each name.
+// TestLabHead checks the named stacks' GET, byte for byte, against their client's capture on
+// the lab's port 8476.
+func TestLabHead(t *testing.T) {
+	tests := []struct {
+		stack  string // also the capture's directory under conformance/golden
+		caller []wiredin.HeaderField
+	}{
+		{stack: "chrome-nav", caller: fields("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) "+
+			"AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36")},
+		{stack: "firefox-nav"},
+		{stack: "curl", caller: fields("User-Agent", "lab/curl/h1-close")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.stack, func(t *testing.T) {
+			b, err := os.ReadFile(filepath.Join("..", "..", "..", "conformance", "golden", tt.stack,
+				"http", "8476.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var capture struct {
+				Conns []struct{ Requests []struct{ Head string } }
+			}
+			if err := json.Unmarshal(b, &capture); err != nil {
+				t.Fatal(err)
+			}
+			stack, ok := wiredin.HTTPStackByName(tt.stack)
+			if !ok || len(capture.Conns) == 0 || len(capture.Conns[0].Requests) == 0 {
+				t.Fatalf("stack found: %v, capture: %+v", ok, capture)
+			}
+			nc := &scriptConn{r: strings.NewReader("HTTP/1.1 204 No Content\r\n\r\n")}
+			_, err = New(nc, stack.H1).RoundTrip(context.Background(), &wire.Request{
+				Method: "GET", Authority: "http-" + tt.stack + ".lab:8476", Path: "/api?t=caps",
+				Header: tt.caller,
+			}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := strings.Join(nc.writes, ""), capture.Conns[0].Requests[0].Head; got != want {
+				t.Errorf("head =\n%s\nwant\n%s", got, want)
+			}
+		})
+	}
+}
+
 func TestRoundTripTitleCase(t *testing.T) {
 	tests := []struct {
 		give string
@@ -619,6 +666,30 @@ func TestRoundTripRequestBodyErrors(t *testing.T) {
 			_, err := New(nc, wiredin.H1Stack{}).RoundTrip(context.Background(), req, nil)
 			if !errors.Is(err, tt.wantErr) || errors.Is(err, wire.ErrConnClosed) || !nc.closed {
 				t.Errorf("err = %v, closed %v; want %v, closed", err, nc.closed, tt.wantErr)
+			}
+		})
+	}
+}
+
+// TestRoundTripMarksUnsent checks that only a request whose head never went out is marked
+// as unsent.
+func TestRoundTripMarksUnsent(t *testing.T) {
+	errWrite := errors.New("broken pipe")
+	tests := []struct {
+		name string
+		give *scriptConn
+		want bool
+	}{
+		{name: "head write failed", want: true,
+			give: &scriptConn{r: strings.NewReader(""), writeErr: errWrite}},
+		{name: "closed before an answer", give: &scriptConn{r: strings.NewReader("")}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := New(tt.give, wiredin.H1Stack{}).RoundTrip(context.Background(), _get, nil)
+			_, unsent := errors.AsType[*wire.UnsentError](err)
+			if unsent != tt.want || !errors.Is(err, wire.ErrConnClosed) {
+				t.Errorf("err = %v, unsent %v; want ErrConnClosed, unsent %v", err, unsent, tt.want)
 			}
 		})
 	}

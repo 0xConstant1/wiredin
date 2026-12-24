@@ -21,6 +21,7 @@ var _labUA = map[string]string{
 	"okhttp":  "okhttp",
 	"python":  "python",
 	"openssl": "openssl",
+	"curl":    "curl",
 }
 
 // _postBody is what every reference client POSTs for a post: URL.

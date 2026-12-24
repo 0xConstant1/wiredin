@@ -140,7 +140,7 @@ func main() {
 	pem, _ := os.ReadFile("/certs/ca.pem")
 	pool.AppendCertsFromPEM(pem)
 	if os.Getenv("LAB_HTTP") != "" {
-		c, err := httpc.New(p(), httpc.WithTLSConfig(&tls.Config{RootCAs: pool}))
+		c, err := httpc.New(httpProfile(name), httpc.WithTLSConfig(&tls.Config{RootCAs: pool}))
 		if err != nil {
 			panic(err)
 		}

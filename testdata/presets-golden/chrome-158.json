@@ -557,10 +557,15 @@
 						"debug": "PUSH_PROMISE received"
 					}
 				]
+			},
+			"idle": {
+				"no_timeout": true,
+				"tcp_keep_alive_ms": 45000
 			}
 		},
 		"conn": {
 			"idle_timeout_ms": 300000,
+			"idle_check": "socket_request",
 			"tcp_keep_alive_ms": 45000,
 			"retry": {
 				"h1_stale": {

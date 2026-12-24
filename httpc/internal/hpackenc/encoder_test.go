@@ -89,6 +89,43 @@ func TestAppend(t *testing.T) {
 			want:   "82",
 		},
 		{
+			name: "NoIndex keeps a name out of the table, as a plain literal",
+			policy: wiredin.HPACKPolicy{
+				Huffman:     wiredin.HuffmanNever,
+				IndexStatic: all,
+				Insert:      wiredin.InsertAll,
+				NoIndex:     []string{":path"},
+			},
+			prime: blocks(fields(":path", "/a", "x-a", "1")),
+			give:  fields(":path", "/", ":path", "/a", "x-a", "1"),
+			want:  "84" + "04022f61" + "be",
+		},
+		{
+			name: "AnnounceUnchanged repeats a size the table already has",
+			policy: wiredin.HPACKPolicy{
+				Huffman:           wiredin.HuffmanNever,
+				IndexStatic:       all,
+				Insert:            wiredin.InsertAll,
+				MaxTableSize:      4096,
+				AnnounceUnchanged: true,
+			},
+			sizes: []uint32{65536},
+			give:  fields(":method", "GET"),
+			want:  "3fe11f" + "82",
+		},
+		{
+			name: "AnnounceUnchanged says nothing the peer did not ask for",
+			policy: wiredin.HPACKPolicy{
+				Huffman:           wiredin.HuffmanNever,
+				IndexStatic:       all,
+				Insert:            wiredin.InsertAll,
+				MaxTableSize:      4096,
+				AnnounceUnchanged: true,
+			},
+			give: fields(":method", "GET"),
+			want: "82",
+		},
+		{
 			name:   "static match outside the set keeps its name index",
 			policy: raw(pseudo, wiredin.InsertNone),
 			give:   fields("accept-encoding", "gzip, deflate"),

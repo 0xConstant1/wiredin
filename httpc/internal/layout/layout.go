@@ -3,6 +3,7 @@
 package layout
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/0xConstant1/wiredin"
@@ -27,8 +28,8 @@ type field = wiredin.HeaderField
 //
 // An entry whose OnCaller rewrites the caller's value merges the caller's fields of its
 // name into one, where the first of them goes: CallerOverride writes the entry's value
-// (pinned, under the template's name), CallerAppend the caller's values joined and then
-// the entry's items they lack. With no computed value, CallerOverride leaves them be.
+// (pinned, under the template's name), CallerAppend the caller's values as .NET rewrites
+// them, joined, and then the entry's items they lack. With no computed value, CallerOverride leaves them be.
 //
 // With no caller slot the caller's fields go last. A computed value the template does not
 // name and the caller did not send goes first for Host and last for the others, so an
@@ -141,43 +142,35 @@ func rewritten(tf wiredin.TemplateField, first field, caller, computed []field) 
 		}
 		return field{Name: name, Value: tf.Value}
 	}
-	var b strings.Builder
+	var out, tokens []string
 	for _, f := range caller {
-		if strings.EqualFold(f.Name, tf.Name) {
-			if b.Len() > 0 {
-				b.WriteString(", ")
-			}
-			b.WriteString(f.Value)
-		}
-	}
-	listed := b.String()
-	for item := range strings.SplitSeq(tf.Value, ",") {
-		item = strings.TrimSpace(item)
-		if item == "" || lists(listed, token(item)) {
+		if !strings.EqualFold(f.Name, tf.Name) {
 			continue
 		}
-		if b.Len() > 0 {
-			b.WriteString(", ")
+		items, ok := parseQualities(f.Value)
+		if !ok {
+			if len(out) == 0 || strings.Trim(f.Value, ", \t") != "" {
+				out = append(out, f.Value)
+			}
+			continue
 		}
-		b.WriteString(item)
-	}
-	return field{Name: first.Name, Value: b.String()}
-}
-
-// lists reports whether the comma-separated list holds an item with token tok.
-func lists(list, tok string) bool {
-	for item := range strings.SplitSeq(list, ",") {
-		if strings.EqualFold(token(item), tok) {
-			return true
+		for _, item := range items {
+			out = append(out, item.String())
+			tokens = append(tokens, item.token)
 		}
 	}
-	return false
-}
-
-// token is a list item without its parameters, as "gzip" of "gzip;q=0.5".
-func token(item string) string {
-	tok, _, _ := strings.Cut(item, ";")
-	return strings.TrimSpace(tok)
+	for item := range strings.SplitSeq(tf.Value, ",") {
+		item = strings.TrimSpace(item)
+		tok, _, _ := strings.Cut(item, ";")
+		tok = strings.TrimSpace(tok)
+		if item == "" || slices.ContainsFunc(tokens, func(t string) bool {
+			return strings.EqualFold(t, tok)
+		}) {
+			continue
+		}
+		out = append(out, item)
+	}
+	return field{Name: first.Name, Value: strings.Join(out, ", ")}
 }
 
 func computedValue(computed []field, name string) (string, bool) {

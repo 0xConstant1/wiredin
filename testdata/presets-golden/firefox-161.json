@@ -526,24 +526,36 @@
 			},
 			"idle": {
 				"timeout_ms": 170000,
-				"tcp_keep_alive_ms": 600000,
-				"ping_ms": 58000
+				"ping_ms": 58000,
+				"ping_timeout_ms": 8000
 			}
 		},
 		"conn": {
 			"idle_timeout_ms": 115000,
 			"tcp_keep_alive_ms": 10000,
 			"retry": {
+				"max_attempts": 10,
 				"h1_stale": {
 					"mode": "unanswered"
 				},
 				"h2_stale": {
 					"mode": "unanswered"
 				},
+				"h1_new": {
+					"mode": "safe"
+				},
+				"h2_new": {
+					"mode": "unanswered"
+				},
+				"h2_reset": {
+					"mode": "unanswered"
+				},
 				"conn_error": {
-					"mode": "idempotent",
-					"max": 9
-				}
+					"mode": "unanswered"
+				},
+				"conn_error_causes": [
+					"push"
+				]
 			}
 		}
 	}

@@ -69,6 +69,29 @@ var profiles = map[string]func() wiredin.Profile{
 	"curl":    captured("curl", curlStack()),
 }
 
+// httpProfile is the profile LAB_HTTP builds its httpc.Client from. curl is no
+// preset, so its HTTP stack joins its captured hello here, and the hello
+// offers h2 as the reference curl's does in this mode: the TLS script's curl
+// runs with --http1.1.
+func httpProfile(name string) wiredin.Profile {
+	p := profiles[name]()
+	if name != "curl" {
+		return p
+	}
+	p.HTTP, _ = wiredin.HTTPStackByName("curl")
+	hello := p.Spec
+	p.Spec = func() *wiredin.ClientHelloSpec {
+		s := hello()
+		for _, e := range s.Extensions {
+			if a, ok := e.(*wiredin.ALPNExtension); ok {
+				a.Protocols = []string{"h2", "http/1.1"}
+			}
+		}
+		return s
+	}
+	return p
+}
+
 // oneShot profiles take a fresh client per URL and close it after the
 // response, as urllib (which also asks the server to close), the openssl
 // reference client and a

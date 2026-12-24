@@ -29,10 +29,20 @@ type conn1 struct {
 	c   *h1.Conn
 	tls *tls.ConnectionState
 	seq uint64
-	// timer closes it at the profile's IdleTimeout while parked. A park bumps gen, so a
-	// callback from an earlier park that is already running does nothing.
-	timer *time.Timer
-	gen   uint64
+	// timer closes it at the profile's IdleTimeout while parked; nil unless IdleCheck is
+	// IdleOnTimer. A park bumps gen, so a callback from an earlier park that is already
+	// running does nothing.
+	timer    *time.Timer
+	gen      uint64
+	parkedAt time.Time
+}
+
+// unpark stops the timer of a connection taken from the idle list.
+func (cn *conn1) unpark() {
+	if cn.timer != nil {
+		cn.timer.Stop()
+	}
+	cn.gen++
 }
 
 // conn2 is an HTTP/2 connection, shared by every request that reserves a stream on it.
@@ -43,6 +53,11 @@ type conn2 struct {
 	seq     uint64
 	streams int // streams ever reserved
 	active  int // streams whose response has not ended
+	// idleSince is when active last fell to 0.
+	idleSince time.Time
+	// retired takes no more streams and closes when the last one ends; see
+	// RetryPolicy.RefusedCloses.
+	retired bool
 }
 
 // dialCall is a dial that requests able to share an h2 connection wait on. done closes
@@ -65,7 +80,15 @@ type lease struct {
 // acquire returns a connection for one attempt, numbered above after: a stream on a
 // pooled h2 connection, a parked h1 connection that is still alive, or a new one. A
 // request that could share an h2 connection waits on a dial already running for its route.
+//
+// Under a ConnPolicy.IdleCheck other than IdleOnTimer it first closes the connections idle
+// for too long.
 func (c *Client) acquire(ctx context.Context, rt route, after uint64) (lease, *RequestError) {
+	check := c.profile.HTTP.Conn.IdleCheck
+	if check == wiredin.IdleOnRequest {
+		c.sweep(func(poolKey) bool { return true })
+	}
+	swept := check != wiredin.IdleOnSocketRequest
 	for {
 		c.mu.Lock()
 		if c.closed {
@@ -87,6 +110,13 @@ func (c *Client) acquire(ctx context.Context, rt route, after uint64) (lease, *R
 			c.tidy(rt.key, p)
 			c.mu.Unlock()
 			closeAll(nil, drained)
+			continue
+		}
+		if !swept {
+			swept = true
+			c.tidy(rt.key, p)
+			c.mu.Unlock()
+			c.sweep(func(k poolKey) bool { return k.proxy == rt.key.proxy })
 			continue
 		}
 		if cn := p.takeNewest(after); cn != nil {
@@ -161,7 +191,11 @@ func (c *Client) dialNew(
 		if tc, ok := nc.(*tlsConn); ok && c.profile.HTTP.H2.Idle != nil {
 			tc.setKeepAlive(c.profile.HTTP.H2.Idle.TCPKeepAlive)
 		}
-		cn.c = h2.New(nc, *c.profile.HTTP.H2, c.h2IdleTimeout(), func(*h2.Conn, error) { c.gone(cn) })
+		idle, _ := c.h2Idle()
+		if c.profile.HTTP.Conn.IdleCheck != wiredin.IdleOnTimer {
+			idle = 0
+		}
+		cn.c = h2.New(nc, *c.profile.HTTP.H2, idle, func(*h2.Conn, error) { c.gone(cn) })
 		if !cn.c.Reserve() {
 			c.mu.Unlock()
 			cn.c.Close()
@@ -233,7 +267,8 @@ func (c *Client) connect(
 }
 
 // park keeps an h1 connection whose response ended for the next request, until the
-// profile's IdleTimeout; under 0, or once the client closed, it closes it.
+// profile's IdleTimeout passes and, unless IdleCheck is IdleOnTimer, a request sweeps it;
+// under 0, or once the client closed, it closes it.
 func (c *Client) park(k poolKey, cn *conn1) {
 	idle := c.profile.HTTP.Conn.IdleTimeout
 	c.mu.Lock()
@@ -244,8 +279,11 @@ func (c *Client) park(k poolKey, cn *conn1) {
 	}
 	p := c.pool(k)
 	cn.gen++
-	gen := cn.gen
-	cn.timer = time.AfterFunc(idle, func() { c.expire(k, cn, gen) })
+	cn.parkedAt = time.Now()
+	if c.profile.HTTP.Conn.IdleCheck == wiredin.IdleOnTimer {
+		gen := cn.gen
+		cn.timer = time.AfterFunc(idle, func() { c.expire(k, cn, gen) })
+	}
 	p.idle = append(p.idle, cn)
 	c.mu.Unlock()
 }
@@ -269,23 +307,79 @@ func (c *Client) expire(k poolKey, cn *conn1, gen uint64) {
 	}
 }
 
-// h2IdleTimeout is how long an h2 connection without streams stays open: H2Stack.Idle's,
-// else ConnPolicy's.
-func (c *Client) h2IdleTimeout() time.Duration {
-	if idle := c.profile.HTTP.H2.Idle; idle != nil {
-		return idle.Timeout
+// sweep closes the connections idle past their timeout in the pools in reports true for.
+func (c *Client) sweep(in func(poolKey) bool) {
+	var (
+		h1s []*conn1
+		h2s []*conn2
+	)
+	now := time.Now()
+	h1Limit := c.profile.HTTP.Conn.IdleTimeout
+	c.mu.Lock()
+	for k, p := range c.pools {
+		if !in(k) {
+			continue
+		}
+		p.idle = slices.DeleteFunc(p.idle, func(cn *conn1) bool {
+			if now.Sub(cn.parkedAt) < h1Limit {
+				return false
+			}
+			cn.unpark()
+			h1s = append(h1s, cn)
+			return true
+		})
+		p.h2 = slices.DeleteFunc(p.h2, func(cn *conn2) bool {
+			limit, limited := c.h2Idle()
+			if !limited || cn.active > 0 || now.Sub(cn.idleSince) < limit {
+				return false
+			}
+			h2s = append(h2s, cn)
+			return true
+		})
+		c.tidy(k, p)
 	}
-	return c.profile.HTTP.Conn.IdleTimeout
+	c.mu.Unlock()
+	closeAll(h1s, h2s)
 }
 
-// streamDone ends a stream's hold on its h2 connection. Under an idle timeout of 0 the last
-// stream to end closes the connection.
+// h2Idle returns how long an h2 connection without streams may stay open, H2Stack.Idle's or
+// else ConnPolicy's, and whether that is limited at all.
+func (c *Client) h2Idle() (limit time.Duration, limited bool) {
+	if idle := c.profile.HTTP.H2.Idle; idle != nil {
+		return idle.Timeout, !idle.NoTimeout
+	}
+	return c.profile.HTTP.Conn.IdleTimeout, true
+}
+
+// streamDone ends a stream's hold on its h2 connection. The last stream to end closes a
+// retired connection, and any connection under an idle timeout of 0.
 func (c *Client) streamDone(cn *conn2) {
+	limit, limited := c.h2Idle()
 	c.mu.Lock()
 	cn.active--
-	last := cn.active == 0 && c.h2IdleTimeout() == 0 && c.removeH2(cn)
+	last := false
+	if cn.active == 0 {
+		cn.idleSince = time.Now()
+		last = (cn.retired || limited && limit == 0) && c.removeH2(cn)
+	}
 	c.mu.Unlock()
 	if last {
+		cn.c.Close()
+	}
+}
+
+// retire gives cn no more streams and closes it once it carries none; an abort then sends
+// neither GOAWAY nor close_notify.
+func (c *Client) retire(cn *conn2, abort bool) {
+	cn.c.Retire()
+	c.mu.Lock()
+	cn.retired = true
+	last := cn.active == 0 && c.removeH2(cn)
+	c.mu.Unlock()
+	switch {
+	case last && abort:
+		cn.c.Abort()
+	case last:
 		cn.c.Close()
 	}
 }
@@ -356,8 +450,7 @@ func (p *pool) takeNewest(after uint64) *conn1 {
 		cn := p.idle[i]
 		if cn.seq > after {
 			p.idle = slices.Delete(p.idle, i, i+1)
-			cn.timer.Stop()
-			cn.gen++
+			cn.unpark()
 			return cn
 		}
 	}
@@ -368,8 +461,7 @@ func (p *pool) takeNewest(after uint64) *conn1 {
 func (p *pool) takeIdle() []*conn1 {
 	idle := p.idle
 	for _, cn := range idle {
-		cn.timer.Stop()
-		cn.gen++
+		cn.unpark()
 	}
 	p.idle = nil
 	return idle

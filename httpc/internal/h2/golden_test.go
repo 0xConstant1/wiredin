@@ -29,7 +29,12 @@ type goldenConn struct {
 			Value uint32 `json:"value"`
 		} `json:"settings"`
 		Increment uint32 `json:"increment"`
-		Fields    []struct {
+		Priority  *struct {
+			Dep       uint32 `json:"dep"`
+			Exclusive bool   `json:"exclusive"`
+			Weight    uint8  `json:"weight"`
+		} `json:"priority"`
+		Fields []struct {
 			Rep   string `json:"rep"`
 			Index int    `json:"index"`
 			Name  string `json:"name"`
@@ -40,7 +45,21 @@ type goldenConn struct {
 	} `json:"frames"`
 }
 
-// TestLabGoAway checks the GOAWAY each browser preset writes against its client's capture
+// labStack returns the HTTP/2 stack of a preset or, for a client without one, of the named
+// HTTP stack.
+func labStack(t *testing.T, name string) wiredin.H2Stack {
+	t.Helper()
+	if s, ok := wiredin.HTTPStackByName(name); ok {
+		return *s.H2
+	}
+	p, err := wiredin.Preset(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return *p.HTTP.H2
+}
+
+// TestLabGoAway checks the GOAWAY each browser's and curl's stack writes against its client's capture
 // on the lab's ports 8474 (a 5-octet SETTINGS after the request) and 8475 (a PUSH_PROMISE
 // on the request's stream): the code and the debug data, byte for byte.
 func TestLabGoAway(t *testing.T) {
@@ -67,24 +86,21 @@ func TestLabGoAway(t *testing.T) {
 			},
 		},
 	}
-	presets := []struct{ preset, client string }{
-		{preset: "chrome-158", client: "chrome"},
-		{preset: "firefox-161", client: "firefox"},
+	stacks := []struct{ stack, client string }{
+		{stack: "chrome-158", client: "chrome"},
+		{stack: "firefox-161", client: "firefox"},
+		{stack: "curl", client: "curl"},
 	}
-	for _, p := range presets {
+	for _, p := range stacks {
 		for _, probe := range probes {
-			t.Run(p.preset+"/"+probe.port, func(t *testing.T) {
+			t.Run(p.stack+"/"+probe.port, func(t *testing.T) {
 				want := goldenGoAway(t, filepath.Join("..", "..", "..", "conformance", "golden",
 					p.client, "http", probe.port+".json"))
-				pr, err := wiredin.Preset(p.preset)
-				if err != nil {
-					t.Fatal(err)
-				}
-				tc := newTestConn(t, *pr.HTTP.H2, time.Minute)
+				tc := newTestConn(t, labStack(t, p.stack), time.Minute)
+				rt := tc.start(context.Background(), get("/api?t=caps"))
 				tc.s.until(http2.FrameSettings)
 				tc.s.check(tc.s.fr.WriteSettings(
 					http2.Setting{ID: http2.SettingMaxConcurrentStreams, Val: 100}))
-				rt := tc.start(context.Background(), get("/api?t=caps"))
 				probe.provoke(tc.s, tc.s.until(http2.FrameHeaders).id)
 				f := tc.s.until(http2.FrameGoAway)
 				if got := fmt.Sprintf("%v %q", f.code, f.debug); got != want {
@@ -122,58 +138,72 @@ func goldenGoAway(t *testing.T, path string) string {
 	return ""
 }
 
-// TestLabFirstFlight checks each measured preset's first flight against its client's
+// TestLabFirstFlight checks each measured stack's first flight against its client's
 // capture on the lab's port 8470: the frames up to the first request's HEADERS, field by
 // field with each one's HPACK representation. The client's SETTINGS ACK is left out: where
 // it falls depends on when the server's SETTINGS arrive.
 func TestLabFirstFlight(t *testing.T) {
+	const headlessChrome = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
+		"HeadlessChrome/159.0.0.0 Safari/537.36"
 	tests := []struct {
-		preset    string
+		stack     string
 		client    string // the capture's directory under conformance/golden
 		authority string
 		caller    []wiredin.HeaderField
 	}{
 		{
-			preset:    "dotnet",
+			stack:     "dotnet",
 			client:    "dotnet",
 			authority: "http-dotnet.lab:8470",
 			caller:    fields("User-Agent", "lab/dotnet/h2"),
 		},
 		{
-			preset:    "dotnet-6",
+			stack:     "dotnet-6",
 			client:    "dotnet6",
 			authority: "http-dotnet6.lab:8470",
 			caller:    fields("User-Agent", "lab/dotnet/h2"),
 		},
 		{
-			preset:    "okhttp-jvm",
+			stack:     "okhttp-jvm",
 			client:    "okhttp",
 			authority: "http-okhttp.lab:8470",
 			caller:    fields("User-Agent", "lab/okhttp/h2"),
 		},
 		{
-			preset:    "chrome-158",
+			stack:     "chrome-158",
 			client:    "chrome",
 			authority: "http-chrome.lab:8470",
 			// The lab's Chrome is headless; a caller's User-Agent takes the pinned one's place.
 			caller: fields("Referer", "https://http-chrome.lab:8470/lab/page",
-				"User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "+
-					"HeadlessChrome/159.0.0.0 Safari/537.36"),
+				"User-Agent", headlessChrome),
 		},
 		{
-			preset:    "firefox-161",
+			stack:     "firefox-161",
 			client:    "firefox",
 			authority: "http-firefox.lab:8470",
 			caller:    fields("Referer", "https://http-firefox.lab:8470/lab/page"),
 		},
+		{
+			stack:     "chrome-nav",
+			client:    "chrome-nav",
+			authority: "http-chrome-nav.lab:8470",
+			caller:    fields("User-Agent", headlessChrome),
+		},
+		{
+			stack:     "firefox-nav",
+			client:    "firefox-nav",
+			authority: "http-firefox-nav.lab:8470",
+		},
+		{
+			stack:     "curl",
+			client:    "curl",
+			authority: "http-curl.lab:8470",
+			caller:    fields("User-Agent", "lab/curl/h2"),
+		},
 	}
 	for _, tt := range tests {
-		t.Run(tt.preset, func(t *testing.T) {
-			p, err := wiredin.Preset(tt.preset)
-			if err != nil {
-				t.Fatal(err)
-			}
-			h := newHarness(t, *p.HTTP.H2)
+		t.Run(tt.stack, func(t *testing.T) {
+			h := newHarness(t, labStack(t, tt.stack))
 			req := get("/api?t=caps")
 			req.Authority = tt.authority
 			req.Header = tt.caller
@@ -214,7 +244,14 @@ func goldenFlight(t *testing.T, path string) []string {
 		case "WINDOW_UPDATE":
 			lines = append(lines, fmt.Sprintf("WINDOW_UPDATE %d +%d", f.Stream, f.Increment))
 		case "HEADERS":
-			lines = append(lines, fmt.Sprintf("HEADERS %d flags=%#x", f.Stream, f.Flags))
+			line := fmt.Sprintf("HEADERS %d flags=%#x", f.Stream, f.Flags)
+			if p := f.Priority; p != nil {
+				line += fmt.Sprintf(" dep=%d w=%d", p.Dep, p.Weight)
+				if p.Exclusive {
+					line += " excl"
+				}
+			}
+			lines = append(lines, line)
 			for _, fd := range f.Fields {
 				lines = append(lines,
 					fmt.Sprintf("  %s %d %s=%s", fd.Rep, fd.Index, fd.Name, fd.Value))
@@ -255,7 +292,11 @@ func machineFlight(t *testing.T, writes [][]byte) []string {
 				lines = append(lines, fmt.Sprintf("WINDOW_UPDATE %d +%d", f.id,
 					binary.BigEndian.Uint32(f.payload)))
 			case frameHeaders:
-				lines = append(lines, fmt.Sprintf("HEADERS %d flags=%#x", f.id, f.flags))
+				line := fmt.Sprintf("HEADERS %d flags=%#x", f.id, f.flags)
+				if f.flags&flagPriority != 0 {
+					line += " " + describePriority(f.payload[:_priorityLen])
+				}
+				lines = append(lines, line)
 				lines = append(lines, describeReps(t, dec, f)...)
 				return lines
 			default:

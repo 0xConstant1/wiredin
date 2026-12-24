@@ -41,7 +41,9 @@ func New(p wiredin.HPACKPolicy) *Encoder {
 	}
 	// The peer's decoder starts at the default, so a lower cap is announced in the first
 	// block.
-	e.SetMaxDynamicTableSize(_defaultTableSize)
+	if limit < _defaultTableSize {
+		e.SetMaxDynamicTableSize(limit)
+	}
 	return e
 }
 
@@ -50,7 +52,7 @@ func New(p wiredin.HPACKPolicy) *Encoder {
 // inserts ignores it, as .NET does.
 func (e *Encoder) SetMaxDynamicTableSize(n uint32) {
 	n = min(n, e.limit)
-	if e.policy.Insert == wiredin.InsertNone || n == e.table.max {
+	if e.policy.Insert == wiredin.InsertNone || n == e.table.max && !e.policy.AnnounceUnchanged {
 		return
 	}
 	if !e.sizeChanged || n < e.minSize {
@@ -128,6 +130,9 @@ func (e *Encoder) lastNameIndex(name string) int {
 }
 
 func (e *Encoder) inserts(name string) bool {
+	if slices.Contains(e.policy.NoIndex, name) {
+		return false
+	}
 	switch e.policy.Insert {
 	case wiredin.InsertAll:
 		return true

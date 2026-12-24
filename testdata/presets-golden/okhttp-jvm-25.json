@@ -407,6 +407,7 @@
 			"writes": {
 				"request_with_preface": true,
 				"headers_with_body": true,
+				"data": "filled",
 				"control_records": true
 			},
 			"goaway": {
