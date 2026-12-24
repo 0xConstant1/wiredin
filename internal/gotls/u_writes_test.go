@@ -81,3 +81,43 @@ func TestWriteShaping(t *testing.T) {
 		}
 	}
 }
+
+// TestResumedWriteShaping: the JDK writes the ChangeCipherSpec of a TLS 1.2
+// resumption apart from its Finished.
+func TestResumedWriteShaping(t *testing.T) {
+	p := testpeer.Start(t, func(c *stdtls.Config) { c.MaxVersion = stdtls.VersionTLS12 })
+	for _, c := range []struct {
+		name  string
+		stack Stack
+		want  [][]byte
+	}{
+		{"Go", Stack{}, [][]byte{{22}, {20, 22}}},
+		{"SunJSSE25", SunJSSE25(), [][]byte{{22}, {20}, {22}}},
+	} {
+		spec := handshakeSpec(t, VersionTLS12)
+		spec.Extensions = append(spec.Extensions, &SessionTicketExtension{})
+		config := peerConfig(p, spec)
+		config.ClientSessionCache = NewLRUClientSessionCache(1)
+		var writes [][]byte
+		for i := range 2 {
+			nc, err := net.Dial("tcp", p.Addr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wl := &uWriteLog{Conn: nc}
+			conn := UClientWithStack(wl, config, spec, c.stack)
+			if err := conn.Handshake(); err != nil {
+				nc.Close()
+				t.Fatal(err)
+			}
+			if resumed := conn.ConnectionState().DidResume; resumed != (i == 1) {
+				t.Fatalf("%s: connection %d resumed %v", c.name, i, resumed)
+			}
+			writes = slices.Clone(wl.writes)
+			echo(t, conn)
+		}
+		if !reflect.DeepEqual(writes, c.want) {
+			t.Errorf("%s: resumption writes %v, want %v", c.name, writes, c.want)
+		}
+	}
+}

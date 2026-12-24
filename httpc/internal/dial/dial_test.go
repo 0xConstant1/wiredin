@@ -2,6 +2,7 @@ package dial
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -9,6 +10,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/binary"
 	"errors"
 	"io"
 	"math/big"
@@ -415,6 +417,56 @@ func TestConnectCancel(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Error("Dial did not return after cancel")
+	}
+}
+
+// TestConnectTLSHandshakeTimeout: when ctx's deadline passes in the TLS handshake with the
+// proxy, the client sends what its profile's client sends on a handshake timeout.
+func TestConnectTLSHandshakeTimeout(t *testing.T) {
+	okhttp, err := wiredin.Preset("okhttp-jvm-25")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name    string
+		profile wiredin.Profile
+		want    []byte // what follows the ClientHello
+	}{
+		{name: "chrome", profile: chrome(nil)},
+		{
+			name:    "okhttp-jvm-25",
+			profile: okhttp,
+			want:    []byte("\x15\x03\x03\x00\x02\x01\x5a\x15\x03\x03\x00\x02\x01\x00"),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Cleanup(func() { goleak.VerifyNone(t) })
+			ln, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			sent := make(chan []byte, 1)
+			serve(t, ln, func(conn net.Conn) {
+				b, _ := io.ReadAll(conn)
+				sent <- b
+			})
+
+			ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+			defer cancel()
+			c := &Config{Profile: tt.profile}
+			_, err = c.Dial(ctx, _target, proxyURL(t, "https://"+ln.Addr().String()), nil)
+			var he *HandshakeError
+			if !errors.As(err, &he) || he.Err != context.DeadlineExceeded {
+				t.Errorf("Dial error = %v, want a HandshakeError of context.DeadlineExceeded", err)
+			}
+
+			b := <-sent
+			hello := 5 + int(binary.BigEndian.Uint16(b[3:]))
+			if got := b[hello:]; !bytes.Equal(got, tt.want) {
+				t.Errorf("after the ClientHello the proxy read %x, want %x", got, tt.want)
+			}
+		})
 	}
 }
 

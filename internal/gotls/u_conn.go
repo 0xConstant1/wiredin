@@ -32,6 +32,7 @@ type uState struct {
 	sessionID                    USessionIDFunc
 	clientHello, serverHello     []byte // the handshake's, while it runs
 	serverSchemes                []SignatureScheme
+	first                        uFirstHandshake
 	random                       []byte // the first handshake's client random, if the caller chose it
 }
 

@@ -1,7 +1,6 @@
 package tls
 
 import (
-	"errors"
 	"maps"
 	"net"
 	"time"
@@ -49,8 +48,10 @@ type Stack struct {
 	TLS13Padding int
 	// CloseUserCanceled has Close send a warning user_canceled before
 	// close_notify under TLS 1.3, unless the server sent close_notify, and
-	// at any version after a first handshake that timed out, as the JDK
-	// does. CloseWrite sends close_notify alone.
+	// at any version in a first handshake that timed out or still runs, as
+	// the JDK does. A HandshakeContext whose deadline passes sends both
+	// too; one that is cancelled sends nothing. CloseWrite sends
+	// close_notify alone.
 	CloseUserCanceled bool
 	// FullRecords fills application data records up to the most a record
 	// holds from the first write on, as OpenSSL, .NET and the JDK do, in
@@ -127,9 +128,15 @@ const (
 
 // WriteShaping is how the client's handshake records are grouped into writes.
 type WriteShaping struct {
-	HRRCCS           HRRCCSMode
-	CCSApart         bool // the TLS 1.3 compatibility ChangeCipherSpec in a write of its own
-	KeyExchangeApart bool // the TLS 1.2 ClientKeyExchange flight before ChangeCipherSpec
+	HRRCCS HRRCCSMode
+	// CCSApart puts the TLS 1.3 compatibility ChangeCipherSpec, and that of
+	// a TLS 1.2 resumption, in a write of its own.
+	CCSApart bool
+	// KeyExchangeApart puts the TLS 1.2 ClientKeyExchange flight in a write
+	// before ChangeCipherSpec and Finished. The JDK writes those two apart as
+	// well, but leaves Nagle's algorithm on, which joins them on the wire
+	// while the key exchange is not acknowledged.
+	KeyExchangeApart bool
 	// LateCCS holds the TLS 1.3 compatibility ChangeCipherSpec until the
 	// client's second flight, as BoringSSL and NSS do.
 	LateCCS bool
@@ -225,32 +232,6 @@ func (c *Conn) uSendClose() error {
 		c.out.Unlock()
 	}
 	return c.closeNotify()
-}
-
-// uCloseInHandshake sends a warning user_canceled and close_notify for
-// Stack.CloseUserCanceled when Close follows a first handshake that timed
-// out, as the JDK does when its socket closes mid-handshake. Close during a
-// handshake running in another goroutine closes the socket as Go does.
-func (c *Conn) uCloseInHandshake() error {
-	if c.u == nil || !c.u.stack.CloseUserCanceled || c.quic != nil || !c.handshakeMutex.TryLock() {
-		return nil
-	}
-	defer c.handshakeMutex.Unlock()
-	var ne net.Error
-	if c.isHandshakeComplete.Load() || !errors.As(c.handshakeErr, &ne) || !ne.Timeout() {
-		return nil
-	}
-	c.out.Lock()
-	defer c.out.Unlock()
-	if c.out.err != nil {
-		return nil
-	}
-	c.SetWriteDeadline(time.Now().Add(5 * time.Second))
-	// The failed handshake flushed what it buffered; the JDK writes each alert apart.
-	c.buffering = false
-	c.writeRecordLocked(recordTypeAlert, []byte{alertLevelWarning, byte(alertUserCanceled)})
-	_, err := c.writeRecordLocked(recordTypeAlert, []byte{alertLevelWarning, byte(alertCloseNotify)})
-	return err
 }
 
 func (c *Conn) uFullRecords() bool { return c.u != nil && c.u.stack.FullRecords }

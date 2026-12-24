@@ -147,8 +147,19 @@ func (c *Config) connect(ctx context.Context, proxyURL *url.URL, target string) 
 	if err != nil {
 		return nil, err
 	}
+	conn := raw
+	if proxyURL.Scheme == "https" {
+		// The handshake watches ctx itself: it closes raw when ctx ends, after the alerts the
+		// profile's client sends on a timeout.
+		uc, err := c.proxyTLS(ctx, raw, proxyURL.Hostname())
+		if err != nil {
+			raw.Close()
+			return nil, &HandshakeError{Err: err}
+		}
+		conn = uc
+	}
 	stop := context.AfterFunc(ctx, func() { raw.Close() })
-	conn, err := c.tunnel(ctx, raw, proxyURL, target)
+	err = c.tunnel(conn, proxyURL, target)
 	if !stop() {
 		raw.Close()
 		return nil, &HandshakeError{Err: ctx.Err()}
@@ -160,18 +171,10 @@ func (c *Config) connect(ctx context.Context, proxyURL *url.URL, target string) 
 	return conn, nil
 }
 
-func (c *Config) tunnel(
-	ctx context.Context, conn net.Conn, proxyURL *url.URL, target string,
-) (net.Conn, error) {
-	if proxyURL.Scheme == "https" {
-		uc, err := c.proxyTLS(ctx, conn, proxyURL.Hostname())
-		if err != nil {
-			return nil, err
-		}
-		conn = uc
-	}
+// tunnel asks the proxy on conn for a tunnel to target.
+func (c *Config) tunnel(conn net.Conn, proxyURL *url.URL, target string) error {
 	if _, err := conn.Write(connectHead(c.Profile.HTTP.H1.Connect, proxyURL, target)); err != nil {
-		return nil, err
+		return err
 	}
 	// The limit sits under the bufio.Reader, so Buffered still sees bytes past the head.
 	lr := &io.LimitedReader{R: conn, N: _maxHeadBytes}
@@ -179,17 +182,17 @@ func (c *Config) tunnel(
 	code, reason, err := readHead(textproto.NewReader(br))
 	if err != nil {
 		if lr.N == 0 {
-			return nil, errHeadTooLarge
+			return errHeadTooLarge
 		}
-		return nil, err
+		return err
 	}
 	if code != http.StatusOK {
-		return nil, &wire.ProxyError{StatusCode: code, Status: reason}
+		return &wire.ProxyError{StatusCode: code, Status: reason}
 	}
 	if br.Buffered() > 0 {
-		return nil, errors.New("proxy sent data before the tunnel opened")
+		return errors.New("proxy sent data before the tunnel opened")
 	}
-	return conn, nil
+	return nil
 }
 
 func (c *Config) proxyTLS(

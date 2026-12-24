@@ -3,6 +3,7 @@ package tls
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -80,6 +81,7 @@ type uRun struct {
 	rc     *uRecordingConn
 	keyLog bytes.Buffer
 	server chan error
+	gone   chan struct{} // closed once the server has read all the client sent
 	// in12 is the server's TLS 1.2 read cipher once its handshake is done,
 	// to decrypt what the client wrote.
 	in12 any
@@ -106,7 +108,7 @@ func newCutRun(t *testing.T, stack Stack, version uint16, cert Certificate, clie
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { cconn.Close(); sconn.Close() })
-	r := &uRun{t: t, rc: &uRecordingConn{Conn: cconn}, server: make(chan error, 1)}
+	r := &uRun{t: t, rc: &uRecordingConn{Conn: cconn}, server: make(chan error, 1), gone: make(chan struct{})}
 	client.KeyLogWriter = &r.keyLog
 	r.c = UClientWithStack(r.rc, client, handshakeSpec(t, version), stack)
 	var sc net.Conn = sconn
@@ -126,6 +128,7 @@ func newCutRun(t *testing.T, stack Stack, version uint16, cert Certificate, clie
 			io.Copy(io.Discard, s)
 		}
 		sconn.Close()
+		close(r.gone)
 	}()
 	return r
 }
@@ -156,7 +159,8 @@ func (c *uCutConn) Write(b []byte) (int, error) {
 
 // records parses what the client wrote after its ClientHello, decrypting
 // TLS 1.3 records with the client's key log and, once the server's handshake
-// is done and r.server read, TLS 1.2 records with the server's keys.
+// is done and r.server read, TLS 1.2 records with the server's keys. A
+// TLS 1.2 client must have closed, or failed the server's handshake.
 func (r *uRun) records() []uClientRecord {
 	t := r.t
 	secrets := map[string][]byte{}
@@ -175,6 +179,9 @@ func (r *uRun) records() []uClientRecord {
 	}
 	if r.c.vers == VersionTLS13 {
 		keys("CLIENT_HANDSHAKE_TRAFFIC_SECRET")
+	}
+	if r.c.vers == VersionTLS12 {
+		<-r.gone // the server reads with this cipher until the client closes
 	}
 	in12 := &halfConn{version: VersionTLS12, cipher: r.in12}
 	var out []uClientRecord
@@ -567,19 +574,50 @@ func TestCloseUserCanceled(t *testing.T) {
 	}
 }
 
-// TestCloseInHandshake: when the JDK's handshake times out and the socket is
-// closed, it sends a warning user_canceled and close_notify at any version,
-// in the clear before its keys change and encrypted after; Go sends nothing.
+// TestCloseInHandshake: when a JDK socket closes in its handshake, after a
+// timeout or from another thread, it sends a warning user_canceled and
+// close_notify at any version, in the clear before its keys change and
+// encrypted after. OkHttp's cancel closes the raw socket and sends nothing, and
+// so does Go in every case.
 func TestCloseInHandshake(t *testing.T) {
 	pki := newTestPKI(t)
 	cert := pki.leaf(t, "peer.test", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
 	closing := []string{"alert 1 90", "alert 1 0"}
+	const wait = 100 * time.Millisecond
+	ends := []struct {
+		name   string
+		alerts bool
+		run    func(c *Conn) error // the handshake's error
+		want   func(error) bool
+	}{
+		{"timeout, then Close", true, func(c *Conn) error {
+			c.SetDeadline(time.Now().Add(wait))
+			err := c.Handshake()
+			return errors.Join(err, c.Close())
+		}, uIsTimeout},
+		{"Close elsewhere", true, func(c *Conn) error {
+			closed := make(chan error, 1)
+			time.AfterFunc(wait, func() { closed <- c.Close() })
+			err := c.Handshake()
+			return errors.Join(err, <-closed)
+		}, func(err error) bool { return errors.Is(err, net.ErrClosed) && !uIsTimeout(err) }},
+		{"context deadline", true, func(c *Conn) error {
+			ctx, cancel := context.WithTimeout(context.Background(), wait)
+			defer cancel()
+			return c.HandshakeContext(ctx)
+		}, func(err error) bool { return err == context.DeadlineExceeded }},
+		{"context cancel", false, func(c *Conn) error {
+			ctx, cancel := context.WithCancel(context.Background())
+			time.AfterFunc(wait, cancel)
+			return c.HandshakeContext(ctx)
+		}, func(err error) bool { return err == context.Canceled }},
+	}
 	for _, tc := range []struct {
 		name    string
 		version uint16
 		cut     func(i int, rec []byte) bool
-		sent    []string // the client's records after its ClientHello, before Close
-		keys    bool     // Close's alerts are encrypted
+		sent    []string // the client's records after its ClientHello, before the close
+		keys    bool     // the close's alerts are encrypted
 	}{
 		{"before ServerHello", VersionTLS13, func(int, []byte) bool { return true }, nil, false},
 		{"after ServerHello", VersionTLS13, func(i int, _ []byte) bool { return i > 0 },
@@ -594,39 +632,124 @@ func TestCloseInHandshake(t *testing.T) {
 			name  string
 			stack Stack
 		}{{"Go", Stack{}}, {"SunJSSE25", SunJSSE25()}} {
-			r := newCutRun(t, st.stack, tc.version, cert, &Config{ServerName: "peer.test", RootCAs: pki.roots}, tc.cut)
-			r.c.SetDeadline(time.Now().Add(100 * time.Millisecond))
-			var ne net.Error
-			if err := r.c.Handshake(); !errors.As(err, &ne) || !ne.Timeout() {
-				t.Fatalf("%s %x %s: handshake error %v, want a timeout", st.name, tc.version, tc.name, err)
+			for _, end := range ends {
+				t.Run(fmt.Sprintf("%s/%x %s/%s", st.name, tc.version, tc.name, end.name), func(t *testing.T) {
+					r := newCutRun(t, st.stack, tc.version, cert, &Config{ServerName: "peer.test", RootCAs: pki.roots}, tc.cut)
+					start := time.Now()
+					if err := end.run(r.c); !end.want(err) {
+						t.Fatalf("error %v (%T)", err, err)
+					}
+					if d := time.Since(start); d > wait+2*time.Second {
+						t.Errorf("ended after %v", d)
+					}
+					<-r.gone // the client's socket is closed
+					recs := r.records()
+					want := tc.sent
+					alerts := end.alerts && st.name == "SunJSSE25"
+					if alerts {
+						want = append(slices.Clone(tc.sent), closing...)
+					}
+					if got := uSummary(recs); !slices.Equal(got, want) {
+						t.Fatalf("client records %q, want %q", got, want)
+					}
+					for _, rec := range recs[len(tc.sent):] {
+						if rec.encrypted != tc.keys {
+							t.Errorf("an alert encrypted %v, want %v", rec.encrypted, tc.keys)
+						}
+					}
+					if alerts {
+						// The last write is one alert record, and the one before it the same size.
+						out, w := r.rc.written(), r.rc.writes
+						last := out[len(out)-w[len(w)-1]:]
+						if len(last) != recordHeaderLen+(int(last[3])<<8|int(last[4])) || w[len(w)-2] != len(last) {
+							t.Errorf("writes of %d and %d bytes, want an alert in each", w[len(w)-2], w[len(w)-1])
+						}
+					}
+				})
 			}
-			if err := r.c.Close(); err != nil {
-				t.Fatalf("%s %x %s: Close: %v", st.name, tc.version, tc.name, err)
+		}
+	}
+}
+
+// uDeafConn ignores read deadlines.
+type uDeafConn struct{ net.Conn }
+
+func (uDeafConn) SetDeadline(time.Time) error     { return nil }
+func (uDeafConn) SetReadDeadline(time.Time) error { return nil }
+
+// TestCloseStuckHandshake: neither a callback that does not return nor a
+// socket that ignores deadlines keeps Close from closing the socket.
+func TestCloseStuckHandshake(t *testing.T) {
+	pki := newTestPKI(t)
+	cert := pki.leaf(t, "peer.test", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+	closeSoon := func(t *testing.T, r *uRun) {
+		t.Helper()
+		closed := make(chan error, 1)
+		go func() { closed <- r.c.Close() }()
+		select {
+		case err := <-closed:
+			if err != nil {
+				t.Errorf("Close: %v", err)
 			}
-			<-r.server
-			recs := r.records()
-			want := tc.sent
-			if st.name == "SunJSSE25" {
-				want = append(slices.Clone(tc.sent), closing...)
-			}
-			if got := uSummary(recs); !slices.Equal(got, want) {
-				t.Errorf("%s %x %s: client records %q, want %q", st.name, tc.version, tc.name, got, want)
-				continue
-			}
-			for _, rec := range recs[len(tc.sent):] {
-				if rec.encrypted != tc.keys {
-					t.Errorf("%s %x %s: an alert encrypted %v, want %v", st.name, tc.version, tc.name, rec.encrypted, tc.keys)
-				}
-			}
-			if st.name == "SunJSSE25" {
-				// The last write is one alert record, and the one before it the same size.
-				out, w := r.rc.written(), r.rc.writes
-				last := out[len(out)-w[len(w)-1]:]
-				if len(last) != recordHeaderLen+(int(last[3])<<8|int(last[4])) || w[len(w)-2] != len(last) {
-					t.Errorf("%s %x %s: Close's writes of %d and %d bytes, want an alert in each",
-						st.name, tc.version, tc.name, w[len(w)-2], w[len(w)-1])
-				}
-			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("Close blocks")
+		}
+		<-r.gone
+	}
+	t.Run("callback", func(t *testing.T) {
+		entered, leave := make(chan struct{}), make(chan struct{})
+		r := newRun(t, SunJSSE25(), VersionTLS13, cert, &Config{ServerName: "peer.test", RootCAs: pki.roots,
+			VerifyConnection: func(ConnectionState) error { close(entered); <-leave; return nil }})
+		done := make(chan error, 1)
+		go func() { done <- r.c.Handshake() }()
+		<-entered
+		closeSoon(t, r)
+		close(leave)
+		if err := <-done; err == nil {
+			t.Error("the handshake succeeded on a closed socket")
+		}
+	})
+	t.Run("read", func(t *testing.T) {
+		r := newCutRun(t, SunJSSE25(), VersionTLS13, cert, &Config{ServerName: "peer.test", RootCAs: pki.roots},
+			func(int, []byte) bool { return true })
+		r.c.conn = uDeafConn{r.rc}
+		done := make(chan error, 1)
+		go func() { done <- r.c.Handshake() }()
+		time.Sleep(50 * time.Millisecond)
+		closeSoon(t, r)
+		if err := <-done; !errors.Is(err, net.ErrClosed) {
+			t.Errorf("handshake error %v", err)
+		}
+	})
+}
+
+// TestCloseRacesHandshake: whenever Close comes, the client's records are
+// whole and decrypt, the alerts come last and once, and the Read that ran the
+// handshake fails as on a closed connection, not with a timeout.
+func TestCloseRacesHandshake(t *testing.T) {
+	pki := newTestPKI(t)
+	cert := pki.leaf(t, "peer.test", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+	closing := []string{"alert 1 90", "alert 1 0"}
+	for i := range 200 {
+		version := []uint16{VersionTLS13, VersionTLS12}[i%2]
+		r := newRun(t, SunJSSE25(), version, cert, &Config{ServerName: "peer.test", RootCAs: pki.roots})
+		done := make(chan error, 1)
+		go func() {
+			_, err := r.c.Read(make([]byte, 1))
+			done <- err
+		}()
+		time.Sleep(time.Duration(i) * 20 * time.Microsecond)
+		if err := r.c.Close(); err != nil {
+			t.Fatalf("%x, run %d: Close: %v", version, i, err)
+		}
+		if err := <-done; err == nil || uIsTimeout(err) {
+			t.Fatalf("%x, run %d: Read error %v, want a closed connection's", version, i, err)
+		}
+		<-r.gone
+		got := uSummary(r.records())
+		n := slices.Index(got, closing[0])
+		if n >= 0 && !slices.Equal(got[n:], closing) {
+			t.Fatalf("%x, run %d: client records %q", version, i, got)
 		}
 	}
 }

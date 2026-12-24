@@ -1472,6 +1472,7 @@ func (c *Conn) Close() error {
 		return c.conn.Close()
 	}
 
+	c.uAbortHandshake() // [wiredin]
 	var alertErr error
 	if c.isHandshakeComplete.Load() && c.uCloseNotify() { // [wiredin]
 		if err := c.uSendClose(); err != nil { // [wiredin]
@@ -1568,6 +1569,7 @@ func (c *Conn) handshakeContext(ctx context.Context) (ret error) {
 	} else if ctx.Done() != nil {
 		// Close the connection if ctx is canceled before the function returns.
 		stop := context.AfterFunc(ctx, func() {
+			c.uContextDone(ctx) // [wiredin]
 			_ = c.conn.Close()
 		})
 		defer func() {
@@ -1591,6 +1593,7 @@ func (c *Conn) handshakeContext(ctx context.Context) (ret error) {
 	c.in.Lock()
 	defer c.in.Unlock()
 
+	c.uFirstHandshakeStarts() // [wiredin]
 	c.handshakeErr = c.handshakeFn(handshakeCtx)
 	c.uHandshakeEnded(c.handshakeErr) // [wiredin]
 	if c.handshakeErr == nil {
@@ -1600,6 +1603,7 @@ func (c *Conn) handshakeContext(ctx context.Context) (ret error) {
 		// alert that might be left in the buffer.
 		c.flush()
 	}
+	c.handshakeErr = c.uFirstHandshakeEnds(c.handshakeErr) // [wiredin]
 
 	if c.handshakeErr == nil && !c.isHandshakeComplete.Load() {
 		c.handshakeErr = errors.New("tls: internal error: handshake should have had a result")

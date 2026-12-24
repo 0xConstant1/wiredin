@@ -1096,6 +1096,11 @@ func (hs *clientHandshakeState) sendFinished(out []byte) error {
 	if err := c.writeChangeCipherRecord(); err != nil {
 		return err
 	}
+	if c.didResume { // [wiredin]
+		if err := c.uCCSApart(); err != nil { // [wiredin]
+			return err // [wiredin]
+		} // [wiredin]
+	} // [wiredin]
 
 	finished := new(finishedMsg)
 	finished.verifyData = hs.finishedHash.clientSum(hs.masterSecret)
