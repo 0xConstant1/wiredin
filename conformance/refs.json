@@ -8,5 +8,10 @@
   "chrome":  {"browser": "chrome"},
   "firefox": {"browser": "firefox"},
   "chrome-nav":  {"nav": "chrome-nav"},
-  "firefox-nav": {"nav": "firefox-nav"}
+  "firefox-nav": {"nav": "firefox-nav"},
+  "dotnet-idle":  {"idle": "dotnet-idle"},
+  "dotnet6-idle": {"idle": "dotnet6-idle"},
+  "okhttp-idle":  {"idle": "okhttp-idle"},
+  "chrome-idle":  {"idle": "chrome-idle"},
+  "firefox-idle": {"idle": "firefox-idle"}
 }

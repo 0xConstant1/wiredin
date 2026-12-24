@@ -1,0 +1,42 @@
+{
+	"client": "dotnet6-idle",
+	"port": 8477,
+	"conns": [
+		{
+			"port": 8477,
+			"sni": "http-dotnet6-idle.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.4:46208",
+			"accepted": "2026-12-24T17:49:19.693935435Z",
+			"requests": [
+				{
+					"at": 342.471,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-dotnet6-idle.lab:8477\r\nUser-Agent: lab/dotnet/h1-idle\r\nAccept-Encoding: gzip, br\r\n\r\n"
+				},
+				{
+					"at": 514.768,
+					"server_bytes": 67,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-dotnet6-idle.lab:8477\r\nUser-Agent: lab/dotnet/h1-idle\r\nAccept-Encoding: gzip, br\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 74968.783,
+				"idle": 74453.866
+			},
+			"records": [
+				121,
+				121
+			],
+			"writes": [
+				1,
+				1
+			]
+		}
+	]
+}

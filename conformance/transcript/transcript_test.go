@@ -22,6 +22,7 @@ type seg struct {
 	syn, fin   bool
 	rst        bool
 	seq        uint32 // relative to the side's ISN; the SYN uses 0
+	isn        uint32 // added to seq
 	payload    []byte
 	at         int // milliseconds
 }
@@ -48,7 +49,7 @@ func writePcap(t *testing.T, packets []struct {
 		c, s := p.c, p.s
 		eth := &layers.Ethernet{SrcMAC: net.HardwareAddr{0, 0, 0, 0, 0, 1}, DstMAC: net.HardwareAddr{0, 0, 0, 0, 0, 2}, EthernetType: layers.EthernetTypeIPv4}
 		ip := &layers.IPv4{Version: 4, TTL: 64, Protocol: layers.IPProtocolTCP, SrcIP: net.ParseIP(c.cliIP), DstIP: net.ParseIP(srvIP)}
-		tcp := &layers.TCP{SrcPort: layers.TCPPort(c.cliPort), DstPort: layers.TCPPort(c.srvPort), Seq: 1000 + s.seq, SYN: s.syn, FIN: s.fin, RST: s.rst, ACK: !s.syn || !s.fromClient, Window: 65535}
+		tcp := &layers.TCP{SrcPort: layers.TCPPort(c.cliPort), DstPort: layers.TCPPort(c.srvPort), Seq: 1000 + s.isn + s.seq, SYN: s.syn, FIN: s.fin, RST: s.rst, ACK: !s.syn || !s.fromClient, Window: 65535}
 		if !s.fromClient {
 			ip.SrcIP, ip.DstIP = ip.DstIP, ip.SrcIP
 			tcp.SrcPort, tcp.DstPort = tcp.DstPort, tcp.SrcPort
@@ -329,6 +330,25 @@ func TestCloseTimes(t *testing.T) {
 	evs := ts[0].Conns[0].Events
 	if len(evs) != 3 || evs[0].At != 100 || evs[2].At != 250 {
 		t.Fatalf("events: %+v", evs)
+	}
+}
+
+func TestPortReuse(t *testing.T) {
+	c := &conn{cliIP: cliIP, cliPort: 40000, srvPort: 8441}
+	alert := record(21, []byte{1, 0})
+	pkts := append(open(c, 0),
+		pk{c, seg{fromClient: true, syn: true, at: 1}}, // retransmitted
+		pk{c, seg{fromClient: true, seq: 1, payload: alert, at: 100}},
+		pk{c, seg{fromClient: true, syn: true, isn: 9000, at: 60000}},
+		pk{c, seg{fromClient: true, isn: 9000, seq: 1, payload: alert, at: 60100}})
+	ts, _ := parse(t, writePcap(t, pkts), lab)
+	if len(ts) != 1 || len(ts[0].Conns) != 2 {
+		t.Fatalf("transcripts %+v, want one of two connections", ts)
+	}
+	for i, conn := range ts[0].Conns {
+		if len(conn.Events) != 2 || conn.Events[0].At != 100 {
+			t.Errorf("connection %d: events %+v", i, conn.Events)
+		}
 	}
 }
 

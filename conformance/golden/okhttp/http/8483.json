@@ -1,0 +1,3268 @@
+{
+	"client": "okhttp",
+	"port": 8483,
+	"conns": [
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40806",
+			"accepted": "2026-12-24T17:49:52.703653136Z",
+			"frames": [
+				{
+					"at": 48.746,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 48.75,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 48.792,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 53,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/ping-size",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 49.099,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 99.75,
+					"server_bytes": 74,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 99.828,
+					"server_bytes": 74,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 48.662,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 48.784,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 48.847,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 48.847,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 99.493,
+					"end": 74,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "ping-size"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 100.017,
+				"idle": 0.18899999999999295
+			},
+			"records": [
+				24,
+				15,
+				13,
+				62,
+				9,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40810",
+			"accepted": "2026-12-24T17:49:52.804174526Z",
+			"frames": [
+				{
+					"at": 48.208,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 48.24,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 48.328,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 58,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/settings-ack-len",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 48.471,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 99.2,
+					"server_bytes": 73,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 99.372,
+					"server_bytes": 73,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 48.136,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 48.295,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 48.442,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 48.442,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 98.921,
+					"end": 73,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "settings-ack-len"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 99.414,
+				"idle": 0.04200000000000159
+			},
+			"records": [
+				24,
+				15,
+				13,
+				67,
+				9,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40816",
+			"accepted": "2026-12-24T17:49:52.904204829Z",
+			"frames": [
+				{
+					"at": 48.209,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 48.239,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 48.281,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 57,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/data-too-large",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 48.51,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 99.488,
+					"server_bytes": 16452,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 99.534,
+					"server_bytes": 16452,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 48.136,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 48.27,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 48.388,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 48.388,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 99.065,
+					"end": 16452,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "data-too-large"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 99.605,
+				"idle": 0.07099999999999795
+			},
+			"records": [
+				24,
+				15,
+				13,
+				66,
+				9,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40818",
+			"accepted": "2026-12-24T17:49:53.004678415Z",
+			"frames": [
+				{
+					"at": 47.684,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 47.711,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 47.766,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 59,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/headers-too-large",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 47.966,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 98.92,
+					"server_bytes": 16452,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 98.954,
+					"server_bytes": 16452,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 47.617,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 47.739,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 47.894,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 47.894,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 98.464,
+					"end": 16452,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "headers-too-large"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 99.106,
+				"idle": 0.15200000000000102
+			},
+			"records": [
+				24,
+				15,
+				13,
+				68,
+				9,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40824",
+			"accepted": "2026-12-24T17:49:53.104342285Z",
+			"frames": [
+				{
+					"at": 48.036,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 48.062,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 48.118,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 56,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/data-stream-0",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 48.292,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 98.921,
+					"server_bytes": 70,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 98.964,
+					"server_bytes": 70,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 47.971,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 48.089,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 48.222,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 48.222,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 98.659,
+					"end": 70,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "data-stream-0"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 99.183,
+				"idle": 0.2190000000000083
+			},
+			"records": [
+				24,
+				15,
+				13,
+				65,
+				9,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40840",
+			"accepted": "2026-12-24T17:49:53.204180095Z",
+			"frames": [
+				{
+					"at": 58.254,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 58.32,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 58.396,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 58,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/headers-stream-0",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 58.509,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 109.292,
+					"server_bytes": 72,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 109.509,
+					"server_bytes": 72,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 58.171,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 58.383,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 58.63,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 58.63,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 109.055,
+					"end": 72,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "headers-stream-0"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 109.556,
+				"idle": 0.046999999999997044
+			},
+			"records": [
+				24,
+				15,
+				13,
+				67,
+				9,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40850",
+			"accepted": "2026-12-24T17:49:53.314455249Z",
+			"frames": [
+				{
+					"at": 57.993,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 58.027,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 58.141,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 59,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/settings-on-stream",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 58.334,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 108.932,
+					"server_bytes": 73,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 109.134,
+					"server_bytes": 73,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 57.915,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 58.102,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 58.268,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 58.268,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 108.721,
+					"end": 73,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "settings-on-stream"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 109.174,
+				"idle": 0.04000000000000625
+			},
+			"records": [
+				24,
+				15,
+				13,
+				68,
+				9,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40860",
+			"accepted": "2026-12-24T17:49:53.424112688Z",
+			"frames": [
+				{
+					"at": 48.219,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 48.249,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 48.287,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 57,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/ping-on-stream",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 48.583,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 99.253,
+					"server_bytes": 75,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 99.286,
+					"server_bytes": 75,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 48.157,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 48.279,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 48.327,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 48.327,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 98.981,
+					"end": 75,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "ping-on-stream"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 99.469,
+				"idle": 0.18299999999999272
+			},
+			"records": [
+				24,
+				15,
+				13,
+				66,
+				9,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40864",
+			"accepted": "2026-12-24T17:49:53.524203931Z",
+			"frames": [
+				{
+					"at": 48.214,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 48.249,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 48.317,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 55,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/window-zero",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 48.555,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 99.155,
+					"server_bytes": 71,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 99.279,
+					"server_bytes": 71,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 48.113,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 48.283,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 48.413,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 48.413,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 98.904,
+					"end": 71,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "window-zero"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 99.37,
+				"idle": 0.09100000000000819
+			},
+			"records": [
+				24,
+				15,
+				13,
+				64,
+				9,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40880",
+			"accepted": "2026-12-24T17:49:53.624195599Z",
+			"frames": [
+				{
+					"at": 48.215,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 48.245,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 48.314,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 55,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/data-padding",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 48.546,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 99.115,
+					"server_bytes": 70,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 99.148,
+					"server_bytes": 70,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 48.144,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 48.28,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 48.413,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 48.413,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 98.892,
+					"end": 70,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "data-padding"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 99.325,
+				"idle": 0.1770000000000067
+			},
+			"records": [
+				24,
+				15,
+				13,
+				64,
+				9,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40892",
+			"accepted": "2026-12-24T17:49:53.724046455Z",
+			"frames": [
+				{
+					"at": 48.342,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 48.377,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 48.466,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 59,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/continuation-alone",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 48.627,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1099.939,
+					"server_bytes": 81,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 5,
+					"len": 19,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/headers-cut",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "accept-encoding",
+							"value": "gzip"
+						}
+					]
+				},
+				{
+					"at": 1150.763,
+					"server_bytes": 136,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 1150.91,
+					"server_bytes": 136,
+					"type": "RST_STREAM",
+					"stream": 5,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 48.273,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 48.434,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 48.575,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 48.575,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 98.999,
+					"end": 72,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "continuation-alone"
+				},
+				{
+					"at": 1099.253,
+					"end": 81,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 0
+				},
+				{
+					"at": 1100.061,
+					"end": 105,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 3
+				},
+				{
+					"at": 1100.061,
+					"end": 105,
+					"type": "DATA",
+					"stream": 5,
+					"len": 3
+				},
+				{
+					"at": 1150.467,
+					"end": 136,
+					"type": "FAULT",
+					"stream": 5,
+					"len": 0,
+					"fault": "headers-cut"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 1150.956,
+				"idle": 0.04599999999982174
+			},
+			"records": [
+				24,
+				15,
+				13,
+				68,
+				9,
+				28,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40898",
+			"accepted": "2026-12-24T17:49:54.875843987Z",
+			"frames": [
+				{
+					"at": 46.495,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 46.52,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 46.578,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 55,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/hpack-index",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 46.782,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 97.455,
+					"server_bytes": 71,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 97.487,
+					"server_bytes": 71,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 46.427,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 46.549,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 46.699,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 46.699,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 97.161,
+					"end": 71,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "hpack-index"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 97.648,
+				"idle": 0.16100000000000136
+			},
+			"records": [
+				24,
+				15,
+				13,
+				64,
+				9,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40912",
+			"accepted": "2026-12-24T17:49:54.97407887Z",
+			"frames": [
+				{
+					"at": 48.372,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 48.408,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 48.472,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 54,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/hpack-size",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 48.809,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 99.621,
+					"server_bytes": 72,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 99.706,
+					"server_bytes": 72,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 48.284,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 48.442,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 48.527,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 48.527,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 99.269,
+					"end": 72,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "hpack-size"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 99.807,
+				"idle": 0.10099999999999909
+			},
+			"records": [
+				24,
+				15,
+				13,
+				63,
+				9,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40914",
+			"accepted": "2026-12-24T17:49:55.074612617Z",
+			"frames": [
+				{
+					"at": 47.706,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 47.739,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 47.808,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 58,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/hpack-truncated",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 48.145,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 98.752,
+					"server_bytes": 72,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 98.792,
+					"server_bytes": 72,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 47.635,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 47.775,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 47.93,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 47.93,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 98.501,
+					"end": 72,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "hpack-truncated"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 98.989,
+				"idle": 0.19700000000000273
+			},
+			"records": [
+				24,
+				15,
+				13,
+				67,
+				9,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40918",
+			"accepted": "2026-12-24T17:49:55.174170873Z",
+			"frames": [
+				{
+					"at": 58.163,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 58.19,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 58.245,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 57,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/settings-push-1",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 58.597,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 109.431,
+					"server_bytes": 73,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1111.921,
+					"server_bytes": 82,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 5,
+					"len": 21,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/settings-push-2",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "accept-encoding",
+							"value": "gzip"
+						}
+					]
+				},
+				{
+					"at": 1163.073,
+					"server_bytes": 121,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 1163.364,
+					"server_bytes": 121,
+					"type": "RST_STREAM",
+					"stream": 5,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 58.097,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 58.217,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 58.303,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 58.303,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 109.052,
+					"end": 73,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "settings-push-1"
+				},
+				{
+					"at": 1110.237,
+					"end": 82,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 0
+				},
+				{
+					"at": 1112.098,
+					"end": 106,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 3
+				},
+				{
+					"at": 1112.098,
+					"end": 106,
+					"type": "DATA",
+					"stream": 5,
+					"len": 3
+				},
+				{
+					"at": 1162.67,
+					"end": 121,
+					"type": "FAULT",
+					"stream": 5,
+					"len": 0,
+					"fault": "settings-push-2"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 1163.419,
+				"idle": 0.055000000000063665
+			},
+			"records": [
+				24,
+				15,
+				13,
+				66,
+				9,
+				9,
+				30,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40926",
+			"accepted": "2026-12-24T17:49:56.338660475Z",
+			"frames": [
+				{
+					"at": 63.983,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 63.989,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 64.117,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 58,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/settings-window",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 64.405,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 115.197,
+					"server_bytes": 73,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 115.466,
+					"server_bytes": 73,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 63.829,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 64.061,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 64.265,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 64.265,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 114.802,
+					"end": 73,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "settings-window"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 115.512,
+				"idle": 0.04600000000000648
+			},
+			"records": [
+				24,
+				15,
+				13,
+				67,
+				9,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40940",
+			"accepted": "2026-12-24T17:49:56.454910707Z",
+			"frames": [
+				{
+					"at": 47.623,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 47.662,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 47.757,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 60,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/settings-max-frame",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 48.055,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 99.349,
+					"server_bytes": 73,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 99.396,
+					"server_bytes": 73,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 47.524,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 47.717,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 47.892,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 47.892,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 98.942,
+					"end": 73,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "settings-max-frame"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 99.621,
+				"idle": 0.22499999999999432
+			},
+			"records": [
+				24,
+				15,
+				13,
+				69,
+				9,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:40952",
+			"accepted": "2026-12-24T17:49:56.555882362Z",
+			"frames": [
+				{
+					"at": 46.47,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 46.506,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 46.551,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 58,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/window-overflow",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 47.15,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1100.67,
+					"server_bytes": 80,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 5,
+					"len": 27,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/stream-window-overflow",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8483"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-faults"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "accept-encoding",
+							"value": "gzip"
+						}
+					]
+				}
+			],
+			"server": [
+				{
+					"at": 46.397,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 46.543,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 46.664,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 46.664,
+					"end": 58,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 97.73,
+					"end": 71,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "window-overflow"
+				},
+				{
+					"at": 1099.344,
+					"end": 80,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 0
+				},
+				{
+					"at": 1101.102,
+					"end": 104,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 3
+				},
+				{
+					"at": 1101.102,
+					"end": 104,
+					"type": "DATA",
+					"stream": 5,
+					"len": 3
+				},
+				{
+					"at": 1151.677,
+					"end": 117,
+					"type": "FAULT",
+					"stream": 5,
+					"len": 0,
+					"fault": "stream-window-overflow"
+				},
+				{
+					"at": 2152.187,
+					"end": 126,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 5,
+					"len": 0
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 2157.521,
+				"idle": 5.334000000000287
+			},
+			"records": [
+				24,
+				15,
+				13,
+				67,
+				9,
+				36
+			],
+			"writes": [
+				4,
+				1,
+				1
+			]
+		}
+	]
+}

@@ -1,0 +1,55 @@
+{
+	"client": "firefox-idle",
+	"port": 8477,
+	"conns": [
+		{
+			"port": 8477,
+			"sni": "http-firefox-idle.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.9:55418",
+			"accepted": "2026-12-24T17:49:25.398463195Z",
+			"requests": [
+				{
+					"at": 6.106,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox-idle.lab:8477\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox-idle.lab:8477/lab/page\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n"
+				},
+				{
+					"at": 22.208,
+					"server_bytes": 67,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox-idle.lab:8477\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox-idle.lab:8477/lab/page\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 115640.839,
+				"idle": 115618.524
+			},
+			"records": [
+				401,
+				401
+			],
+			"writes": [
+				1,
+				1
+			],
+			"keepalives": [
+				10571.363,
+				20801.329,
+				31041.242000000002,
+				41279.606,
+				51519.568,
+				61759.555,
+				71998.206,
+				82237.993,
+				92487.967,
+				102716.597,
+				112956.583
+			]
+		}
+	]
+}

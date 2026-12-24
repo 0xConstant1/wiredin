@@ -10,11 +10,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.3:37688",
-			"accepted": "2026-12-11T23:51:23.542517253Z",
+			"remote": "172.21.0.18:53354",
+			"accepted": "2026-12-24T18:46:18.691884602Z",
 			"frames": [
 				{
-					"at": 3.347,
+					"at": 3.734,
 					"server_bytes": 0,
 					"type": "SETTINGS",
 					"len": 24,
@@ -38,14 +38,14 @@
 					]
 				},
 				{
-					"at": 3.372,
+					"at": 3.766,
 					"server_bytes": 0,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 12517377
 				},
 				{
-					"at": 3.406,
+					"at": 3.816,
 					"server_bytes": 0,
 					"type": "HEADERS",
 					"flags": 37,
@@ -162,7 +162,7 @@
 					]
 				},
 				{
-					"at": 3.576,
+					"at": 3.883,
 					"server_bytes": 0,
 					"type": "WINDOW_UPDATE",
 					"stream": 3,
@@ -170,131 +170,18 @@
 					"increment": 12451840
 				},
 				{
-					"at": 503.433,
-					"server_bytes": 58,
+					"at": 504.846,
+					"server_bytes": 120,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 546.712,
-					"server_bytes": 58,
+					"at": 555.924,
+					"server_bytes": 120,
 					"type": "HEADERS",
 					"flags": 37,
 					"stream": 5,
-					"len": 153,
-					"priority": {
-						"dep": 0,
-						"weight": 21
-					},
-					"fields": [
-						{
-							"rep": "indexed",
-							"index": 2,
-							"name": ":method",
-							"value": "GET"
-						},
-						{
-							"rep": "without",
-							"index": 5,
-							"name": ":path",
-							"value": "/favicon.ico",
-							"huffman_value": true
-						},
-						{
-							"rep": "indexed",
-							"index": 73,
-							"name": ":authority",
-							"value": "http-firefox-nav.lab:8471"
-						},
-						{
-							"rep": "indexed",
-							"index": 7,
-							"name": ":scheme",
-							"value": "https"
-						},
-						{
-							"rep": "indexed",
-							"index": 72,
-							"name": "user-agent",
-							"value": "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0"
-						},
-						{
-							"rep": "incremental",
-							"index": 71,
-							"name": "accept",
-							"value": "image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5",
-							"huffman_value": true
-						},
-						{
-							"rep": "indexed",
-							"index": 71,
-							"name": "accept-language",
-							"value": "en-US,en;q=0.9"
-						},
-						{
-							"rep": "indexed",
-							"index": 70,
-							"name": "accept-encoding",
-							"value": "gzip, deflate, br, zstd"
-						},
-						{
-							"rep": "incremental",
-							"index": 51,
-							"name": "referer",
-							"value": "https://http-firefox-nav.lab:8471/api?t=caps",
-							"huffman_value": true
-						},
-						{
-							"rep": "incremental",
-							"index": 69,
-							"name": "sec-fetch-dest",
-							"value": "image",
-							"huffman_value": true
-						},
-						{
-							"rep": "incremental",
-							"index": 69,
-							"name": "sec-fetch-mode",
-							"value": "no-cors",
-							"huffman_value": true
-						},
-						{
-							"rep": "incremental",
-							"index": 69,
-							"name": "sec-fetch-site",
-							"value": "same-origin",
-							"huffman_value": true
-						},
-						{
-							"rep": "incremental",
-							"index": 68,
-							"name": "priority",
-							"value": "u=6",
-							"huffman_value": true
-						},
-						{
-							"rep": "indexed",
-							"index": 68,
-							"name": "te",
-							"value": "trailers"
-						}
-					]
-				},
-				{
-					"at": 546.774,
-					"server_bytes": 58,
-					"type": "WINDOW_UPDATE",
-					"stream": 5,
-					"len": 4,
-					"increment": 12451840
-				},
-				{
-					"at": 552.125,
-					"server_bytes": 82,
-					"type": "HEADERS",
-					"flags": 37,
-					"stream": 7,
 					"len": 29,
 					"priority": {
 						"dep": 0,
@@ -316,7 +203,7 @@
 						},
 						{
 							"rep": "indexed",
-							"index": 79,
+							"index": 73,
 							"name": ":authority",
 							"value": "http-firefox-nav.lab:8471"
 						},
@@ -328,83 +215,83 @@
 						},
 						{
 							"rep": "indexed",
-							"index": 78,
+							"index": 72,
 							"name": "user-agent",
 							"value": "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0"
 						},
 						{
 							"rep": "indexed",
-							"index": 77,
+							"index": 71,
 							"name": "accept",
 							"value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
 						},
 						{
 							"rep": "indexed",
-							"index": 76,
+							"index": 70,
 							"name": "accept-language",
 							"value": "en-US,en;q=0.9"
 						},
 						{
 							"rep": "indexed",
-							"index": 75,
+							"index": 69,
 							"name": "accept-encoding",
 							"value": "gzip, deflate, br, zstd"
 						},
 						{
 							"rep": "indexed",
-							"index": 74,
+							"index": 68,
 							"name": "upgrade-insecure-requests",
 							"value": "1"
 						},
 						{
 							"rep": "indexed",
-							"index": 73,
+							"index": 67,
 							"name": "sec-fetch-dest",
 							"value": "document"
 						},
 						{
 							"rep": "indexed",
-							"index": 72,
+							"index": 66,
 							"name": "sec-fetch-mode",
 							"value": "navigate"
 						},
 						{
 							"rep": "indexed",
-							"index": 71,
+							"index": 65,
 							"name": "sec-fetch-site",
 							"value": "none"
 						},
 						{
 							"rep": "indexed",
-							"index": 70,
+							"index": 64,
 							"name": "sec-fetch-user",
 							"value": "?1"
 						},
 						{
 							"rep": "indexed",
-							"index": 69,
+							"index": 63,
 							"name": "priority",
 							"value": "u=0, i"
 						},
 						{
 							"rep": "indexed",
-							"index": 68,
+							"index": 62,
 							"name": "te",
 							"value": "trailers"
 						}
 					]
 				},
 				{
-					"at": 552.2,
-					"server_bytes": 82,
+					"at": 555.966,
+					"server_bytes": 120,
 					"type": "WINDOW_UPDATE",
-					"stream": 7,
+					"stream": 5,
 					"len": 4,
 					"increment": 12451840
 				},
 				{
-					"at": 797.966,
-					"server_bytes": 106,
+					"at": 811.051,
+					"server_bytes": 205,
 					"type": "GOAWAY",
 					"len": 8,
 					"error": "NO_ERROR"
@@ -412,7 +299,7 @@
 			],
 			"server": [
 				{
-					"at": 503.168,
+					"at": 504.698,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -424,76 +311,58 @@
 					]
 				},
 				{
-					"at": 503.27,
-					"end": 58,
+					"at": 504.76,
+					"end": 120,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 503.27,
-					"end": 58,
+					"at": 504.76,
+					"end": 120,
 					"type": "HEADERS",
 					"flags": 4,
 					"stream": 3,
-					"len": 13
+					"len": 14
 				},
 				{
-					"at": 503.27,
-					"end": 58,
+					"at": 504.76,
+					"end": 120,
 					"type": "DATA",
 					"flags": 1,
 					"stream": 3,
-					"len": 3
+					"len": 64
 				},
 				{
-					"at": 546.859,
-					"end": 82,
+					"at": 556.044,
+					"end": 205,
 					"type": "HEADERS",
 					"flags": 4,
 					"stream": 5,
 					"len": 3
 				},
 				{
-					"at": 546.859,
-					"end": 82,
+					"at": 556.044,
+					"end": 205,
 					"type": "DATA",
 					"flags": 1,
 					"stream": 5,
-					"len": 3
-				},
-				{
-					"at": 552.28,
-					"end": 106,
-					"type": "HEADERS",
-					"flags": 4,
-					"stream": 7,
-					"len": 3
-				},
-				{
-					"at": 552.28,
-					"end": 106,
-					"type": "DATA",
-					"flags": 1,
-					"stream": 7,
-					"len": 3
+					"len": 64
 				}
 			],
 			"close": {
 				"how": "close_notify",
-				"at": 798.674,
-				"idle": 0.70799999999997
+				"at": 811.532,
+				"idle": 0.48099999999999454
 			},
 			"records": [
 				70,
 				314,
 				9,
-				175,
 				51,
 				17
 			],
 			"writes": [
-				1,
 				1,
 				1,
 				1,

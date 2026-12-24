@@ -48,7 +48,7 @@ services:
     cap_add: [NET_ADMIN, NET_RAW]
     volumes: [./results/pcap:/pcap]
 
-  # Terminates TLS on 8470-8482 and records each HTTP/1 and HTTP/2
+  # Terminates TLS on 8470-8489 and records each HTTP/1 and HTTP/2
   # connection's frames (results/http); see the README's HTTP probes.
   httpprobe:
     build: { context: .., dockerfile: lab/httpprobe/Dockerfile }
@@ -56,7 +56,7 @@ services:
     depends_on: { certgen: { condition: service_completed_successfully } }
     volumes: [certs:/certs:ro, ./results/http:/out]
     # Each client dials http-<client>.lab, so the records name it by SNI.
-    networks: { default: { aliases: [http-dotnet.lab, http-dotnet6.lab, http-okhttp.lab, http-python.lab, http-curl.lab, http-openssl.lab, http-wiredin-dotnet.lab, http-wiredin-dotnet6.lab, http-wiredin-okhttp.lab, http-wiredin-python.lab, http-wiredin-openssl.lab, http-chrome.lab, http-firefox.lab, http-chrome-nav.lab, http-firefox-nav.lab, http-wiredin-chrome.lab, http-wiredin-firefox.lab, http-dotnet-idle.lab, http-dotnet6-idle.lab, http-okhttp-idle.lab, http-python-idle.lab, http-curl-idle.lab, http-openssl-idle.lab, http-chrome-idle.lab, http-firefox-idle.lab, http-wiredin-dotnet-idle.lab, http-wiredin-dotnet6-idle.lab, http-wiredin-okhttp-idle.lab, http-wiredin-python-idle.lab, http-wiredin-openssl-idle.lab, http-wiredin-chrome-idle.lab, http-wiredin-firefox-idle.lab] } }
+    networks: { default: { aliases: [http-dotnet.lab, http-dotnet6.lab, http-okhttp.lab, http-python.lab, http-curl.lab, http-openssl.lab, http-wiredin-dotnet.lab, http-wiredin-dotnet6.lab, http-wiredin-okhttp.lab, http-wiredin-python.lab, http-wiredin-openssl.lab, http-wiredin-curl.lab, http-chrome.lab, http-firefox.lab, http-chrome-nav.lab, http-firefox-nav.lab, http-wiredin-chrome.lab, http-wiredin-firefox.lab, http-wiredin-chrome-nav.lab, http-wiredin-firefox-nav.lab, http-dotnet-idle.lab, http-dotnet6-idle.lab, http-okhttp-idle.lab, http-python-idle.lab, http-curl-idle.lab, http-openssl-idle.lab, http-chrome-idle.lab, http-firefox-idle.lab, http-wiredin-dotnet-idle.lab, http-wiredin-dotnet6-idle.lab, http-wiredin-okhttp-idle.lab, http-wiredin-python-idle.lab, http-wiredin-openssl-idle.lab, http-wiredin-chrome-idle.lab, http-wiredin-firefox-idle.lab] } }
 
   capture-http:
     build: ./capture

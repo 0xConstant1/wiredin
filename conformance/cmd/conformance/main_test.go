@@ -124,20 +124,7 @@ func TestRecord(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(res, "pcap"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	f, err := os.Create(filepath.Join(res, "pcap", "tls.pcap"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	w := pcapgo.NewWriter(f)
-	w.WriteFileHeader(65535, layers.LinkTypeEthernet)
-	eth := &layers.Ethernet{SrcMAC: net.HardwareAddr{0, 0, 0, 0, 0, 1}, DstMAC: net.HardwareAddr{0, 0, 0, 0, 0, 2}, EthernetType: layers.EthernetTypeIPv4}
-	ip := &layers.IPv4{Version: 4, TTL: 64, Protocol: layers.IPProtocolTCP, SrcIP: net.ParseIP("10.0.0.2"), DstIP: net.ParseIP("10.0.0.9")}
-	tcp := &layers.TCP{SrcPort: 40000, DstPort: 8441, Seq: 1, SYN: true}
-	tcp.SetNetworkLayerForChecksum(ip)
-	buf := gopacket.NewSerializeBuffer()
-	gopacket.SerializeLayers(buf, gopacket.SerializeOptions{FixLengths: true, ComputeChecksums: true}, eth, ip, tcp)
-	w.WritePacket(gopacket.CaptureInfo{Timestamp: time.Now(), CaptureLength: len(buf.Bytes()), Length: len(buf.Bytes())}, buf.Bytes())
-	f.Close()
+	writeSYN(t, filepath.Join(res, "pcap", "tls.pcap"))
 
 	var out bytes.Buffer
 	if code := run([]string{"record", "-lab", lab}, &out); code != 0 {
@@ -151,6 +138,32 @@ func TestRecord(t *testing.T) {
 	if err := json.Unmarshal(b, &tr); err != nil || tr.Client != "dotnet" || len(tr.Conns) != 1 {
 		t.Fatalf("transcript %s (%v)", b, err)
 	}
+
+	// Another capture that saw the same port must not replace the transcript.
+	writeSYN(t, filepath.Join(res, "pcap", "dhe.pcap"))
+	out.Reset()
+	if code := run([]string{"record", "-lab", lab}, &out); code != 2 || !strings.Contains(out.String(), "dhe.pcap and tls.pcap both hold connections of dotnet to 8441") {
+		t.Fatalf("two captures of a port: code %d: %s", code, out.String())
+	}
+}
+
+// writeSYN writes a capture of one SYN from 10.0.0.2 to port 8441.
+func writeSYN(t *testing.T, path string) {
+	t.Helper()
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	w := pcapgo.NewWriter(f)
+	w.WriteFileHeader(65535, layers.LinkTypeEthernet)
+	eth := &layers.Ethernet{SrcMAC: net.HardwareAddr{0, 0, 0, 0, 0, 1}, DstMAC: net.HardwareAddr{0, 0, 0, 0, 0, 2}, EthernetType: layers.EthernetTypeIPv4}
+	ip := &layers.IPv4{Version: 4, TTL: 64, Protocol: layers.IPProtocolTCP, SrcIP: net.ParseIP("10.0.0.2"), DstIP: net.ParseIP("10.0.0.9")}
+	tcp := &layers.TCP{SrcPort: 40000, DstPort: 8441, Seq: 1, SYN: true}
+	tcp.SetNetworkLayerForChecksum(ip)
+	buf := gopacket.NewSerializeBuffer()
+	gopacket.SerializeLayers(buf, gopacket.SerializeOptions{FixLengths: true, ComputeChecksums: true}, eth, ip, tcp)
+	w.WritePacket(gopacket.CaptureInfo{Timestamp: time.Now(), CaptureLength: len(buf.Bytes()), Length: len(buf.Bytes())}, buf.Bytes())
 }
 
 func TestSteps(t *testing.T) {
@@ -232,6 +245,34 @@ func TestAlignEqual(t *testing.T) {
 	}
 }
 
+func TestSameStep(t *testing.T) {
+	tests := []struct {
+		name      string
+		want, got string
+		same      bool
+	}{
+		{name: "equal", want: "close:fin", got: "close:fin", same: true},
+		{name: "within two seconds", want: "close:fin idle=15s", got: "close:fin idle=17s", same: true},
+		{name: "beyond two seconds", want: "close:fin idle=15s", got: "close:fin idle=18s"},
+		{name: "within a twentieth", want: "close:fin idle=300s", got: "close:fin idle=288s", same: true},
+		{name: "beyond a twentieth", want: "close:fin idle=300s", got: "close:fin idle=316s"},
+		{name: "every time counts", want: "tcp:keepalive after=45s every=45s", got: "tcp:keepalive after=45s every=10s"},
+		{name: "keep-alive an eighth late", want: "tcp:keepalive after=46s every=46s", got: "tcp:keepalive after=50s every=46s", same: true},
+		{name: "keep-alive too late", want: "tcp:keepalive after=46s every=46s", got: "tcp:keepalive after=52s every=46s"},
+		{name: "another close", want: "close:fin idle=60s", got: "close:close_notify idle=60s"},
+		{name: "gap between PINGs", want: "c:ping n=2 idle=58s gap=59s p=zero", got: "c:ping n=2 idle=59s gap=60s p=zero", same: true},
+		{name: "a time only one has", want: "close:fin idle=60s", got: "close:fin"},
+		{name: "a caller's value", want: "c:hf idx=1", got: "c:hf idx=2"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := sameStep(tt.want, tt.got); got != tt.same {
+				t.Errorf("sameStep(%q, %q) = %v, want %v", tt.want, tt.got, got, tt.same)
+			}
+		})
+	}
+}
+
 func TestAlignMissingConnection(t *testing.T) {
 	got := alignSteps([]string{"a", "b"}, nil)
 	if want := []stepDiff{{Index: 0, Want: []string{"a", "b"}}}; !reflect.DeepEqual(got, want) {
@@ -287,11 +328,12 @@ func TestRecordHTTP(t *testing.T) {
 	writeJSON(t, filepath.Join(res, "http", "http-dotnet.lab-8477-1.json"), httpConn("http-dotnet.lab", 8477, t0.Add(time.Second), "fin"))
 	writeJSON(t, filepath.Join(res, "http", "http-dotnet.lab-8477-2.json"), httpConn("http-dotnet.lab", 8477, t0, "reset"))
 	writeJSON(t, filepath.Join(res, "http", "other.lab-8477-1.json"), httpConn("other.lab", 8477, t0, "fin"))
-	// A page load ending at t0-1s, and a spare connection accepted during it.
+	// A page load ending at t0-1s, and a connection accepted during it that
+	// carried a request, as Chrome fetches on a spare one.
 	page := httpConn("http-dotnet.lab", 8477, t0.Add(-2*time.Second), "server")
 	page.Page, page.Close.At = true, 1000
 	writeJSON(t, filepath.Join(res, "http", "http-dotnet.lab-8477-3.json"), page)
-	writeJSON(t, filepath.Join(res, "http", "http-dotnet.lab-8477-4.json"), httpConn("http-dotnet.lab", 8477, t0.Add(-1500*time.Millisecond), "fin"))
+	writeJSON(t, filepath.Join(res, "http", "http-dotnet.lab-8477-4.json"), httpConn("http-dotnet.lab", 8477, t0.Add(-1500*time.Millisecond), "error"))
 	spare := httpConn("http-dotnet.lab", 8477, t0.Add(2*time.Second), "fin")
 	spare.Requests = nil
 	writeJSON(t, filepath.Join(res, "http", "http-dotnet.lab-8477-5.json"), spare)
@@ -300,7 +342,7 @@ func TestRecordHTTP(t *testing.T) {
 	if code := run([]string{"record", "-layer", "http", "-lab", lab}, &out); code != 0 {
 		t.Fatalf("code %d: %s", code, out.String())
 	}
-	if want := "6 records: 1 transcripts, 2 browser page loads, 1 connections from unknown clients\n1 connections that carried no request\n"; out.String() != want {
+	if want := "6 records: 1 transcripts, 1 browser page loads, 1 connections from unknown clients\n1 connections that carried no request\n"; out.String() != want {
 		t.Errorf("output %q, want %q", out.String(), want)
 	}
 	if _, err := os.Stat(filepath.Join(res, "transcripts", "dotnet", "http", "8470.json")); !os.IsNotExist(err) {
@@ -310,8 +352,9 @@ func TestRecordHTTP(t *testing.T) {
 	if code := run([]string{"steps", "-layer", "http", filepath.Join(res, "transcripts", "dotnet", "http", "8477.json")}, &out); code != 0 {
 		t.Fatalf("steps: code %d: %s", code, out.String())
 	}
-	want := "conn0: alpn:http/1.1 c:h1 GET / HTTP/1.1 c:h1h Host: * close:reset\n" +
-		"conn1: alpn:http/1.1 c:h1 GET / HTTP/1.1 c:h1h Host: * close:fin\n"
+	want := "conn0: alpn:http/1.1 c:h1 GET / HTTP/1.1 c:h1h Host: * close:error\n" +
+		"conn1: alpn:http/1.1 c:h1 GET / HTTP/1.1 c:h1h Host: * close:reset\n" +
+		"conn2: alpn:http/1.1 c:h1 GET / HTTP/1.1 c:h1h Host: * close:fin\n"
 	if out.String() != want {
 		t.Errorf("steps %q, want %q", out.String(), want)
 	}

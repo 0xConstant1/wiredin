@@ -10,11 +10,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.3:55320",
-			"accepted": "2026-12-11T23:50:49.567932628Z",
+			"remote": "172.21.0.18:35564",
+			"accepted": "2026-12-24T18:45:52.860646726Z",
 			"frames": [
 				{
-					"at": 4.45,
+					"at": 4.266,
 					"server_bytes": 15,
 					"type": "SETTINGS",
 					"len": 24,
@@ -38,14 +38,14 @@
 					]
 				},
 				{
-					"at": 4.474,
+					"at": 4.292,
 					"server_bytes": 15,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 15663105
 				},
 				{
-					"at": 4.564,
+					"at": 4.377,
 					"server_bytes": 24,
 					"type": "HEADERS",
 					"flags": 37,
@@ -173,22 +173,22 @@
 					]
 				},
 				{
-					"at": 4.613,
+					"at": 4.403,
 					"server_bytes": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 5.365,
-					"server_bytes": 72,
+					"at": 5.122,
+					"server_bytes": 134,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 5.39,
-					"server_bytes": 72,
+					"at": 5.181,
+					"server_bytes": 134,
 					"type": "GOAWAY",
 					"len": 53,
 					"error": "FRAME_SIZE_ERROR",
@@ -197,7 +197,7 @@
 			],
 			"server": [
 				{
-					"at": 4.048,
+					"at": 3.839,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -209,38 +209,38 @@
 					]
 				},
 				{
-					"at": 4.513,
+					"at": 4.326,
 					"end": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 4.673,
-					"end": 72,
+					"at": 4.468,
+					"end": 134,
 					"type": "HEADERS",
 					"flags": 4,
 					"stream": 1,
-					"len": 13
+					"len": 14
 				},
 				{
-					"at": 4.673,
-					"end": 72,
+					"at": 4.468,
+					"end": 134,
 					"type": "DATA",
 					"stream": 1,
-					"len": 3
+					"len": 64
 				},
 				{
-					"at": 4.673,
-					"end": 72,
+					"at": 4.468,
+					"end": 134,
 					"type": "SETTINGS",
 					"len": 5
 				}
 			],
 			"close": {
 				"how": "fin",
-				"at": 5.429,
-				"idle": 0.03900000000000059
+				"at": 5.191,
+				"idle": 0.009999999999999787
 			},
 			"records": [
 				70,

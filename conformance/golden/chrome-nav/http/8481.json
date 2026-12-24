@@ -10,11 +10,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.3:33210",
-			"accepted": "2026-12-11T23:50:53.319140334Z",
+			"remote": "172.21.0.18:43348",
+			"accepted": "2026-12-24T18:46:08.755060659Z",
 			"frames": [
 				{
-					"at": 12.65,
+					"at": 4.112,
 					"server_bytes": 15,
 					"type": "SETTINGS",
 					"len": 24,
@@ -38,14 +38,14 @@
 					]
 				},
 				{
-					"at": 12.684,
+					"at": 4.137,
 					"server_bytes": 15,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 15663105
 				},
 				{
-					"at": 12.796,
+					"at": 4.198,
 					"server_bytes": 24,
 					"type": "HEADERS",
 					"flags": 37,
@@ -173,7 +173,7 @@
 					]
 				},
 				{
-					"at": 12.853,
+					"at": 4.267,
 					"server_bytes": 24,
 					"type": "SETTINGS",
 					"flags": 1,
@@ -182,7 +182,7 @@
 			],
 			"server": [
 				{
-					"at": 11.935,
+					"at": 3.637,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -194,264 +194,38 @@
 					]
 				},
 				{
-					"at": 12.731,
+					"at": 4.173,
 					"end": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 12.909,
-					"end": 58,
+					"at": 4.325,
+					"end": 120,
 					"type": "HEADERS",
 					"flags": 4,
 					"stream": 1,
-					"len": 13
+					"len": 14
 				},
 				{
-					"at": 12.909,
-					"end": 58,
+					"at": 4.325,
+					"end": 120,
 					"type": "DATA",
 					"flags": 1,
 					"stream": 1,
-					"len": 3
+					"len": 64
 				}
 			],
 			"close": {
 				"how": "fin",
-				"at": 17.518,
-				"idle": 4.665000000000001
+				"at": 44.865,
+				"idle": 40.598
 			},
 			"records": [
 				70,
 				484,
 				9
-			],
-			"writes": [
-				1,
-				1,
-				1
-			]
-		},
-		{
-			"port": 8481,
-			"sni": "http-chrome-nav.lab",
-			"offered": [
-				"h2",
-				"http/1.1"
-			],
-			"alpn": "h2",
-			"remote": "172.21.0.3:33234",
-			"accepted": "2026-12-11T23:50:53.357028226Z",
-			"frames": [
-				{
-					"at": 5.207,
-					"server_bytes": 15,
-					"type": "SETTINGS",
-					"len": 24,
-					"settings": [
-						{
-							"id": 1,
-							"value": 65536
-						},
-						{
-							"id": 2,
-							"value": 0
-						},
-						{
-							"id": 4,
-							"value": 6291456
-						},
-						{
-							"id": 6,
-							"value": 262144
-						}
-					]
-				},
-				{
-					"at": 5.233,
-					"server_bytes": 15,
-					"type": "WINDOW_UPDATE",
-					"len": 4,
-					"increment": 15663105
-				},
-				{
-					"at": 5.412,
-					"server_bytes": 24,
-					"type": "SETTINGS",
-					"flags": 1,
-					"len": 0
-				},
-				{
-					"at": 5.518,
-					"server_bytes": 24,
-					"type": "HEADERS",
-					"flags": 37,
-					"stream": 1,
-					"len": 423,
-					"priority": {
-						"dep": 0,
-						"exclusive": true,
-						"weight": 219
-					},
-					"fields": [
-						{
-							"rep": "indexed",
-							"index": 2,
-							"name": ":method",
-							"value": "GET"
-						},
-						{
-							"rep": "incremental",
-							"index": 1,
-							"name": ":authority",
-							"value": "http-chrome-nav.lab:8481",
-							"huffman_value": true
-						},
-						{
-							"rep": "indexed",
-							"index": 7,
-							"name": ":scheme",
-							"value": "https"
-						},
-						{
-							"rep": "without",
-							"index": 4,
-							"name": ":path",
-							"value": "/favicon.ico",
-							"huffman_value": true
-						},
-						{
-							"rep": "incremental",
-							"name": "sec-ch-ua-platform",
-							"value": "\"Linux\"",
-							"huffman_name": true
-						},
-						{
-							"rep": "incremental",
-							"index": 58,
-							"name": "user-agent",
-							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
-							"huffman_value": true
-						},
-						{
-							"rep": "incremental",
-							"name": "sec-ch-ua",
-							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
-							"huffman_name": true,
-							"huffman_value": true
-						},
-						{
-							"rep": "incremental",
-							"name": "sec-ch-ua-mobile",
-							"value": "?0",
-							"huffman_name": true
-						},
-						{
-							"rep": "incremental",
-							"index": 19,
-							"name": "accept",
-							"value": "image/jxl,image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
-							"huffman_value": true
-						},
-						{
-							"rep": "incremental",
-							"name": "sec-fetch-site",
-							"value": "same-origin",
-							"huffman_name": true,
-							"huffman_value": true
-						},
-						{
-							"rep": "incremental",
-							"name": "sec-fetch-mode",
-							"value": "no-cors",
-							"huffman_name": true,
-							"huffman_value": true
-						},
-						{
-							"rep": "incremental",
-							"name": "sec-fetch-dest",
-							"value": "image",
-							"huffman_name": true,
-							"huffman_value": true
-						},
-						{
-							"rep": "incremental",
-							"index": 51,
-							"name": "referer",
-							"value": "https://http-chrome-nav.lab:8481/api?t=caps",
-							"huffman_value": true
-						},
-						{
-							"rep": "incremental",
-							"index": 16,
-							"name": "accept-encoding",
-							"value": "gzip, deflate, br, zstd",
-							"huffman_value": true
-						},
-						{
-							"rep": "incremental",
-							"index": 17,
-							"name": "accept-language",
-							"value": "en-US,en;q=0.9",
-							"huffman_value": true
-						},
-						{
-							"rep": "incremental",
-							"name": "priority",
-							"value": "u=1, i",
-							"huffman_name": true,
-							"huffman_value": true
-						}
-					]
-				}
-			],
-			"server": [
-				{
-					"at": 5.133,
-					"end": 15,
-					"type": "SETTINGS",
-					"len": 6,
-					"settings": [
-						{
-							"id": 3,
-							"value": 100
-						}
-					]
-				},
-				{
-					"at": 5.265,
-					"end": 24,
-					"type": "SETTINGS",
-					"flags": 1,
-					"len": 0
-				},
-				{
-					"at": 5.624,
-					"end": 58,
-					"type": "HEADERS",
-					"flags": 4,
-					"stream": 1,
-					"len": 13
-				},
-				{
-					"at": 5.624,
-					"end": 58,
-					"type": "DATA",
-					"flags": 1,
-					"stream": 1,
-					"len": 3
-				}
-			],
-			"close": {
-				"how": "fin",
-				"at": 21.316,
-				"idle": 15.692
-			},
-			"records": [
-				70,
-				9,
-				432
 			],
 			"writes": [
 				1,

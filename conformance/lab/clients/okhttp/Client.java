@@ -7,6 +7,14 @@ import javax.net.ssl.*;
 import okhttp3.*;
 
 public class Client {
+  static class LateBody extends RequestBody {
+    @Override public MediaType contentType() { return MediaType.get("application/octet-stream"); }
+    @Override public long contentLength() { return 1024; }
+    @Override public void writeTo(okio.BufferedSink sink) throws java.io.IOException {
+      try { Thread.sleep(500); } catch (InterruptedException e) { throw new java.io.InterruptedIOException(); }
+      sink.write(new byte[1024]);
+    }
+  }
   static String esc(String s) { return s == null ? "" : s.replace("\\", "\\\\").replace("\"", "\\\""); }
   public static void main(String[] a) throws Exception {
     String tag = a[0]; int sleep = Integer.parseInt(a[1]);
@@ -19,9 +27,11 @@ public class Client {
     for (int i = 2; i < a.length; i++) {
       String url = a[i];
       String base = "{\"client\":\"okhttp\",\"test\":\"" + tag + "\",\"url\":\"" + url + "\"";
-      // "post:URL" POSTs 1 KiB.
+      // "post:URL" POSTs 1 KiB; "late:URL" the same, its first byte 500 ms
+      // after OkHttp asks for the body.
       Request.Builder req = new Request.Builder().header("User-Agent", "lab/okhttp/" + tag);
       if (url.startsWith("post:")) req.url(url.substring(5)).post(RequestBody.create(new byte[1024], MediaType.get("application/octet-stream")));
+      else if (url.startsWith("late:")) req.url(url.substring(5)).post(new LateBody());
       else req.url(url);
       try (Response r = c.newCall(req.build()).execute()) {
         r.body().string();

@@ -10,11 +10,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.3:42702",
-			"accepted": "2026-12-11T23:50:50.169634196Z",
+			"remote": "172.21.0.18:55286",
+			"accepted": "2026-12-24T18:45:55.474815002Z",
 			"frames": [
 				{
-					"at": 5.982,
+					"at": 4.242,
 					"server_bytes": 15,
 					"type": "SETTINGS",
 					"len": 24,
@@ -38,14 +38,14 @@
 					]
 				},
 				{
-					"at": 6.009,
+					"at": 4.267,
 					"server_bytes": 15,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 15663105
 				},
 				{
-					"at": 6.105,
+					"at": 4.376,
 					"server_bytes": 24,
 					"type": "HEADERS",
 					"flags": 37,
@@ -173,15 +173,15 @@
 					]
 				},
 				{
-					"at": 6.158,
+					"at": 4.438,
 					"server_bytes": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 6.749,
-					"server_bytes": 100,
+					"at": 5.074,
+					"server_bytes": 162,
 					"type": "GOAWAY",
 					"len": 29,
 					"error": "PROTOCOL_ERROR",
@@ -190,7 +190,7 @@
 			],
 			"server": [
 				{
-					"at": 5.544,
+					"at": 3.781,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -202,15 +202,15 @@
 					]
 				},
 				{
-					"at": 6.047,
+					"at": 4.298,
 					"end": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 6.23,
-					"end": 100,
+					"at": 4.501,
+					"end": 162,
 					"type": "PUSH_PROMISE",
 					"flags": 4,
 					"stream": 1,
@@ -218,26 +218,26 @@
 					"promised": 2
 				},
 				{
-					"at": 6.23,
-					"end": 100,
+					"at": 4.501,
+					"end": 162,
 					"type": "HEADERS",
 					"flags": 4,
 					"stream": 1,
-					"len": 13
+					"len": 14
 				},
 				{
-					"at": 6.23,
-					"end": 100,
+					"at": 4.501,
+					"end": 162,
 					"type": "DATA",
 					"flags": 1,
 					"stream": 1,
-					"len": 3
+					"len": 64
 				}
 			],
 			"close": {
 				"how": "fin",
-				"at": 6.785,
-				"idle": 0.036000000000000476
+				"at": 5.116,
+				"idle": 0.041999999999999815
 			},
 			"records": [
 				70,

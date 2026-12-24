@@ -50,7 +50,10 @@ type h2conn struct {
 	order        []uint32 // in the order the client opened them
 	first        uint32   // the first stream answered
 	twisted      bool
-	goAwayLast   uint32 // nonzero once GOAWAY went out
+	goAwayLast   uint32           // nonzero once GOAWAY went out
+	faulted      *h2stream        // whose response a fault follows
+	faultStep    func(*h2stream)  // what comes next for it, nil when nothing does
+	faultNext    <-chan time.Time // when
 
 	closeHow string // set when the probe ends the connection
 	dead     bool   // a write failed; the reader will say why
@@ -92,13 +95,11 @@ func serveH2(s *session, p probe) {
 	c.enc = hpack.NewEncoder(&c.encBuf)
 
 	// Without a delay the server's SETTINGS go out before any client frame
-	// is read, so every client frame lands after them.
+	// is read, so every client frame lands after them. The delay runs from
+	// the client's first frame: Chrome may hold a spare connection silent for
+	// longer than that before it uses it.
 	var settings <-chan time.Time
-	if p.settingsDelay > 0 {
-		t := time.NewTimer(p.settingsDelay)
-		defer t.Stop()
-		settings = t.C
-	} else {
+	if p.settingsDelay == 0 && p.twist != twistNoSettings {
 		c.sendPreface()
 	}
 
@@ -128,10 +129,19 @@ func serveH2(s *session, p probe) {
 		case <-settings:
 			settings = nil
 			c.sendPreface()
+		case <-c.faultNext:
+			step := c.faultStep
+			c.faultStep, c.faultNext = nil, nil
+			if !c.dead {
+				step(c.faulted)
+			}
 		case ev := <-events:
 			if ev.err != nil {
 				s.endRead(ev.err)
 				return
+			}
+			if p.settingsDelay > 0 && len(c.rec.Frames) == 0 {
+				settings = time.After(p.settingsDelay)
 			}
 			c.handle(ev.f)
 		}
@@ -247,7 +257,7 @@ func (c *h2conn) handle(f transcript.ClientFrame) {
 			c.applySettings(f.Settings)
 		}
 	case "PING":
-		if f.Flags&uint8(http2.FlagPingAck) == 0 {
+		if f.Flags&uint8(http2.FlagPingAck) == 0 && !c.p.mutePings {
 			var d [8]byte
 			b, _ := hex.DecodeString(f.Ping) // describe wrote it
 			copy(d[:], b)
@@ -312,7 +322,13 @@ func (c *h2conn) open(id uint32, method, path string) *h2stream {
 	case c.goAwayLast != 0 && id > c.goAwayLast:
 		st.ignored = true
 	case c.rec.Page:
-	case c.p.twist == twistRefuse && len(c.order) == 1:
+		if !c.prefaceSent && c.p.twist == twistNoSettings {
+			c.sendPreface()
+		}
+	case c.p.twist == twistNoSettings:
+		c.prefaceSent = true // and its SETTINGS never come
+		c.acks = 0           // a SETTINGS ACK would come first
+	case c.p.twist == twistRefuse && len(c.order) == 1, c.p.twist == twistRefuseAll:
 		st.ignored = true
 		c.resets = append(c.resets, id)
 	case c.p.twist == twistRefuse && len(c.order) == 3,
@@ -393,7 +409,10 @@ func (c *h2conn) act() {
 
 func (c *h2conn) respond(st *h2stream) {
 	st.started = true
-	ctype, body := response(st.path)
+	ctype, body := response(c.rec.SNI, st.path)
+	if c.p.twist == twistFlood && !c.rec.Page {
+		body = make([]byte, _floodSize)
+	}
 	st.body = body
 	if c.first == 0 {
 		c.first = st.id
@@ -435,25 +454,34 @@ func (c *h2conn) pump() {
 			if !st.started || st.done {
 				continue
 			}
-			n := min(int64(len(st.body)), st.window, c.connWindow, c.peerMaxFrame)
+			window := min(st.window, c.connWindow)
+			if c.p.twist == twistFlood {
+				window = st.window
+			}
+			n := min(int64(len(st.body)), window, c.peerMaxFrame)
 			last := n == int64(len(st.body))
 			if n <= 0 && !last {
 				continue
 			}
 			malformed := false
+			_, fault := c.fault(st)
 			if last && st.id == c.first && !c.twisted {
 				c.twisted = true
 				malformed = c.twistLast(st)
 			}
-			c.check(c.w.WriteData(st.id, last && !malformed, st.body[:n]))
+			ended := last && !malformed && fault == nil
+			c.check(c.w.WriteData(st.id, ended, st.body[:n]))
 			flags := uint8(0)
-			if last && !malformed {
+			if ended {
 				flags = uint8(http2.FlagDataEndStream)
 			}
 			c.note(transcript.H2Frame{Type: "DATA", Flags: flags, Stream: st.id, Len: int(n)})
-			if malformed {
+			switch {
+			case malformed:
 				c.check(c.w.WriteRawFrame(http2.FrameSettings, 0, 0, make([]byte, 5)))
 				c.note(transcript.H2Frame{Type: "SETTINGS", Len: 5})
+			case last && fault != nil:
+				c.faulted, c.faultStep, c.faultNext = st, c.writeFault, time.After(_faultPause)
 			}
 			st.body = st.body[n:]
 			st.window -= n

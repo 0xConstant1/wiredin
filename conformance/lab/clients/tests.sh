@@ -14,6 +14,10 @@ if [ "$LAB_HTTP" = idle ]; then
   H=https://http-$C-idle.lab
   run h2-idle ${LAB_IDLE:-400} $H:8478/api?t=caps $H:8478/api?t=caps &
   run h1-idle ${LAB_IDLE:-400} $H:8477/api?t=caps $H:8477/api?t=caps &
+  # Firefox alone PINGs an idle connection: 8488 leaves them unanswered.
+  case $C in
+    firefox|*-firefox) run h2-mute-ping ${LAB_IDLE:-400} $H:8488/api?t=caps & ;;
+  esac
   wait
   return 0
 fi
@@ -34,6 +38,26 @@ if [ -n "$LAB_HTTP" ]; then
   run h2-table-64k   0 $H:8480/api?t=caps $H:8480/api?t=caps
   run h2-stale-post  0 $H:8481/api?t=caps post:$H:8481/api?t=post
   run h1-stale-post  0 $H:8482/api?t=caps post:$H:8482/api?t=post
+  # The rest need h2 (python and openssl have none) and are not navigations.
+  case $C in python|*-python|openssl|*-openssl|*-nav) return 0 ;; esac
+  set --
+  for f in ping-size settings-ack-len data-too-large headers-too-large data-stream-0 headers-stream-0 \
+    settings-on-stream ping-on-stream window-zero data-padding continuation-alone headers-cut \
+    hpack-index hpack-size hpack-truncated settings-push-1 settings-push-2 settings-window \
+    settings-max-frame window-overflow stream-window-overflow; do
+    set -- "$@" $H:8483/err/$f
+  done
+  run h2-faults       0 "$@"
+  run h2-no-settings  0 $H:8484/api?t=caps
+  run h2-refused-all  0 $H:8485/api?t=caps post:$H:8485/api?t=post
+  run h2-table-1m     0 $H:8486/api?t=caps $H:8486/api?t=caps
+  case $C in
+    # A body whose first bytes come 500 ms after the request, on a new
+    # connection and on a used one.
+    *dotnet|*dotnet6|*okhttp) run h2-late-body 0 late:$H:8487/api?t=post late:$H:8487/api?t=post ;;
+    # Responses left unread while the probe overruns the connection's window.
+    *chrome|*firefox) run h2-flood 0 hold:$H:8489/a hold:$H:8489/b hold:$H:8489/c hold:$H:8489/d ;;
+  esac
   return 0
 fi
 run control      0 $T:8441/api?t=caps

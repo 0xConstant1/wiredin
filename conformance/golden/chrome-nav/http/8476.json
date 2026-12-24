@@ -10,76 +10,18 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.21.0.3:57238",
-			"accepted": "2026-12-11T23:50:50.814490684Z",
+			"remote": "172.21.0.18:48768",
+			"accepted": "2026-12-24T18:45:58.24484875Z",
 			"requests": [
 				{
-					"at": 3.872,
+					"at": 9.701,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-chrome-nav.lab:8476\r\nConnection: keep-alive\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?0\r\nsec-ch-ua-platform: \"Linux\"\r\nUpgrade-Insecure-Requests: 1\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-User: ?1\r\nSec-Fetch-Dest: document\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "server",
-				"at": 3.938,
-				"idle": 0.001000000000000334
-			},
-			"records": [
-				689
-			],
-			"writes": [
-				1
-			]
-		},
-		{
-			"port": 8476,
-			"sni": "http-chrome-nav.lab",
-			"offered": [
-				"h2",
-				"http/1.1"
-			],
-			"alpn": "http/1.1",
-			"remote": "172.21.0.3:57246",
-			"accepted": "2026-12-11T23:50:50.836223101Z",
-			"requests": [
-				{
-					"at": 1.275,
-					"server_bytes": 0,
-					"head": "GET /favicon.ico HTTP/1.1\r\nHost: http-chrome-nav.lab:8476\r\nConnection: keep-alive\r\nsec-ch-ua-platform: \"Linux\"\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?0\r\nAccept: image/jxl,image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: image\r\nReferer: https://http-chrome-nav.lab:8476/api?t=caps\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
-				}
-			],
-			"close": {
-				"how": "server",
-				"at": 1.324,
-				"idle": 0
-			},
-			"records": [
-				626
-			],
-			"writes": [
-				1
-			]
-		},
-		{
-			"port": 8476,
-			"sni": "http-chrome-nav.lab",
-			"offered": [
-				"h2",
-				"http/1.1"
-			],
-			"alpn": "http/1.1",
-			"remote": "172.21.0.3:57262",
-			"accepted": "2026-12-11T23:50:50.846474648Z",
-			"requests": [
-				{
-					"at": 2.818,
-					"server_bytes": 0,
-					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-chrome-nav.lab:8476\r\nConnection: keep-alive\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?0\r\nsec-ch-ua-platform: \"Linux\"\r\nUpgrade-Insecure-Requests: 1\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-User: ?1\r\nSec-Fetch-Dest: document\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
-				}
-			],
-			"close": {
-				"how": "server",
-				"at": 2.848,
+				"at": 9.816,
 				"idle": 0
 			},
 			"records": [
@@ -97,22 +39,22 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.21.0.3:57268",
-			"accepted": "2026-12-11T23:50:50.849657013Z",
+			"remote": "172.21.0.18:48770",
+			"accepted": "2026-12-24T18:45:58.246897421Z",
 			"requests": [
 				{
-					"at": 13.668,
+					"at": 59.995,
 					"server_bytes": 0,
-					"head": "GET /favicon.ico HTTP/1.1\r\nHost: http-chrome-nav.lab:8476\r\nConnection: keep-alive\r\nsec-ch-ua-platform: \"Linux\"\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?0\r\nAccept: image/jxl,image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: image\r\nReferer: https://http-chrome-nav.lab:8476/api?t=caps\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-chrome-nav.lab:8476\r\nConnection: keep-alive\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?0\r\nsec-ch-ua-platform: \"Linux\"\r\nUpgrade-Insecure-Requests: 1\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-User: ?1\r\nSec-Fetch-Dest: document\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "server",
-				"at": 13.725,
+				"at": 60.064,
 				"idle": 0
 			},
 			"records": [
-				626
+				689
 			],
 			"writes": [
 				1

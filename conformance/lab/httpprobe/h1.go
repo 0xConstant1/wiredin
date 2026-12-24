@@ -48,7 +48,7 @@ func serveH1(s *session, p probe) {
 			return
 		}
 		s.rec.Page = s.rec.Page || len(s.rec.Requests) == 1 && h.path == _pagePath
-		ctype, body := response(h.path)
+		ctype, body := response(s.rec.SNI, h.path)
 		closing := p.closeEach || h.close || s.rec.Page
 		var resp bytes.Buffer
 		fmt.Fprintf(&resp, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n", ctype, len(body))

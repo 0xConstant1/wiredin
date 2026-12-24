@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -106,6 +107,7 @@ func record(lab string, stdout io.Writer) error {
 	if len(pcaps) == 0 {
 		return fmt.Errorf("no captures in %s", filepath.Join(res, "pcap"))
 	}
+	from := map[string]string{} // the capture each transcript came from, by its path
 	for _, p := range pcaps {
 		f, err := os.Open(p)
 		if err != nil {
@@ -118,7 +120,12 @@ func record(lab string, stdout io.Writer) error {
 		}
 		fmt.Fprintf(stdout, "%s: %d transcripts, %d connections from unknown clients\n", filepath.Base(p), len(ts), dropped)
 		for _, t := range ts {
-			if err := saveJSON(filepath.Join(res, "transcripts", t.Client, fmt.Sprintf("%d.json", t.Port)), t); err != nil {
+			out := filepath.Join(res, "transcripts", t.Client, fmt.Sprintf("%d.json", t.Port))
+			if prev := from[out]; prev != "" {
+				return fmt.Errorf("%s and %s both hold connections of %s to %d; each port has one capture", prev, filepath.Base(p), t.Client, t.Port)
+			}
+			from[out] = filepath.Base(p)
+			if err := saveJSON(out, t); err != nil {
 				return err
 			}
 		}
@@ -366,7 +373,7 @@ func recordHTTP(lab string, stdout io.Writer) error {
 		return err
 	}
 	byKey := map[key][]transcript.HTTPConn{}
-	dropped, pages, unaligned := 0, 0, 0
+	dropped, pages, spares, unaligned := 0, 0, 0, 0
 	for _, f := range files {
 		var c transcript.HTTPConn
 		if err := readJSON(f, &c); err != nil {
@@ -381,7 +388,14 @@ func recordHTTP(lab string, stdout io.Writer) error {
 			unaligned++
 		}
 		k := key{client: name, port: c.Port}
-		byKey[k] = append(byKey[k], c)
+		switch {
+		case c.Page:
+			pages++
+		case isSpare(c):
+			spares++
+		default:
+			byKey[k] = append(byKey[k], c)
+		}
 	}
 	old, _ := filepath.Glob(filepath.Join(res, "transcripts", "*", "http"))
 	for _, d := range old {
@@ -389,14 +403,7 @@ func recordHTTP(lab string, stdout io.Writer) error {
 			return err
 		}
 	}
-	spares := 0
 	for k, conns := range byKey {
-		var n int
-		conns, n = dropPageLoad(conns)
-		pages += n
-		n = len(conns)
-		conns = slices.DeleteFunc(conns, isSpare)
-		spares += n - len(conns)
 		slices.SortStableFunc(conns, func(a, b transcript.HTTPConn) int { return a.Accepted.Compare(b.Accepted) })
 		t := transcript.HTTPTranscript{Client: k.client, Port: k.port, Conns: conns}
 		if err := saveJSON(filepath.Join(res, "transcripts", k.client, "http", fmt.Sprintf("%d.json", k.port)), t); err != nil {
@@ -456,48 +463,12 @@ func (caps captures) find(c transcript.HTTPConn) (transcript.Conn, bool) {
 	return best, gap < time.Second
 }
 
-// dropPageLoad removes the connections of a browser's page load from one
-// client's records for a port: the page's own, and any other the browser
-// accepted before the page's response ended (spare connections Chrome races
-// while it navigates). drive.py fetches only once the page has loaded, so no
-// fetch can open one sooner.
-func dropPageLoad(conns []transcript.HTTPConn) ([]transcript.HTTPConn, int) {
-	var end time.Time
-	for _, c := range conns {
-		if e := pageEnd(c); c.Page && e.After(end) {
-			end = e
-		}
-	}
-	if end.IsZero() {
-		return conns, 0
-	}
-	kept := slices.DeleteFunc(slices.Clone(conns), func(c transcript.HTTPConn) bool {
-		return c.Page || c.Accepted.Before(end)
-	})
-	return kept, len(conns) - len(kept)
-}
-
 // isSpare reports whether a connection carried no request: a socket a
 // browser opened ahead of need (Chrome opens one or two per navigation) and
-// closed unused. Whether it opens one is timing.
+// closed unused. Whether it opens one is timing. One it opened while the page
+// loaded and then sent a fetch on is the fetch's, however early it came.
 func isSpare(c transcript.HTTPConn) bool {
 	return len(c.Requests) == 0 && !slices.ContainsFunc(c.Frames, func(f transcript.ClientFrame) bool { return f.Type == "HEADERS" })
-}
-
-// pageEnd is when the probe finished answering a page connection: its last
-// END_STREAM DATA over HTTP/2, or its close, which follows the response, over
-// HTTP/1.
-func pageEnd(c transcript.HTTPConn) time.Time {
-	at := c.Close.At
-	if c.ALPN == "h2" {
-		at = 0
-		for _, f := range c.Server {
-			if f.Type == "DATA" && f.Flags&0x1 != 0 {
-				at = max(at, f.At)
-			}
-		}
-	}
-	return c.Accepted.Add(time.Duration(at * float64(time.Millisecond)))
 }
 
 func httpClient(sni string) (string, bool) {
@@ -575,6 +546,40 @@ type stepDiff struct {
 	Want, Got []string
 }
 
+// _stepTime matches the times in a step: the silence before a close, GOAWAY
+// or PING, the gap between PINGs and the TCP keep-alive probes' times.
+var _stepTime = regexp.MustCompile(`\b(idle|gap|after|every)=(\d+)s`)
+
+// sameStep reports whether two steps are equal, their times within a
+// tolerance.
+func sameStep(want, got string) bool {
+	if want == got {
+		return true
+	}
+	w, g := _stepTime.FindAllStringSubmatch(want, -1), _stepTime.FindAllStringSubmatch(got, -1)
+	if len(w) == 0 || _stepTime.ReplaceAllString(want, "$1") != _stepTime.ReplaceAllString(got, "$1") {
+		return false
+	}
+	for i := range w {
+		a, _ := strconv.Atoi(w[i][2])
+		b, _ := strconv.Atoi(g[i][2])
+		if max(a-b, b-a) > timeTolerance(w[i][1], a) {
+			return false
+		}
+	}
+	return true
+}
+
+// timeTolerance is how far the time after word may be from want, in seconds.
+// A client's own idle timers run on a pool's sweep, seconds apart. TCP's
+// keep-alive runs on the kernel's timer wheel, which may fire an eighth late.
+func timeTolerance(word string, want int) int {
+	if word == "after" || word == "every" {
+		return max(2, want/8)
+	}
+	return max(2, want/20)
+}
+
 // alignSteps lines want and got up by their longest common subsequence and
 // returns the runs between matched steps.
 func alignSteps(want, got []string) []stepDiff {
@@ -585,7 +590,7 @@ func alignSteps(want, got []string) []stepDiff {
 	}
 	for i := n - 1; i >= 0; i-- {
 		for j := m - 1; j >= 0; j-- {
-			if want[i] == got[j] {
+			if sameStep(want[i], got[j]) {
 				lcs[i][j] = lcs[i+1][j+1] + 1
 			} else {
 				lcs[i][j] = max(lcs[i+1][j], lcs[i][j+1])
@@ -596,7 +601,7 @@ func alignSteps(want, got []string) []stepDiff {
 	var cur *stepDiff
 	i, j := 0, 0
 	for i < n || j < m {
-		if i < n && j < m && want[i] == got[j] {
+		if i < n && j < m && sameStep(want[i], got[j]) {
 			if cur != nil {
 				out = append(out, *cur)
 				cur = nil

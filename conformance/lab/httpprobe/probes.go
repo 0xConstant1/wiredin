@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ type probe struct {
 	settingsDelay time.Duration
 	twist         twist
 	closeEach     bool // HTTP/1.1: Connection: close on every response
+	mutePings     bool // HTTP/2: PINGs get no ACK
 }
 
 // twist is what an HTTP/2 probe does to the first response, or around it.
@@ -45,6 +47,17 @@ const (
 	// arrives on a connection that already carried a request, over HTTP/2
 	// or HTTP/1.1: a pooled connection gone stale under a POST.
 	twistStalePost
+	// twistFault answers a path under _faultPrefix with the response's
+	// headers and body, then the frames of the fault it names (_faults) in
+	// place of END_STREAM.
+	twistFault
+	// twistNoSettings answers requests without ever sending SETTINGS.
+	twistNoSettings
+	// twistRefuseAll resets every stream with REFUSED_STREAM.
+	twistRefuseAll
+	// twistFlood answers with _floodSize octets a stream, as fast as the
+	// streams' windows allow, whatever the connection's.
+	twistFlood
 )
 
 var (
@@ -76,28 +89,48 @@ var _probes = map[int]probe{
 	},
 	8481: {protos: _h2AndH1, settings: _settings, twist: twistStalePost},
 	8482: {protos: _h1Only, twist: twistStalePost},
+	8483: {protos: _h2AndH1, settings: _settings, twist: twistFault},
+	8484: {protos: _h2AndH1, settings: _settings, twist: twistNoSettings},
+	8485: {protos: _h2AndH1, settings: _settings, twist: twistRefuseAll},
+	8486: {
+		protos:   _h2AndH1,
+		settings: []http2.Setting{{ID: http2.SettingHeaderTableSize, Val: 1 << 20}, {ID: http2.SettingMaxConcurrentStreams, Val: 100}},
+	},
+	8487: {protos: _h2AndH1, settings: _settings},
+	8488: {protos: _h2AndH1, settings: _settings, mutePings: true},
+	8489: {protos: _h2AndH1, settings: _settings, twist: twistFlood},
 }
 
 const (
 	// _bigPrefix paths get a _bigSize body; others get "ok\n".
 	_bigPrefix = "/big"
 	_bigSize   = 4 << 20
+	// _floodSize is past every browser's stream window.
+	_floodSize = 16 << 20
 	// _pagePath, as a connection's first request, is the page a browser
 	// fetch()es the probe's URLs from. The probe answers it as 8473 does its
 	// first response, GOAWAY or Connection: close, so the fetches start a
 	// connection of their own, and marks the record Page. Its icon link
 	// stops the browser from asking for /favicon.ico.
 	_pagePath = "/lab/page"
-	_page     = `<!doctype html><link rel="icon" href="data:,"><title>lab</title>`
+	// _navHost ends the server names of the clients that navigate.
+	_navHost = "-nav.lab"
+	_page    = `<!doctype html><link rel="icon" href="data:,"><title>lab</title>`
 )
 
-// response is the content type and body the probe answers path with.
-func response(path string) (string, []byte) {
+// response is the content type and body the probe answers path with. A
+// browser that navigates to it (http-<client>-nav.lab) gets the page, padded
+// to _bigSize: after any other document it would ask for /favicon.ico, and
+// it would download a binary one.
+func response(sni, path string) (string, []byte) {
+	big := strings.HasPrefix(path, _bigPrefix)
 	switch {
-	case path == _pagePath:
-		return "text/html", []byte(_page)
-	case strings.HasPrefix(path, _bigPrefix):
+	case big && strings.HasSuffix(sni, _navHost):
+		return "text/html", append([]byte(_page), bytes.Repeat([]byte(" "), _bigSize-len(_page))...)
+	case big:
 		return "text/plain", make([]byte, _bigSize)
+	case path == _pagePath, strings.HasSuffix(sni, _navHost):
+		return "text/html", []byte(_page)
 	}
 	return "text/plain", []byte("ok\n")
 }

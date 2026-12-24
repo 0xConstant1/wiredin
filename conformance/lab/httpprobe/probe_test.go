@@ -307,6 +307,20 @@ func TestTwists(t *testing.T) {
 			steps: []string{"s:settings 1=65536,3=100", "c:headers s1", "c:headers s3", "close:close_notify"},
 		},
 		{
+			name:  "no settings",
+			port:  8484,
+			give:  get[:1],
+			want:  []int{-1},
+			steps: []string{"c:headers s1", "close:"},
+		},
+		{
+			name:  "table 1 MiB",
+			port:  8486,
+			give:  get,
+			want:  []int{3, 3},
+			steps: []string{"s:settings 1=1048576,3=100", "c:headers s1", "c:headers s3", "close:close_notify"},
+		},
+		{
 			name:  "stale post",
 			port:  8481,
 			give:  []request{get[0], {method: "POST", path: "/b", body: []byte("x")}},
@@ -373,5 +387,65 @@ func TestPage(t *testing.T) {
 				t.Error("the next connection is marked Page")
 			}
 		})
+	}
+}
+
+func TestResponse(t *testing.T) {
+	tests := []struct {
+		sni, path, ctype string
+		size             int
+	}{
+		{sni: "http-chrome.lab", path: "/api?t=caps", ctype: "text/plain", size: 3},
+		{sni: "http-chrome.lab", path: _pagePath, ctype: "text/html", size: len(_page)},
+		{sni: "http-chrome-nav.lab", path: "/api?t=caps", ctype: "text/html", size: len(_page)},
+		{sni: "http-chrome-nav.lab", path: "/big", ctype: "text/html", size: _bigSize},
+	}
+	for _, tt := range tests {
+		ctype, body := response(tt.sni, tt.path)
+		if ctype != tt.ctype || len(body) != tt.size {
+			t.Errorf("response(%q, %q) = %s, %d octets, want %s, %d", tt.sni, tt.path, ctype, len(body), tt.ctype, tt.size)
+		}
+	}
+}
+
+// TestFaults checks that each fault reaches Go's client after the response's
+// body, and that a client that reads past one gets the response's end.
+func TestFaults(t *testing.T) {
+	// The one Go's client lets pass.
+	passed := map[string]bool{"settings-push-1": true}
+	for name := range _faults {
+		t.Run(name, func(t *testing.T) {
+			verifyNoLeaks(t)
+			l := startLab(t, 8483)
+			got := l.run(true, []request{{method: "GET", path: _faultPrefix + name}})
+			rec := l.record(8483, 1)
+			steps := transcript.NormalizeHTTP(rec)
+			if !slices.Contains(steps, "s:fault "+name) {
+				t.Errorf("no fault in:\n%s", strings.Join(steps, "\n"))
+			}
+			if want := map[bool]int{true: 3, false: -1}[passed[name]]; got[0] != want {
+				t.Errorf("body length %d, want %d:\n%s", got[0], want, strings.Join(steps, "\n"))
+			}
+		})
+	}
+}
+
+// TestRefuseAll checks that 8485 refuses every stream but the page's.
+func TestRefuseAll(t *testing.T) {
+	verifyNoLeaks(t)
+	l := startLab(t, 8485)
+	got := l.run(true, []request{{method: "GET", path: _pagePath}, {method: "GET", path: "/a"}})
+	if want := []int{len(_page), -1}; !slices.Equal(got, want) {
+		t.Errorf("body lengths %v, want %v", got, want)
+	}
+	steps := transcript.NormalizeHTTP(l.record(8485, 2))
+	n := 0
+	for _, s := range steps {
+		if strings.HasSuffix(s, " REFUSED_STREAM") {
+			n++
+		}
+	}
+	if n < 2 {
+		t.Errorf("%d refusals, want the first try and at least one more:\n%s", n, strings.Join(steps, "\n"))
 	}
 }

@@ -64,6 +64,7 @@ type H2Frame struct {
 	Last      uint32       `json:"last_stream,omitempty"`
 	Debug     string       `json:"debug,omitempty"` // GOAWAY
 	Promised  uint32       `json:"promised,omitempty"`
+	Fault     string       `json:"fault,omitempty"`  // Type "FAULT": the malformed frames the probe sent, by name
 	Fields    []HPACKField `json:"fields,omitempty"` // the block a HEADERS, PUSH_PROMISE or CONTINUATION frame ends
 }
 
@@ -192,10 +193,7 @@ func closeHTTPStep(c HTTPClose) string {
 	if how == "" {
 		how = "none"
 	}
-	if c.Idle < idleAfter {
-		return "close:" + how
-	}
-	return fmt.Sprintf("close:%s idle=%.0fs", how, c.Idle/1000)
+	return "close:" + how + idleWords(c.Idle)
 }
 
 // h2Normalizer walks the client's frames in order, placing the server's
@@ -203,16 +201,18 @@ func closeHTTPStep(c HTTPClose) string {
 type h2Normalizer struct {
 	c       HTTPConn
 	markers []ServerFrame
-	data    []ServerFrame    // DATA, by End
-	initial uint32           // the client's SETTINGS_INITIAL_WINDOW_SIZE
-	conn    int64            // the connection window with the client's grants
-	granted map[uint32]int64 // each stream's grants
-	reset   map[uint32]bool  // streams the server reset
+	data    []ServerFrame      // DATA, by End
+	initial uint32             // the client's SETTINGS_INITIAL_WINDOW_SIZE
+	conn    int64              // the connection window with the client's grants
+	granted map[uint32]int64   // each stream's grants
+	reset   map[uint32]bool    // streams the server reset
+	waiting map[uint32]float64 // when the HEADERS came of streams without DATA yet
 
 	out      []string
 	refilled map[uint32]bool       // windows refilled at least once
 	refills  map[uint32]*refillRun // the current run's, by stream
 	pings    []ClientFrame
+	pingIdle float64      // how long nothing was sent before the first of pings
 	frame    int          // the index in c.Frames of the frame at hand
 	grants   map[int]bool // the WINDOW_UPDATEs that were grants, by index
 }
@@ -232,12 +232,15 @@ const (
 	_flagAck        = 0x1
 	_flagEndHeaders = 0x4
 	_flagPadded     = 0x8
+	// _lateBody is how long after its HEADERS a body's first DATA counts as
+	// late, in milliseconds.
+	_lateBody = 250.0
 )
 
 func newH2Normalizer(c HTTPConn) *h2Normalizer {
 	n := &h2Normalizer{
 		c: c, initial: _defaultWindow, conn: _defaultWindow,
-		granted: map[uint32]int64{}, reset: map[uint32]bool{}, refilled: map[uint32]bool{},
+		granted: map[uint32]int64{}, reset: map[uint32]bool{}, waiting: map[uint32]float64{}, refilled: map[uint32]bool{},
 		refills: map[uint32]*refillRun{}, grants: map[int]bool{},
 	}
 	for _, f := range c.Server {
@@ -251,7 +254,7 @@ func newH2Normalizer(c HTTPConn) *h2Normalizer {
 		case "RST_STREAM":
 			n.reset[f.Stream] = true
 			n.markers = append(n.markers, f)
-		case "GOAWAY", "PUSH_PROMISE":
+		case "GOAWAY", "PUSH_PROMISE", "FAULT":
 			n.markers = append(n.markers, f)
 		}
 	}
@@ -290,6 +293,8 @@ func serverStep(f ServerFrame) string {
 		return fmt.Sprintf("s:goaway last=%d %s", f.Last, f.Error)
 	case "RST_STREAM":
 		return fmt.Sprintf("s:rst s%d %s", f.Stream, f.Error)
+	case "FAULT":
+		return "s:fault " + f.Fault
 	}
 	return fmt.Sprintf("s:push_promise s%d promised=%d", f.Stream, f.Promised)
 }
@@ -313,15 +318,24 @@ func (n *h2Normalizer) handle(f ClientFrame) {
 			n.emit("c:ping ack")
 			return
 		}
+		if len(n.pings) == 0 {
+			n.pingIdle = n.quiet(n.frame)
+		}
 		n.pings = append(n.pings, f)
 	case "HEADERS":
+		n.waiting[f.Stream] = f.At
 		n.emit(fmt.Sprintf("c:headers s%d%s%s", f.Stream, flagWords(f.Flags, _flagEndStream|_flagEndHeaders|_flagPadded), priorityWords(f.Priority)))
 		n.fields(f)
 	case "CONTINUATION":
 		n.emit(fmt.Sprintf("c:continuation s%d%s", f.Stream, flagWords(f.Flags, _flagEndHeaders)))
 		n.fields(f)
 	case "DATA":
-		n.emit(fmt.Sprintf("c:data s%d len=%d%s", f.Stream, f.Len, flagWords(f.Flags, _flagEndStream|_flagPadded)))
+		late := ""
+		if at, ok := n.waiting[f.Stream]; ok && f.At-at > _lateBody {
+			late = " late"
+		}
+		delete(n.waiting, f.Stream)
+		n.emit(fmt.Sprintf("c:data s%d len=%d%s%s", f.Stream, f.Len, flagWords(f.Flags, _flagEndStream|_flagPadded), late))
 	case "PRIORITY":
 		n.emit(fmt.Sprintf("c:priority s%d%s", f.Stream, priorityWords(f.Priority)))
 	case "RST_STREAM":
@@ -329,9 +343,9 @@ func (n *h2Normalizer) handle(f ClientFrame) {
 	case "GOAWAY":
 		step := fmt.Sprintf("c:goaway last=%d %s", f.Last, f.Error)
 		if f.Debug != "" {
-			step += fmt.Sprintf(" debug=%d", len(f.Debug))
+			step += fmt.Sprintf(" debug=%q", f.Debug)
 		}
-		n.emit(step)
+		n.emit(step + idleWords(n.quiet(n.frame)))
 	default:
 		n.emit(fmt.Sprintf("c:%s s%d flags=0x%02x len=%d", strings.ToLower(f.Type), f.Stream, f.Flags, f.Len))
 	}
@@ -424,15 +438,39 @@ func (n *h2Normalizer) flushRun() {
 	}
 	clear(n.refills)
 	if len(n.pings) > 0 {
-		n.out = append(n.out, pingStep(n.pings))
+		n.out = append(n.out, pingStep(n.pings, n.pingIdle))
 		n.pings = nil
 	}
 }
 
-// pingStep is a run's PINGs: how many, the longest gap between two, and
-// how their payloads run.
-func pingStep(pings []ClientFrame) string {
-	step := fmt.Sprintf("c:ping n=%d", len(pings))
+// quiet is how long the connection had been silent when the client's frame
+// i arrived, in milliseconds.
+func (n *h2Normalizer) quiet(i int) float64 {
+	at, last := n.c.Frames[i].At, 0.0
+	if i > 0 {
+		last = n.c.Frames[i-1].At
+	}
+	for _, s := range n.c.Server {
+		if s.At > at {
+			break
+		}
+		last = max(last, s.At)
+	}
+	return at - last
+}
+
+// idleWords is how long a silence lasted, when long enough to be a timer's.
+func idleWords(ms float64) string {
+	if ms < idleAfter {
+		return ""
+	}
+	return fmt.Sprintf(" idle=%.0fs", ms/1000)
+}
+
+// pingStep is a run's PINGs: how many, how long the connection had been
+// silent, the longest gap between two, and how their payloads run.
+func pingStep(pings []ClientFrame, idle float64) string {
+	step := fmt.Sprintf("c:ping n=%d", len(pings)) + idleWords(idle)
 	var gap float64
 	for i := 1; i < len(pings); i++ {
 		gap = max(gap, pings[i].At-pings[i-1].At)
@@ -452,7 +490,7 @@ func gapBucket(ms float64) string {
 			return b.name
 		}
 	}
-	return ">=10s"
+	return fmt.Sprintf("%.0fs", ms/1000)
 }
 
 // payloadRun is "zero" when every payload is zero, "down" or "up" when each

@@ -5,8 +5,10 @@
 // reference client's HTTP/1.0 request.
 //
 // With LAB_HTTP set, one httpc.Client built from the profile sends every URL
-// ("post:URL" POSTs 1 KiB) with its reference client's caller headers, so the
-// rest of the wire is the profile's HTTP stack.
+// with its reference client's caller headers, so the rest of the wire is the
+// profile's HTTP stack. "post:URL" POSTs 1 KiB, "late:URL" does with its
+// first octet 500 ms late, and "hold:URL"s are sent at once, their bodies
+// read 3 s later. LAB_HTTP=nav GETs with the browser's navigation stack.
 package main
 
 import (
@@ -30,6 +32,8 @@ import (
 	"github.com/0xConstant1/wiredin/httpc"
 	"golang.org/x/net/http2"
 )
+
+const _exitDelay = 100 * time.Millisecond
 
 // transport sends each request on a pooled HTTP/2 connection when the host
 // negotiated h2, else through an HTTP/1.1 transport that takes the
@@ -139,16 +143,24 @@ func main() {
 	pool := x509.NewCertPool()
 	pem, _ := os.ReadFile("/certs/ca.pem")
 	pool.AppendCertsFromPEM(pem)
-	if os.Getenv("LAB_HTTP") != "" {
+	if mode := os.Getenv("LAB_HTTP"); mode != "" {
+		if mode == "nav" {
+			name += _navSuffix
+		}
 		c, err := httpc.New(httpProfile(name), httpc.WithTLSConfig(&tls.Config{RootCAs: pool}))
 		if err != nil {
 			panic(err)
 		}
 		fetchHTTP(c, name, tag, os.Args[4:], os.Stdout)
 		time.Sleep(time.Duration(sleep) * time.Second)
-		if !leaveOpen[name] {
-			c.Close()
+		if leaveOpen[name] {
+			// The reference runtimes take this long to exit, and what the
+			// client has yet to write (.NET's PING, OkHttp's GOAWAY after
+			// 8474's fault) leaves meanwhile.
+			time.Sleep(_exitDelay)
+			return
 		}
+		c.Close()
 		return
 	}
 	newClient := func() (*transport, *http.Client) {

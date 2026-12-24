@@ -119,6 +119,7 @@ func track(r io.Reader, who Who) (order []*tracked, dropped int, err error) {
 	}
 	conns := map[tuple]*tracked{}
 	droppedKeys := map[tuple]bool{}
+	isns := map[tuple]uint32{} // the SYN that opened each
 	for {
 		data, ci, err := pr.ReadPacketData()
 		if err == io.EOF || err == io.ErrUnexpectedEOF {
@@ -140,6 +141,15 @@ func track(r io.Reader, who Who) (order []*tracked, dropped int, err error) {
 		key := tuple{src, dst}
 		if src.Port() > dst.Port() || (src.Port() == dst.Port() && src.Addr().Less(dst.Addr())) {
 			key = tuple{dst, src}
+		}
+		if tcp.SYN && !tcp.ACK {
+			// Docker reuses the addresses of exited containers, so two clients
+			// can share an address and port. A repeated SYN is a retransmission.
+			if isn, ok := isns[key]; !ok || isn != tcp.Seq {
+				delete(conns, key)
+				delete(droppedKeys, key)
+				isns[key] = tcp.Seq
+			}
 		}
 		if droppedKeys[key] {
 			continue
