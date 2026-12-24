@@ -77,13 +77,15 @@ func fullHTTPStack() HTTPStack {
 				Drain:   DrainClose,
 				OnError: ErrorGoAwayAndResets,
 				OnClose: CloseGoAway, CloseDebug: "bye\x00", ErrorNoNotify: true,
-				Overrides: []GoAwayOverride{
+				Rules: []ErrorRule{
 					{Cause: CauseFrameSize, Debug: "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
 					{Cause: CausePush, Code: H2InternalError},
-					{Cause: CauseFlowControl, Code: 0x1234},
+					{Cause: CauseConnWindow, Code: 0x1234},
+					{Cause: CausePreface, Action: RuleIgnore},
 				},
 			},
-			Refused: RefusalNoALPN,
+			Refused:    RefusalNoALPN,
+			NoSettings: RefusalH1Only,
 			Idle: &H2Idle{
 				Timeout: 170 * time.Second, TCPKeepAlive: 10 * time.Minute, Ping: 58 * time.Second,
 				PingTimeout: 8 * time.Second,
@@ -100,7 +102,8 @@ func fullHTTPStack() HTTPStack {
 				H2Reset:         Resend{Mode: RetryNoBody, Max: 4},
 				ConnError:       Resend{Mode: RetrySafe, Max: 9},
 				ConnErrorCauses: []ConnErrorCause{CausePush, CauseFrameSize},
-				RefusedCloses:   true,
+				RefusedMax:      2,
+				RefusedLimit:    1,
 			},
 		},
 	}
@@ -554,7 +557,7 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		{
 			name: "unknown conn error cause",
 			give: func(s *HTTPStack) { s.Conn.Retry.ConnErrorCauses[0] = CausePush + 1 },
-			want: "conn: retry conn error: unknown cause 10",
+			want: "conn: retry conn error: unknown cause 27",
 		},
 		{
 			name: "conn error cause twice",
@@ -616,26 +619,70 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 			want: `h1: headers: field "Content-Length" appends but is not FieldDefault`,
 		},
 		{
-			name: "goaway override under ErrorClose",
+			name: "error rule's goaway under ErrorClose",
 			give: func(s *HTTPStack) { s.H2.GoAway.OnError = ErrorClose },
-			want: "h2: GOAWAY overrides under ErrorClose",
+			want: "h2: error rule for cause 1: a GOAWAY under ErrorClose",
 		},
 		{
-			name: "goaway override for unknown cause",
-			give: func(s *HTTPStack) { s.H2.GoAway.Overrides[0].Cause = CausePush + 1 },
-			want: "h2: GOAWAY override for unknown cause 10",
+			name: "error rule ignores what it cannot",
+			give: func(s *HTTPStack) {
+				s.H2.GoAway.Rules[0] = ErrorRule{Cause: CauseCompression, Action: RuleIgnore}
+			},
+			want: "h2: error rule for cause 17: the cause cannot be ignored",
 		},
 		{
-			name: "goaway override twice",
-			give: func(s *HTTPStack) { s.H2.GoAway.Overrides[1].Cause = CauseFrameSize },
-			want: "h2: GOAWAY override for cause 1 appears twice",
+			name: "error rule writes a goaway for an ignored cause",
+			give: func(s *HTTPStack) { s.H2.GoAway.Rules[3].Debug = "x" },
+			want: "h2: error rule for cause 18: a GOAWAY for an ignored cause",
+		},
+		{
+			name: "error rule makes a connection error fatal",
+			give: func(s *HTTPStack) { s.H2.GoAway.Rules[0].Action = RuleFatal },
+			want: "h2: error rule for cause 1: the cause is a connection error already",
+		},
+		{
+			name: "unknown rule action",
+			give: func(s *HTTPStack) { s.H2.GoAway.Rules[0].Action = RuleFatal + 1 },
+			want: "h2: error rule for cause 1: unknown action 3",
+		},
+		{
+			name: "unknown refusal mode after no settings",
+			give: func(s *HTTPStack) { s.H2.NoSettings = RefusalH1Only + 1 },
+			want: "h2: unknown refusal mode 3 after no SETTINGS",
+		},
+		{
+			name: "negative refused max",
+			give: func(s *HTTPStack) { s.Conn.Retry.RefusedMax = -1 },
+			want: "conn: retry negative refused max -1",
+		},
+		{
+			name: "negative refused limit",
+			give: func(s *HTTPStack) { s.Conn.Retry.RefusedLimit = -1 },
+			want: "conn: retry negative refused limit -1",
+		},
+		{
+			name: "refused max under max attempts",
+			give: func(s *HTTPStack) {
+				s.Conn.Retry = RetryPolicy{MaxAttempts: 3, RefusedMax: 2}
+			},
+			want: "conn: retry refused max 2 under max attempts 3",
+		},
+		{
+			name: "error rule for unknown cause",
+			give: func(s *HTTPStack) { s.H2.GoAway.Rules[0].Cause = CausePush + 1 },
+			want: "h2: error rule for cause 27: unknown cause",
+		},
+		{
+			name: "error rule twice",
+			give: func(s *HTTPStack) { s.H2.GoAway.Rules[1].Cause = CauseFrameSize },
+			want: "h2: error rule for cause 1 appears twice",
 		},
 		{
 			name: "goaway debug past a frame",
 			give: func(s *HTTPStack) {
-				s.H2.GoAway.Overrides[0].Debug = strings.Repeat("x", 1<<14-7)
+				s.H2.GoAway.Rules[0].Debug = strings.Repeat("x", 1<<14-7)
 			},
-			want: "h2: GOAWAY debug data of 16377 bytes is above 16376",
+			want: "h2: error rule for cause 1: debug data of 16377 bytes is above 16376",
 		},
 	}
 	for _, tt := range tests {

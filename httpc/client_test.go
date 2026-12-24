@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/net/http2"
+
 	"github.com/0xConstant1/wiredin"
 )
 
@@ -241,41 +243,133 @@ func TestRefusedStreamIsResent(t *testing.T) {
 	}
 }
 
+// TestRefusedResendBudget checks how often each client sends a request the server keeps
+// refusing, and on how many connections, as on the lab's port 8485.
 func TestRefusedResendBudget(t *testing.T) {
+	perCause := func(h *wiredin.HTTPStack) { h.Conn.Retry = wiredin.RetryPolicy{} }
 	tests := []struct {
-		name        string
-		refusals    int32
-		wantStreams int32
-		wantErr     bool
+		name     string
+		preset   string
+		edit     func(*wiredin.HTTPStack)
+		refusals int32
+		streams  int32
+		conns    int32 // after a second request that is answered
+		wantErr  bool
 	}{
-		{name: "three refusals then an answer", refusals: 3, wantStreams: 4},
-		{name: "refused forever", refusals: 100, wantStreams: 6, wantErr: true},
+		{name: "default", preset: "dotnet-10", edit: perCause, refusals: 100, streams: 6,
+			conns: 1, wantErr: true},
+		{name: "default answered in time", preset: "dotnet-10", edit: perCause, refusals: 3,
+			streams: 4, conns: 1},
+		{name: "dotnet", preset: "dotnet-10", refusals: 100, streams: 4, conns: 1, wantErr: true},
+		{name: "chrome", preset: "chrome-158", refusals: 100, streams: 3, conns: 1, wantErr: true},
+		{name: "firefox", preset: "firefox-161", refusals: 100, streams: 10, conns: 1,
+			wantErr: true},
+		{name: "okhttp gives the connection up", preset: "okhttp-jvm-25", refusals: 100,
+			streams: 2, conns: 2, wantErr: true},
+		{name: "okhttp after one", preset: "okhttp-jvm-25", refusals: 1, streams: 2, conns: 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			leakCheck(t)
-			var streams atomic.Int32
-			u, trust, _ := h2Server(t, func(s h2Stream) {
-				if streams.Add(1) <= tt.refusals {
+			var (
+				streams atomic.Int32
+				answer  atomic.Bool
+			)
+			u, trust, conns := h2Server(t, func(s h2Stream) {
+				if streams.Add(1) <= tt.refusals && !answer.Load() {
 					_ = s.fr.WriteRSTStream(s.id, http2ErrCode(ErrCodeRefusedStream))
 					return
 				}
 				s.respond("ok")
 			})
-			c := newClient(t, preset(t, "okhttp-jvm-25", nil), trust)
+			c := newClient(t, preset(t, tt.preset, tt.edit), trust)
 
-			resp, err := c.Do(context.Background(), get(t, u))
-			if resp != nil {
-				resp.Body.Close()
-			}
+			err := try(t, c, get(t, u))
 			se, refused := errors.AsType[*StreamError](err)
 			if got := refused && se.Code == ErrCodeRefusedStream; got != tt.wantErr {
 				t.Errorf("Do error = %v, want a REFUSED_STREAM error: %v", err, tt.wantErr)
 			}
-			if n := streams.Load(); n != tt.wantStreams {
-				t.Errorf("server saw %d streams, want %d", n, tt.wantStreams)
+			if n := streams.Load(); n != tt.streams {
+				t.Errorf("server saw %d streams, want %d", n, tt.streams)
+			}
+			answer.Store(true)
+			do(t, c, get(t, u))
+			if n := conns.Load(); n != tt.conns {
+				t.Errorf("server saw %d connections, want %d", n, tt.conns)
 			}
 		})
+	}
+}
+
+// TestNoSettings asks an origin whose h2 connections never begin with SETTINGS, as the lab's
+// port 8484 does: Firefox turns to HTTP/1.1 for good, and Chrome does not care.
+func TestNoSettings(t *testing.T) {
+	tests := []struct {
+		preset string
+		protos []Proto // of two requests, or none when the first fails
+	}{
+		{preset: "firefox-161", protos: []Proto{ProtoHTTP11, ProtoHTTP11}},
+		{preset: "chrome-158", protos: []Proto{ProtoH2, ProtoH2}},
+		{preset: "okhttp-jvm-25"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.preset, func(t *testing.T) {
+			leakCheck(t)
+			cert, trust := selfSigned(t)
+			ln := listen(t)
+			cfg := &tls.Config{
+				Certificates: []tls.Certificate{cert}, NextProtos: []string{"h2", "http/1.1"},
+			}
+			serveConns(t, ln, func(_ int, raw net.Conn) {
+				conn := tls.Server(raw, cfg)
+				defer conn.Close()
+				if conn.Handshake() == nil {
+					serveNoSettings(conn)
+				}
+			})
+			c := newClient(t, preset(t, tt.preset, nil), trust)
+			u := "https://" + ln.Addr().String()
+			if tt.protos == nil {
+				err := try(t, c, get(t, u))
+				if ce, ok := errors.AsType[*ConnError](err); !ok || ce.Cause != wiredin.CausePreface {
+					t.Errorf("Do error = %v, want a ConnError over the preface", err)
+				}
+				return
+			}
+			for i, want := range tt.protos {
+				resp, body := do(t, c, get(t, u))
+				if resp.Proto != want || body != "ok" {
+					t.Errorf("request %d: %q over %v, want ok over %v", i, body, resp.Proto, want)
+				}
+			}
+		})
+	}
+}
+
+// serveNoSettings answers every request on conn with "ok", over HTTP/2 without a SETTINGS
+// frame.
+func serveNoSettings(conn *tls.Conn) {
+	if conn.ConnectionState().NegotiatedProtocol != "h2" {
+		br := bufio.NewReader(conn)
+		for {
+			if _, err := http.ReadRequest(br); err != nil {
+				return
+			}
+			_, _ = io.WriteString(conn, _okH1)
+		}
+	}
+	if _, err := io.ReadFull(conn, make([]byte, len(http2.ClientPreface))); err != nil {
+		return
+	}
+	fr := http2.NewFramer(conn, conn)
+	for {
+		f, err := fr.ReadFrame()
+		if err != nil {
+			return
+		}
+		if f, ok := f.(*http2.HeadersFrame); ok {
+			h2Stream{id: f.StreamID, fr: fr}.respond("ok")
+		}
 	}
 }
 

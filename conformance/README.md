@@ -227,10 +227,10 @@ exits before it has read the probe's last octets.
 
 Some of a reference client's own steps come and go between runs, so `diff
 -prefix ""` shows a line or two in most: curl's two WINDOW_UPDATEs for a
-short response (8470, 8473, 8486) and its `close:reset` after a fault (8483),
-.NET's last `c:ping` or `close:fin` as its process exits (8472 to 8474, 8480),
-whether OkHttp's GOAWAY and RST_STREAM share a segment (8474), and whether
-Chrome's DATA leaves before it reads the RST_STREAM (8485).
+short response (8470, 8473, 8486), .NET's last `c:ping` or `close:fin` as its
+process exits (8472 to 8474, 8480), whether OkHttp's GOAWAY and RST_STREAM share a segment (8474), whether Chrome's DATA leaves before it reads the RST_STREAM (8485), whether its close
+after a frame too large is a reset (8483), and OkHttp's `RST_STREAM(CANCEL)`
+for a pushed stream (8475).
 
 ### HTTP steps
 
@@ -276,9 +276,18 @@ three.
 
 ## What the HTTP baseline holds
 
-`baseline-http.txt` holds nothing, and neither file covers 8483 to 8487 yet,
-where the profiles still differ from their references. The .NET and OkHttp
-lab clients exit with their pools open, as the reference processes do, but
+`baseline-http.txt` holds:
+
+- `wiredin-curl 8483` and `8484`: after its GOAWAY curl leaves the socket open
+  until the server closes, 1 s later here, for 17 of the 21 faults and for the
+  missing SETTINGS. httpc fails the request and closes at once, so that
+  a broken server cannot hold it up.
+- `wiredin-dotnet 8483`: whether a close after a frame too large is a FIN or a
+  reset, by what is still unread then. Two runs of httpc gave one of each.
+- `wiredin-okhttp 8474`: GOAWAY and RST_STREAM are two writes in both, which
+  Nagle's algorithm sometimes joins.
+
+The .NET and OkHttp lab clients exit with their pools open, as the reference processes do, but
 100 ms after their last response: Go exits sooner than those runtimes, and
 cut off what was still to be written, or met an answer in flight with a
 reset.
@@ -286,11 +295,12 @@ reset.
 `baseline-http-browser.txt` holds what `wiredin-chrome` and `wiredin-firefox`
 do not match:
 
-- `wiredin-chrome 8472` and `8480`: Chrome wrote its first request after it
-  had read the server's SETTINGS (0.7 ms after its preface, in every run), so
-  its first block carries the table size update (to 0 on 8472, to 65536 on
-  8480); httpc writes the request at once and announces the size in the
-  second block. Both are correct (RFC 7541 4.2); which one a client sends
+- `wiredin-chrome 8483`: the close after a frame too large, as for .NET.
+- `wiredin-chrome 8472`, `8480` and `8486`: Chrome wrote its first request
+  after it had read the server's SETTINGS (0.7 ms after its preface, in every
+  run), so its first block carries the table size update (to 0 on 8472, to
+  65536 on 8480, to 1 MiB on 8486); httpc writes the request at once and
+  announces the size in the second block. Both are correct (RFC 7541 4.2); which one a client sends
   turns on its dispatch latency against the round trip, which `Start` has no
   value for: on 8471, whose SETTINGS come 500 ms late, Chrome does not wait.
 

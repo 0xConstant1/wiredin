@@ -442,7 +442,11 @@ func (l *loop) apply(now time.Time, o op) {
 	switch o := o.(type) {
 	case opOpen:
 		l.c.gate.release()
-		id, err := l.m.open(now, o.req)
+		open := l.m.open
+		if l.c.dataFilled && o.req.Body != nil && o.first == nil {
+			open = l.m.openSlow
+		}
+		id, err := open(now, o.req)
 		if err != nil {
 			l.fail(now, o.cl, err)
 			return

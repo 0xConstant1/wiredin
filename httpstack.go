@@ -40,8 +40,8 @@ const (
 
 // RetryPolicy is which requests that failed before any response byte are sent again on
 // another connection, per cause. A refused h2 stream (REFUSED_STREAM, or above the
-// server's GOAWAY) is always resent, up to five times unless MaxAttempts says otherwise:
-// the server did not process it.
+// server's GOAWAY) is always resent, since the server did not process it: RefusedMax times,
+// or as MaxAttempts says.
 type RetryPolicy struct {
 	// MaxAttempts is how many times a request is sent in all, whatever the causes of its
 	// resends (Firefox, .NET, curl). 0 has each cause count its own resends, up to its Max.
@@ -60,10 +60,14 @@ type RetryPolicy struct {
 	// ConnErrorCauses lists, or of any when it is empty.
 	ConnError       Resend
 	ConnErrorCauses []ConnErrorCause
-	// RefusedCloses gives up a connection that refused a stream: it closes once its other
-	// streams end, and the resend goes out on another. When no resend is left it closes
-	// with neither GOAWAY nor close_notify (curl).
-	RefusedCloses bool
+	// RefusedMax is how many times a refused request is resent; 0 means 5. It must be 0
+	// under MaxAttempts.
+	RefusedMax int
+	// RefusedLimit gives up a connection that refused this many streams: it closes once its
+	// other streams end, and resends go out on another (1 in curl, 2 in OkHttp). 0 keeps it.
+	// Under GoAwayPolicy.ErrorNoNotify it closes with neither GOAWAY nor close_notify when
+	// no resend is left (curl).
+	RefusedLimit int
 }
 
 // Resend is which failed requests a cause sends again, and how many times.
@@ -221,6 +225,9 @@ type H2Stack struct {
 	Ping           *RTTProbe // nil: sends no PING of its own
 	GoAway         GoAwayPolicy
 	Refused        RefusalMode // what the hello offers after an origin refused h2
+	// NoSettings is what the hello offers after an origin's connection failed with
+	// CausePreface.
+	NoSettings RefusalMode
 	// Idle is how an idle h2 connection differs from Conn's; nil keeps Conn's IdleTimeout
 	// and TCPKeepAlive, and sends no idle PING.
 	Idle *H2Idle
@@ -450,49 +457,121 @@ type GoAwayPolicy struct {
 	CloseDebug string
 	// ErrorNoNotify closes the socket after a connection error without close_notify (curl).
 	ErrorNoNotify bool
-	// Overrides changes the GOAWAY that OnError writes for the causes it lists. Any other
-	// cause's GOAWAY carries the broken rule's code and no debug data.
-	Overrides []GoAwayOverride
+	// Rules is what the client does over the causes it lists. Any other cause ends the
+	// connection as OnError says, with the broken rule's code and no debug data.
+	Rules []ErrorRule
 }
 
-// GoAwayOverride is the GOAWAY the client writes for one cause of connection error.
-type GoAwayOverride struct {
-	Cause ConnErrorCause
-	Code  H2ErrorCode // 0 keeps the rule's code
-	Debug string      // the debug data, as Chrome writes a text of its own per error
+// ErrorRule is what the client does when the server breaks one of HTTP/2's rules.
+type ErrorRule struct {
+	Cause  ConnErrorCause
+	Action RuleAction
+	Code   H2ErrorCode // the GOAWAY's; 0 keeps the rule's
+	// Debug is the GOAWAY's debug data, as Chrome and curl write a text of their own per
+	// error. In it {delta} stands for the octets a flow-control error adds to a window or
+	// takes from it, and {window} for the window before them.
+	Debug string
 }
 
-// ConnErrorCause is a kind of connection error (RFC 9113 5.4.1) the client detects; each
-// names the code the RFC gives it.
+// RuleAction is how the client answers a broken rule.
+type RuleAction int
+
+const (
+	RuleDefault RuleAction = iota // a connection error, or the stream error the cause names
+	// RuleIgnore drops the frame or the SETTINGS value, or lets the window grow, and goes on.
+	// Only the causes that say so may be ignored.
+	RuleIgnore
+	// RuleFatal makes CauseStreamWindow's stream error a connection error.
+	RuleFatal
+)
+
+// ConnErrorCause is a rule of HTTP/2 the server can break. Each names the error code the RFC
+// gives it, and all but CauseStreamWindow are connection errors (RFC 9113 5.4.1). "May be
+// ignored" allows RuleIgnore.
 type ConnErrorCause int
 
 const (
-	// CauseFrameSize is a frame whose length its type forbids, as a 5-octet SETTINGS
-	// (FRAME_SIZE_ERROR).
+	// CauseFrameSize is a control frame other than PING whose length its type forbids, as a
+	// 5-octet SETTINGS (FRAME_SIZE_ERROR).
 	CauseFrameSize ConnErrorCause = iota + 1
-	// CauseFrameTooLarge is a frame above the client's SETTINGS_MAX_FRAME_SIZE
+	// CausePingSize is a PING that is not 8 octets (FRAME_SIZE_ERROR).
+	CausePingSize
+	// CauseDataTooLarge is a DATA frame above the client's SETTINGS_MAX_FRAME_SIZE
 	// (FRAME_SIZE_ERROR).
+	CauseDataTooLarge
+	// CauseFrameTooLarge is any other frame above it (FRAME_SIZE_ERROR).
 	CauseFrameTooLarge
-	// CauseMalformedFrame is any other frame the client cannot parse, as one on a stream
-	// its type forbids (PROTOCOL_ERROR).
+	// CauseDataStreamID and CauseHeadersStreamID are DATA and HEADERS on stream 0
+	// (PROTOCOL_ERROR). CauseHeadersStreamID may be ignored; its block is still decoded.
+	CauseDataStreamID
+	CauseHeadersStreamID
+	// CauseSettingsStreamID and CausePingStreamID are SETTINGS and PING on a stream
+	// (PROTOCOL_ERROR).
+	CauseSettingsStreamID
+	CausePingStreamID
+	// CauseWindowIncrement is a WINDOW_UPDATE of 0 for the connection (PROTOCOL_ERROR).
+	CauseWindowIncrement
+	// CausePadding is DATA with more padding than payload (PROTOCOL_ERROR).
+	CausePadding
+	// CauseMalformedFrame is any other frame the client cannot parse (PROTOCOL_ERROR).
 	CauseMalformedFrame
-	// CauseHeaderBlock is a header block another frame interrupts, or a CONTINUATION
-	// outside one (PROTOCOL_ERROR).
+	// CauseHeaderBlock is a header block another frame interrupts (PROTOCOL_ERROR).
 	CauseHeaderBlock
-	// CauseCompression is a header block the HPACK decoder rejects (COMPRESSION_ERROR).
+	// CauseContinuation is a CONTINUATION outside a header block (PROTOCOL_ERROR). It may be
+	// ignored, its fragment never decoded.
+	CauseContinuation
+	// CauseHPACKIndex is a header block that names an entry past both tables
+	// (COMPRESSION_ERROR).
+	CauseHPACKIndex
+	// CauseHPACKTableSize is one whose table size update is above the client's
+	// SETTINGS_HEADER_TABLE_SIZE (COMPRESSION_ERROR).
+	CauseHPACKTableSize
+	// CauseHPACKTruncated is one that ends inside a field (COMPRESSION_ERROR).
+	CauseHPACKTruncated
+	// CauseCompression is any other one the HPACK decoder rejects (COMPRESSION_ERROR).
 	CauseCompression
-	// CausePreface is a server whose first frame is not SETTINGS (PROTOCOL_ERROR).
+	// CausePreface is a server whose first frame is not SETTINGS (PROTOCOL_ERROR). It may be
+	// ignored.
 	CausePreface
-	// CauseSettings is a SETTINGS value out of range (PROTOCOL_ERROR, or
-	// FLOW_CONTROL_ERROR for the initial window size).
-	CauseSettings
-	// CauseFlowControl is a window grown past 2^31-1, or DATA beyond the connection's
-	// window (FLOW_CONTROL_ERROR).
-	CauseFlowControl
+	// CausePushEnabled is SETTINGS_ENABLE_PUSH 1, which only a client may send, and
+	// CausePushSetting one above 1 (PROTOCOL_ERROR). Both may be ignored.
+	CausePushEnabled
+	CausePushSetting
+	// CauseWindowSetting is SETTINGS_INITIAL_WINDOW_SIZE above 2^31-1 (FLOW_CONTROL_ERROR).
+	// It may be ignored.
+	CauseWindowSetting
+	// CauseFrameSizeSetting is SETTINGS_MAX_FRAME_SIZE outside 2^14..2^24-1
+	// (PROTOCOL_ERROR). It may be ignored.
+	CauseFrameSizeSetting
+	// CauseConnWindow is a WINDOW_UPDATE that grows the connection's window past 2^31-1
+	// (FLOW_CONTROL_ERROR). It may be ignored.
+	CauseConnWindow
+	// CauseStreamWindow is a stream's window grown past 2^31-1 (FLOW_CONTROL_ERROR): a stream
+	// error over a WINDOW_UPDATE unless RuleFatal, and a connection error over SETTINGS. It
+	// may be ignored.
+	CauseStreamWindow
+	// CauseConnData is DATA beyond the connection's window (FLOW_CONTROL_ERROR). It may be
+	// ignored.
+	CauseConnData
 	// CausePush is a PUSH_PROMISE after the client's SETTINGS_ENABLE_PUSH=0
 	// (PROTOCOL_ERROR).
 	CausePush
 )
+
+// _ignorable is the causes a client can let pass and keep its state in step with the
+// server's.
+var _ignorable = map[ConnErrorCause]bool{
+	CauseHeadersStreamID:  true,
+	CauseContinuation:     true,
+	CausePreface:          true,
+	CausePushEnabled:      true,
+	CausePushSetting:      true,
+	CauseWindowSetting:    true,
+	CauseFrameSizeSetting: true,
+	CauseConnWindow:       true,
+	CauseStreamWindow:     true,
+	CauseConnData:         true,
+}
 
 // H2ErrorCode is an HTTP/2 error code as on the wire (RFC 9113 7).
 type H2ErrorCode uint32
@@ -546,7 +625,7 @@ type (
 	ErrorAction int
 	// CloseAction is what the client sends when it closes an idle connection.
 	CloseAction int
-	// RefusalMode is what the hello offers to an origin that once answered without h2.
+	// RefusalMode is what the hello offers to an origin that HTTP/2 failed with once.
 	RefusalMode int
 )
 
@@ -673,6 +752,14 @@ func (p RetryPolicy) validate() error {
 	}
 	if len(p.ConnErrorCauses) > 0 && p.ConnError.Mode == RetryNone {
 		return errors.New("conn error: causes with no mode")
+	}
+	switch {
+	case p.RefusedMax < 0:
+		return fmt.Errorf("negative refused max %d", p.RefusedMax)
+	case p.MaxAttempts > 0 && p.RefusedMax != 0:
+		return fmt.Errorf("refused max %d under max attempts %d", p.RefusedMax, p.MaxAttempts)
+	case p.RefusedLimit < 0:
+		return fmt.Errorf("negative refused limit %d", p.RefusedLimit)
 	}
 	seen := make(map[ConnErrorCause]bool, len(p.ConnErrorCauses))
 	for _, c := range p.ConnErrorCauses {
@@ -858,6 +945,8 @@ func (h *H2Stack) validate() error {
 		return fmt.Errorf("unknown close action %d", h.GoAway.OnClose)
 	case h.Refused < RefusalKeepOffering || h.Refused > RefusalH1Only:
 		return fmt.Errorf("unknown refusal mode %d", h.Refused)
+	case h.NoSettings < RefusalKeepOffering || h.NoSettings > RefusalH1Only:
+		return fmt.Errorf("unknown refusal mode %d after no SETTINGS", h.NoSettings)
 	}
 	if err := h.GoAway.validateDebug(); err != nil {
 		return err
@@ -925,21 +1014,36 @@ func (g GoAwayPolicy) validateDebug() error {
 		return fmt.Errorf("GOAWAY close debug data of %d bytes is above %d", len(g.CloseDebug),
 			_maxGoAwayDebug)
 	}
-	if len(g.Overrides) > 0 && g.OnError == ErrorClose {
-		return errors.New("GOAWAY overrides under ErrorClose, which writes no GOAWAY")
-	}
-	seen := make(map[ConnErrorCause]bool, len(g.Overrides))
-	for _, o := range g.Overrides {
-		switch {
-		case o.Cause < CauseFrameSize || o.Cause > CausePush:
-			return fmt.Errorf("GOAWAY override for unknown cause %d", o.Cause)
-		case seen[o.Cause]:
-			return fmt.Errorf("GOAWAY override for cause %d appears twice", o.Cause)
-		case len(o.Debug) > _maxGoAwayDebug:
-			return fmt.Errorf("GOAWAY debug data of %d bytes is above %d", len(o.Debug),
-				_maxGoAwayDebug)
+	seen := make(map[ConnErrorCause]bool, len(g.Rules))
+	for _, r := range g.Rules {
+		if seen[r.Cause] {
+			return fmt.Errorf("error rule for cause %d appears twice", r.Cause)
 		}
-		seen[o.Cause] = true
+		seen[r.Cause] = true
+		if err := r.validate(g.OnError); err != nil {
+			return fmt.Errorf("error rule for cause %d: %w", r.Cause, err)
+		}
+	}
+	return nil
+}
+
+func (r ErrorRule) validate(onError ErrorAction) error {
+	writes := r.Code != 0 || r.Debug != ""
+	switch {
+	case r.Cause < CauseFrameSize || r.Cause > CausePush:
+		return errors.New("unknown cause")
+	case r.Action < RuleDefault || r.Action > RuleFatal:
+		return fmt.Errorf("unknown action %d", r.Action)
+	case r.Action == RuleIgnore && !_ignorable[r.Cause]:
+		return errors.New("the cause cannot be ignored")
+	case r.Action == RuleFatal && r.Cause != CauseStreamWindow:
+		return errors.New("the cause is a connection error already")
+	case writes && r.Action == RuleIgnore:
+		return errors.New("a GOAWAY for an ignored cause")
+	case writes && onError == ErrorClose:
+		return errors.New("a GOAWAY under ErrorClose, which writes none")
+	case len(r.Debug) > _maxGoAwayDebug:
+		return fmt.Errorf("debug data of %d bytes is above %d", len(r.Debug), _maxGoAwayDebug)
 	}
 	return nil
 }
@@ -1047,7 +1151,7 @@ func (s HTTPStack) Clone() HTTPStack {
 		h2.HPACK.NoIndex = slices.Clone(h2.HPACK.NoIndex)
 		h2.Flow.Growth = clonePtr(h2.Flow.Growth)
 		h2.Ping = clonePtr(h2.Ping)
-		h2.GoAway.Overrides = slices.Clone(h2.GoAway.Overrides)
+		h2.GoAway.Rules = slices.Clone(h2.GoAway.Rules)
 		h2.Idle = clonePtr(h2.Idle)
 		s.H2 = &h2
 	}

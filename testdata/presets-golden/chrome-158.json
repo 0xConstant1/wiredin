@@ -542,15 +542,100 @@
 					]
 				],
 				"insert": "regular",
-				"max_table_size": 65536
+				"max_table_size": 1048576
 			},
 			"goaway": {
 				"drain": "close",
 				"on_error": "goaway",
-				"overrides": [
+				"rules": [
 					{
 						"cause": "frame_size",
 						"debug": "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."
+					},
+					{
+						"cause": "ping_size",
+						"debug": "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."
+					},
+					{
+						"cause": "data_too_large",
+						"debug": "Framer error: 10 (OVERSIZED_PAYLOAD)."
+					},
+					{
+						"cause": "frame_too_large",
+						"debug": "Framer error: 3 (CONTROL_PAYLOAD_TOO_LARGE)."
+					},
+					{
+						"cause": "data_stream_id",
+						"debug": "Framer error: 1 (INVALID_STREAM_ID)."
+					},
+					{
+						"cause": "headers_stream_id",
+						"debug": "Framer error: 1 (INVALID_STREAM_ID)."
+					},
+					{
+						"cause": "settings_stream_id",
+						"debug": "Framer error: 1 (INVALID_STREAM_ID)."
+					},
+					{
+						"cause": "ping_stream_id",
+						"debug": "Framer error: 1 (INVALID_STREAM_ID)."
+					},
+					{
+						"cause": "window_increment",
+						"debug": "Received WINDOW_UPDATE with an invalid delta_window_size 0"
+					},
+					{
+						"cause": "padding",
+						"debug": "Framer error: 5 (INVALID_PADDING)."
+					},
+					{
+						"cause": "header_block",
+						"debug": "Framer error: 7 (UNEXPECTED_FRAME)."
+					},
+					{
+						"cause": "continuation",
+						"debug": "Framer error: 7 (UNEXPECTED_FRAME)."
+					},
+					{
+						"cause": "hpack_index",
+						"debug": "Framer error: 19 (HPACK_INVALID_INDEX)."
+					},
+					{
+						"cause": "hpack_table_size",
+						"debug": "Framer error: 23 (HPACK_DYNAMIC_TABLE_SIZE_UPDATE_IS_ABOVE_ACKNOWLEDGED_SETTING)."
+					},
+					{
+						"cause": "hpack_truncated",
+						"debug": "Framer error: 24 (HPACK_TRUNCATED_BLOCK)."
+					},
+					{
+						"cause": "preface",
+						"action": "ignore"
+					},
+					{
+						"cause": "push_enabled",
+						"action": "ignore"
+					},
+					{
+						"cause": "push_setting",
+						"action": "ignore"
+					},
+					{
+						"cause": "window_setting",
+						"action": "ignore"
+					},
+					{
+						"cause": "frame_size_setting",
+						"action": "ignore"
+					},
+					{
+						"cause": "conn_window",
+						"code": "PROTOCOL_ERROR",
+						"debug": "Received WINDOW_UPDATE [delta: {delta}] for session overflows session_send_window_size_ [current: {window}]"
+					},
+					{
+						"cause": "conn_data",
+						"debug": "delta_window_size is {delta} in DecreaseRecvWindowSize, which is larger than the receive window size of {window}"
 					},
 					{
 						"cause": "push",
@@ -573,7 +658,8 @@
 				},
 				"h2_stale": {
 					"mode": "unanswered"
-				}
+				},
+				"refused_max": 2
 			}
 		}
 	}

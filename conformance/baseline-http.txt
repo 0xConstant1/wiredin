@@ -1,0 +1,21 @@
+wiredin-curl 8483 conn0 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn1 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn2 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn3 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn4 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn5 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn8 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn9 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn10 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn11 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn12 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn13 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn14 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn15 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn16 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn17 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn18 step18 want=close:reset got=close:fin
+wiredin-curl 8483 conn19 step18 want=close:reset got=close:fin
+wiredin-curl 8484 conn0 step16 want=close:fin idle=1s got=close:fin
+wiredin-dotnet 8483 conn3 step15 want=close:fin got=close:reset
+wiredin-okhttp 8474 conn0 step15 want=c:w[goaway rst] got=c:w[goaway],c:w[rst]

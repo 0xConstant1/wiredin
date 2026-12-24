@@ -412,7 +412,25 @@
 			},
 			"goaway": {
 				"drain": "until_next_request",
-				"on_error": "goaway_and_resets"
+				"on_error": "goaway_and_resets",
+				"rules": [
+					{
+						"cause": "continuation",
+						"action": "ignore"
+					},
+					{
+						"cause": "push_enabled",
+						"action": "ignore"
+					},
+					{
+						"cause": "conn_window",
+						"action": "ignore"
+					},
+					{
+						"cause": "stream_window",
+						"action": "ignore"
+					}
+				]
 			}
 		},
 		"conn": {
@@ -423,7 +441,9 @@
 				},
 				"h2_stale": {
 					"mode": "unanswered"
-				}
+				},
+				"refused_max": 1,
+				"refused_limit": 2
 			}
 		}
 	}

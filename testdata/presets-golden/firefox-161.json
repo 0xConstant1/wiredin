@@ -503,7 +503,7 @@
 				"never": [
 					"authorization"
 				],
-				"max_table_size": 65536,
+				"max_table_size": 1048576,
 				"literal": "last"
 			},
 			"flow": {
@@ -513,10 +513,42 @@
 				"drain": "close",
 				"on_error": "goaway",
 				"on_close": "goaway_always",
-				"overrides": [
+				"rules": [
 					{
 						"cause": "frame_size",
 						"code": "PROTOCOL_ERROR"
+					},
+					{
+						"cause": "data_too_large",
+						"code": "PROTOCOL_ERROR"
+					},
+					{
+						"cause": "frame_too_large",
+						"code": "PROTOCOL_ERROR"
+					},
+					{
+						"cause": "headers_stream_id",
+						"action": "ignore"
+					},
+					{
+						"cause": "continuation",
+						"code": "INTERNAL_ERROR"
+					},
+					{
+						"cause": "push_enabled",
+						"action": "ignore"
+					},
+					{
+						"cause": "push_setting",
+						"action": "ignore"
+					},
+					{
+						"cause": "window_setting",
+						"action": "ignore"
+					},
+					{
+						"cause": "conn_data",
+						"action": "ignore"
 					},
 					{
 						"cause": "push",
@@ -524,6 +556,7 @@
 					}
 				]
 			},
+			"no_settings": "h1_only",
 			"idle": {
 				"timeout_ms": 170000,
 				"ping_ms": 58000,
@@ -554,6 +587,7 @@
 					"mode": "unanswered"
 				},
 				"conn_error_causes": [
+					"preface",
 					"push"
 				]
 			}

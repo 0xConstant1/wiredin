@@ -41,15 +41,17 @@ func setting(id, value byte) []byte { return []byte{0, id, value, 0, 0, 0} }
 // response, by path. The names of httpstack.go's ConnErrorCause they belong
 // to are in the comments.
 var _faults = map[string][]rawFrame{
-	// CauseFrameSize.
+	// CausePingSize and CauseFrameSize.
 	"ping-size":        {{typ: http2.FramePing, payload: make([]byte, 7)}},
 	"settings-ack-len": {{typ: http2.FrameSettings, flags: http2.FlagSettingsAck, payload: make([]byte, 6)}},
 
-	// CauseFrameTooLarge: no client in the lab raises SETTINGS_MAX_FRAME_SIZE.
+	// CauseDataTooLarge and CauseFrameTooLarge: no client in the lab raises
+	// SETTINGS_MAX_FRAME_SIZE.
 	"data-too-large":    {{typ: http2.FrameData, onStream: true, payload: make([]byte, _defaultMaxFrame+1)}},
 	"headers-too-large": {{typ: http2.FrameHeaders, flags: http2.FlagHeadersEndHeaders, onStream: true, payload: bigTrailer()}},
 
-	// CauseMalformedFrame.
+	// CauseDataStreamID, CauseHeadersStreamID, CauseSettingsStreamID,
+	// CausePingStreamID, CauseWindowIncrement and CausePadding.
 	"data-stream-0":      {{typ: http2.FrameData, payload: []byte("ok\n")}},
 	"headers-stream-0":   {{typ: http2.FrameHeaders, flags: http2.FlagHeadersEndHeaders, payload: _trailer}},
 	"settings-on-stream": {{typ: http2.FrameSettings, onStream: true, payload: setting(3, 0)}},
@@ -57,27 +59,29 @@ var _faults = map[string][]rawFrame{
 	"window-zero":        {{typ: http2.FrameWindowUpdate, payload: make([]byte, 4)}},
 	"data-padding":       {{typ: http2.FrameData, flags: http2.FlagDataPadded, onStream: true, payload: []byte{200, 0, 0}}},
 
-	// CauseHeaderBlock.
+	// CauseContinuation and CauseHeaderBlock.
 	"continuation-alone": {{typ: http2.FrameContinuation, flags: http2.FlagContinuationEndHeaders, onStream: true, payload: _trailer}},
 	"headers-cut": {
 		{typ: http2.FrameHeaders, flags: http2.FlagHeadersEndStream, onStream: true, payload: _trailer},
 		{typ: http2.FramePing, payload: make([]byte, 8)},
 	},
 
-	// CauseCompression: an index past both tables, a table size update past
-	// any client's limit, and a value cut short.
+	// CauseHPACKIndex, CauseHPACKTableSize and CauseHPACKTruncated: an index past
+	// both tables, a table size update past any client's limit, and a value cut
+	// short.
 	"hpack-index":     {trailers([]byte{0xff, 0xff, 0xff, 0x03})},
 	"hpack-size":      {trailers([]byte{0x3f, 0xff, 0xff, 0xff, 0x07})},
 	"hpack-truncated": {trailers([]byte("\x00\x01x\x05y"))},
 
-	// CauseSettings: SETTINGS_ENABLE_PUSH 1 (legal only from a client) and 2,
-	// an initial window of 2^31 and a frame size below 2^14.
+	// CausePushEnabled, CausePushSetting, CauseWindowSetting and
+	// CauseFrameSizeSetting: SETTINGS_ENABLE_PUSH 1 (legal only from a client)
+	// and 2, an initial window of 2^31 and a frame size below 2^14.
 	"settings-push-1":    {{typ: http2.FrameSettings, payload: []byte{0, 2, 0, 0, 0, 1}}},
 	"settings-push-2":    {{typ: http2.FrameSettings, payload: []byte{0, 2, 0, 0, 0, 2}}},
 	"settings-window":    {{typ: http2.FrameSettings, payload: []byte{0, 4, 0x80, 0, 0, 0}}},
 	"settings-max-frame": {{typ: http2.FrameSettings, payload: []byte{0, 5, 0, 0, 0, 1}}},
 
-	// CauseFlowControl.
+	// CauseConnWindow and CauseStreamWindow.
 	"window-overflow":        {{typ: http2.FrameWindowUpdate, payload: []byte{0x7f, 0xff, 0xff, 0xff}}},
 	"stream-window-overflow": {{typ: http2.FrameWindowUpdate, onStream: true, payload: []byte{0x7f, 0xff, 0xff, 0xff}}},
 }

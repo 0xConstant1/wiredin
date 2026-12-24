@@ -52,7 +52,8 @@ type (
 		H2Reset         *resendJSON `json:"h2_reset,omitempty"`
 		ConnError       *resendJSON `json:"conn_error,omitempty"`
 		ConnErrorCauses []string    `json:"conn_error_causes,omitempty"`
-		RefusedCloses   bool        `json:"refused_closes,omitempty"`
+		RefusedMax      int         `json:"refused_max,omitempty"`
+		RefusedLimit    int         `json:"refused_limit,omitempty"`
 	}
 
 	resendJSON struct {
@@ -79,6 +80,7 @@ type (
 		Ping                  *pingJSON           `json:"ping,omitempty"`
 		GoAway                *goAwayJSON         `json:"goaway,omitempty"`
 		Refused               string              `json:"refused,omitempty"`
+		NoSettings            string              `json:"no_settings,omitempty"`
 		Idle                  *h2IdleJSON         `json:"idle,omitempty"`
 	}
 
@@ -142,18 +144,19 @@ type (
 	}
 
 	goAwayJSON struct {
-		Drain         string         `json:"drain,omitempty"`
-		OnError       string         `json:"on_error,omitempty"`
-		OnClose       string         `json:"on_close,omitempty"`
-		CloseDebug    string         `json:"close_debug,omitempty"`
-		ErrorNoNotify bool           `json:"error_no_notify,omitempty"`
-		Overrides     []overrideJSON `json:"overrides,omitempty"`
+		Drain         string     `json:"drain,omitempty"`
+		OnError       string     `json:"on_error,omitempty"`
+		OnClose       string     `json:"on_close,omitempty"`
+		CloseDebug    string     `json:"close_debug,omitempty"`
+		ErrorNoNotify bool       `json:"error_no_notify,omitempty"`
+		Rules         []ruleJSON `json:"rules,omitempty"`
 	}
 
-	overrideJSON struct {
-		Cause string `json:"cause"`
-		Code  string `json:"code,omitempty"`
-		Debug string `json:"debug,omitempty"`
+	ruleJSON struct {
+		Cause  string `json:"cause"`
+		Action string `json:"action,omitempty"`
+		Code   string `json:"code,omitempty"`
+		Debug  string `json:"debug,omitempty"`
 	}
 )
 
@@ -200,9 +203,17 @@ var (
 	_causeNames = enumNames[ConnErrorCause]{
 		what: "connection error cause", first: CauseFrameSize,
 		names: []string{
-			"frame_size", "frame_too_large", "malformed_frame", "header_block", "compression",
-			"preface", "settings", "flow_control", "push",
+			"frame_size", "ping_size", "data_too_large", "frame_too_large", "data_stream_id",
+			"headers_stream_id", "settings_stream_id", "ping_stream_id", "window_increment",
+			"padding", "malformed_frame", "header_block", "continuation", "hpack_index",
+			"hpack_table_size", "hpack_truncated", "compression", "preface", "push_enabled",
+			"push_setting", "window_setting", "frame_size_setting", "conn_window",
+			"stream_window", "conn_data", "push",
 		},
+	}
+	_ruleActionNames = enumNames[RuleAction]{
+		what: "rule action", first: RuleDefault,
+		names: []string{"default", "ignore", "fatal"},
 	}
 	_pseudoNames = enumNames[PseudoHeader]{
 		what: "pseudo-header", first: PseudoMethod,
@@ -372,14 +383,15 @@ func (r *resendJSON) resend() (Resend, error) {
 
 func retryToJSON(p RetryPolicy) *retryJSON {
 	out := retryJSON{
-		MaxAttempts:   p.MaxAttempts,
-		H1Stale:       resendToJSON(p.H1Stale),
-		H2Stale:       resendToJSON(p.H2Stale),
-		H1New:         resendToJSON(p.H1New),
-		H2New:         resendToJSON(p.H2New),
-		H2Reset:       resendToJSON(p.H2Reset),
-		ConnError:     resendToJSON(p.ConnError),
-		RefusedCloses: p.RefusedCloses,
+		MaxAttempts:  p.MaxAttempts,
+		H1Stale:      resendToJSON(p.H1Stale),
+		H2Stale:      resendToJSON(p.H2Stale),
+		H1New:        resendToJSON(p.H1New),
+		H2New:        resendToJSON(p.H2New),
+		H2Reset:      resendToJSON(p.H2Reset),
+		ConnError:    resendToJSON(p.ConnError),
+		RefusedMax:   p.RefusedMax,
+		RefusedLimit: p.RefusedLimit,
 	}
 	for _, c := range p.ConnErrorCauses {
 		out.ConnErrorCauses = append(out.ConnErrorCauses, _causeNames.name(c))
@@ -394,7 +406,11 @@ func (in *retryJSON) policy() (RetryPolicy, error) {
 	if in == nil {
 		return RetryPolicy{}, nil
 	}
-	p := RetryPolicy{MaxAttempts: in.MaxAttempts, RefusedCloses: in.RefusedCloses}
+	p := RetryPolicy{
+		MaxAttempts:  in.MaxAttempts,
+		RefusedMax:   in.RefusedMax,
+		RefusedLimit: in.RefusedLimit,
+	}
 	for _, r := range []struct {
 		dst *Resend
 		src *resendJSON
@@ -522,6 +538,7 @@ func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 		Start:          _startNames.name(h.Start),
 		EndStreamAlone: h.EndStreamAlone,
 		Refused:        _refusalNames.name(h.Refused),
+		NoSettings:     _refusalNames.name(h.NoSettings),
 	}
 	for _, s := range h.Settings {
 		out.Settings = append(out.Settings, settingJSON{ID: settingName(s.ID), Value: s.Value})
@@ -588,11 +605,12 @@ func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 			CloseDebug:    g.CloseDebug,
 			ErrorNoNotify: g.ErrorNoNotify,
 		}
-		for _, o := range g.Overrides {
-			out.GoAway.Overrides = append(out.GoAway.Overrides, overrideJSON{
-				Cause: _causeNames.name(o.Cause),
-				Code:  errorCodeName(o.Code),
-				Debug: o.Debug,
+		for _, r := range g.Rules {
+			out.GoAway.Rules = append(out.GoAway.Rules, ruleJSON{
+				Cause:  _causeNames.name(r.Cause),
+				Action: _ruleActionNames.name(r.Action),
+				Code:   errorCodeName(r.Code),
+				Debug:  r.Debug,
 			})
 		}
 	}
@@ -800,20 +818,24 @@ func (in *h2JSON) stack() (*H2Stack, error) {
 		if h.GoAway.OnClose, err = _closeActionNames.value(g.OnClose); err != nil {
 			return nil, err
 		}
-		for _, o := range g.Overrides {
-			cause, err := _causeNames.value(o.Cause)
-			if err != nil {
+		for _, r := range g.Rules {
+			rule := ErrorRule{Debug: r.Debug}
+			if rule.Cause, err = _causeNames.value(r.Cause); err != nil {
 				return nil, err
 			}
-			code, err := errorCode(o.Code)
-			if err != nil {
+			if rule.Action, err = _ruleActionNames.value(r.Action); err != nil {
 				return nil, err
 			}
-			h.GoAway.Overrides = append(h.GoAway.Overrides,
-				GoAwayOverride{Cause: cause, Code: code, Debug: o.Debug})
+			if rule.Code, err = errorCode(r.Code); err != nil {
+				return nil, err
+			}
+			h.GoAway.Rules = append(h.GoAway.Rules, rule)
 		}
 	}
 	if h.Refused, err = _refusalNames.value(in.Refused); err != nil {
+		return nil, err
+	}
+	if h.NoSettings, err = _refusalNames.value(in.NoSettings); err != nil {
 		return nil, err
 	}
 	return h, nil

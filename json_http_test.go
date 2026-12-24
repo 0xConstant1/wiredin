@@ -95,16 +95,19 @@ func TestProfileJSONHTTPExample(t *testing.T) {
 			"ping": {"burst": 4, "interval_ms": 2000, "payload": "count_down",
 				"carry_window_update": true},
 			"goaway": {"drain": "close", "on_error": "goaway", "on_close": "goaway_always",
-				"close_debug": "bye", "overrides": [
+				"close_debug": "bye", "rules": [
 				{"cause": "push", "code": "INTERNAL_ERROR"},
 				{"cause": "frame_size", "debug": "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
-				{"cause": "flow_control", "code": "0x00001234"}]},
-			"refused": "no_alpn", "first_stream_id": 1,
+				{"cause": "conn_window", "code": "0x00001234"},
+				{"cause": "stream_window", "action": "fatal"},
+				{"cause": "conn_data", "action": "ignore"}]},
+			"refused": "no_alpn", "no_settings": "h1_only", "first_stream_id": 1,
 			"idle": {"timeout_ms": 170000, "tcp_keep_alive_ms": 600000, "ping_ms": 58000,
 				"ping_timeout_ms": 8000}},
 		"conn": {"idle_timeout_ms": 60000, "idle_check": "request",
 			"retry": {"max_attempts": 4, "h1_stale": {"mode": "no_body", "eof_only": true},
-				"conn_error": {"mode": "safe"}, "conn_error_causes": ["push"]}}
+				"conn_error": {"mode": "safe"}, "conn_error_causes": ["push"],
+				"refused_limit": 2}}
 	}`
 	want := HTTPStack{
 		H1: H1Stack{Headers: HeaderTemplate{
@@ -143,13 +146,16 @@ func TestProfileJSONHTTPExample(t *testing.T) {
 				Drain:   DrainClose,
 				OnError: ErrorGoAway,
 				OnClose: CloseGoAwayAlways, CloseDebug: "bye",
-				Overrides: []GoAwayOverride{
+				Rules: []ErrorRule{
 					{Cause: CausePush, Code: H2InternalError},
 					{Cause: CauseFrameSize, Debug: "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
-					{Cause: CauseFlowControl, Code: 0x1234},
+					{Cause: CauseConnWindow, Code: 0x1234},
+					{Cause: CauseStreamWindow, Action: RuleFatal},
+					{Cause: CauseConnData, Action: RuleIgnore},
 				},
 			},
-			Refused: RefusalNoALPN,
+			Refused:    RefusalNoALPN,
+			NoSettings: RefusalH1Only,
 			Idle: &H2Idle{
 				Timeout: 170 * time.Second, TCPKeepAlive: 10 * time.Minute, Ping: 58 * time.Second,
 				PingTimeout: 8 * time.Second,
@@ -163,6 +169,7 @@ func TestProfileJSONHTTPExample(t *testing.T) {
 				H1Stale:         Resend{Mode: RetryNoBody, EOFOnly: true},
 				ConnError:       Resend{Mode: RetrySafe},
 				ConnErrorCauses: []ConnErrorCause{CausePush},
+				RefusedLimit:    2,
 			},
 		},
 	}
@@ -345,17 +352,17 @@ func TestProfileJSONHTTPRejects(t *testing.T) {
 			want:    `data write "later"`,
 		},
 		{
-			name:    "bad override cause",
+			name:    "bad rule cause",
 			version: 3,
 			give: `{"h2": {` + h2 + `, "goaway": {"on_error": "goaway",
-				"overrides": [{"cause": "timeout"}]}}}`,
+				"rules": [{"cause": "timeout"}]}}}`,
 			want: `connection error cause "timeout"`,
 		},
 		{
-			name:    "bad override code",
+			name:    "bad rule code",
 			version: 3,
 			give: `{"h2": {` + h2 + `, "goaway": {"on_error": "goaway",
-				"overrides": [{"cause": "push", "code": "0x12"}]}}}`,
+				"rules": [{"cause": "push", "code": "0x12"}]}}}`,
 			want: `error code "0x12"`,
 		},
 		{
@@ -442,7 +449,7 @@ func TestProfileJSONHTTPExplicitZeroNames(t *testing.T) {
 		"h2": {"pseudo_order": [":method", ":scheme", ":authority", ":path"],
 			"hpack": {"huffman": "never", "insert": "none"}, "start": "immediately",
 			"goaway": {"drain": "until_idle", "on_error": "close", "on_close": "quiet",
-				"overrides": []},
+				"rules": []},
 			"refused": "keep_offering"},
 		"conn": {"retry": {"h1_stale": {"mode": "none"}, "conn_error": {"mode": "none", "max": 0}},
 			"idle_timeout_ms": 0}

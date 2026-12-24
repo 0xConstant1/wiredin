@@ -16,12 +16,14 @@ import (
 )
 
 // pool is one route's connections. Client.mu guards it, and is never held across a dial,
-// I/O, or a connection method other than h2's Reserve.
+// I/O, or a connection method other than h2's Reserve and Retire.
 type pool struct {
 	h2      []*conn2
 	idle    []*conn1  // parked, oldest first
 	dialing *dialCall // a burst shares one dial, and so one h2 connection
-	refused bool      // the origin picked http/1.1 over h2; see H2Stack.Refused
+	refused bool      // the origin picked http/1.1 over h2, or its h2 connection was no use
+	// offer is what the hello offers once refused; see H2Stack.Refused and NoSettings.
+	offer wiredin.RefusalMode
 }
 
 // conn1 is an HTTP/1 connection. Its single holder is the pool's idle list or one request.
@@ -55,8 +57,10 @@ type conn2 struct {
 	active  int // streams whose response has not ended
 	// idleSince is when active last fell to 0.
 	idleSince time.Time
-	// retired takes no more streams and closes when the last one ends; see
-	// RetryPolicy.RefusedCloses.
+	// refused is how many streams the server refused; at RetryPolicy.RefusedLimit it is
+	// retired.
+	refused int
+	// retired takes no more streams and closes when the last one ends.
 	retired bool
 }
 
@@ -146,18 +150,18 @@ func (c *Client) acquire(ctx context.Context, rt route, after uint64) (lease, *R
 			dc = &dialCall{done: make(chan struct{})}
 			p.dialing = dc
 		}
-		refused := p.refused
+		offer := p.offer
 		c.mu.Unlock()
-		return c.dialNew(ctx, rt, refused, dc)
+		return c.dialNew(ctx, rt, offer, dc)
 	}
 }
 
 // dialNew opens a connection for one attempt and, when it speaks h2, pools it. dc, when
 // set, is the dial other requests wait on.
 func (c *Client) dialNew(
-	ctx context.Context, rt route, refused bool, dc *dialCall,
+	ctx context.Context, rt route, offer wiredin.RefusalMode, dc *dialCall,
 ) (lease, *RequestError) {
-	nc, st, rerr := c.connect(ctx, rt, refused)
+	nc, st, rerr := c.connect(ctx, rt, offer)
 
 	c.mu.Lock()
 	if dc != nil {
@@ -207,23 +211,32 @@ func (c *Client) dialNew(
 		c.mu.Unlock()
 		return lease{h2: cn}, nil
 	}
-	if st != nil && c.offeredH2(refused) {
-		p.refused = true
+	if st != nil && c.offersH2 && offer == wiredin.RefusalKeepOffering {
+		p.refused, p.offer = true, c.profile.HTTP.H2.Refused
 	}
 	c.tidy(rt.key, p)
 	c.mu.Unlock()
 	return lease{h1: &conn1{c: h1.New(nc, c.profile.HTTP.H1), tls: st, seq: c.seq}}, nil
 }
 
-// offeredH2 reports whether a hello under the route's latch offers h2.
-func (c *Client) offeredH2(refused bool) bool {
-	return c.offersH2 && (!refused || c.profile.HTTP.H2.Refused == wiredin.RefusalKeepOffering)
+// noSettings has the hellos to k's origin offer what H2Stack.NoSettings says from now on.
+func (c *Client) noSettings(k poolKey) {
+	mode := c.profile.HTTP.H2.NoSettings
+	if mode == wiredin.RefusalKeepOffering {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.closed {
+		p := c.pool(k)
+		p.refused, p.offer = true, mode
+	}
 }
 
-// connect dials the route and, for https, runs the profile's TLS over it. After an origin
-// refused h2, the hello offers what H2Stack.Refused says.
+// connect dials the route and, for https, runs the profile's TLS over it. The hello offers
+// what offer says.
 func (c *Client) connect(
-	ctx context.Context, rt route, refused bool,
+	ctx context.Context, rt route, offer wiredin.RefusalMode,
 ) (net.Conn, *tls.ConnectionState, *RequestError) {
 	raw, err := c.dial.Dial(ctx, rt.addr, rt.proxy, rt.addrs)
 	if err != nil {
@@ -244,8 +257,8 @@ func (c *Client) connect(
 	cfg.ServerName = rt.host
 	cfg.ClientSessionCache = c.sessions
 	opts := c.tlsOpts
-	if refused && c.offersH2 {
-		switch c.profile.HTTP.H2.Refused {
+	if c.offersH2 {
+		switch offer {
 		case wiredin.RefusalNoALPN:
 			opts = append(slices.Clip(opts), wiredin.WithALPN())
 		case wiredin.RefusalH1Only:
@@ -368,11 +381,18 @@ func (c *Client) streamDone(cn *conn2) {
 	}
 }
 
-// retire gives cn no more streams and closes it once it carries none; an abort then sends
-// neither GOAWAY nor close_notify.
-func (c *Client) retire(cn *conn2, abort bool) {
-	cn.c.Retire()
+// refusedStream counts a stream the server refused on cn and, at RetryPolicy.RefusedLimit,
+// gives cn no more and closes it once it carries none; an abort then sends neither GOAWAY nor
+// close_notify. It reports whether cn is retired.
+func (c *Client) refusedStream(cn *conn2, abort bool) bool {
+	limit := c.profile.HTTP.Conn.Retry.RefusedLimit
 	c.mu.Lock()
+	cn.refused++
+	if limit == 0 || cn.refused < limit {
+		c.mu.Unlock()
+		return false
+	}
+	cn.c.Retire()
 	cn.retired = true
 	last := cn.active == 0 && c.removeH2(cn)
 	c.mu.Unlock()
@@ -382,6 +402,7 @@ func (c *Client) retire(cn *conn2, abort bool) {
 	case last:
 		cn.c.Close()
 	}
+	return true
 }
 
 // gone drops an h2 connection that ended on its own. The connection calls it from its own

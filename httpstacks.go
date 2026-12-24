@@ -34,11 +34,13 @@ import (
 // streams with the rest. On ports 8481 and 8482 it failed a POST whose reused connection
 // dropped, over either protocol.
 //
+// It closes the socket over every broken rule of HTTP/2 but a server's ENABLE_PUSH, which it
+// ignores (port 8483), and never writes GOAWAY.
+//
 // It holds a request's HEADERS for its body: HEADERS, DATA and the empty END_STREAM frame
-// went out as one record (port 8470). From source, Http2Connection flushes its 32 KiB
-// buffer when it is full, the body ends, a window runs out or another frame asks for it, so
-// a slow body's HEADERS and DATA wait; .NET 9 did so against a local server that logged
-// each read.
+// went out as one record (port 8470), also when the body came 500 ms late (8487). From
+// source, Http2Connection flushes its 32 KiB buffer when it is full, the body ends, a window
+// runs out or another frame asks for it.
 //
 // It closed connections idle since the start of their pool at 75 s, h1 and h2 alike, with
 // a bare FIN: PooledConnectionIdleTimeout (1 min) is checked every quarter of it from the
@@ -88,7 +90,14 @@ func dotNetHTTP() HTTPStack {
 				Payload:           PayloadCountDown,
 				CarryWindowUpdate: true,
 			},
-			GoAway:  GoAwayPolicy{Drain: DrainClose},
+			GoAway: GoAwayPolicy{
+				Drain: DrainClose,
+				Rules: []ErrorRule{
+					{Cause: CausePushEnabled, Action: RuleIgnore},
+					{Cause: CausePushSetting, Action: RuleIgnore},
+					{Cause: CauseStreamWindow, Action: RuleFatal},
+				},
+			},
 			Refused: RefusalNoALPN,
 		},
 		Conn: ConnPolicy{
@@ -117,18 +126,24 @@ func dotNet6HTTP() HTTPStack {
 // fields are pinned and override the caller's. It then adds Host, Connection,
 // Accept-Encoding and User-Agent, each only when the caller set none, so those are not.
 //
-// On ports 8479, 8481 and 8482 OkHttp resent a request whose connection dropped on a new
+// It resent a refused request once, on the same connection, and then closed that connection
+// (port 8485): from source, RealConnection.trackFailure retires one that refused a second
+// stream. On ports 8479, 8481 and 8482 OkHttp resent a request whose connection dropped on a new
 // connection, a POST included, which is RetryUnanswered: its retry ignores the method. On
 // port 8473 it closed the connection the server's GOAWAY drained only when the next request
 // looked for one, and left the last one open until the process exited.
 //
 // Its Http2Writer flushes after the preface and each control frame, and a request's HEADERS
 // with its body: the preface, SETTINGS, WINDOW_UPDATE and first request went out as four
-// records in one write, a POST's HEADERS and DATA as one record, and on port 8474 GOAWAY and
-// RST_STREAM as two records in one write. A body leaves in 16 KiB frames (from source,
-// Http2Stream's EMIT_BUFFER_SIZE), and OkHttp 4.11 held a slow body's HEADERS until the
-// first of them, the body's end or another write, against a local server. Under a 64 KiB
-// HEADER_TABLE_SIZE (port 8480) it announced its Hpack.Writer cap, 16384.
+// records in one write, a POST's HEADERS and DATA as one record, and GOAWAY and RST_STREAM as
+// two writes (port 8483), which Nagle's algorithm sometimes joins (8474). A body leaves in
+// 16 KiB frames (from source, Http2Stream's EMIT_BUFFER_SIZE), and the HEADERS of one that is
+// slow wait for the first of them, the body's end or another write: on a new connection its
+// SETTINGS ACK sent them (8487). Under a 64 KiB HEADER_TABLE_SIZE (port 8480) it announced its
+// Hpack.Writer cap, 16384.
+//
+// It lets a server's ENABLE_PUSH 1, a CONTINUATION outside a block and a window past 2^31-1
+// pass, and writes GOAWAY and RST_STREAM over every other broken rule (8483).
 //
 // ConnectionPool closed connections idle for its 5-minute keep-alive, at 300 s, by closing
 // the socket: close_notify and no GOAWAY. From source, evictAll closes them the same way.
@@ -177,13 +192,21 @@ func okHTTP4() HTTPStack {
 			GoAway: GoAwayPolicy{
 				Drain:   DrainUntilNextRequest,
 				OnError: ErrorGoAwayAndResets,
+				Rules: []ErrorRule{
+					{Cause: CauseContinuation, Action: RuleIgnore},
+					{Cause: CausePushEnabled, Action: RuleIgnore},
+					{Cause: CauseConnWindow, Action: RuleIgnore},
+					{Cause: CauseStreamWindow, Action: RuleIgnore},
+				},
 			},
 		},
 		Conn: ConnPolicy{
 			IdleTimeout: 5 * time.Minute,
 			Retry: RetryPolicy{
-				H1Stale: Resend{Mode: RetryUnanswered},
-				H2Stale: Resend{Mode: RetryUnanswered},
+				H1Stale:      Resend{Mode: RetryUnanswered},
+				H2Stale:      Resend{Mode: RetryUnanswered},
+				RefusedMax:   1,
+				RefusedLimit: 2,
 			},
 		},
 	}
@@ -249,6 +272,9 @@ func http10() HTTPStack {
 // does after a connection error (8474, 8475). It resent a POST whose reused connection
 // dropped (8481, 8482). From source, one counter (CONN_MAX_RETRIES, 5) covers both.
 //
+// nghttp2 names most broken rules in its GOAWAY's debug data (port 8483, 8484); "ENBLE" is its
+// own spelling.
+//
 // It has no idle timer: a request first closes every connection idle past 118 s
 // (CURLOPT_MAXAGE_CONN's default). It closes with GOAWAY, whose debug data is "shutdown"
 // with its NUL, and close_notify. The tool turns TCP keep-alive on at 60 s; the lab saw its
@@ -303,7 +329,36 @@ func curlHTTP() HTTPStack {
 				OnClose:       CloseGoAwayAlways,
 				CloseDebug:    "shutdown\x00",
 				ErrorNoNotify: true,
-				Overrides: []GoAwayOverride{
+				Rules: []ErrorRule{
+					{Cause: CauseDataTooLarge, Debug: "too large frame size"},
+					{Cause: CauseFrameTooLarge, Debug: "too large frame size"},
+					{Cause: CauseDataStreamID, Debug: "DATA: stream_id == 0"},
+					{Cause: CauseHeadersStreamID, Debug: "request HEADERS: stream_id == 0"},
+					{Cause: CauseSettingsStreamID, Debug: "SETTINGS: stream_id != 0"},
+					{Cause: CausePingStreamID, Debug: "PING: stream_id != 0"},
+					{Cause: CauseWindowIncrement, Debug: "WINDOW_UPDATE: window_size_increment == 0"},
+					{Cause: CausePadding, Debug: "DATA: invalid padding"},
+					{
+						Cause: CauseHeaderBlock,
+						Debug: "unexpected non-CONTINUATION frame or stream_id is invalid",
+					},
+					{Cause: CauseContinuation, Debug: "CONTINUATION: unexpected"},
+					{Cause: CausePreface, Debug: "SETTINGS expected"},
+					{Cause: CausePushEnabled, Debug: "SETTINGS: server attempted to enable push"},
+					{Cause: CausePushSetting, Debug: "SETTINGS: invalid SETTINGS_ENBLE_PUSH"},
+					{
+						Cause: CauseWindowSetting,
+						Debug: "SETTINGS: too large SETTINGS_INITIAL_WINDOW_SIZE",
+					},
+					{
+						Cause: CauseFrameSizeSetting,
+						Debug: "SETTINGS: invalid SETTINGS_MAX_FRAME_SIZE",
+					},
+					{
+						Cause:  CauseStreamWindow,
+						Action: RuleFatal,
+						Debug:  "WINDOW_UPDATE: window size overflow",
+					},
 					{Cause: CausePush, Debug: "PUSH_PROMISE: push disabled"},
 				},
 			},
@@ -313,10 +368,10 @@ func curlHTTP() HTTPStack {
 			IdleCheck:    IdleOnRequest,
 			TCPKeepAlive: time.Minute,
 			Retry: RetryPolicy{
-				MaxAttempts:   6,
-				H1Stale:       Resend{Mode: RetryUnanswered},
-				H2Stale:       Resend{Mode: RetryUnanswered},
-				RefusedCloses: true,
+				MaxAttempts:  6,
+				H1Stale:      Resend{Mode: RetryUnanswered},
+				H2Stale:      Resend{Mode: RetryUnanswered},
+				RefusedLimit: 1,
 			},
 		},
 	}
@@ -346,16 +401,16 @@ const (
 
 // chromeHTTP is Chrome 159's, on Linux.
 //
-// Chrome resends a refused stream on its connection, and resent a request whose
-// connection dropped on a new one, a GET on port 8479 and a POST on 8481 and 8482
-// (RetryUnanswered). On a PUSH_PROMISE (port 8475) or a control frame of the wrong size
-// (8474) it writes GOAWAY with the error's code and a debug text of its own, and resends
-// nothing. It drops a drained connection once its streams end, and closes its connections
-// with no GOAWAY.
+// Chrome resends a refused stream on its connection, twice (port 8485), and resent a request
+// whose connection dropped on a new one, a GET on port 8479 and a POST on 8481 and 8482
+// (RetryUnanswered). Over a broken rule of HTTP/2 (8474, 8475, 8483) it writes GOAWAY with the
+// error's code and a debug text of its own, and resends nothing. It ignores a SETTINGS value
+// out of range, and a server that sends no SETTINGS at all (8484). It drops a drained
+// connection once its streams end, and closes its connections with no GOAWAY.
 //
 // It writes an HTTP/1 head and its body apart, and over h2 a POST's HEADERS and DATA
-// apart. Under a 64 KiB HEADER_TABLE_SIZE (port 8480) it announced 65536; how far above
-// that its encoder follows a server is unmeasured.
+// apart. It announced a HEADER_TABLE_SIZE of 1 MiB as it came (port 8486), the most the lab
+// offered, so that is the cap here.
 //
 // It closed no idle connection, h1 or h2, within 400 s. Chromium has no idle timer: a
 // request that no h2 session takes closes every socket of its proxy's pool idle for 300 s
@@ -422,15 +477,52 @@ func chromeHTTP() HTTPStack {
 				Huffman:      HuffmanShorter,
 				IndexStatic:  StaticSpan(1, 61),
 				Insert:       InsertRegular,
-				MaxTableSize: 65536,
+				MaxTableSize: 1 << 20,
 			},
 			// UpdateDivisor 2 is Chrome's; it returns a stream's window as its reader
 			// consumes it, so whether a 4 MiB body's refill beats END_STREAM is timing.
 			GoAway: GoAwayPolicy{
 				Drain:   DrainClose,
 				OnError: ErrorGoAway,
-				Overrides: []GoAwayOverride{
+				Rules: []ErrorRule{
 					{Cause: CauseFrameSize, Debug: "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
+					{Cause: CausePingSize, Debug: "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
+					{Cause: CauseDataTooLarge, Debug: "Framer error: 10 (OVERSIZED_PAYLOAD)."},
+					{Cause: CauseFrameTooLarge, Debug: "Framer error: 3 (CONTROL_PAYLOAD_TOO_LARGE)."},
+					{Cause: CauseDataStreamID, Debug: "Framer error: 1 (INVALID_STREAM_ID)."},
+					{Cause: CauseHeadersStreamID, Debug: "Framer error: 1 (INVALID_STREAM_ID)."},
+					{Cause: CauseSettingsStreamID, Debug: "Framer error: 1 (INVALID_STREAM_ID)."},
+					{Cause: CausePingStreamID, Debug: "Framer error: 1 (INVALID_STREAM_ID)."},
+					{
+						Cause: CauseWindowIncrement,
+						Debug: "Received WINDOW_UPDATE with an invalid delta_window_size 0",
+					},
+					{Cause: CausePadding, Debug: "Framer error: 5 (INVALID_PADDING)."},
+					{Cause: CauseHeaderBlock, Debug: "Framer error: 7 (UNEXPECTED_FRAME)."},
+					{Cause: CauseContinuation, Debug: "Framer error: 7 (UNEXPECTED_FRAME)."},
+					{Cause: CauseHPACKIndex, Debug: "Framer error: 19 (HPACK_INVALID_INDEX)."},
+					{
+						Cause: CauseHPACKTableSize,
+						Debug: "Framer error: 23 " +
+							"(HPACK_DYNAMIC_TABLE_SIZE_UPDATE_IS_ABOVE_ACKNOWLEDGED_SETTING).",
+					},
+					{Cause: CauseHPACKTruncated, Debug: "Framer error: 24 (HPACK_TRUNCATED_BLOCK)."},
+					{Cause: CausePreface, Action: RuleIgnore},
+					{Cause: CausePushEnabled, Action: RuleIgnore},
+					{Cause: CausePushSetting, Action: RuleIgnore},
+					{Cause: CauseWindowSetting, Action: RuleIgnore},
+					{Cause: CauseFrameSizeSetting, Action: RuleIgnore},
+					{
+						Cause: CauseConnWindow,
+						Code:  H2ProtocolError,
+						Debug: "Received WINDOW_UPDATE [delta: {delta}] for session overflows " +
+							"session_send_window_size_ [current: {window}]",
+					},
+					{
+						Cause: CauseConnData,
+						Debug: "delta_window_size is {delta} in DecreaseRecvWindowSize, which is " +
+							"larger than the receive window size of {window}",
+					},
 					{Cause: CausePush, Debug: "PUSH_PROMISE received"},
 				},
 			},
@@ -441,8 +533,9 @@ func chromeHTTP() HTTPStack {
 			IdleCheck:    IdleOnSocketRequest,
 			TCPKeepAlive: 45 * time.Second,
 			Retry: RetryPolicy{
-				H1Stale: Resend{Mode: RetryUnanswered},
-				H2Stale: Resend{Mode: RetryUnanswered},
+				H1Stale:    Resend{Mode: RetryUnanswered},
+				H2Stale:    Resend{Mode: RetryUnanswered},
+				RefusedMax: 2,
 			},
 		},
 	}
@@ -458,9 +551,12 @@ func chromeHTTP() HTTPStack {
 //
 // On port 8479 it resent a GET whose connection dropped on a new connection, as Chrome
 // did. It ends a drained connection once its streams end, writing its own GOAWAY even
-// after the server's, and closes every connection with GOAWAY(NO_ERROR). On a control
-// frame of the wrong size (port 8474) it writes GOAWAY(PROTOCOL_ERROR), and on a
-// PUSH_PROMISE (8475) GOAWAY(INTERNAL_ERROR). It sent the push probe's GET on nine new
+// after the server's, and closes every connection with GOAWAY(NO_ERROR). Over a broken rule
+// of HTTP/2 (ports 8474, 8475, 8483) it writes GOAWAY with no text, and often a code other than
+// the RFC's. It ignores a SETTINGS_INITIAL_WINDOW_SIZE above 2^31-1, HEADERS on stream 0, and
+// DATA 33 MiB past the connection's window (8489). To a server that sent no SETTINGS (8484) it
+// wrote GOAWAY(PROTOCOL_ERROR) and sent the request again over HTTP/1.1, offering nothing else;
+// that later requests to the origin do the same is assumed. It sent the push probe's GET on nine new
 // connections after the first, network.http.request.max-attempts (10) in all, which one
 // counter per request enforces over every cause. On ports 8481 and 8482 it resent a POST
 // whose reused connection dropped.
@@ -473,8 +569,9 @@ func chromeHTTP() HTTPStack {
 // that set mGoAwayReason fail them (Http2Session::ShutdownStream).
 //
 // Over h2 it writes each HEADERS with its stream's WINDOW_UPDATE in one record, and a
-// POST's DATA apart; over HTTP/1 a head and its body together. Under a 64 KiB
-// HEADER_TABLE_SIZE (port 8480) it announced 65536; above that is unmeasured.
+// POST's DATA apart; over HTTP/1 a head and its body together. It announced a
+// HEADER_TABLE_SIZE of 1 MiB as it came (port 8486), the most the lab offered, so that is the
+// cap here.
 //
 // It treats idle connections by protocol. Over HTTP/1 it closed one idle for 115 s
 // (network.http.keep-alive.timeout) with close_notify, and probed it with TCP keep-alive
@@ -484,8 +581,8 @@ func chromeHTTP() HTTPStack {
 // still in flight then, which is not modelled. Over h2 it sent PINGs at about 60 s and
 // 119 s (network.http.http2.ping-threshold, 58 s), then GOAWAY(NO_ERROR) and close_notify
 // at 170 s (network.http.http2.timeout), and no TCP keep-alive probe, which StartSpdy turns
-// off. From source, it gives up a PING unanswered for 8 s (network.http.http2.ping-timeout)
-// with GOAWAY(INTERNAL_ERROR).
+// off. It gave up a PING unanswered for 8 s (network.http.http2.ping-timeout, port 8488) with
+// GOAWAY(INTERNAL_ERROR).
 func firefoxHTTP() HTTPStack {
 	return HTTPStack{
 		H1: H1Stack{
@@ -541,7 +638,7 @@ func firefoxHTTP() HTTPStack {
 				IndexStatic:  StaticSpan(1, 61),
 				Insert:       InsertRegular,
 				Never:        []string{"authorization"},
-				MaxTableSize: 65536,
+				MaxTableSize: 1 << 20,
 				Literal:      NameLast,
 			},
 			Flow: FlowPolicy{UpdateDivisor: 3},
@@ -549,11 +646,20 @@ func firefoxHTTP() HTTPStack {
 				Drain:   DrainClose,
 				OnError: ErrorGoAway,
 				OnClose: CloseGoAwayAlways,
-				Overrides: []GoAwayOverride{
+				Rules: []ErrorRule{
 					{Cause: CauseFrameSize, Code: H2ProtocolError},
+					{Cause: CauseDataTooLarge, Code: H2ProtocolError},
+					{Cause: CauseFrameTooLarge, Code: H2ProtocolError},
+					{Cause: CauseHeadersStreamID, Action: RuleIgnore},
+					{Cause: CauseContinuation, Code: H2InternalError},
+					{Cause: CausePushEnabled, Action: RuleIgnore},
+					{Cause: CausePushSetting, Action: RuleIgnore},
+					{Cause: CauseWindowSetting, Action: RuleIgnore},
+					{Cause: CauseConnData, Action: RuleIgnore},
 					{Cause: CausePush, Code: H2InternalError},
 				},
 			},
+			NoSettings: RefusalH1Only,
 			Idle: &H2Idle{
 				Timeout:     170 * time.Second,
 				Ping:        58 * time.Second,
@@ -571,7 +677,7 @@ func firefoxHTTP() HTTPStack {
 				H2New:           Resend{Mode: RetryUnanswered},
 				H2Reset:         Resend{Mode: RetryUnanswered},
 				ConnError:       Resend{Mode: RetryUnanswered},
-				ConnErrorCauses: []ConnErrorCause{CausePush},
+				ConnErrorCauses: []ConnErrorCause{CausePreface, CausePush},
 			},
 		},
 	}

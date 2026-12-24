@@ -428,7 +428,7 @@ func recv(in inbound) step {
 	return func(h *harness) {
 		if s, ok := in.(inSettings); ok {
 			for _, st := range s.settings {
-				if st.ID == wiredin.SettingMaxFrameSize {
+				if st.ID == wiredin.SettingMaxFrameSize && st.Value >= _defaultMaxFrame {
 					h.maxFrame = int(st.Value)
 				}
 			}

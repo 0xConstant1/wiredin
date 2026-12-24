@@ -2,3 +2,7 @@ wiredin-chrome 8472 conn0 step5 want=c:hf size=0 got=
 wiredin-chrome 8472 conn0 step24 want= got=c:hf size=0
 wiredin-chrome 8480 conn0 step5 want=c:hf size=65536 got=
 wiredin-chrome 8480 conn0 step23 want= got=c:hf size=65536
+wiredin-chrome 8483 conn2 step26 want=close:reset got=close:fin
+wiredin-chrome 8483 conn3 step26 want=close:reset got=close:fin
+wiredin-chrome 8486 conn0 step5 want=c:hf size=1048576 got=
+wiredin-chrome 8486 conn0 step23 want= got=c:hf size=1048576

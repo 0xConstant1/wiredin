@@ -497,6 +497,129 @@ func TestDataBuffered(t *testing.T) {
 
 // TestStreamWindowSize checks curl's two WINDOW_UPDATEs per stream against the increments
 // its captures hold: they leave with the next frame read, or soon without one.
+// TestOpenSlow checks a request whose body is not ready, as on the lab's port 8487.
+func TestOpenSlow(t *testing.T) {
+	stack := plain(func(s *wiredin.H2Stack) {
+		s.Writes = wiredin.H2Writes{
+			RequestWithPreface: true, HeadersWithBody: true, Data: wiredin.DataFilled,
+		}
+	})
+	openSlow := func(h *harness) {
+		if _, err := h.m.openSlow(h.now, post(10)); err != nil {
+			h.t.Fatal(err)
+		}
+	}
+	const second = "HEADERS 3 END_HEADERS; DATA 3 10 END_STREAM"
+	runScripts(t, []script{
+		{
+			name:  "the SETTINGS ACK takes the HEADERS along",
+			stack: stack,
+			give:  []step{openSlow, mark("settings"), recv(settings()), sendData(1, 10, true)},
+			want: []string{
+				_preface, "-- settings", _postSent + "; " + _ack, "DATA 1 10 END_STREAM",
+			},
+			wantEvents: []string{"credit 0", "sent 1 10 end"},
+		},
+		{
+			name:       "HEADERS do not wait when it went before them",
+			stack:      stack,
+			give:       []step{recv(settings()), openSlow, mark("body"), sendData(1, 10, true)},
+			want:       []string{_preface + "; " + _ack, _postSent, "-- body", "DATA 1 10 END_STREAM"},
+			wantEvents: []string{"credit 0", "sent 1 10 end"},
+		},
+		{
+			name:  "on a used connection they wait for the body",
+			stack: stack,
+			give: []step{
+				openReq(get("/")), recv(settings()), openSlow, mark("body"), sendData(3, 10, true),
+			},
+			want:       []string{_preface + "; " + _getSent, _ack, "-- body", second},
+			wantEvents: []string{"open 1", "credit 0", "sent 3 10 end"},
+		},
+	})
+}
+
+// TestFlowErrorRules checks the rules over windows: what a stack ignores goes on, and
+// ErrorRule.Debug's placeholders are filled in.
+func TestFlowErrorRules(t *testing.T) {
+	rules := func(rs ...wiredin.ErrorRule) wiredin.H2Stack {
+		return plain(func(s *wiredin.H2Stack) {
+			s.GoAway.OnError = wiredin.ErrorGoAway
+			s.GoAway.Rules = rs
+		})
+	}
+	grow := func(id uint32) step { return recv(inWindowUpdate{id: id, increment: _maxWindow}) }
+	const debug = "{delta} on {window}"
+	runScripts(t, []script{
+		{
+			name:       "a connection window past 2^31-1 names its numbers",
+			stack:      rules(wiredin.ErrorRule{Cause: wiredin.CauseConnWindow, Debug: debug}),
+			give:       []step{recv(settings()), grow(0)},
+			want:       []string{_preface, _ack, `GOAWAY 0 FLOW_CONTROL_ERROR debug="2147483647 on 65535"`},
+			wantEvents: []string{"credit 0", "ended conn-error FLOW_CONTROL_ERROR"},
+		},
+		{
+			name:  "DATA past the connection window names its numbers",
+			stack: rules(wiredin.ErrorRule{Cause: wiredin.CauseConnData, Debug: debug}),
+			give:  []step{recv(settings()), recv(data(1, 65530, false)), recv(data(1, 16384, false))},
+			want: []string{
+				_preface, _ack, "WINDOW_UPDATE 0 +65530",
+			},
+			wantEvents: []string{"credit 0"},
+		},
+		{
+			name: "ignored windows keep growing",
+			stack: rules(
+				wiredin.ErrorRule{Cause: wiredin.CauseConnWindow, Action: wiredin.RuleIgnore},
+				wiredin.ErrorRule{Cause: wiredin.CauseStreamWindow, Action: wiredin.RuleIgnore},
+			),
+			give: []step{
+				recv(settings()), openReq(post(10)), grow(0), grow(1), sendData(1, 10, true),
+			},
+			want:       []string{_preface, _ack, _postSent, "DATA 1 10 END_STREAM"},
+			wantEvents: []string{"credit 0", "open 1", "credit 0", "credit 1", "sent 1 10 end"},
+		},
+		{
+			name:       "a stream whose request ended still resets over its window",
+			stack:      rules(),
+			give:       []step{recv(settings()), openReq(get("/")), grow(1)},
+			want:       []string{_preface, _ack, _getSent, "RST_STREAM 1 FLOW_CONTROL_ERROR"},
+			wantEvents: []string{"credit 0", "open 1", "failed 1 stream-error 1 FLOW_CONTROL_ERROR remote=false"},
+		},
+		{
+			name: "RuleFatal ends the connection over it",
+			stack: rules(wiredin.ErrorRule{
+				Cause: wiredin.CauseStreamWindow, Action: wiredin.RuleFatal, Debug: "overflow",
+			}),
+			give: []step{recv(settings()), openReq(get("/")), grow(1)},
+			want: []string{
+				_preface, _ack, _getSent, `GOAWAY 0 FLOW_CONTROL_ERROR debug="overflow"`,
+			},
+			wantEvents: []string{
+				"credit 0", "open 1", "failed 1 conn-error FLOW_CONTROL_ERROR",
+				"ended conn-error FLOW_CONTROL_ERROR",
+			},
+		},
+		{
+			name: "SETTINGS a stack ignores are dropped alone",
+			stack: rules(
+				wiredin.ErrorRule{Cause: wiredin.CauseWindowSetting, Action: wiredin.RuleIgnore},
+				wiredin.ErrorRule{Cause: wiredin.CauseFrameSizeSetting, Action: wiredin.RuleIgnore},
+			),
+			give: []step{
+				recv(settings(
+					uint32(wiredin.SettingInitialWindowSize), 1<<31,
+					uint32(wiredin.SettingMaxFrameSize), 1,
+					uint32(wiredin.SettingInitialWindowSize), 4,
+				)),
+				openReq(post(10)), sendData(1, 10, true),
+			},
+			want:       []string{_preface, _ack, _postSent, "DATA 1 4"},
+			wantEvents: []string{"credit 0", "open 1", "sent 1 4"},
+		},
+	})
+}
+
 func TestStreamWindowSize(t *testing.T) {
 	stack := plain(func(s *wiredin.H2Stack) {
 		s.Settings = []wiredin.H2Setting{{ID: wiredin.SettingInitialWindowSize, Value: 65536}}
@@ -540,6 +663,15 @@ func TestStreamWindowSize(t *testing.T) {
 				"WINDOW_UPDATE 3 +10420224; WINDOW_UPDATE 3 +10420224",
 			},
 			wantEvents: []string{"open 1", "credit 0", "open 3", "head 3 200 []", "data 3 1"},
+		},
+		{
+			name:  "before the connection ends over a first frame that is not SETTINGS",
+			stack: func() wiredin.H2Stack { s := stack; s.GoAway.OnError = wiredin.ErrorGoAway; return s }(),
+			give:  []step{openReq(get("/")), recv(head(1, "200", false))},
+			want:  []string{preface + "; " + _getSent, first, "GOAWAY 0 PROTOCOL_ERROR"},
+			wantEvents: []string{
+				"open 1", "failed 1 conn-error PROTOCOL_ERROR", "ended conn-error PROTOCOL_ERROR",
+			},
 		},
 		{
 			name:  "not while the HEADERS wait for their body",
@@ -1169,6 +1301,26 @@ func TestRTTProbe(t *testing.T) {
 			},
 		},
 		{
+			name:  "HEADERS probe even when they break a rule, empty DATA never",
+			stack: probe(same),
+			give: append(started,
+				recv(head(1, "200", false)),
+				recv(inPing{ack: true, data: _countDown1}),
+				recv(data(1, 0, false)), mark("empty DATA"),
+				recv(inConnError{
+					cause: wiredin.CauseHPACKIndex, code: wire.ErrCodeCompression, inHeaders: true,
+				}),
+			),
+			want: []string{
+				_preface, _ack, _getSent, "PING ffffffffffffffff", "-- empty DATA",
+				"PING fffffffffffffffe",
+			},
+			wantEvents: []string{
+				"credit 0", "open 1", "head 1 200 []", "failed 1 conn-error COMPRESSION_ERROR",
+				"ended conn-error COMPRESSION_ERROR",
+			},
+		},
+		{
 			name:  "the server's PING is acked with its payload",
 			stack: plain(),
 			give: []step{
@@ -1419,7 +1571,7 @@ func TestConnError(t *testing.T) {
 		cause: wiredin.CauseFrameTooLarge, code: wire.ErrCodeFrameSize, reason: "frame too large",
 	})
 	badSettings := recv(inConnError{cause: wiredin.CauseFrameSize, code: wire.ErrCodeFrameSize})
-	overrides := []wiredin.GoAwayOverride{
+	rules := []wiredin.ErrorRule{
 		{Cause: wiredin.CauseFrameSize, Code: wire.ErrCodeProtocol, Debug: "bad length"},
 		{Cause: wiredin.CauseFrameTooLarge, Debug: "too large"},
 	}
@@ -1430,8 +1582,8 @@ func TestConnError(t *testing.T) {
 			give:  append(twoOpen, tooLarge),
 			want: []string{
 				_preface, _ack, _getSent, "HEADERS 3 END_STREAM END_HEADERS",
-				"GOAWAY 0 PROTOCOL_ERROR; RST_STREAM 1 PROTOCOL_ERROR; " +
-					"RST_STREAM 3 PROTOCOL_ERROR",
+				"GOAWAY 0 PROTOCOL_ERROR", "RST_STREAM 1 PROTOCOL_ERROR",
+				"RST_STREAM 3 PROTOCOL_ERROR",
 			},
 			wantEvents: []string{
 				"credit 0", "open 1", "open 3", "failed 1 conn-error FRAME_SIZE_ERROR",
@@ -1454,10 +1606,10 @@ func TestConnError(t *testing.T) {
 			},
 		},
 		{
-			name: "an override sets the GOAWAY's code and debug data for its cause",
+			name: "an ErrorRule sets the GOAWAY's code and debug data for its cause",
 			stack: plain(func(s *wiredin.H2Stack) {
 				s.GoAway.OnError = wiredin.ErrorGoAway
-				s.GoAway.Overrides = overrides
+				s.GoAway.Rules = rules
 			}),
 			give: append(twoOpen, badSettings),
 			want: []string{
@@ -1470,10 +1622,10 @@ func TestConnError(t *testing.T) {
 			},
 		},
 		{
-			name: "an override without a code keeps the rule's",
+			name: "an ErrorRule without a code keeps the rule's",
 			stack: plain(func(s *wiredin.H2Stack) {
 				s.GoAway.OnError = wiredin.ErrorGoAway
-				s.GoAway.Overrides = overrides
+				s.GoAway.Rules = rules
 			}),
 			give: append(twoOpen, tooLarge),
 			want: []string{
@@ -1486,27 +1638,27 @@ func TestConnError(t *testing.T) {
 			},
 		},
 		{
-			name: "a cause with no override writes the rule's code and no debug data",
+			name: "a cause with no ErrorRule writes the rule's code and no debug data",
 			stack: plain(func(s *wiredin.H2Stack) {
 				s.GoAway.OnError = wiredin.ErrorGoAway
-				s.GoAway.Overrides = overrides[:1]
+				s.GoAway.Rules = rules[:1]
 			}),
 			give:       []step{recv(inPing{})},
 			want:       []string{_preface, "GOAWAY 0 PROTOCOL_ERROR"},
 			wantEvents: []string{"ended conn-error PROTOCOL_ERROR"},
 		},
 		{
-			name: "an override changes ErrorGoAwayAndResets' GOAWAY, not its resets",
+			name: "an ErrorRule changes ErrorGoAwayAndResets' GOAWAY, not its resets",
 			stack: plain(func(s *wiredin.H2Stack) {
 				s.GoAway.OnError = wiredin.ErrorGoAwayAndResets
-				s.GoAway.Overrides = []wiredin.GoAwayOverride{
+				s.GoAway.Rules = []wiredin.ErrorRule{
 					{Cause: wiredin.CauseFrameTooLarge, Code: wire.ErrCodeFrameSize, Debug: "x"},
 				}
 			}),
 			give: append(twoOpen[:2:2], tooLarge),
 			want: []string{
 				_preface, _ack, _getSent,
-				`GOAWAY 0 FRAME_SIZE_ERROR debug="x"; RST_STREAM 1 PROTOCOL_ERROR`,
+				`GOAWAY 0 FRAME_SIZE_ERROR debug="x"`, "RST_STREAM 1 PROTOCOL_ERROR",
 			},
 			wantEvents: []string{
 				"credit 0", "open 1", "failed 1 conn-error FRAME_SIZE_ERROR",

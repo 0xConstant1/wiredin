@@ -53,13 +53,28 @@ type (
 		id   uint32
 		code wire.ErrCode
 	}
-	// inConnError is a frame the reader rejected for the whole connection.
+	// inConnError is a rule the server broke that ends the connection. The reader reports
+	// the ones it finds and the stack does not ignore.
 	inConnError struct {
 		cause  wiredin.ConnErrorCause
 		code   wire.ErrCode
 		reason string
+		// inHeaders is set when a HEADERS frame came before the reader found it.
+		inHeaders bool
+		// delta and window are what ErrorRule.Debug's placeholders stand for.
+		delta, window int64
 	}
 )
+
+// ruleFor returns what the stack does over cause.
+func ruleFor(rules []wiredin.ErrorRule, cause wiredin.ConnErrorCause) wiredin.ErrorRule {
+	for _, r := range rules {
+		if r.Cause == cause {
+			return r
+		}
+	}
+	return wiredin.ErrorRule{Cause: cause}
+}
 
 func (inSettings) isInbound()     {}
 func (inHeaders) isInbound()      {}

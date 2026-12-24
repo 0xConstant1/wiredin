@@ -368,6 +368,23 @@ func (m *machine) open(now time.Time, req *wire.Request) (uint32, error) {
 	return id, nil
 }
 
+// openSlow is open for a request whose body is not ready, under DataFilled. Its HEADERS wait
+// for the body or another write, but the preface does not wait for them, and OkHttp's
+// SETTINGS ACK, when the server's SETTINGS are in already, is such a write.
+func (m *machine) openSlow(now time.Time, req *wire.Request) (uint32, error) {
+	acked := m.holdFirst && m.phase != phasePreface
+	if m.holdFirst {
+		m.holdFirst = false
+		m.cut()
+	}
+	id, err := m.open(now, req)
+	if acked {
+		m.lazyEnd = 0
+		m.cut()
+	}
+	return id, err
+}
+
 // send writes as much of p as the connection's and the stream's send windows allow, as
 // DATA frames no larger than the server's max frame size. It returns how much of p that
 // was, and done once END_STREAM went out too. Once all of p went out and end is set,
@@ -455,9 +472,15 @@ func (m *machine) onFrame(now time.Time, in inbound) {
 		return
 	}
 	m.lastRead, m.idlePinged = now, false
-	if m.phase == phasePreface && !startsConn(in) {
-		m.connError(wiredin.CausePreface, wire.ErrCodeProtocol,
-			"the server's first frame is not SETTINGS")
+	if m.phase == phasePreface && !startsConn(in) && !m.ignores(wiredin.CausePreface) {
+		// curl raises its windows as it first reads the socket, before it parses a frame.
+		m.raiseWindows()
+		m.cut()
+		m.connError(inConnError{
+			cause:  wiredin.CausePreface,
+			code:   wire.ErrCodeProtocol,
+			reason: "the server's first frame is not SETTINGS",
+		})
 		m.after(now)
 		return
 	}
@@ -468,7 +491,9 @@ func (m *machine) onFrame(now time.Time, in inbound) {
 		m.probe(now)
 		m.onHeaders(now, in)
 	case inData:
-		m.probe(now)
+		if len(in.data) > 0 {
+			m.probe(now)
+		}
 		m.onData(now, in)
 	case inWindowUpdate:
 		m.onWindowUpdate(now, in)
@@ -486,15 +511,21 @@ func (m *machine) onFrame(now time.Time, in inbound) {
 		m.onGoAway(now, in)
 	case inPushPromise:
 		if m.pushDisabled {
-			m.connError(wiredin.CausePush, wire.ErrCodeProtocol,
-				"PUSH_PROMISE after SETTINGS_ENABLE_PUSH=0")
+			m.connError(inConnError{
+				cause:  wiredin.CausePush,
+				code:   wire.ErrCodeProtocol,
+				reason: "PUSH_PROMISE after SETTINGS_ENABLE_PUSH=0",
+			})
 			break
 		}
 		m.out = appendRSTStream(m.out, in.promised, wire.ErrCodeCancel)
 	case inStreamError:
 		m.streamError(now, in.id, in.code)
 	case inConnError:
-		m.connError(in.cause, in.code, in.reason)
+		if in.inHeaders {
+			m.probe(now)
+		}
+		m.connError(in)
 	}
 	m.raiseWindows()
 	m.after(now)
@@ -522,17 +553,25 @@ func (m *machine) onSettings(in inSettings) {
 		switch s.ID {
 		case wiredin.SettingHeaderTableSize:
 			m.enc.SetMaxDynamicTableSize(s.Value)
+		case wiredin.SettingEnablePush:
+			if s.Value > 0 && !m.onEnablePush(s.Value) {
+				return
+			}
 		case wiredin.SettingInitialWindowSize:
 			if !m.setPeerWindow(int64(s.Value)) {
 				return
 			}
 		case wiredin.SettingMaxFrameSize:
-			if s.Value < _defaultMaxFrame || s.Value > _maxFrameSize {
-				m.connError(wiredin.CauseSettings, wire.ErrCodeProtocol,
-					"SETTINGS_MAX_FRAME_SIZE out of range")
+			if s.Value >= _defaultMaxFrame && s.Value <= _maxFrameSize {
+				m.peerMaxFrame = s.Value
+			} else if !m.ignores(wiredin.CauseFrameSizeSetting) {
+				m.connError(inConnError{
+					cause:  wiredin.CauseFrameSizeSetting,
+					code:   wire.ErrCodeProtocol,
+					reason: "SETTINGS_MAX_FRAME_SIZE out of range",
+				})
 				return
 			}
-			m.peerMaxFrame = s.Value
 		case wiredin.SettingMaxConcurrentStreams:
 			m.peerMaxStreams = s.Value
 			limited = true
@@ -549,12 +588,34 @@ func (m *machine) onSettings(in inSettings) {
 	m.emit(sendCredit{})
 }
 
+// onEnablePush answers a server's SETTINGS_ENABLE_PUSH other than 0, and reports false after
+// a connection error.
+func (m *machine) onEnablePush(v uint32) bool {
+	cause := wiredin.CausePushEnabled
+	if v > 1 {
+		cause = wiredin.CausePushSetting
+	}
+	if m.ignores(cause) {
+		return true
+	}
+	m.connError(inConnError{
+		cause: cause, code: wire.ErrCodeProtocol, reason: "SETTINGS_ENABLE_PUSH from a server",
+	})
+	return false
+}
+
 // setPeerWindow applies the server's SETTINGS_INITIAL_WINDOW_SIZE to every stream whose
 // HEADERS went out (RFC 9113 6.9.2), and reports false after a connection error.
 func (m *machine) setPeerWindow(v int64) bool {
 	if v > _maxWindow {
-		m.connError(wiredin.CauseSettings, wire.ErrCodeFlowControl,
-			"SETTINGS_INITIAL_WINDOW_SIZE above 2^31-1")
+		if m.ignores(wiredin.CauseWindowSetting) {
+			return true
+		}
+		m.connError(inConnError{
+			cause:  wiredin.CauseWindowSetting,
+			code:   wire.ErrCodeFlowControl,
+			reason: "SETTINGS_INITIAL_WINDOW_SIZE above 2^31-1",
+		})
 		return false
 	}
 	delta := v - m.peerWindow
@@ -562,9 +623,15 @@ func (m *machine) setPeerWindow(v int64) bool {
 		if s.send == sendHeld {
 			continue
 		}
-		if s.sendWindow += delta; s.sendWindow > _maxWindow {
-			m.connError(wiredin.CauseFlowControl, wire.ErrCodeFlowControl,
-				"SETTINGS grow a stream window past 2^31-1")
+		if s.sendWindow += delta; s.sendWindow > _maxWindow &&
+			!m.ignores(wiredin.CauseStreamWindow) {
+			m.connError(inConnError{
+				cause:  wiredin.CauseStreamWindow,
+				code:   wire.ErrCodeFlowControl,
+				reason: "SETTINGS grow a stream window past 2^31-1",
+				delta:  delta,
+				window: s.sendWindow - delta,
+			})
 			return false
 		}
 	}
@@ -633,9 +700,14 @@ func responseStatus(pseudo []wiredin.HeaderField) (int, bool) {
 
 func (m *machine) onData(now time.Time, in inData) {
 	length := max(int64(in.length), int64(len(in.data)))
-	if m.recvAvail -= length; m.recvAvail < 0 {
-		m.connError(wiredin.CauseFlowControl, wire.ErrCodeFlowControl,
-			"DATA beyond the connection window")
+	if m.recvAvail -= length; m.recvAvail < 0 && !m.ignores(wiredin.CauseConnData) {
+		m.connError(inConnError{
+			cause:  wiredin.CauseConnData,
+			code:   wire.ErrCodeFlowControl,
+			reason: "DATA beyond the connection window",
+			delta:  length,
+			window: m.recvAvail + length,
+		})
 		return
 	}
 	s := m.live(in.id)
@@ -704,24 +776,45 @@ func (m *machine) windowBound(now time.Time, s *stream) bool {
 }
 
 func (m *machine) onWindowUpdate(now time.Time, in inWindowUpdate) {
+	delta := int64(in.increment)
 	if in.id == 0 {
-		if m.sendWindow += int64(in.increment); m.sendWindow > _maxWindow {
-			m.connError(wiredin.CauseFlowControl, wire.ErrCodeFlowControl,
-				"WINDOW_UPDATE grows the connection past 2^31-1")
+		if m.sendWindow += delta; m.sendWindow > _maxWindow &&
+			!m.ignores(wiredin.CauseConnWindow) {
+			m.connError(inConnError{
+				cause:  wiredin.CauseConnWindow,
+				code:   wire.ErrCodeFlowControl,
+				reason: "WINDOW_UPDATE grows the connection past 2^31-1",
+				delta:  delta,
+				window: m.sendWindow - delta,
+			})
 			return
 		}
 		m.emit(sendCredit{})
 		return
 	}
 	s := m.live(in.id)
-	if s == nil || s.send == sendDone {
+	if s == nil {
 		return
 	}
-	if s.sendWindow += int64(in.increment); s.sendWindow > _maxWindow {
-		m.streamError(now, in.id, wire.ErrCodeFlowControl)
-		return
+	if s.sendWindow += delta; s.sendWindow > _maxWindow {
+		switch ruleFor(m.stack.GoAway.Rules, wiredin.CauseStreamWindow).Action {
+		case wiredin.RuleFatal:
+			m.connError(inConnError{
+				cause:  wiredin.CauseStreamWindow,
+				code:   wire.ErrCodeFlowControl,
+				reason: "WINDOW_UPDATE grows a stream past 2^31-1",
+				delta:  delta,
+				window: s.sendWindow - delta,
+			})
+			return
+		case wiredin.RuleDefault:
+			m.streamError(now, in.id, wire.ErrCodeFlowControl)
+			return
+		}
 	}
-	m.emit(sendCredit{id: in.id})
+	if s.send != sendDone {
+		m.emit(sendCredit{id: in.id})
+	}
 }
 
 func (m *machine) onPing(now time.Time, in inPing) {
@@ -790,35 +883,42 @@ func (m *machine) streamError(now time.Time, id uint32, code wire.ErrCode) {
 	m.emit(streamFailed{id: id, err: &wire.StreamError{StreamID: id, Code: code}})
 }
 
+// ignores reports whether the stack lets cause pass.
+func (m *machine) ignores(cause wiredin.ConnErrorCause) bool {
+	return ruleFor(m.stack.GoAway.Rules, cause).Action == wiredin.RuleIgnore
+}
+
 // connError ends the connection on a broken rule. ErrorGoAwayAndResets writes GOAWAY and
-// then RST_STREAM per open stream, both PROTOCOL_ERROR whatever the rule, as OkHttp does;
-// ErrorGoAway writes GOAWAY with the rule's code. The stack's override for the cause
-// changes the GOAWAY's code and debug data; the streams' error keeps the rule's code.
-func (m *machine) connError(cause wiredin.ConnErrorCause, code wire.ErrCode, reason string) {
-	goAway, debug := code, ""
+// then RST_STREAM per open stream, both PROTOCOL_ERROR whatever the rule and in a write each,
+// as OkHttp flushes them; ErrorGoAway writes GOAWAY with the rule's code. The stack's
+// ErrorRule for the cause changes the GOAWAY's code and debug data; the streams' error keeps
+// the rule's code.
+func (m *machine) connError(e inConnError) {
+	goAway := e.code
 	if m.stack.GoAway.OnError == wiredin.ErrorGoAwayAndResets {
 		goAway = wire.ErrCodeProtocol
 	}
-	for _, o := range m.stack.GoAway.Overrides {
-		if o.Cause == cause {
-			if o.Code != 0 {
-				goAway = o.Code
-			}
-			debug = o.Debug
-		}
+	rule := ruleFor(m.stack.GoAway.Rules, e.cause)
+	if rule.Code != 0 {
+		goAway = rule.Code
 	}
+	debug := strings.NewReplacer(
+		"{delta}", strconv.FormatInt(e.delta, 10), "{window}", strconv.FormatInt(e.window, 10),
+	).Replace(rule.Debug)
 	switch m.stack.GoAway.OnError {
 	case wiredin.ErrorGoAwayAndResets:
 		m.goAwayOnce(goAway, debug)
+		m.cut()
 		for _, id := range m.ids() {
 			if m.streams[id].send != sendHeld {
 				m.out = appendRSTStream(m.out, id, wire.ErrCodeProtocol)
+				m.cut()
 			}
 		}
 	case wiredin.ErrorGoAway:
 		m.out = appendGoAway(m.out, goAway, debug)
 	}
-	m.finish(&wire.ConnError{Cause: cause, Code: code, Reason: reason})
+	m.finish(&wire.ConnError{Cause: e.cause, Code: e.code, Reason: e.reason})
 }
 
 // closeWith ends the connection on the client's side.

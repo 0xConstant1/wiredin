@@ -20,8 +20,7 @@ import (
 )
 
 const (
-	// _maxRefusedResends bounds the resends of a request the server refused or left
-	// unprocessed. The server never saw those sends; curl tries six times in all.
+	// _maxRefusedResends is what RetryPolicy.RefusedMax 0 means.
 	_maxRefusedResends = 5
 	// _sessionCacheSize is the number of TLS sessions a Client keeps by default.
 	_sessionCacheSize = 64
@@ -109,11 +108,11 @@ func offersH2(p wiredin.Profile) bool {
 // Do sends req and returns the response head; the caller reads Body to EOF or closes it.
 // Every error is a *RequestError.
 //
-// A request is resent, on any connection, up to five times when the server refused its
-// HTTP/2 stream (REFUSED_STREAM) or left it unprocessed under GOAWAY. It is also resent, as
-// the profile's Conn.Retry says per cause, when it failed before any response byte. Under
-// Conn.Retry.MaxAttempts every resend shares that one budget. A resend
-// needs ctx live and Body, if any, to open again; when Body does not, Do returns the
+// A request is resent, on any connection, when the server refused its HTTP/2 stream
+// (REFUSED_STREAM) or left it unprocessed under GOAWAY, up to the profile's
+// Conn.Retry.RefusedMax times. It is also resent, as the profile's Conn.Retry says per
+// cause, when it failed before any response byte. Under Conn.Retry.MaxAttempts every resend
+// shares that one budget. A resend needs ctx live and Body, if any, to open again; when Body does not, Do returns the
 // first attempt's error.
 func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 	rt, wreq, err := c.prepare(req)
@@ -152,9 +151,11 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 		if retry.MaxAttempts > 0 {
 			again = ctx.Err() == nil && attempts < retry.MaxAttempts
 		}
-		if cause == _resendRefused && retry.RefusedCloses && used.h2 != nil {
-			c.retire(used.h2, !again)
-			after = used.seq
+		if cause == _resendRefused && used.h2 != nil {
+			abort := !again && c.profile.HTTP.H2.GoAway.ErrorNoNotify
+			if c.refusedStream(used.h2, abort) {
+				after = used.seq
+			}
 		}
 		if !again {
 			return nil, rerr
@@ -193,13 +194,17 @@ const (
 // resend returns why rerr may be sent again, and how many resends that cause allows.
 func (c *Client) resend(req *Request, rerr *RequestError) (resendCause, int) {
 	err := rerr.Err
+	refused := c.profile.HTTP.Conn.Retry.RefusedMax
+	if refused == 0 {
+		refused = _maxRefusedResends
+	}
 	if _, ok := errors.AsType[*GoAwayError](err); ok {
-		return _resendRefused, _maxRefusedResends
+		return _resendRefused, refused
 	}
 	cause, r := failure(c.profile.HTTP.Conn.Retry, rerr)
 	switch {
 	case cause == _resendRefused:
-		return cause, _maxRefusedResends
+		return cause, refused
 	case !allows(r.Mode, req, err), r.EOFOnly && !errors.Is(err, io.EOF):
 		return _resendNone, 0
 	}
@@ -281,6 +286,9 @@ func (c *Client) attempt(
 	if cn := l.h2; cn != nil {
 		resp, err := cn.c.RoundTrip(ctx, req)
 		if err != nil {
+			if ce, ok := errors.AsType[*ConnError](err); ok && ce.Cause == wiredin.CausePreface {
+				c.noSettings(rt.key)
+			}
 			c.streamDone(cn)
 			return nil, usedConn{seq: cn.seq, h2: cn}, &RequestError{
 				Phase: roundTripPhase(err), Proto: ProtoH2, Reused: l.reused, Err: err,

@@ -361,7 +361,21 @@
 				"payload": "count_down"
 			},
 			"goaway": {
-				"drain": "close"
+				"drain": "close",
+				"rules": [
+					{
+						"cause": "push_enabled",
+						"action": "ignore"
+					},
+					{
+						"cause": "push_setting",
+						"action": "ignore"
+					},
+					{
+						"cause": "stream_window",
+						"action": "fatal"
+					}
+				]
 			},
 			"refused": "no_alpn"
 		},
