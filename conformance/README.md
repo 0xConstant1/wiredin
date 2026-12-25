@@ -10,7 +10,8 @@ and compares them.
 
 - Probe servers (`lab/tlsprobe`, `lab/pyprobe`, `lab/fakedhe`), one probe per
   port: 8441–8455 nginx/OpenSSL, 8460–8467 Python, 8464–8465 and 8468–8469
-  hand-built servers (see Probes).
+  hand-built servers (see Probes), and 8470–8499 `lab/httpprobe` (see HTTP
+  probes).
 - Stack clients, each on the runtime and TLS library an app's linuxserver.io
   image runs, configured as the app configures it:
   - `dotnet`: .NET 10 HttpClient, self-contained on Alpine 3.24's OpenSSL
@@ -23,9 +24,14 @@ and compares them.
     response until the server closes;
   - `curl`: curl on the same OpenSSL.
 - Browsers: real Firefox and Chrome under Selenium.
+- Clients that run in no container: Edge, Safari and Chrome on Android on real
+  devices (see Devices), and `android-okhttp` (`lab/clients/android`), OkHttp 5.5 in
+  an app on an Android emulator (see Android). Only their HTTP is compared.
 - `wiredin-<profile>` (`lab/clients/wiredin`), built from this checkout (`WIREDIN_SRC`,
   by default this repository), one container per profile:
-  - `chrome` and `firefox`: the `Chrome()` and `Firefox()` presets;
+  - `chrome`, `firefox`, `edge`, `safari`, `chrome-android` and
+    `android-okhttp`: the `Chrome()`, `Firefox()`, `Edge()`, `Safari()`,
+    `ChromeAndroid()` and `Android()` presets, the last four for HTTP only;
   - `dotnet`, `dotnet6`, `okhttp` and `python`: the `dotnet-10`, `dotnet-6`,
     `okhttp-jvm-25` and `python-urllib-3.14` presets;
   - `openssl`: the `openssl-3.5` preset without resumption, with
@@ -51,9 +57,6 @@ and compares them.
   containers, so connections are attributed by address and time: to the
   client whose span holds the connection, else to one within a second of
   it.
-
-- `android-okhttp` (`lab/clients/android`): OkHttp 5.5 in an Android app, on the platform's
-  Conscrypt, whose reference for `Android()` is captured in an emulator (see Android).
 
 ## Probes
 
@@ -186,7 +189,7 @@ which it would otherwise download.
 `sh lab/capture-http.sh ref` runs only the ci reference clients, `browser`
 only the browsers, `wiredin` the ci profiles' wiredin clients and
 `wiredin-browser` those of chrome and firefox; any mix of the four, all by
-default. Seven more sets run only when named:
+default. Eight more sets run only when named:
 
 - `nav`: the browsers with `LAB_HTTP=nav`, as `chrome-nav` and
   `firefox-nav`. Their goldens are a tier of their own, `nav`
@@ -237,6 +240,8 @@ default. Seven more sets run only when named:
 - `wiredin-device`: all of those for `edge`, `chrome-android` and `safari`, whose
   references are devices (below), which `diff -tier device` compares with their
   goldens. Only safari idles.
+- `wiredin-android`: all of those but the navigations for `android-okhttp`, whose
+  reference is an app (below), which `diff -tier android` compares with its goldens.
 
 ### Devices
 
@@ -262,6 +267,9 @@ the client it names, and replaces the device's address with the lab's hosts and 
 device's. It leaves out 8489, and takes a close after 10 s of silence for the end of the run, except on
 8478. `golden -tier device` needs all three devices' transcripts, and `record`
 clears them, so run `device` for each right before it.
+
+A device's tap run begins with `warned:`, a page reloaded behind the
+certificate warning, or `hop:`, a link from another port.
 
 The devices reached the probe through Docker's relay, so their goldens say nothing
 of socket writes or TCP keep-alive, and a close may read `fin` where the lab sees a
@@ -289,13 +297,12 @@ go run ./cmd/conformance golden -layer http -lab lab -tier android
 ```
 
 `sh lab/capture-http.sh wiredin-android`, `record` and `diff -layer http -lab lab -tier android
--baseline baseline-http-android.txt` then compare wiredin with it. The goldens come from Android 17's image (Conscrypt 370399999). The
-app's hello equals `testdata/stacks/android-okhttp.hex`, a phone's, but for the server name,
-given the group list `Client.java` sets: the image's Conscrypt leaves X25519MLKEM768 out by
+-baseline baseline-http-android.txt` then compare wiredin with it. The goldens come from
+Android 17's image (Conscrypt 370399999). The app's hello equals
+`testdata/stacks/android-okhttp.hex`, a phone's, but for the server name, given the group list `Client.java` sets: the image's Conscrypt leaves X25519MLKEM768 out by
 default. It is an app of the lab's own, so its User-Agent is OkHttp's.
 
-A device's tap run begins with `warned:`, a page reloaded behind the
-certificate warning, or `hop:`, a link from another port.
+### Recording and comparing
 
 ```sh
 sh lab/capture-http.sh idle wiredin-idle ref browser wiredin wiredin-browser nav wiredin-nav   # about 12 minutes
@@ -392,7 +399,15 @@ three.
 
 `baseline-http.txt` and `baseline-http-browser.txt` hold races that a wiredin
 client lost in some of its last four runs and the reference in none of its own.
-None shows in every run. The `more`, `nav` and `idle` tiers need no baseline.
+None shows in every run. The `more`, `nav` and `idle` tiers need no baseline. The lines are:
+
+- `wiredin-okhttp 8474`: GOAWAY and RST_STREAM are two writes in both, which
+  Nagle's algorithm sometimes joins.
+- `wiredin-dotnet 8474` and `wiredin-dotnet6 8473`: whether octets of the server
+  are unread as the client closes, which makes its FIN a reset.
+- `wiredin-chrome 8485` and `wiredin-firefox 8475`: whether a frame leaves before
+  or after the answer to the one before it, on some stream.
+- `wiredin-chrome 8481`: a last write the server's close cut short.
 
 `baseline-http-device.txt` holds what the lab and a device's surroundings change:
 
@@ -412,16 +427,6 @@ None shows in every run. The `more`, `nav` and `idle` tiers need no baseline.
 `baseline-http-android.txt` holds writes Nagle's algorithm joins or not (8474, 8478) and which of
 two frames that cross is seen first (8485), on which the app's own runs differ as well.
 
-The lines of `baseline-http.txt` and `baseline-http-browser.txt`:
-
-- `wiredin-okhttp 8474`: GOAWAY and RST_STREAM are two writes in both, which
-  Nagle's algorithm sometimes joins.
-- `wiredin-dotnet 8474` and `wiredin-dotnet6 8473`: whether octets of the server
-  are unread as the client closes, which makes its FIN a reset.
-- `wiredin-chrome 8485` and `wiredin-firefox 8475`: whether a frame leaves before
-  or after the answer to the one before it, on some stream.
-- `wiredin-chrome 8481`: a last write the server's close cut short.
-
 The .NET and OkHttp lab clients exit with their pools open, as the reference
 processes do, but 100 ms after their last response: Go exits sooner than those
 runtimes, and cut off what was still to be written, or met an answer in flight
@@ -434,7 +439,8 @@ reset the connection 30 s after the last answer.
 
 ## Tiers
 
-`refs.json` names each profile's reference client per tier. The `ci` tier
+`refs.json` names each profile's reference client per tier. `nav`, `idle`, `more`,
+`device` and `android` are HTTP tiers, described with their capture sets above. The `ci` tier
 pairs each stack profile with its stack client; the `browser` tier holds real
 Firefox 161 and Chrome 158 (headless, under Selenium, a fresh profile per
 test) as references for the browser presets. The goldens were recorded with

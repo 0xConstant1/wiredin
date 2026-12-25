@@ -3,7 +3,8 @@ package wiredin
 // Chrome returns the newest captured Chrome's TLS-over-TCP hello, which
 // desktop and Android Chrome share, with its extensions shuffled per
 // connection and a BoringSSL stack. Profile.Version says which version it
-// is; Preset("chrome-158") pins one.
+// is; Preset("chrome-158") pins one. Like the other browser presets it carries the
+// browser's HTTP stack, for package httpc.
 func Chrome() Profile { return mustPreset("chrome") }
 
 // ChromeAndroid returns Chrome with the HTTP stack of Chrome on Android, whose

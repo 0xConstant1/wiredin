@@ -1,5 +1,11 @@
 // Package httpc sends HTTP requests as one wiredin profile's client does, on the whole wire:
 // its TLS hello, its HTTP/1 heads and its HTTP/2 frames, as Profile.HTTP says.
+//
+// New makes a Client for a profile. Do sends a Request, whose headers keep their order and
+// case, and RoundTripper adapts the Client to net/http. The profile adds the headers its
+// client writes itself, User-Agent included, and a value the caller sends replaces the
+// profile's. Response bodies come as the server sent them: the caller decodes
+// Content-Encoding. There is no HTTP/3 and no protocol upgrade.
 package httpc
 
 import (

@@ -1,5 +1,9 @@
 // Package wiredin is Go's crypto/tls with control over the ClientHello and the client's behaviour.
 //
+// Dial, DialContext and UClient return a TLS connection that hellos and behaves as a
+// Profile says. Package httpc sends HTTP requests over such connections, as the same
+// client does; Profile.HTTP holds how, and HTTPStackByName returns the built-in stacks.
+//
 // A profile with a GREASEECHExtension sends GREASE ECH, or real Encrypted
 // Client Hello when Config.EncryptedClientHelloConfigList is set. Both hellos
 // keep the spec's shape the way BoringSSL builds them: the inner hello drops
@@ -30,9 +34,9 @@
 //
 // Chrome, Edge, Firefox and Safari return profiles that hello as those
 // browsers do, ChromeAndroid as Chrome does with the HTTP stack of Chrome on
-// Android, Android as Android apps on the platform's TLS do, and
-// ChromeQUIC as Chrome does over QUIC. ParseClientHello turns a captured hello into a spec,
-// MarshalSpecJSON and UnmarshalSpecJSON keep specs and profiles as versioned
+// Android, Android as Android apps on OkHttp 5 and the platform's TLS do, and
+// ChromeQUIC as Chrome does over QUIC. Preset returns these and the presets of apps'
+// clients by name. ParseClientHello turns a captured hello into a spec, MarshalSpecJSON and UnmarshalSpecJSON keep specs and profiles as versioned
 // JSON, and Randomized draws a hello shape from a Seed. A Roller dials with
 // the first of several profiles that works and remembers it per address. JA3
 // and JA4 fingerprint a raw hello.

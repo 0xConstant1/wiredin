@@ -5,10 +5,11 @@
   </picture>
 </p>
 
-A TLS client library for Go that looks and behaves like other TLS stacks:
-Chrome, Firefox, Safari, OkHttp/JSSE, .NET, OpenSSL and so on. It controls
+A TLS and HTTP client library for Go that looks and behaves like other
+clients: Chrome, Firefox, Safari, OkHttp, .NET, OpenSSL and so on. It controls
 the ClientHello byte for byte, and also how the client acts after it:
-alerts, write shaping, renegotiation, resumption and close.
+alerts, write shaping, renegotiation, resumption and close. Its `httpc`
+package sends HTTP/1.1 and HTTP/2 requests as the same client does.
 
 ```
 go get github.com/0xConstant1/wiredin
@@ -28,13 +29,16 @@ go get github.com/0xConstant1/wiredin
   close_notify or not, after user_canceled in TLS 1.3 or in a handshake
   that timed out or still runs (as the JDK does).
   Built-ins: `OpenSSL3`, `SunJSSE25`, `BoringSSL`, `NSS`.
+- **HTTP as the client speaks it.** `httpc` sends a profile's requests with its
+  client's header order and case, HTTP/2 settings, priorities, HPACK choices
+  and window updates, and pools, retries and closes connections as it does.
 - **Handshakes that finish what the hello offers.** A server that picks
   X448, an ffdhe group, a DHE_RSA or AES-256-CBC-SHA256/384 suite,
   encrypt_then_mac, or an Ed448 or brainpool certificate gets a completed
   handshake, not an error, and delegated credentials are verified.
 - **A conformance lab.** Real clients (.NET, OkHttp, curl, Chrome, Firefox
-  and more) run against over twenty probe servers, and each profile's
-  records, writes, alerts and closes are diffed against theirs.
+  and more) run against over fifty probe ports, and each profile's records,
+  writes, alerts, closes and HTTP are diffed against theirs.
 - **Weekly presets.** A scheduled job captures current Chrome, Edge,
   Firefox and Safari and opens a pull request when a hello changes; merging
   it releases.
@@ -45,7 +49,9 @@ go get github.com/0xConstant1/wiredin
 ## Dialing
 
 A `Profile` is a name, a function that returns the ClientHello spec (called
-once per connection) and a `Stack`.
+once per connection), a `Stack` and an `HTTPStack`. `Dial` gives you the TLS
+connection; to send HTTP requests, use [`httpc`](#http-requests), which reads the
+`HTTPStack`.
 
 ```go
 conn, err := wiredin.Dial("tcp", "example.com:443", &tls.Config{}, wiredin.Chrome())
@@ -58,8 +64,8 @@ return a `*wiredin.UConn`, which is a `net.Conn` with the methods of
 what the hello offers, so `CipherSuites`, `CurvePreferences`, `NextProtos`
 and the versions are ignored.
 
-Presets: `Chrome()`, `Edge()`, `Firefox()`, `Safari()`, `Android()` and
-`ChromeQUIC()`, and `ChromeAndroid()`. Chrome's extensions are shuffled per connection as Chrome
+Presets: `Chrome()`, `ChromeAndroid()`, `Edge()`, `Firefox()`, `Safari()`,
+`Android()` and `ChromeQUIC()`. Chrome's extensions are shuffled per connection as Chrome
 does. Chrome on Android sends the same hello as `Chrome()`, so
 `ChromeAndroid()` differs only in its HTTP, and every iOS browser sends
 Safari's hello; `Android()` is Android apps on OkHttp 5 and the platform's TLS.
@@ -74,15 +80,15 @@ p, err = wiredin.Preset("chrome")          // the newest, same as Chrome()
 versions := wiredin.PresetVersions("chrome") // ["158", "159", ...], oldest first
 ```
 
-A pinned preset sends the same hello in every release (spec, ALPN and
-stack), except to correct a capture that did not match the browser, which
+A pinned preset sends the same hello and HTTP in every release (spec, ALPN and
+both stacks), except to correct a capture that did not match the browser, which
 the release notes call out. Pins are major versions and are never removed.
 Versions that send the same hello share one capture: `chrome-159` is
 `chrome-158`'s hello with `Version` 159.
 
 Apps' HTTP stacks have presets too, by name only, each captured from a
 client on the runtime and OpenSSL its app ships (see Conformance), with the
-stack measured against it:
+TLS and HTTP stacks measured against it:
 
 | Preset | Client | Captured on | Resumes |
 |---|---|---|---|
@@ -98,6 +104,87 @@ stack measured against it:
 `openssl-3.5` is any program that sets nothing on its OpenSSL context but
 the server name; what such a program does around the hello, such as never
 resuming, goes in `Profile.Stack`.
+
+## HTTP requests
+
+```go
+c, err := httpc.New(wiredin.Chrome())
+if err != nil {
+	return err
+}
+defer c.Close()
+
+resp, err := (&http.Client{Transport: c.RoundTripper()}).Get("https://example.com/")
+```
+
+A `Client` speaks as one profile and keeps its own connections and TLS
+sessions, so make one per profile and reuse it. Through `net/http` you get
+redirects and cookies, but `http.Header` has no order: the profile's own headers
+go where its client puts them, and the rest sorted by name. `Do` keeps yours in
+the order and case you give them:
+
+```go
+req, err := httpc.NewRequest("GET", "https://example.com/api", []httpc.Field{
+	{Name: "X-Api-Key", Value: key},
+	{Name: "Accept", Value: "application/json"},
+}, nil)
+resp, err := c.Do(ctx, req)
+```
+
+What to know before you use it:
+
+- **The client's own headers are added for you.** The browser presets send what
+  a page's same-origin `fetch()` does, so you leave out `User-Agent`, `sec-ch-ua`
+  and the like. A value you do send takes the place of the preset's. To open a
+  page as the address bar does, take the `-nav` stack:
+
+  ```go
+  p := wiredin.Chrome()
+  p.HTTP, _ = wiredin.HTTPStackByName("chrome-nav") // firefox-nav, edge-nav, safari-nav, chrome-android-nav
+  ```
+
+- **`User-Agent` is the captured client's, on its platform.** `Chrome()` says
+  Chrome 159 on Linux and `Safari()` an iPhone, and a pin such as `chrome-158`
+  sends the same. To claim another version or platform, send your own
+  `User-Agent`, and for Chrome and Edge `sec-ch-ua` and `sec-ch-ua-platform` to match.
+  .NET adds no `User-Agent`, as its apps set their own.
+- **Bodies are not decompressed.** Every preset but `python-urllib-3.14` and
+  `openssl-3.5` asks for gzip, and the browsers for br and zstd as well, so decode
+  by the response's `Content-Encoding`.
+- **Failed requests are sent again when the client would do so.** That can
+  include a POST, for a client that resends those. Every error is a
+  `*httpc.RequestError` with the phase that failed and the cause.
+- **There is no HTTP/3 and no WebSocket.** For a WebSocket, dial with
+  `WithALPN("http/1.1")` and use the connection; for QUIC see [QUIC](#quic).
+
+`WithProxy` goes through an `http`, `https`, `socks5` or `socks5h` proxy, or set
+`Request.Proxy` for one request. `Request.Addrs` pins the addresses a connection
+may use. `WithTLSConfig` sets the roots, and `WithTLSOptions` passes on the
+[options](#options) below.
+
+| Preset | HTTP measured on |
+|---|---|
+| `Chrome()`, `Firefox()` | Chrome 159 and Firefox 161 on Linux |
+| `Edge()` | Edge 159 on Windows |
+| `ChromeAndroid()`, `Safari()` | a phone each, Chrome 159 and iOS |
+| `Android()` | OkHttp 5.5.1 in an app on an Android 17 emulator |
+| `dotnet-10`, `dotnet-6` | .NET's HttpClient |
+| `okhttp-jvm-25` | OkHttp 4.11 on the JDK |
+| `python-urllib-3.14` | urllib, a connection per request |
+| `openssl-3.5` | an HTTP/1.0 request, a connection each |
+
+`Profile.HTTP` is plain data, so you can change a field, or build an `HTTPStack`
+of your own. A profile without one speaks HTTP/1.1 over a new connection per
+request, and `httpc.New` refuses it if its hello offers h2.
+The values were measured from real clients in the [conformance lab](conformance/README.md).
+Two parts are less certain:
+
+- `Android()`'s HTTP was measured in an emulator, not on a phone.
+- Safari's spelling of header names other than Accept, Authorization, Cache-Control
+  and Content-Type is a guess, and so is when it slows its PINGs after
+  HTTP_1_1_REQUIRED.
+
+## Your own client
 
 ### Your own hello
 
@@ -191,8 +278,9 @@ conn, err := wiredin.Dial("tcp", addr, cfg, p,
   at most `SegmentSize` bytes, `Delay` apart. Zero turns either off.
 - `WithALPN(protos...)` offers these ALPN protocols in place of the
   profile's, as a browser does for a WebSocket (`WithALPN("http/1.1")`).
-  Without it, presets offer `h2`, and an HTTP/1.1 client gets an HTTP/2
-  server. `WithALPN()` with no protocols sends no ALPN or ALPS.
+  Without it, presets offer `h2`, and an HTTP/1.1 client of your own gets an
+  HTTP/2 server (`httpc` speaks both). `WithALPN()` with no protocols sends no
+  ALPN or ALPS.
 - `WithServerNameToVerify(name)` sends `Config.ServerName` in SNI but
   verifies the certificate for `name`.
 - `WithSkipTimeVerify()` verifies the chain as of the leaf's expiry instead
@@ -265,8 +353,9 @@ fp, err := wiredin.JA4(raw)                      // also wiredin.JA3, wiredin.JA
   A spec with `ShuffleExtensions` set sends its extensions in a new order on
   each connection, as Chrome does; `ShuffleChromeExtensions` shuffles a list
   once.
-- Profile JSON names its stack (`"boringssl"`, `"nss"`, ...) when it is a
-  built-in one and lists the browser versions it matches; the presets are
+- Profile JSON names its stack (`"boringssl"`, `"nss"`, ...) and HTTP stack
+  (`"chrome"`, `"okhttp5"`, ...) when they are built-in ones and lists the
+  browser versions it matches; the presets are
   stored this way in `presets/`.
 - `cmd/hellocap` listens for a client, saves its first ClientHello as hex
   and prints JA3 and JA4; `-quic` decrypts a QUIC Initial instead, and
@@ -282,7 +371,9 @@ NZBHydra2 (OkHttp on GraalVM), SABnzbd (Python), plain OpenSSL and curl, each on
 the runtime and OpenSSL its app's image runs. Every
 connection is captured and reduced to a transcript of records, writes,
 alerts and closes, and the profiles are diffed against the real clients
-step for step. See [conformance/README.md](conformance/README.md).
+step for step. For HTTP a probe records every frame and header the client sent.
+Edge, Safari and Chrome on Android ran on real devices, and OkHttp 5 in an app on
+an Android emulator. See [conformance/README.md](conformance/README.md).
 
 ## Preset updates and releases
 
@@ -301,6 +392,8 @@ The captures are compared with the presets:
 - a new version with a known hello is added to that preset's versions;
 - a changed hello becomes a new preset file, with its capture and a diff,
   and the previous version stays pinnable;
+- either way the preset keeps its HTTP stack, `User-Agent` included: the job
+  captures hellos only, and HTTP is measured by hand in the lab;
 - captures that disagree (a rollout in progress), or a point release that
   changes a pinned major, change nothing and are reported in an issue.
 
@@ -311,7 +404,7 @@ commit is a preset update; otherwise the preset waits for the next release.
 version from the commit subjects (`feat` raises the minor version, anything
 else the patch), runs the tests, tags, and writes the release notes,
 including a table of preset changes and the pins whose hello changed.
-`testdata/presets-golden` holds the hello each pin sends, so a change to it,
+`testdata/presets-golden` holds the hello and HTTP stack of each pin, so a change to them,
 from a capture or from code, fails the tests until the snapshot is updated
 (`go test -run TestPresetsGolden -update-golden`), and the release notes
 compare the snapshots of the two releases.
