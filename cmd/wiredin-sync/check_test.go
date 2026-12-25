@@ -98,11 +98,11 @@ func TestCheckPureDeletion(t *testing.T) {
 func TestCheckBudget(t *testing.T) {
 	repo := mirrorRepo(t, map[string]string{"a.go": checkBase})
 	put(t, repo, map[string]string{
-		"internal/gotls/a.go": strings.Replace(checkBase, "\ta()\n", "\ta()\n"+strings.Repeat("\tx() // [wiredin]\n", 151), 1),
+		"internal/gotls/a.go": strings.Replace(checkBase, "\ta()\n", "\ta()\n"+strings.Repeat("\tx() // [wiredin]\n", hunkBudget+1), 1),
 		"upstream/hunks.txt":  "a.go f\n",
 	})
 	ps := check(t, repo)
-	if len(ps) != 1 || !strings.Contains(ps[0].Msg, "150") {
+	if len(ps) != 1 || !strings.Contains(ps[0].Msg, "the budget is") {
 		t.Fatalf("%v", ps)
 	}
 }

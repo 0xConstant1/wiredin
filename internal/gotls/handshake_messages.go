@@ -6,7 +6,7 @@ package tls
 
 import (
 	"bytes"
-	"encoding/binary"
+	"encoding/binary" // [wiredin]
 	"errors"
 	"fmt"
 	"slices"
@@ -1890,7 +1890,7 @@ func (m *certificateVerifyMsg) unmarshal(data []byte) bool {
 
 type newSessionTicketMsg struct {
 	uLifetime uint32 // [wiredin] the lifetime hint, in seconds
-	ticket    []byte
+	ticket    []byte // [wiredin]
 }
 
 func (m *newSessionTicketMsg) marshal() ([]byte, error) {

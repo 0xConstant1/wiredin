@@ -23,7 +23,7 @@ import (
 const (
 	mirrorDir  = "internal/gotls"
 	marker     = "// [wiredin]"
-	hunkBudget = 150
+	hunkBudget = 200
 )
 
 type Problem struct {

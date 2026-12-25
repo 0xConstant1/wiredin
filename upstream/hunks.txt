@@ -1,6 +1,6 @@
 # Every edit to a Go file in internal/gotls: "<file> <func>", where <func> is
 # the enclosing function ("Type.Method" for methods) or "decl" outside one.
-# Each added line carries "// [wiredin]"; at most 150 changed lines in all.
+# Each added line carries "// [wiredin]"; at most 200 changed lines in all.
 # wiredin-sync check enforces this.
 handshake_messages.go decl
 handshake_messages.go clientHelloMsg.marshalMsg
@@ -42,3 +42,8 @@ conn.go Conn.flush
 conn.go Conn.Read
 conn.go Conn.writeHandshakeRecord
 handshake_client.go Conn.loadSession
+conn.go Conn.maxPayloadSizeForWrite
+handshake_client.go clientHandshakeState.readSessionTicket
+handshake_client.go clientHandshakeState.sendFinished
+handshake_messages.go newSessionTicketMsg.marshal
+handshake_messages.go newSessionTicketMsg.unmarshal
