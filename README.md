@@ -418,7 +418,7 @@ go run ./cmd/wiredin-release notes -from v0.4.0
 ## Keeping up with Go
 
 ```
-go run ./cmd/wiredin-sync update go1.27.5   # merge Go's crypto/tls changes
+go run ./cmd/wiredin-sync update go1.27.6   # merge Go's crypto/tls changes
 go run ./cmd/wiredin-sync update -continue  # after resolving conflicts
 go run ./cmd/wiredin-sync check             # mirror matches Go plus listed hunks
 ```

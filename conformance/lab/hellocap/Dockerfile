@@ -1,5 +1,5 @@
 # cmd/hellocap -serve as the local checkout builds it.
-FROM golang:1.27.4-alpine AS build
+FROM golang:1.27.5-alpine AS build
 COPY --from=wiredinsrc . /wiredin
 WORKDIR /wiredin
 RUN CGO_ENABLED=0 go build -o /hellocap ./cmd/hellocap
