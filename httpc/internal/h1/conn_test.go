@@ -987,8 +987,11 @@ func TestConnNotAliveWithUnaskedBytes(t *testing.T) {
 		_, _ = io.Copy(io.Discard, srv)
 	})
 	c := New(cli, wiredin.H1Stack{})
-	if c.Alive() {
-		t.Error("Alive() = true with an unasked response waiting")
+	// Alive is right to say true until the server's goroutine gets to write.
+	for deadline := time.Now().Add(5 * time.Second); c.Alive(); {
+		if time.Now().After(deadline) {
+			t.Fatal("Alive() = true with an unasked response waiting")
+		}
 	}
 }
 
