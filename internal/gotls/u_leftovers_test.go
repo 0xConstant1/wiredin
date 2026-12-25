@@ -193,7 +193,7 @@ func TestPHAUselessRecords(t *testing.T) {
 func TestECHInnerSuites(t *testing.T) {
 	spec := echTestSpec()
 	spec.CipherSuites = []uint16{GREASE, TLS_AES_128_GCM_SHA256, 0xc008, 0x009e, 0x00ff, TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256}
-	_, inner := echSpecHellos(t, spec, testECHConfigList(t, "public.test"))
+	_, inner := echSpecHellos(t, spec, uTestECHConfigList(t, "public.test"))
 	raw, err := inner.marshal()
 	if err != nil {
 		t.Fatal(err)
