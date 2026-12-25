@@ -120,6 +120,9 @@ func TestUpdateSameHello(t *testing.T) {
 	if !slices.Equal(f.BrowserVersions, []string{"158", "159", "160"}) || !slices.Contains(f.Captured, "160.0.7500.1") {
 		t.Errorf("versions %v captured %v", f.BrowserVersions, f.Captured)
 	}
+	if string(f.HTTP) != `"chrome"` {
+		t.Errorf("http = %s, want the preset's own kept", f.HTTP)
+	}
 }
 
 func TestUpdateNewHello(t *testing.T) {
@@ -142,7 +145,7 @@ func TestUpdateNewHello(t *testing.T) {
 		t.Errorf("summary does not name the removed extension:\n%s", r.Summary)
 	}
 	f := readFile(t, filepath.Join(repo, "presets/chrome/160.json"))
-	if f.Version != 2 || f.Name != "chrome" || !slices.Equal(f.BrowserVersions, []string{"160"}) || string(f.Stack) != `"boringssl"` {
+	if f.Version != 3 || string(f.HTTP) != `"chrome"` || f.Name != "chrome" || !slices.Equal(f.BrowserVersions, []string{"160"}) || string(f.Stack) != `"boringssl"` {
 		t.Errorf("new file %+v", f)
 	}
 	spec, err := wiredin.UnmarshalSpecJSON(f.Spec)
