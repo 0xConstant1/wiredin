@@ -137,13 +137,13 @@ func (c *Client) acquire(
 			cn.streams++
 			cn.active++
 			c.mu.Unlock()
-			closeAll(nil, drained)
+			c.closeAll(nil, drained)
 			return l, nil
 		}
 		if len(drained) > 0 {
 			c.tidy(rt.key, p)
 			c.mu.Unlock()
-			closeAll(nil, drained)
+			c.closeAll(nil, drained)
 			continue
 		}
 		if !swept {
@@ -237,6 +237,9 @@ func (c *Client) dialNew(
 			idle = 0
 		}
 		cn.c = h2.New(nc, *c.profile.HTTP.H2, idle, func(*h2.Conn, error) { c.gone(cn) })
+		if c.profile.HTTP.Conn.CloseResets {
+			cn.c.ResetOnClose()
+		}
 		if !cn.c.Reserve() {
 			c.mu.Unlock()
 			cn.c.Close()
@@ -374,7 +377,7 @@ func (c *Client) park(k poolKey, cn *conn1) {
 	cn.parkedAt = time.Now()
 	if c.profile.HTTP.Conn.IdleCheck == wiredin.IdleOnTimer {
 		gen := cn.gen
-		cn.timer = time.AfterFunc(idle, func() { c.expire(k, cn, gen) })
+		cn.timer = time.AfterFunc(idle, func() { c.expire(k, cn, gen, c.end) })
 	}
 	c.watch(k, cn)
 	p.idle = append(p.idle, cn)
@@ -394,7 +397,7 @@ func (c *Client) watch(k poolKey, cn *conn1) {
 	gen := cn.gen
 	switch c.profile.HTTP.Conn.Hangup {
 	case wiredin.HangupAtOnce:
-		cn.c.Watch(func() { c.expire(k, cn, gen) })
+		cn.c.Watch(func() { c.expire(k, cn, gen, func(cn *conn1) { cn.c.Close() }) })
 	case wiredin.HangupReset:
 		cn.c.Watch(func() {
 			c.mu.Lock()
@@ -404,9 +407,17 @@ func (c *Client) watch(k poolKey, cn *conn1) {
 	}
 }
 
-// expire closes a parked h1 connection whose idle timeout passed, unless it left the
-// idle list since.
-func (c *Client) expire(k poolKey, cn *conn1, gen uint64) {
+// end closes an h1 connection for no fault of the server's, as ConnPolicy.CloseResets says.
+func (c *Client) end(cn *conn1) {
+	if c.profile.HTTP.Conn.CloseResets {
+		wire.ResetOnClose(cn.nc)
+	}
+	cn.c.Close()
+}
+
+// expire has end close a parked h1 connection whose idle timeout passed, or which the server
+// closed, unless it left the idle list since.
+func (c *Client) expire(k poolKey, cn *conn1, gen uint64, end func(*conn1)) {
 	c.mu.Lock()
 	p := c.pools[k]
 	i := -1
@@ -419,7 +430,7 @@ func (c *Client) expire(k poolKey, cn *conn1, gen uint64) {
 	}
 	c.mu.Unlock()
 	if i >= 0 {
-		cn.c.Close()
+		end(cn)
 	}
 }
 
@@ -477,7 +488,7 @@ func (c *Client) sweep(in func(poolKey) bool) {
 		c.tidy(k, p)
 	}
 	c.mu.Unlock()
-	closeAll(h1s, h2s)
+	c.closeAll(h1s, h2s)
 }
 
 // h2Idle returns how long an h2 connection without streams may stay open, H2Stack.Idle's or

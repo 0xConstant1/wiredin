@@ -385,6 +385,104 @@ func TestMergeCallerValue(t *testing.T) {
 	}
 }
 
+// TestMergeSafariOrder holds the orders Safari 27.2 sent its headers in, which move with their
+// number: a navigation, a fetch(), a POST, and both with headers of the script's.
+func TestMergeSafariOrder(t *testing.T) {
+	stack, ok := wiredin.HTTPStackByName("safari")
+	if !ok {
+		t.Fatal("no safari stack")
+	}
+	script := fields("Referer", "r", "x-lab-b", "1", "X-Lab-A", "2", "Accept", "application/json",
+		"Authorization", "a", "Cache-Control", "no-cache", "If-None-Match", "e", "Pragma", "p")
+	last := []string{"Accept-Language", "Priority", "Accept-Encoding", "Connection"}
+	tests := []struct {
+		name   string
+		body   bool
+		caller []wiredin.HeaderField
+		want   []string
+	}{
+		{
+			name: "typed address",
+			want: []string{
+				"Sec-Fetch-Dest", "User-Agent", "Accept", "Sec-Fetch-Site", "Sec-Fetch-Mode",
+			},
+		},
+		{
+			name:   "get",
+			caller: fields("Referer", "r"),
+			want: []string{
+				"Sec-Fetch-Dest", "User-Agent", "Accept", "Referer", "Sec-Fetch-Site",
+				"Sec-Fetch-Mode",
+			},
+		},
+		{
+			name:   "post",
+			body:   true,
+			caller: fields("Referer", "r", "Origin", "o", "Content-Type", "c"),
+			want: []string{
+				"Accept", "Content-Type", "Origin", "Sec-Fetch-Site", "Sec-Fetch-Mode",
+				"User-Agent", "Referer", "Sec-Fetch-Dest", "Content-Length",
+			},
+		},
+		{
+			name:   "get with a script's",
+			caller: script,
+			want: []string{
+				"Pragma", "Authorization", "x-lab-b", "Accept", "Sec-Fetch-Site", "If-None-Match",
+				"Cache-Control", "X-Lab-A", "Sec-Fetch-Mode", "Referer", "User-Agent",
+				"Sec-Fetch-Dest",
+			},
+		},
+		{
+			name:   "post with a script's",
+			body:   true,
+			caller: slices.Concat(script, fields("Origin", "o", "Content-Type", "c")),
+			want: []string{
+				"Content-Type", "Pragma", "Authorization", "x-lab-b", "Accept", "Sec-Fetch-Site",
+				"If-None-Match", "Cache-Control", "X-Lab-A", "Sec-Fetch-Mode", "Origin",
+				"User-Agent", "Referer", "Content-Length", "Sec-Fetch-Dest",
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			template, computed := stack.H1.Headers, fields("Host", "h")
+			if tt.body {
+				template = stack.H1.BodyHeaders
+				computed = fields("Host", "h", "Content-Length", "2")
+			}
+			var got []string
+			for _, f := range Merge(nil, template, tt.caller, computed) {
+				got = append(got, f.Name)
+			}
+			if want := slices.Concat([]string{"Host"}, tt.want, last); !slices.Equal(got, want) {
+				t.Errorf("order\n  %v\nwant\n  %v", got, want)
+			}
+		})
+	}
+}
+
+// TestHashOrder checks what no capture holds: repeats stay together, in order, and every field
+// survives at any number of them.
+func TestHashOrder(t *testing.T) {
+	run := fields("x-a", "1", "Accept", "2", "X-A", "3")
+	hashOrder(run)
+	i := slices.IndexFunc(run, func(f wiredin.HeaderField) bool { return f.Value == "1" })
+	if i > 1 || run[i+1].Value != "3" {
+		t.Errorf("order %v, want x-a's fields together", run)
+	}
+	for _, n := range []int{0, 1, 32, 33, 390, 391} {
+		var run []wiredin.HeaderField
+		for i := range n {
+			run = append(run, wiredin.HeaderField{Name: "x-" + strconv.Itoa(i)})
+		}
+		hashOrder(run)
+		if got := distinct(run); got != n {
+			t.Errorf("%d fields left of %d", got, n)
+		}
+	}
+}
+
 // TestMergeRespellsCallerValue holds what .NET 9 wrote for a caller's Accept-Encoding with
 // AutomaticDecompression set to GZip and Brotli.
 func TestMergeRespellsCallerValue(t *testing.T) {

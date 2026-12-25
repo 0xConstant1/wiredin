@@ -38,6 +38,7 @@ type (
 
 		MergeMax     int  `json:"merge_max,omitempty"`
 		FailNoNotify bool `json:"fail_no_notify,omitempty"`
+		LastNotifies bool `json:"last_notifies,omitempty"`
 
 		BodyHeaders []fieldJSON `json:"body_headers,omitempty"`
 
@@ -50,6 +51,7 @@ type (
 		Kind     string `json:"kind"`
 		Pin      bool   `json:"pin,omitempty"`
 		OnCaller string `json:"on_caller,omitempty"`
+		Hashed   bool   `json:"hashed,omitempty"`
 	}
 
 	connJSON struct {
@@ -57,6 +59,7 @@ type (
 		IdleCheck        string             `json:"idle_check,omitempty"`
 		IdleCheckEveryMS int64              `json:"idle_check_every_ms,omitempty"`
 		Hangup           string             `json:"hangup,omitempty"`
+		CloseResets      bool               `json:"close_resets,omitempty"`
 		MaxAgeMS         int64              `json:"max_age_ms,omitempty"`
 		ForgetAfterMS    int64              `json:"forget_after_ms,omitempty"`
 		TCPKeepAliveMS   int64              `json:"tcp_keep_alive_ms,omitempty"`
@@ -126,6 +129,14 @@ type (
 		PingMS         int64 `json:"ping_ms,omitempty"`
 		RequestPingMS  int64 `json:"request_ping_ms,omitempty"`
 		PingTimeoutMS  int64 `json:"ping_timeout_ms,omitempty"`
+
+		H1Required *h1RequiredPingJSON `json:"h1_required,omitempty"`
+	}
+
+	h1RequiredPingJSON struct {
+		UnusedMS      int64 `json:"unused_ms"`
+		UsedMS        int64 `json:"used_ms"`
+		MaxUnanswered int   `json:"max_unanswered,omitempty"`
 	}
 
 	settingJSON struct {
@@ -575,11 +586,14 @@ func httpToJSON(s HTTPStack) (httpJSON, error) {
 
 			MergeMax:     s.H1.MergeMax,
 			FailNoNotify: s.H1.FailNoNotify,
+			LastNotifies: s.H1.LastNotifies,
 		},
 		Conn: connJSON{
 			IdleCheck: _idleCheckNames.name(s.Conn.IdleCheck),
 			Hangup:    _hangupNames.name(s.Conn.Hangup),
 			Retry:     retryToJSON(s.Conn.Retry),
+
+			CloseResets: s.Conn.CloseResets,
 		},
 		Spelling: _spellingNames.name(s.Spelling),
 	}
@@ -642,6 +656,13 @@ func idleDurations(i *H2Idle, j *h2IdleJSON) []durationField {
 	}
 }
 
+func h1RequiredDurations(p *H1RequiredPing, j *h1RequiredPingJSON) []durationField {
+	return []durationField{
+		{"h2 ping of an unused connection", &p.Unused, &j.UnusedMS},
+		{"h2 ping of a used connection", &p.Used, &j.UsedMS},
+	}
+}
+
 func templateToJSON(t HeaderTemplate) []fieldJSON {
 	var out []fieldJSON
 	for _, f := range t {
@@ -651,6 +672,7 @@ func templateToJSON(t HeaderTemplate) []fieldJSON {
 			Kind:     _fieldKindNames.name(f.Kind),
 			Pin:      f.Pin,
 			OnCaller: _callerValueNames.name(f.OnCaller),
+			Hashed:   f.Hashed,
 		})
 	}
 	return out
@@ -744,6 +766,12 @@ func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 		if err := durationsToJSON(idleDurations(i, out.Idle)); err != nil {
 			return nil, err
 		}
+		if p := i.H1Required; p != nil {
+			out.Idle.H1Required = &h1RequiredPingJSON{MaxUnanswered: p.MaxUnanswered}
+			if err := durationsToJSON(h1RequiredDurations(p, out.Idle.H1Required)); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if g := h.GoAway; !reflect.DeepEqual(g, GoAwayPolicy{}) {
 		out.GoAway = &goAwayJSON{
@@ -825,6 +853,7 @@ func (in httpJSON) stack() (HTTPStack, error) {
 		return s, err
 	}
 	s.H1.MergeMax, s.H1.FailNoNotify = in.H1.MergeMax, in.H1.FailNoNotify
+	s.H1.LastNotifies = in.H1.LastNotifies
 	if s.H1.BodyWrite, err = _bodyWriteNames.value(in.H1.BodyWrite); err != nil {
 		return s, err
 	}
@@ -848,6 +877,7 @@ func (in httpJSON) stack() (HTTPStack, error) {
 			return s, err
 		}
 	}
+	s.Conn.CloseResets = in.Conn.CloseResets
 	if s.Conn.IdleCheck, err = _idleCheckNames.value(in.Conn.IdleCheck); err != nil {
 		return s, err
 	}
@@ -881,6 +911,7 @@ func templateFromJSON(in []fieldJSON) (HeaderTemplate, error) {
 		}
 		out = append(out, TemplateField{
 			Name: f.Name, Value: f.Value, Kind: kind, Pin: f.Pin, OnCaller: onCaller,
+			Hashed: f.Hashed,
 		})
 	}
 	return out, nil
@@ -968,6 +999,12 @@ func (in *h2JSON) stack() (*H2Stack, error) {
 		h.Idle = &H2Idle{NoTimeout: i.NoTimeout}
 		if err = durationsFromJSON(idleDurations(h.Idle, i)); err != nil {
 			return nil, err
+		}
+		if p := i.H1Required; p != nil {
+			h.Idle.H1Required = &H1RequiredPing{MaxUnanswered: p.MaxUnanswered}
+			if err = durationsFromJSON(h1RequiredDurations(h.Idle.H1Required, p)); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if in.Flow != nil {

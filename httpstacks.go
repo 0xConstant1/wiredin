@@ -3,6 +3,7 @@ package wiredin
 import (
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 )
@@ -886,7 +887,7 @@ const (
 )
 
 // edgeHTTP is Edge 159's, on Windows: Chrome's under Edge's name. On every port of the HTTP
-// probe it did what Chrome did.
+// probe it did what Chrome did, TCP keep-alive probes after 45 s and every 45 s included.
 func edgeHTTP() HTTPStack { return asEdge(chromeHTTP()) }
 
 // edgeNavHTTP is Edge's opening a URL, which accepts no image/jxl.
@@ -905,13 +906,14 @@ func asEdge(s HTTPStack) HTTPStack {
 	})
 }
 
-// chromeAndroidHTTP is Chrome 159's on Android, which did what desktop Chrome did. How it
-// keeps idle connections is desktop Chrome's: the phone's capture ended after 10 s of them.
+// chromeAndroidHTTP is Chrome 159's on Android, which did what desktop Chrome did but for TCP
+// keep-alive probes: it sent none in 330 s, after which it used the connection again.
 func chromeAndroidHTTP() HTTPStack { return asChromeAndroid(chromeHTTP()) }
 
 func chromeAndroidNavHTTP() HTTPStack { return asChromeAndroid(chromeNavHTTP()) }
 
 func asChromeAndroid(s HTTPStack) HTTPStack {
+	s.Conn.TCPKeepAlive, s.H2.Idle.TCPKeepAlive = 0, 0
 	return withValues(s, map[string]string{
 		"user-agent":         _chromeAndroidUA,
 		"sec-ch-ua-mobile":   "?1",
@@ -942,26 +944,32 @@ func withValues(s HTTPStack, values map[string]string) HTTPStack {
 // RST_STREAM(NO_ERROR) and GOAWAY(NO_ERROR) (RuleCancel).
 //
 // It writes the preface with the first request, a POST's HEADERS and DATA in one record over
-// h2, and head and body apart over HTTP/1. A request with a body orders its headers otherwise
-// than one without, and a header the script names content-type goes out as Content-Type over
-// HTTP/1 (8477). Where a script's other headers go, and that they keep their case, is a guess:
-// ahead of those its network library adds last.
+// h2, and head and body apart over HTTP/1. Its headers leave in the order of a CoreFoundation
+// dictionary, but for the ones its network library adds last (TemplateField.Hashed): CFString's
+// hash and the dictionary's sizes gave all five orders the captures hold, with 5 to 15 headers.
+// Over HTTP/1 a name WebKit knows goes out in WebKit's case, as Authorization and Cache-Control
+// did, and another in the script's (8477).
 //
 // It sent a request four times in all when the server refused its stream (8485, on the same
 // connection), pushed (8475) or sent no SETTINGS (8484), a new connection each. It resent a GET
-// whose reused connection dropped (8479) or whose stream was reset (8498), and no POST (8481,
-// 8482); for a GET over HTTP/1 that is a guess. A request reset with HTTP_1_1_REQUIRED went out
-// again over HTTP/1.1, and the next one tried h2 first (8490).
+// whose reused connection dropped (8479, and 8482 over HTTP/1) or whose stream was reset (8498),
+// and no POST (8481, 8482). A request reset with HTTP_1_1_REQUIRED went out again over HTTP/1.1,
+// and the next one tried h2 first (8490). The h2 connection then stayed open past its idle
+// timeout and sent PINGs, every 2 s when that request was its only one, and every 45 s when
+// others got a response (8471). Six without an answer ended them (8488).
 //
 // It returned a stream's window every 31 full DATA frames, so after 491521 to 507895 octets, and
-// the connection's at half of it (8470, 8489). It closed an idle connection after 29 s over
-// HTTP/1 and 240 s over h2, with no GOAWAY. Whether it sends TCP keep-alive probes is not
-// known: the capture went through a proxy that ends TCP.
+// the connection's at half of it (8470, 8489). It reset an idle connection after 29 s over
+// HTTP/1 and 240 s over h2, with no GOAWAY or close_notify. It closed with a close_notify and a
+// FIN after a response that said Connection: close, and with no close_notify when the server
+// ended an idle connection (8497); that a FIN and not a reset followed there is a guess, as the
+// capture went through a proxy that ends TCP. It sent no TCP keep-alive probes.
 func safariHTTP() HTTPStack {
 	h1, h1Body := safariTemplates("*/*", "empty", "cors", "same-origin", "u=3, i")
 	return HTTPStack{
 		H1: H1Stack{
 			Headers: h1, BodyHeaders: h1Body, Case: CaseTemplate, BodyWrite: BodyApart,
+			LastNotifies: true,
 		},
 		H2: &H2Stack{
 			Settings: []H2Setting{
@@ -1029,11 +1037,17 @@ func safariHTTP() HTTPStack {
 					{Cause: CausePush, Action: RuleCancel},
 				},
 			},
-			Idle: &H2Idle{Timeout: 240 * time.Second},
+			Idle: &H2Idle{
+				Timeout: 240 * time.Second,
+				H1Required: &H1RequiredPing{
+					Unused: 2 * time.Second, Used: 45 * time.Second, MaxUnanswered: 6,
+				},
+			},
 		},
 		Conn: ConnPolicy{
 			IdleTimeout: 29 * time.Second,
 			Hangup:      HangupAtOnce,
+			CloseResets: true,
 			Retry: RetryPolicy{
 				MaxAttempts:     4,
 				H1Stale:         Resend{Mode: RetrySafe},
@@ -1057,7 +1071,9 @@ func safariNavHTTP() HTTPStack {
 	return s
 }
 
-// safariTemplates returns the HTTP/1 templates of a request without a body and of one with.
+// safariTemplates returns the HTTP/1 templates of a request without a body and of one with. The
+// order of the hashed entries is one that gives every order the captures hold; the two differ in
+// whether User-Agent or Referer comes first.
 func safariTemplates(accept, dest, mode, site, priority string) (headers, body HeaderTemplate) {
 	var (
 		fetchDest = TemplateField{Name: "Sec-Fetch-Dest", Value: dest, Kind: FieldDefault, Pin: true}
@@ -1067,26 +1083,33 @@ func safariTemplates(accept, dest, mode, site, priority string) (headers, body H
 		accepts   = TemplateField{Name: "Accept", Value: accept, Kind: FieldDefault, Pin: true}
 		host      = TemplateField{Name: "Host", Kind: FieldComputed, Pin: true}
 		referer   = TemplateField{Name: "Referer", Kind: FieldCaller}
+		origin    = TemplateField{Name: "Origin", Kind: FieldCaller}
+		length    = TemplateField{Name: "Content-Length", Kind: FieldComputed, Pin: true}
 	)
+	// The caller's, the names WebKit spells itself among them.
+	script := HeaderTemplate{{Kind: FieldCaller}}
+	for _, name := range []string{
+		"Authorization", "Cache-Control", "Content-Type", "If-Match", "If-Modified-Since",
+		"If-None-Match", "If-Range", "If-Unmodified-Since", "Last-Event-ID", "Pragma", "Range",
+	} {
+		script = append(script, TemplateField{Name: name, Kind: FieldCaller})
+	}
 	last := HeaderTemplate{
-		{Kind: FieldCaller},
 		{Name: "Accept-Language", Value: "en-US,en;q=0.9", Kind: FieldDefault, Pin: true},
 		{Name: "Priority", Value: priority, Kind: FieldDefault, Pin: true},
 		{Name: "Accept-Encoding", Value: "gzip, deflate, br, zstd", Kind: FieldDefault, Pin: true},
 		{Name: "Cookie", Kind: FieldCaller},
 		{Name: "Connection", Value: "keep-alive", Kind: FieldDefault, Pin: true},
 	}
-	headers = append(HeaderTemplate{
-		host, fetchDest, ua, accepts, referer, fetchSite, fetchMode,
-	}, last...)
-	body = append(HeaderTemplate{
-		host, accepts,
-		{Name: "Content-Type", Kind: FieldCaller},
-		{Name: "Origin", Kind: FieldCaller},
-		fetchSite, fetchMode, ua, referer, fetchDest,
-		{Name: "Content-Length", Kind: FieldComputed, Pin: true},
-	}, last...)
-	return headers, body
+	template := func(own ...TemplateField) HeaderTemplate {
+		hashed := slices.Concat(script, own)
+		for i := range hashed {
+			hashed[i].Hashed = true
+		}
+		return slices.Concat(HeaderTemplate{host}, hashed, last)
+	}
+	return template(accepts, origin, fetchDest, referer, fetchSite, fetchMode, ua, length),
+		template(accepts, origin, fetchDest, ua, referer, fetchSite, fetchMode, length)
 }
 
 // h2Template is an HTTP/1 template's fields in lowercase, without Host and Connection.

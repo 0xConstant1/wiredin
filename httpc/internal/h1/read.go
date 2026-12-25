@@ -359,7 +359,7 @@ func (b *body) end() error {
 	b.err = io.EOF
 	switch {
 	case !b.stop() || !b.reusable:
-		b.c.nc.Close()
+		b.c.finish()
 	case b.release != nil:
 		b.release(b.c)
 	}

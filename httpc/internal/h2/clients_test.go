@@ -99,6 +99,77 @@ func TestRequestPing(t *testing.T) {
 	}
 }
 
+// TestH1RequiredPing checks the PINGs Safari sends on a connection whose stream was reset with
+// HTTP_1_1_REQUIRED, and that they keep it open past its idle timeout (ports 8471, 8488, 8490).
+func TestH1RequiredPing(t *testing.T) {
+	const idle = 240 * time.Second
+	refuse := func(id uint32) step {
+		return recv(inRSTStream{id: id, code: wire.ErrCodeHTTP11Required})
+	}
+	ack := recv(inPing{ack: true})
+	pings := func(h *harness) (n int) {
+		for _, w := range h.writes {
+			if strings.HasPrefix(w, "PING") {
+				n++
+			}
+		}
+		return n
+	}
+	tests := []struct {
+		name  string
+		start []step
+		every time.Duration
+		acked bool
+		want  int // after 100 intervals
+	}{
+		{
+			name:  "its only request",
+			start: []step{openReq(get("/")), recv(settings()), refuse(1)},
+			every: 2 * time.Second, acked: true, want: 100,
+		},
+		{
+			name: "after a response",
+			start: []step{
+				openReq(get("/")), recv(settings()), recv(head(1, "200", true)),
+				openReq(get("/")), refuse(3),
+			},
+			every: 45 * time.Second, acked: true, want: 100,
+		},
+		{
+			name:  "unanswered",
+			start: []step{openReq(get("/")), recv(settings()), refuse(1)},
+			every: 2 * time.Second, want: 6,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t, labStack(t, "safari"))
+			h.m.idleTimeout = idle
+			h.run(tt.start...)
+			h.run(wait(tt.every-time.Millisecond), tickNow())
+			if n := pings(h); n != 0 {
+				t.Errorf("%d PINGs before the first interval passed", n)
+			}
+			h.run(wait(time.Millisecond), tickNow())
+			for range 99 {
+				if tt.acked {
+					h.run(ack)
+				}
+				h.run(wait(tt.every), tickNow())
+			}
+			if n := pings(h); n != tt.want {
+				t.Errorf("%d PINGs, want %d", n, tt.want)
+			}
+			if !slices.Contains(h.writes, "PING 0100000000000000") {
+				t.Errorf("writes %q, want the second PING to carry 1 in little-endian", h.writes)
+			}
+			if err := h.m.ended(); err != nil {
+				t.Errorf("connection ended: %v", err)
+			}
+		})
+	}
+}
+
 func TestSplitCookies(t *testing.T) {
 	h := newHarness(t, plain(func(s *wiredin.H2Stack) { s.SplitCookies = true }))
 	req := get("/")

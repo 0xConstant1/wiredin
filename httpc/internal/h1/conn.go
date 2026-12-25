@@ -119,6 +119,14 @@ func (c *Conn) RoundTrip(
 	return resp, nil
 }
 
+// finish closes the connection after a response that ends it.
+func (c *Conn) finish() {
+	if tc, ok := c.nc.(interface{ CloseWrite() error }); ok && c.stack.LastNotifies {
+		_ = tc.CloseWrite()
+	}
+	c.nc.Close()
+}
+
 // fail closes the connection of a request without a response.
 func (c *Conn) fail() {
 	if c.stack.FailNoNotify {

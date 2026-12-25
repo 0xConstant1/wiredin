@@ -144,6 +144,12 @@ type machine struct {
 	idlePinged   bool
 	pingedAt     time.Time // when that PING went out
 	requestPings uint64    // the last RequestPing's payload
+	// h1Required is set once a stream was reset with HTTP_1_1_REQUIRED, and answered once one
+	// got a response, for H2Idle.H1Required.
+	h1Required bool
+	answered   bool
+	h1Pings    uint64 // how many PINGs that sent
+	unanswered int    // and how many since the last answer
 
 	peerWindow     int64 // the server's SETTINGS_INITIAL_WINDOW_SIZE
 	peerMaxFrame   uint32
@@ -267,6 +273,7 @@ func (m *machine) deadline() time.Time {
 	var first time.Time
 	for _, d := range []time.Time{
 		m.raiseAt, m.heldUntil(), m.closeAt(), m.pingAt(), m.pingTimeoutAt(),
+		m.h1PingAt(),
 	} {
 		if first.IsZero() || !d.IsZero() && d.Before(first) {
 			first = d
@@ -287,7 +294,8 @@ func (m *machine) heldUntil() time.Time {
 // closeAt returns when tick ends an idle connection, or the zero time while a stream is
 // open, once the connection has ended, or under an idle timeout of 0.
 func (m *machine) closeAt() time.Time {
-	if m.idleTimeout == 0 || m.phase == phaseClosed || len(m.streams) > 0 {
+	if m.idleTimeout == 0 || m.phase == phaseClosed || len(m.streams) > 0 ||
+		m.h1PingInterval() > 0 {
 		return time.Time{}
 	}
 	return m.idleSince.Add(m.idleTimeout)
@@ -311,6 +319,35 @@ func (m *machine) pingTimeoutAt() time.Time {
 	return m.pingedAt.Add(m.stack.Idle.PingTimeout)
 }
 
+// h1PingInterval returns how far apart H2Idle.H1Required's PINGs are, or 0 while they do not
+// apply.
+func (m *machine) h1PingInterval() time.Duration {
+	switch idle := m.stack.Idle; {
+	case idle == nil || idle.H1Required == nil || !m.h1Required:
+		return 0
+	case m.answered:
+		return idle.H1Required.Used
+	default:
+		return idle.H1Required.Unused
+	}
+}
+
+// h1PingAt returns when tick sends the next of those PINGs, or the zero time for never.
+func (m *machine) h1PingAt() time.Time {
+	every := m.h1PingInterval()
+	if every == 0 || m.phase != phaseReady || len(m.streams) > 0 {
+		return time.Time{}
+	}
+	if limit := m.stack.Idle.H1Required.MaxUnanswered; limit > 0 && m.unanswered >= limit {
+		return time.Time{}
+	}
+	last := m.idleSince
+	if m.h1Pings > 0 && m.pingedAt.After(last) {
+		last = m.pingedAt
+	}
+	return last.Add(every)
+}
+
 // tick raises new streams' windows, sends the requests StartSoon held and the idle PING once
 // they are due, and ends the connection once a PING went unanswered for its timeout, or once
 // it has been idle for the idle timeout, with a GOAWAY when the stack's OnClose says so. The
@@ -329,6 +366,14 @@ func (m *machine) tick(now time.Time) {
 	if d := m.pingAt(); !d.IsZero() && !now.Before(d) {
 		m.out = appendPing(m.out, false, [8]byte{})
 		m.idlePinged, m.pingedAt = true, now
+	}
+	if d := m.h1PingAt(); !d.IsZero() && !now.Before(d) {
+		var payload [8]byte
+		binary.LittleEndian.PutUint64(payload[:], m.h1Pings)
+		m.out = appendPing(m.out, false, payload)
+		m.h1Pings++
+		m.unanswered++
+		m.pingedAt = now
 	}
 	if d := m.closeAt(); !d.IsZero() && !now.Before(d) {
 		m.closeWith(errIdle)
@@ -572,6 +617,7 @@ func (m *machine) onFrame(now time.Time, in inbound) {
 		m.onPing(now, in)
 	case inRSTStream:
 		if m.live(in.id) != nil {
+			m.h1Required = m.h1Required || in.code == wire.ErrCodeHTTP11Required
 			m.remove(now, in.id)
 			m.emit(streamFailed{
 				id:  in.id,
@@ -731,6 +777,7 @@ func (m *machine) onHeaders(now time.Time, in inHeaders) {
 			}
 			return
 		}
+		m.answered = true
 		s.recv = recvBody
 		if in.end {
 			s.recv = recvDone
@@ -915,6 +962,7 @@ func (m *machine) onPing(now time.Time, in inPing) {
 		m.out = appendPing(m.out, true, in.data)
 		return
 	}
+	m.unanswered = 0
 	p := &m.ping
 	if !p.inFlight || in.data != p.payload {
 		return

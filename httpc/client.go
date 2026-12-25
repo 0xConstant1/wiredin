@@ -410,7 +410,7 @@ func (c *Client) CloseIdle() {
 		c.tidy(k, p)
 	}
 	c.mu.Unlock()
-	closeAll(h1s, h2s)
+	c.closeAll(h1s, h2s)
 }
 
 // Close closes every connection, those carrying requests included, and waits for their
@@ -433,13 +433,13 @@ func (c *Client) Close() error {
 	}
 	c.pools = nil
 	c.mu.Unlock()
-	closeAll(h1s, h2s)
+	c.closeAll(h1s, h2s)
 	return nil
 }
 
-func closeAll(h1s []*conn1, h2s []*conn2) {
+func (c *Client) closeAll(h1s []*conn1, h2s []*conn2) {
 	for _, cn := range h1s {
-		cn.c.Close()
+		c.end(cn)
 	}
 	for _, cn := range h2s {
 		cn.c.Close()

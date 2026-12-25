@@ -401,6 +401,124 @@ func TestHangup(t *testing.T) {
 	}
 }
 
+// TestCloseResets checks how Safari ends an HTTP/1 connection: a reset when it is the first to,
+// and a FIN after the server's.
+func TestCloseResets(t *testing.T) {
+	tests := []struct {
+		name  string
+		first bool // the server closes first
+	}{{name: "idle"}, {name: "after the server's close", first: true}}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			leakCheck(t)
+			end := make(chan error, 1)
+			ln := listen(t)
+			serveConns(t, ln, func(_ int, conn net.Conn) {
+				br := bufio.NewReader(conn)
+				if _, err := http.ReadRequest(br); err != nil {
+					return
+				}
+				_, _ = io.WriteString(conn, _okH1)
+				if tt.first {
+					_ = conn.(*net.TCPConn).CloseWrite()
+				}
+				_, err := br.ReadByte()
+				end <- err
+			})
+			c := newClient(t, preset(t, "safari-27", func(h *wiredin.HTTPStack) {
+				if !tt.first {
+					h.Conn.IdleTimeout = _soon
+				}
+			}))
+			do(t, c, get(t, "http://"+ln.Addr().String()))
+			if err := <-end; errors.Is(err, io.EOF) != tt.first {
+				t.Errorf("connection ended with %v; want a FIN: %v", err, tt.first)
+			}
+		})
+	}
+}
+
+// TestLastNotifies checks that Safari alone sends an alert ahead of its FIN after a response that
+// says Connection: close (ports 8477 and 8482).
+func TestLastNotifies(t *testing.T) {
+	for name, want := range map[string]bool{"safari-27": true, "chrome-158": false} {
+		t.Run(name, func(t *testing.T) {
+			leakCheck(t)
+			cert, trust := selfSigned(t)
+			ln := listen(t)
+			left := make(chan int, 1)
+			serveConns(t, ln, func(_ int, raw net.Conn) {
+				// What the client writes after its request is its last record or none.
+				counted := &countedConn{Conn: raw}
+				conn := tls.Server(counted, &tls.Config{Certificates: []tls.Certificate{cert}})
+				if _, err := http.ReadRequest(bufio.NewReader(conn)); err != nil {
+					return
+				}
+				before := counted.read
+				_, _ = io.WriteString(conn,
+					"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 2\r\n\r\nok")
+				_, _ = io.Copy(io.Discard, conn)
+				left <- counted.read - before
+			})
+			c := newClient(t, preset(t, name, nil), trust)
+			do(t, c, get(t, "https://"+ln.Addr().String()))
+			if n := <-left; (n > 0) != want {
+				t.Errorf("%d octets after the request, want an alert: %v", n, want)
+			}
+		})
+	}
+}
+
+// countedConn counts the octets read from a connection.
+type countedConn struct {
+	net.Conn
+	read int
+}
+
+func (c *countedConn) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
+	c.read += n
+	return n, err
+}
+
+// lingerDialer dials TCP and notes whether a connection was set to reset as it closes.
+type lingerDialer struct{ reset atomic.Bool }
+
+type lingerConn struct {
+	*net.TCPConn
+	d *lingerDialer
+}
+
+func (d *lingerDialer) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	nc, err := (&net.Dialer{}).DialContext(ctx, network, addr)
+	if err != nil {
+		return nil, err
+	}
+	return lingerConn{TCPConn: nc.(*net.TCPConn), d: d}, nil
+}
+
+func (c lingerConn) SetLinger(sec int) error {
+	c.d.reset.Store(sec == 0)
+	return c.TCPConn.SetLinger(sec)
+}
+
+// TestCloseResetsH2 checks that Safari resets an idle h2 connection too, and that Chrome does not.
+func TestCloseResetsH2(t *testing.T) {
+	for name, want := range map[string]bool{"safari-27": true, "chrome-158": false} {
+		t.Run(name, func(t *testing.T) {
+			leakCheck(t)
+			u, trust, _ := h2Server(t, func(s h2Stream) { s.respond("ok") })
+			var d lingerDialer
+			c := newClient(t, preset(t, name, nil), trust, WithDialer(&d))
+			do(t, c, get(t, u))
+			c.CloseIdle()
+			if got := d.reset.Load(); got != want {
+				t.Errorf("reset = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
 // TestHangupUnseenPost checks that OkHttp looks at a connection idle for long before a POST.
 func TestHangupUnseenPost(t *testing.T) {
 	c := newClient(t, preset(t, "okhttp-jvm-25", nil))

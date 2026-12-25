@@ -19,7 +19,10 @@ func fullHTTPStack() HTTPStack {
 				{Kind: FieldCaller},
 				{Name: "Accept-Encoding", Value: "identity", Kind: FieldDefault, Pin: true},
 				{Name: "Content-Length", Kind: FieldComputed, Pin: true, OnCaller: CallerOverride},
-				{Name: "Connection", Value: "close", Kind: FieldDefault, OnCaller: CallerOverride},
+				{
+					Name: "Connection", Value: "close", Kind: FieldDefault, OnCaller: CallerOverride,
+					Hashed: true,
+				},
 			},
 			BodyHeaders: HeaderTemplate{
 				{Name: "Content-Length", Kind: FieldComputed, Pin: true},
@@ -29,6 +32,7 @@ func fullHTTPStack() HTTPStack {
 			BodyWrite:    BodyApart,
 			MergeMax:     1400,
 			FailNoNotify: true,
+			LastNotifies: true,
 			Connect: HeaderTemplate{
 				{Name: "Host", Kind: FieldComputed},
 				{Kind: FieldCaller},
@@ -113,6 +117,9 @@ func fullHTTPStack() HTTPStack {
 			Idle: &H2Idle{
 				Timeout: 170 * time.Second, TCPKeepAlive: 10 * time.Minute, Ping: 58 * time.Second,
 				PingTimeout: 8 * time.Second, RequestPing: 10 * time.Second,
+				H1Required: &H1RequiredPing{
+					Unused: 2 * time.Second, Used: 45 * time.Second, MaxUnanswered: 6,
+				},
 			},
 		},
 		Expect: &ExpectPolicy{
@@ -124,6 +131,7 @@ func fullHTTPStack() HTTPStack {
 			IdleCheck:      IdleOnRequest,
 			IdleCheckEvery: time.Second,
 			MaxAge:         24 * time.Hour,
+			CloseResets:    true,
 			Hangup:         HangupAtOnce,
 			ForgetAfter:    30 * time.Second,
 			TCPKeepAlive:   10 * time.Second,
@@ -247,6 +255,11 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		{
 			name: "unknown h1 fallback",
 			give: func(s *HTTPStack) { s.H2.H1Required = H1FallbackOrigin + 100 },
+			want: "h2: ",
+		},
+		{
+			name: "no ping interval after HTTP_1_1_REQUIRED",
+			give: func(s *HTTPStack) { s.H2.Idle.H1Required.Used = 0 },
 			want: "h2: ",
 		},
 		{

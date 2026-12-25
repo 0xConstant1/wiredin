@@ -66,6 +66,9 @@ type ConnPolicy struct {
 	IdleCheckEvery time.Duration
 	// Hangup is what happens to an idle HTTP/1 connection the server closed.
 	Hangup Hangup
+	// CloseResets has a connection the client ends of its own accord, idle for too long or
+	// closed by the caller, end in a TCP reset in place of a FIN (Safari).
+	CloseResets bool
 	// MaxAge closes a connection this old in place of using it again, at the same checks as
 	// IdleTimeout and once no request is on it (curl); 0 has no limit.
 	MaxAge time.Duration
@@ -197,6 +200,10 @@ type H1Stack struct {
 	// FailNoNotify closes the socket without close_notify when a request fails before its
 	// response head (OkHttp).
 	FailNoNotify bool
+	// LastNotifies sends close_notify when the connection closes after a response that ends it,
+	// as one with Connection: close does, whatever the profile's Stack.NoCloseNotify says
+	// (Safari).
+	LastNotifies bool
 	// Connect is the CONNECT request to an HTTP proxy, which clients also spell their own
 	// way. The zero template writes Host and then Proxy-Authorization.
 	Connect HeaderTemplate
@@ -250,6 +257,11 @@ type TemplateField struct {
 	// OnCaller, on a computed or default field, is what the library does to the value of a
 	// caller-sent header of this name.
 	OnCaller CallerValue
+	// Hashed has the fields of this entry and its Hashed neighbours, the caller slot's
+	// included, leave in the order a CoreFoundation dictionary lists them, which depends on all
+	// their names and their number. The template's order is the one they were set in, which
+	// decides between names that want the same place (Safari).
+	Hashed bool
 }
 
 // CallerValue is what a template field does to the value of the caller's header of its
@@ -365,6 +377,19 @@ type H2Idle struct {
 	// PingTimeout ends the connection when nothing arrives for this long after either PING,
 	// streams open or not, as CausePingTimeout; 0 waits forever.
 	PingTimeout time.Duration
+	// H1Required is what a connection does once a stream of its was reset with
+	// HTTP_1_1_REQUIRED; nil: what others do.
+	H1Required *H1RequiredPing
+}
+
+// H1RequiredPing has the connection stay open past its idle timeout and send a PING at every
+// interval it carries no stream, whose payload counts up from 0 in little-endian (Safari).
+type H1RequiredPing struct {
+	Unused time.Duration // the interval while no stream got a response
+	Used   time.Duration // the interval once one did
+	// MaxUnanswered ends the PINGs, not the connection, after this many without an answer; 0
+	// never does.
+	MaxUnanswered int
 }
 
 type (
@@ -1240,6 +1265,9 @@ func (i *H2Idle) validate() error {
 	case i.PingTimeout > 0 && i.Ping == 0 && i.RequestPing == 0:
 		return errors.New("idle ping timeout without an idle ping")
 	}
+	if p := i.H1Required; p != nil && (p.Unused <= 0 || p.Used <= 0 || p.MaxUnanswered < 0) {
+		return fmt.Errorf("pings after HTTP_1_1_REQUIRED %+v are not positive", *p)
+	}
 	return nil
 }
 
@@ -1421,6 +1449,9 @@ func (s HTTPStack) Clone() HTTPStack {
 		h2.Ping = clonePtr(h2.Ping)
 		h2.GoAway.Rules = slices.Clone(h2.GoAway.Rules)
 		h2.Idle = clonePtr(h2.Idle)
+		if h2.Idle != nil {
+			h2.Idle.H1Required = clonePtr(h2.Idle.H1Required)
+		}
 		s.H2 = &h2
 	}
 	return s

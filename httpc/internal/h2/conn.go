@@ -59,6 +59,7 @@ type Conn struct {
 	drained chan struct{} // size 1: writer → loop, queued fell under _writeHighWater
 	quit    chan struct{} // closed by Close and Abort
 	aborted atomic.Bool   // Abort came first
+	resets  atomic.Bool   // ResetOnClose was called
 	deaf    chan struct{} // closed once the loop takes no more frames
 	looped  chan struct{} // closed once the loop takes no more input
 	done    chan struct{} // closed once the loop, reader and writer returned
@@ -227,6 +228,9 @@ func (c *Conn) Close() error {
 	<-c.done
 	return nil
 }
+
+// ResetOnClose has Close, and the end of an idle connection, reset the TCP connection.
+func (c *Conn) ResetOnClose() { c.resets.Store(true) }
 
 // Abort is Close with neither GOAWAY nor close_notify.
 func (c *Conn) Abort() {
@@ -657,6 +661,7 @@ func (l *loop) end() {
 	}
 	close(c.looped)
 	<-l.writeDone
+	reset = reset || c.resets.Load() && (errors.Is(err, errIdle) || errors.Is(err, errClosed))
 	ce, broken := errors.AsType[*wire.ConnError](err)
 	if reset || broken && c.tooLargeResets && (ce.Cause == wiredin.CauseDataTooLarge ||
 		ce.Cause == wiredin.CauseFrameTooLarge) {

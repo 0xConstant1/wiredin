@@ -32,6 +32,9 @@ type field = wiredin.HeaderField
 // them, joined, and then the entry's items they lack. With no computed value, CallerOverride
 // leaves them be.
 //
+// The fields that neighbouring Hashed entries write leave in a CoreFoundation dictionary's order,
+// as if set in the order above.
+//
 // With no caller slot the caller's fields go last. A computed value the template does not
 // name and the caller did not send goes first for Host and last for the others, so an
 // empty template yields Host and then the caller's order.
@@ -73,7 +76,15 @@ func Merge(dst []field, t wiredin.HeaderTemplate, caller, computed []field) []fi
 			dst = append(dst, c)
 		}
 	}
+	run := -1 // where the Hashed fields begin, or -1 outside them
 	for _, tf := range t {
+		switch {
+		case tf.Hashed && run < 0:
+			run = len(dst)
+		case !tf.Hashed && run >= 0:
+			hashOrder(dst[run:])
+			run = -1
+		}
 		switch {
 		case tf.Name == "":
 			dst = appendUnplaced(dst, t, caller, computed, marks)
@@ -92,6 +103,9 @@ func Merge(dst []field, t wiredin.HeaderTemplate, caller, computed []field) []fi
 		case tf.Kind == wiredin.FieldDefault:
 			dst = append(dst, field{Name: tf.Name, Value: tf.Value})
 		}
+	}
+	if run >= 0 {
+		hashOrder(dst[run:])
 	}
 	if !slot {
 		dst = appendUnplaced(dst, t, caller, computed, marks)
