@@ -30,12 +30,16 @@ func TestMain(m *testing.M) {
 			os.WriteFile(filepath.Join(dir, "VariationsSeedV2"), nil, 0o644)
 		}
 		if u, err := url.Parse(a); err == nil && u.Scheme == "https" {
+			p, err := wiredin.Preset("chrome-159")
+			if err != nil {
+				panic(err)
+			}
 			for range 3 {
 				c, err := net.Dial("tcp", u.Host)
 				if err != nil {
 					continue
 				}
-				uc, err := wiredin.UClient(c, &tls.Config{ServerName: u.Hostname()}, wiredin.Chrome())
+				uc, err := wiredin.UClient(c, &tls.Config{ServerName: u.Hostname()}, p)
 				if err == nil {
 					uc.Handshake()
 				}

@@ -545,16 +545,26 @@ func TestPresetFilesNameHTTPStacks(t *testing.T) {
 		"python-urllib-3.14": "urllib",
 		"openssl-3.5":        "http10",
 		"android-16":         "okhttp5",
-		"chrome-158":         "chrome",
-		"firefox-161":        "firefox",
-		"edge-158":           "edge",
-		"safari-26":          "safari",
+	}
+	// Preset updates add files for these, which keep the browser's stack.
+	browsers := map[string]string{
+		"chrome":  "chrome",
+		"edge":    "edge",
+		"firefox": "firefox",
+		"safari":  "safari",
 	}
 	got := map[string]string{}
 	for browser, files := range presetFiles() {
 		for _, f := range files {
+			name := browser + "-" + f.versions[0]
+			if stack, ok := browsers[browser]; ok {
+				if f.httpRef != stack {
+					t.Errorf("%s names HTTP stack %q, want %q", name, f.httpRef, stack)
+				}
+				continue
+			}
 			if f.httpRef != "" {
-				got[browser+"-"+f.versions[0]] = f.httpRef
+				got[name] = f.httpRef
 			}
 		}
 	}

@@ -9,15 +9,22 @@ import (
 	"testing"
 )
 
+// newestVersion returns the highest version pinned for browser. Tests ask for
+// it instead of naming one, as preset updates add versions on their own.
+func newestVersion(browser string) string {
+	return slices.MaxFunc(PresetVersions(browser), compareVersions)
+}
+
 func TestPresetLookup(t *testing.T) {
 	for _, c := range []struct{ name, browser, version string }{
-		{"chrome", "chrome", "159"},
+		{"chrome", "chrome", newestVersion("chrome")},
 		{"chrome-158", "chrome", "158"},
 		{"chrome-159", "chrome", "159"},
-		{"chrome-quic", "chrome-quic", "158"},
+		{"chrome-quic", "chrome-quic", newestVersion("chrome-quic")},
 		{"chrome-quic-158", "chrome-quic", "158"},
 		{"edge-158", "edge", "158"},
-		{"firefox", "firefox", "161"},
+		{"firefox", "firefox", newestVersion("firefox")},
+		{"firefox-161", "firefox", "161"},
 		{"safari-26", "safari", "26"},
 		{"android-16", "android", "16"},
 	} {
@@ -55,7 +62,8 @@ func TestPresetFunctionsAreNewest(t *testing.T) {
 }
 
 func TestPresetVersionsOrder(t *testing.T) {
-	if got := PresetVersions("chrome"); !slices.Equal(got, []string{"158", "159"}) {
+	got := PresetVersions("chrome")
+	if len(got) < 2 || !slices.Equal(got[:2], []string{"158", "159"}) || !slices.IsSortedFunc(got, compareVersions) {
 		t.Errorf("chrome versions %v", got)
 	}
 	if got := PresetVersions("opera"); got != nil {
