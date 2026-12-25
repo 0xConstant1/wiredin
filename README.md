@@ -291,3 +291,10 @@ an Android emulator. See [conformance/README.md](conformance/README.md).
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers how presets are updated and released,
 and how wiredin follows Go's `crypto/tls`.
+
+## Thanks
+
+wiredin began as a fork of [uTLS](https://github.com/refraction-networking/utls).
+Thank you to its authors, maintainers and contributors, who showed that a Go
+program can send another client's ClientHello and have kept that work open for
+everyone. Their work made this project possible.
