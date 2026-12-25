@@ -5,46 +5,61 @@
   </picture>
 </p>
 
-A TLS and HTTP client library for Go that looks and behaves like other
-clients: Chrome, Firefox, Safari, OkHttp, .NET, OpenSSL and so on. It controls
-the ClientHello byte for byte, and also how the client acts after it:
-alerts, write shaping, renegotiation, resumption and close. Its `httpc`
-package sends HTTP/1.1 and HTTP/2 requests as the same client does.
+An HTTP and TLS client library for Go that looks and behaves like other
+clients: Chrome, Firefox, Safari, OkHttp, .NET, OpenSSL and so on. Its `httpc`
+package sends HTTP/1.1 and HTTP/2 requests as the client you pick does. Below
+that, wiredin controls the ClientHello byte for byte, and how the client acts
+after it: alerts, write shaping, renegotiation, resumption and close.
 
 ```
 go get github.com/0xConstant1/wiredin
 ```
 
+Send a request as Chrome does:
+
+```go
+c, err := httpc.New(wiredin.Chrome())
+if err != nil {
+	return err
+}
+defer c.Close()
+
+resp, err := (&http.Client{Transport: c.RoundTripper()}).Get("https://example.com/")
+```
+
+See [HTTP requests](#http-requests) for header order and the other presets, or
+[Dialing](#dialing) if you only need the TLS connection.
+
 ## What this fork changes from uTLS
 
-- **Behaviour beyond the hello.** A profile carries a `Stack`: which alert
-  each failure sends, the ClientHello's record version, how handshake records
-  are packed into socket writes, where the dummy ChangeCipherSpec goes, how
-  renegotiation is answered, how sessions are keyed for resumption, SNI
-  rules, DHE bounds, TLS False Start, which certificate chains are refused,
-  which certificate checks wait for the end of the handshake (all of them
-  for .NET, the name for OkHttp on the JDK), whether application data
-  records are full from the first write (OpenSSL, .NET, the JDK) or start
-  small (Go), TLS 1.3 record padding (as the JDK does) and what Close sends:
-  close_notify or not, after user_canceled in TLS 1.3 or in a handshake
-  that timed out or still runs (as the JDK does).
-  Built-ins: `OpenSSL3`, `SunJSSE25`, `BoringSSL`, `NSS`.
-- **HTTP as the client speaks it.** `httpc` sends a profile's requests with its
-  client's header order and case, HTTP/2 settings, priorities, HPACK choices
-  and window updates, and pools, retries and closes connections as it does.
-- **Handshakes that finish what the hello offers.** A server that picks
-  X448, an ffdhe group, a DHE_RSA or AES-256-CBC-SHA256/384 suite,
-  encrypt_then_mac, or an Ed448 or brainpool certificate gets a completed
-  handshake, not an error, and delegated credentials are verified.
-- **A conformance lab.** Real clients (.NET, OkHttp, curl, Chrome, Firefox
-  and more) run against over fifty probe ports, and each profile's records,
-  writes, alerts, closes and HTTP are diffed against theirs.
-- **Weekly presets.** A scheduled job captures current Chrome, Edge,
-  Firefox and Safari and opens a pull request when a hello changes; merging
-  it releases.
-- **Faster handshakes.** In workloads modelled on Xray, Psiphon and HTTP
-  impersonation, TLS 1.3 dials are 2-12% faster than uTLS v1.8.3 (p < 0.01)
-  with up to 29% fewer allocations. Data transfer is on par.
+**It adds an HTTP layer.** uTLS stops at the TLS connection. `httpc` sends your
+requests over it as the profile's client does:
+
+- the client's header order and case, and the headers it adds by itself;
+- its HTTP/2 settings, priorities, HPACK choices, window updates and pings;
+- how it pools, reuses, retries and closes connections.
+
+It works as a `net/http` transport or on its own, and through HTTP and SOCKS5
+proxies.
+
+**It behaves like the client after the hello.** A profile's [`Stack`](#stacks)
+sets the alerts, record sizes, socket writes, renegotiation, resumption and
+close of OpenSSL, the JDK, BoringSSL or NSS.
+
+**It finishes the handshakes its hello offers.** A server that picks X448, an
+ffdhe group, a DHE_RSA or AES-256-CBC-SHA256/384 suite, encrypt_then_mac, or an
+Ed448 or brainpool certificate gets a completed handshake, not an error, and
+delegated credentials are verified.
+
+**Its presets are checked and kept current.** A [conformance lab](#conformance)
+runs real clients against over fifty probe ports and diffs each profile's
+records, writes, alerts, closes and HTTP against theirs. A weekly job captures
+current Chrome, Edge, Firefox and Safari and opens a pull request when a hello
+changes.
+
+**Its handshakes are faster.** In workloads modelled on Xray, Psiphon and HTTP
+impersonation, TLS 1.3 dials are 2-12% faster than uTLS v1.8.3 (p < 0.01)
+with up to 29% fewer allocations. Data transfer is on par.
 
 ## Dialing
 
@@ -107,19 +122,10 @@ resuming, goes in `Profile.Stack`.
 
 ## HTTP requests
 
-```go
-c, err := httpc.New(wiredin.Chrome())
-if err != nil {
-	return err
-}
-defer c.Close()
-
-resp, err := (&http.Client{Transport: c.RoundTripper()}).Get("https://example.com/")
-```
-
-A `Client` speaks as one profile and keeps its own connections and TLS
-sessions, so make one per profile and reuse it. Through `net/http` you get
-redirects and cookies, but `http.Header` has no order: the profile's own headers
+`httpc.New` makes a `Client` that speaks as one profile and keeps its own
+connections and TLS sessions, so make one per profile and reuse it. Through
+`RoundTripper`, as in the example at the top, you get `net/http`'s redirects and
+cookies, but `http.Header` has no order: the profile's own headers
 go where its client puts them, and the rest sorted by name. `Do` keeps yours in
 the order and case you give them:
 
@@ -224,6 +230,21 @@ by echoing the session ID. `ParseClientHello` keeps both from a capture.
 ```go
 p := wiredin.Profile{Name: "okhttp", Spec: mySpec, Stack: wiredin.SunJSSE25()}
 ```
+
+A `Stack` says what the client does around and after its hello:
+
+- **Handshake:** the ClientHello's record version, where the dummy
+  ChangeCipherSpec goes, SNI rules, DHE bounds and TLS False Start.
+- **Certificates:** which chains are refused, and which checks wait for the end of
+  the handshake (all of them for .NET, the name for OkHttp on the JDK).
+- **Records and writes:** how handshake records are packed into socket writes,
+  TLS 1.3 record padding (as the JDK does), and whether application data records
+  are full from the first write (OpenSSL, .NET, the JDK) or start small (Go).
+- **Sessions:** how they are keyed for resumption, and how renegotiation is
+  answered.
+- **Failures and close:** which alert each failure sends, and what Close sends:
+  close_notify or not, after user_canceled in TLS 1.3 or in a handshake that
+  timed out or still runs (as the JDK does).
 
 The zero `Stack` is Go's behaviour. Built-ins: `OpenSSL3()`, `SunJSSE25()`
 (JDK 25 under OkHttp, which checks the name after the handshake),
@@ -375,53 +396,7 @@ step for step. For HTTP a probe records every frame and header the client sent.
 Edge, Safari and Chrome on Android ran on real devices, and OkHttp 5 in an app on
 an Android emulator. See [conformance/README.md](conformance/README.md).
 
-## Preset updates and releases
+## Contributing
 
-Every Monday the `Preset freshness` workflow installs current Google Chrome,
-Microsoft Edge and Firefox on Linux (desktop Chrome and Edge send the same
-hello on every platform; Chrome for Testing does not) and captures
-hellos from fresh profiles with `cmd/wiredin-fresh`: six profiles for
-Chrome and Edge, whose experiments are assigned per profile, and two
-launches that each open four addresses for Firefox. It also captures
-Safari on GitHub's newest macOS runner; each browser runs in its own job. Safari's TLS comes
-with the operating system, so Safari presets are numbered by Apple's OS
-version (`safari-26` is Safari on macOS and iOS 26, which send the same
-hello), and a new Safari pin appears when the runner moves to a new macOS.
-The captures are compared with the presets:
-
-- a new version with a known hello is added to that preset's versions;
-- a changed hello becomes a new preset file, with its capture and a diff,
-  and the previous version stays pinnable;
-- either way the preset keeps its HTTP stack, `User-Agent` included: the job
-  captures hellos only, and HTTP is measured by hand in the lab;
-- captures that disagree (a rollout in progress), or a point release that
-  changes a pinned major, change nothing and are reported in an issue.
-
-Changes go to one pull request, updated in place. Merging it runs the
-`Release` workflow, which tags and publishes a release when every unreleased
-commit is a preset update; otherwise the preset waits for the next release.
-`Release` can also be run by hand from the Actions tab: it picks the
-version from the commit subjects (`feat` raises the minor version, anything
-else the patch), runs the tests, tags, and writes the release notes,
-including a table of preset changes and the pins whose hello changed.
-`testdata/presets-golden` holds the hello and HTTP stack of each pin, so a change to them,
-from a capture or from code, fails the tests until the snapshot is updated
-(`go test -run TestPresetsGolden -update-golden`), and the release notes
-compare the snapshots of the two releases.
-
-```
-go run ./cmd/wiredin-fresh capture -browser chrome -exe google-chrome -out caps
-go run ./cmd/wiredin-fresh update -browser chrome -captures caps
-go run ./cmd/wiredin-release notes -from v0.4.0
-```
-
-## Keeping up with Go
-
-```
-go run ./cmd/wiredin-sync update go1.27.6   # merge Go's crypto/tls changes
-go run ./cmd/wiredin-sync update -continue  # after resolving conflicts
-go run ./cmd/wiredin-sync check             # mirror matches Go plus listed hunks
-```
-
-Go's own history is kept on the `go-upstream` branch, so updates are real
-merges.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers how presets are updated and released,
+and how wiredin follows Go's `crypto/tls`.
