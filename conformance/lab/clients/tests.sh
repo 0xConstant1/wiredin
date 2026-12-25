@@ -47,6 +47,8 @@ if [ "$LAB_HTTP" = more ]; then
       run h2-expect 0 expect:$H:8478/api?t=post ;;
   esac
   case $C in *curl) return 0 ;; esac
+  # Headers an app adds with HttpHeaders.Add, which .NET parses and writes its own way.
+  case $C in *dotnet|*dotnet6) run headers 0 headers:$H:8470/headers headers:$H:8477/headers ;; esac
   run h2-drop 0 $H:8496/api?t=caps wait:5 $H:8496/api?t=caps &
   run h1-drop 0 $H:8497/api?t=caps wait:5 $H:8497/api?t=caps &
   wait
@@ -89,7 +91,7 @@ if [ -n "$LAB_HTTP" ]; then
   for f in ping-size settings-ack-len data-too-large headers-too-large data-stream-0 headers-stream-0 \
     settings-on-stream ping-on-stream window-zero data-padding continuation-alone headers-cut \
     hpack-index hpack-size hpack-truncated settings-push-1 settings-push-2 settings-window \
-    settings-max-frame window-overflow stream-window-overflow; do
+    settings-max-frame window-overflow stream-window-overflow stream-window-zero; do
     set -- "$@" $H:8483/err/$f
   done
   run h2-faults       0 "$@"

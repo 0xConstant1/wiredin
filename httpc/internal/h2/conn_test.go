@@ -84,6 +84,18 @@ type testConn struct {
 	gone chan error // size 1: onGone's error
 }
 
+// together sends the frames write writes in one write.
+func (s *fakeServer) together(write func()) {
+	s.t.Helper()
+	var buf bytes.Buffer
+	fr := s.fr
+	s.fr = http2.NewFramer(&buf, nil)
+	write()
+	s.fr = fr
+	_, err := s.nc.Write(buf.Bytes())
+	s.check(err)
+}
+
 // newTestConn starts a client Conn over a pipe to a fake server. Cleanups close both,
 // then check that no goroutine leaked.
 func newTestConn(t *testing.T, s wiredin.H2Stack, idle time.Duration) *testConn {

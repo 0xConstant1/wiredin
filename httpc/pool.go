@@ -229,7 +229,8 @@ func (c *Client) dialNew(
 		}
 		cn := &conn2{key: rt.key, tls: st, seq: c.seq, openedAt: time.Now()}
 		if c.profile.HTTP.H2.Idle != nil {
-			setKeepAlive(nc, c.profile.HTTP.H2.Idle.TCPKeepAlive)
+			setKeepAlive(nc, dial.KeepAlive(
+				wiredin.ConnPolicy{}, c.profile.HTTP.H2.Idle.TCPKeepAlive))
 		}
 		idle, _ := c.h2Idle()
 		if c.profile.HTTP.Conn.IdleCheck != wiredin.IdleOnTimer {
@@ -275,16 +276,17 @@ func (c *Client) forget(p *pool) {
 // startRequest has cn send its short TCP keep-alive probes, and the long ones of
 // ConnPolicy.LongKeepAlive should its request take that long.
 func (c *Client) startRequest(cn *conn1) {
-	long := c.profile.HTTP.Conn.LongKeepAlive
+	conn := c.profile.HTTP.Conn
+	long := conn.LongKeepAlive
 	if long == nil {
 		return
 	}
 	if cn.slowed.Swap(false) {
-		setKeepAlive(cn.nc, c.profile.HTTP.Conn.TCPKeepAlive)
+		setKeepAlive(cn.nc, dial.KeepAlive(conn, conn.TCPKeepAlive))
 	}
 	cn.slow = time.AfterFunc(long.After, func() {
 		cn.slowed.Store(true)
-		setKeepAlive(cn.nc, long.Idle)
+		setKeepAlive(cn.nc, dial.KeepAlive(conn, long.Idle))
 	})
 }
 

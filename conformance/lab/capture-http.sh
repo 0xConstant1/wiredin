@@ -19,12 +19,13 @@
 # more runs the reference clients that speak h2 at once against 8490 to 8499
 # and what takes minutes elsewhere, as <client>-more, and wiredin-more the
 # wiredin-<profile> clients, as wiredin-<profile>-more; both run alongside the
-# sets after them.
+# sets after them, and LAB_MODES=more leaves out the runs that take minutes.
 set -e
 cd "$(dirname "$0")"
 P="--profile clients --profile browsers --profile http"
 SETS=${*:-ref browser wiredin wiredin-browser}
 IDLE=${LAB_IDLE:-400}
+MODES=${LAB_MODES:-more wait}
 # The ci clients other than curl, and the profiles standing in for them.
 CI="dotnet dotnet6 okhttp python openssl"
 BROWSERS="chrome firefox"
@@ -87,7 +88,7 @@ for s in $SETS; do
       ;;
     more)
       for c in $MORE $BROWSERS; do
-        for m in more wait; do
+        for m in $MODES; do
           docker compose $P run --rm -T -e LAB_HTTP=$m $c > results/clients/$c.$m.more.log 2>&1 &
         done
       done
@@ -95,7 +96,7 @@ for s in $SETS; do
       ;;
     wiredin-more)
       for p in $MORE $BROWSERS; do
-        for m in more wait; do
+        for m in $MODES; do
           docker compose $P run --rm -T -e LAB_HTTP=$m -e LAB_PROFILE=$p wiredin > results/clients/wiredin-$p.$m.more.log 2>&1 &
         done
       done

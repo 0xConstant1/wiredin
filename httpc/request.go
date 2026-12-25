@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/0xConstant1/wiredin"
+	"github.com/0xConstant1/wiredin/httpc/internal/layout"
 	"github.com/0xConstant1/wiredin/httpc/internal/wire"
 )
 
@@ -133,7 +134,7 @@ func (c *Client) prepare(req *Request) (route, wire.Request, error) {
 		Scheme:        rt.scheme,
 		Authority:     req.URL.Host,
 		Path:          target,
-		Header:        req.Header,
+		Header:        layout.Spell(c.profile.HTTP.Spelling, req.Header),
 		ContentLength: req.ContentLength,
 	}, nil
 }

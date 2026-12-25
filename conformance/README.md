@@ -224,13 +224,13 @@ default. Six more sets run only when named:
   against 8490 to 8499 and with requests the other sets do not make, on 8470,
   8476 to 8478, 8484 and 8487. A word may say how to ask for its URL:
   `cookie:` and `cookies:` send cookies, `field:` a 3 KiB header, `expect:`
-  asks for a 100 (Continue), and `lenN:` POSTs N octets. `wait:N` pauses for N
+  asks for a 100 (Continue), `headers:` sends headers .NET respells, and
+  `lenN:` POSTs N octets. `wait:N` pauses for N
   seconds, and `cookie:a=1;b=2` gives a browser's page those cookies. Its runs
   that take minutes (`LAB_HTTP=wait`, up to six) go side by side with the quick
   ones. The goldens are a tier of their own, `more`.
 - `wiredin-more`: the same for the `wiredin-<profile>` clients, as
-  `wiredin-<profile>-more`, which `diff -tier more -baseline
-  baseline-http-more.txt` compares with its reference's.
+  `wiredin-<profile>-more`, which `diff -tier more` compares with its reference's.
 
 ```sh
 sh lab/capture-http.sh idle wiredin-idle ref browser wiredin wiredin-browser nav wiredin-nav   # about 12 minutes
@@ -250,12 +250,34 @@ the streams' DATA and WINDOW_UPDATEs interleave varies. On 8485 curl's last
 connection ends in `close:fin` or `close:reset`, likely by whether curl
 exits before it has read the probe's last octets.
 
-Some of a reference client's own steps come and go between runs, so `diff
--prefix ""` shows a line or two in most: curl's two WINDOW_UPDATEs for a
-short response (8470, 8473, 8486), .NET's last `c:ping` or `close:fin` as its
-process exits (8472 to 8474, 8480), whether OkHttp's GOAWAY and RST_STREAM share a segment (8474), whether Chrome's DATA leaves before it reads the RST_STREAM (8485), whether its close
-after a frame too large is a reset (8483), and OkHttp's `RST_STREAM(CANCEL)`
-for a pushed stream (8475).
+Some of a reference client's own steps come and go between runs, so a port may
+have more than one golden: `<port>.json`, `<port>~2.json` and on, each a run of
+the real client. `diff` compares each connection with the one it is closest to.
+`golden -add` keeps the goldens there are and stores the last run's transcripts
+that differ from all of them:
+
+```sh
+sh lab/capture-http.sh more ref browser
+go run ./cmd/conformance record -layer http -lab lab
+go run ./cmd/conformance golden -layer http -lab lab -tier ci -add   # and -tier browser, -tier more
+```
+
+The variants there are come from eight runs of the ref, browser and `more`
+sets, and two more of `more` with its long runs. They are curl's two
+WINDOW_UPDATEs for a stream, which a short response may beat (8470, 8473, 8478,
+8491, 8492, 8498), its FIN or reset after a broken rule and Chrome's (8483),
+.NET's `c:ping` around a response (8473, 8483), its writes when a window opens
+(8491) and its FIN or reset once the server hung up (8496), OkHttp's
+`RST_STREAM(CANCEL)` for a request given up as the connection goes (8478),
+where Chrome announces a table size (8492), and idle times near a rounding.
+Leave a port without a golden out of `-add`, which would make it one.
+
+`httpc/internal/layout/testdata/spelling-*.jsonl` hold how both .NET versions
+write a header set an app gives them, one per line, from the lab client:
+`docker run --rm -v <dir>:/s --entrypoint /app/lab wiredin-lab-dotnet spell
+/s/cases.json`, where `cases.json` is a list of lists of `[name, value]`.
+With `WIREDIN_SPELLING_DIR` set, `TestSpellDotNet` reads the two files there
+instead, so more cases need no commit.
 
 ### HTTP steps
 
@@ -300,41 +322,29 @@ stream's window as its page reads the body, so its refill for 8470's 4 MiB
 (half of its 6 MiB window) went out before END_STREAM arrived in one run of
 three.
 
-## What the HTTP baseline holds
+## What the HTTP baselines hold
 
-A baseline keeps only what a run can show between two that agree:
+`baseline-http.txt` and `baseline-http-browser.txt` hold races that a wiredin
+client lost in some of its last four runs and the reference in none of its own.
+None shows in every run. The `more`, `nav` and `idle` tiers need no baseline.
 
 - `wiredin-okhttp 8474`: GOAWAY and RST_STREAM are two writes in both, which
   Nagle's algorithm sometimes joins.
-- `wiredin-curl 8474`: curl waits after a connection error for the server's
-  close or next octet, unless the bad frame came with response octets it had
-  yet to hand on, as here. httpc waits all the same.
-- `wiredin-dotnet 8483` and `wiredin-chrome 8483`: whether the close after a
-  frame too large is a FIN or a reset turns on what is unread by then. The
-  clients' own runs give one of each.
+- `wiredin-dotnet 8474` and `wiredin-dotnet6 8473`: whether octets of the server
+  are unread as the client closes, which makes its FIN a reset.
+- `wiredin-chrome 8485` and `wiredin-firefox 8475`: whether a frame leaves before
+  or after the answer to the one before it, on some stream.
+- `wiredin-chrome 8481`: a last write the server's close cut short.
 
 The .NET and OkHttp lab clients exit with their pools open, as the reference
 processes do, but 100 ms after their last response: Go exits sooner than those
 runtimes, and cut off what was still to be written, or met an answer in flight
-with a reset. The curl one waits 1.2 s after a connection error: curl's request
-fails only once the server sends more or closes, httpc's at once.
+with a reset.
 
-`baseline-http-more.txt` holds the `more` tier's, which the reference clients
-show against their own goldens too:
-
-- curl's two raises of a stream's window, for a response that a WINDOW_UPDATE
-  races, and whether they share a write with what came before (8470, 8478,
-  8486, 8487, 8491, 8492, 8498).
-- .NET's grouping of HEADERS and DATA into writes when a window opens (8491),
-  and its FIN or reset once the server hung up (8496).
-- OkHttp's `RST_STREAM(CANCEL)` for a request given up as the connection goes
-  (8478).
-- Firefox's DATA for a request whose stream the server resets meanwhile (8490).
-
-One line is a difference httpc keeps. On 8492 OkHttp takes a table size of
-2^32-1 for a setting that was never sent, since it keeps the value as an `int`
-in which that is -1, and so announces no size. httpc announces 16384. No server
-we know of sends the value.
+The probes a TCP keep-alive sends to a server that stopped answering are in no
+set. Firefox's were compared once, by dropping what reached port 8477 in the
+probe's network namespace: both it and `wiredin-firefox` probed every second and
+reset the connection 30 s after the last answer.
 
 ## Tiers
 

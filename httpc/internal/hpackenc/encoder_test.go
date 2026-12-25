@@ -3,6 +3,7 @@ package hpackenc
 import (
 	"encoding/hex"
 	"encoding/json"
+	"math"
 	"os"
 	"reflect"
 	"strings"
@@ -530,6 +531,19 @@ func TestAppendRoundTrip(t *testing.T) {
 					}
 				}
 			})
+		}
+	}
+}
+
+// TestIgnoreMaxTableSize checks that a table size of 2^32-1 is announced as the encoder's cap,
+// or dropped under IgnoreMaxTableSize.
+func TestIgnoreMaxTableSize(t *testing.T) {
+	for _, ignore := range []bool{false, true} {
+		e := New(wiredin.HPACKPolicy{MaxTableSize: 16384, IgnoreMaxTableSize: ignore})
+		e.SetMaxDynamicTableSize(math.MaxUint32)
+		block := e.Append(nil, []wiredin.HeaderField{{Name: "a", Value: "b"}})
+		if announced := block[0]&0xe0 == 0x20; announced == ignore {
+			t.Errorf("IgnoreMaxTableSize = %v: block %x announces a size = %v", ignore, block, announced)
 		}
 	}
 }

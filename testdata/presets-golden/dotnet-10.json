@@ -386,6 +386,10 @@
 					{
 						"cause": "stream_window",
 						"action": "fatal"
+					},
+					{
+						"cause": "stream_window_increment",
+						"action": "fatal"
 					}
 				]
 			},
@@ -409,6 +413,7 @@
 		"expect": {
 			"timeout_ms": 1000,
 			"body_on_success": true
-		}
+		},
+		"spelling": "dotnet"
 	}
 }

@@ -4,6 +4,7 @@
 package hpackenc
 
 import (
+	"math"
 	"slices"
 	"strings"
 
@@ -52,6 +53,9 @@ func New(p wiredin.HPACKPolicy) *Encoder {
 // lower of n and the policy's cap, and the next block announces it. An encoder that never
 // inserts ignores it, as .NET does.
 func (e *Encoder) SetMaxDynamicTableSize(n uint32) {
+	if n == math.MaxUint32 && e.policy.IgnoreMaxTableSize {
+		return
+	}
 	n = min(n, e.limit)
 	if e.policy.Insert == wiredin.InsertNone || n == e.table.max && !e.policy.AnnounceUnchanged {
 		return

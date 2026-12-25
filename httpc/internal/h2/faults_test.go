@@ -55,6 +55,7 @@ var _faults = map[string][]rawFrame{
 	"settings-window":        {{typ: http2.FrameSettings, payload: "\x00\x04\x80\x00\x00\x00"}},
 	"settings-max-frame":     {{typ: http2.FrameSettings, payload: "\x00\x05\x00\x00\x00\x01"}},
 	"window-overflow":        {{typ: http2.FrameWindowUpdate, payload: "\x7f\xff\xff\xff"}},
+	"stream-window-zero":     {{typ: http2.FrameWindowUpdate, onStream: true, payload: "\x00\x00\x00\x00"}},
 	"stream-window-overflow": {{typ: http2.FrameWindowUpdate, onStream: true, payload: "\x7f\xff\xff\xff"}},
 }
 
@@ -126,7 +127,7 @@ func faultReaction(t *testing.T, stack wiredin.H2Stack, frames []rawFrame) []str
 			return got
 		case f.typ == http2.FrameGoAway:
 			got = append(got, fmt.Sprintf("GOAWAY %v %q", f.code, f.debug))
-			if stack.GoAway.ErrorLinger { // the client leaves the close to the server
+			if stack.GoAway.ErrorLinger > 0 { // the client leaves the close to the server
 				return append(got, "closed")
 			}
 		case f.typ == http2.FrameRSTStream:

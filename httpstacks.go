@@ -16,10 +16,10 @@ import (
 // Accept-Encoding is what AutomaticDecompression = GZip | Brotli writes, as the lab client
 // and the *arr apps it stands for configure it; .NET itself sends none. DecompressionHandler
 // appends each encoding a caller's Accept-Encoding lacks (EncodingExists compares the token,
-// case aside), so the field appends, and parsing the caller's value respells it. That holds
-// for Accept-Encoding whichever way the app set it. Of the other headers .NET respells only
-// those the app adds with HttpHeaders.Add or a typed property, before the client sees them,
-// so a caller passes those as .NET would write them. Host is pinned: SocketsHttpHandler
+// case aside), so the field appends, and parsing the caller's value respells it, whichever way
+// the app set it. The other headers are respelled as HttpHeaders.Add and the typed properties
+// do, which is how the *arr apps set theirs (Sonarr's ManagedHttpDispatcher); an app that uses
+// TryAddWithoutValidation needs SpellingKept. Host is pinned: SocketsHttpHandler
 // writes Host first even when the caller set it. .NET writes content headers (Content-Type)
 // after the request headers, and Content-Length, pinned, last.
 //
@@ -106,11 +106,13 @@ func dotNetHTTP() HTTPStack {
 					{Cause: CausePushEnabled, Action: RuleIgnore},
 					{Cause: CausePushSetting, Action: RuleIgnore},
 					{Cause: CauseStreamWindow, Action: RuleFatal},
+					{Cause: CauseStreamWindowIncrement, Action: RuleFatal},
 				},
 			},
 			Refused: RefusalNoALPN,
 		},
-		Expect: &ExpectPolicy{Timeout: time.Second, BodyOnSuccess: true},
+		Spelling: SpellingDotNet,
+		Expect:   &ExpectPolicy{Timeout: time.Second, BodyOnSuccess: true},
 		Conn: ConnPolicy{
 			IdleTimeout: 75 * time.Second,
 			ForgetAfter: 30 * time.Second,
@@ -128,6 +130,7 @@ func dotNetHTTP() HTTPStack {
 func dotNet6HTTP() HTTPStack {
 	s := dotNetHTTP()
 	s.H2.Ping.CarryWindowUpdate = false
+	s.Spelling = SpellingDotNet6
 	return s
 }
 
@@ -152,7 +155,8 @@ func dotNet6HTTP() HTTPStack {
 // 16 KiB frames (from source, Http2Stream's EMIT_BUFFER_SIZE), and the HEADERS of one that is
 // slow wait for the first of them, the body's end or another write: on a new connection its
 // SETTINGS ACK sent them (8487). Under a 64 KiB HEADER_TABLE_SIZE (port 8480) it announced its
-// Hpack.Writer cap, 16384.
+// Hpack.Writer cap, 16384, and under one of 2^32-1 nothing (8492): it keeps the value as an
+// int, in which that is the -1 it has for a setting never sent.
 //
 // It lets a server's ENABLE_PUSH 1, a CONTINUATION outside a block and a window past 2^31-1
 // pass, and writes GOAWAY and RST_STREAM over every other broken rule (8483).
@@ -200,6 +204,8 @@ func okHTTP4() HTTPStack {
 				IndexStatic:  StaticSpan(2, 7),
 				Insert:       InsertRegular,
 				MaxTableSize: 16384,
+
+				IgnoreMaxTableSize: true,
 			},
 			Writes: H2Writes{
 				RequestWithPreface: true,
@@ -219,6 +225,7 @@ func okHTTP4() HTTPStack {
 					{Cause: CausePushEnabled, Action: RuleIgnore},
 					{Cause: CauseConnWindow, Action: RuleIgnore},
 					{Cause: CauseStreamWindow, Action: RuleIgnore},
+					{Cause: CauseStreamWindowIncrement, Action: RuleFatal},
 				},
 			},
 		},
@@ -299,8 +306,11 @@ func http10() HTTPStack {
 // a reused h2 connection closed (8490).
 //
 // nghttp2 names most broken rules in its GOAWAY's debug data (port 8483, 8484); "ENBLE" is its
-// own spelling. After such an error it left the socket open until the server closed it
-// or sent more, unless the frame was on its request's stream.
+// own spelling. After such an error it left the socket open for 1.001 s (8484), or until the server closed it
+// or sent more, unless the frame was on its request's stream, and the request failed only
+// then. From source, a transfer rests until the socket is readable or the 1 s of easy_transfer's
+// poll pass, unless a response head, its end or a reset in the same read marked it to run, as
+// on 8474.
 //
 // Over HTTP/1.1 a 2 MiB POST carried Expect: 100-continue and sent its body after 1 s without
 // an answer (8477). From source, that goes for a body above 1 MiB or of unknown length, a
@@ -373,7 +383,7 @@ func curlHTTP() HTTPStack {
 				OnClose:       CloseGoAwayAlways,
 				CloseDebug:    "shutdown\x00",
 				ErrorNoNotify: true,
-				ErrorLinger:   true,
+				ErrorLinger:   1001 * time.Millisecond,
 				Rules: []ErrorRule{
 					{Cause: CauseDataTooLarge, Debug: "too large frame size"},
 					{Cause: CauseFrameTooLarge, Debug: "too large frame size"},
@@ -382,6 +392,11 @@ func curlHTTP() HTTPStack {
 					{Cause: CauseSettingsStreamID, Debug: "SETTINGS: stream_id != 0"},
 					{Cause: CausePingStreamID, Debug: "PING: stream_id != 0"},
 					{Cause: CauseWindowIncrement, Debug: "WINDOW_UPDATE: window_size_increment == 0"},
+					{
+						Cause:  CauseStreamWindowIncrement,
+						Action: RuleFatal,
+						Debug:  "WINDOW_UPDATE: window_size_increment == 0",
+					},
 					{Cause: CausePadding, Debug: "DATA: invalid padding"},
 					{
 						Cause: CauseHeaderBlock,
@@ -555,6 +570,9 @@ func chromeHTTP() HTTPStack {
 			GoAway: GoAwayPolicy{
 				Drain:   DrainClose,
 				OnError: ErrorGoAway,
+
+				TooLargeResets: true, // port 8483, 15 of 16 runs
+
 				Rules: []ErrorRule{
 					{Cause: CauseFrameSize, Debug: "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
 					{Cause: CausePingSize, Debug: "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
@@ -564,6 +582,7 @@ func chromeHTTP() HTTPStack {
 					{Cause: CauseHeadersStreamID, Debug: "Framer error: 1 (INVALID_STREAM_ID)."},
 					{Cause: CauseSettingsStreamID, Debug: "Framer error: 1 (INVALID_STREAM_ID)."},
 					{Cause: CausePingStreamID, Debug: "Framer error: 1 (INVALID_STREAM_ID)."},
+					{Cause: CauseStreamWindowIncrement, Code: H2FlowControlError},
 					{
 						Cause: CauseWindowIncrement,
 						Debug: "Received WINDOW_UPDATE with an invalid delta_window_size 0",
@@ -655,7 +674,10 @@ func chromeHTTP() HTTPStack {
 //
 // It treats idle connections by protocol. Over HTTP/1 it closed one idle for 115 s
 // (network.http.keep-alive.timeout) with close_notify, and probed it with TCP keep-alive
-// every 10 s from 10 s to the close (network.http.tcp_keepalive.short_lived_idle_time).
+// every 10 s from 10 s to the close (network.http.tcp_keepalive.short_lived_idle_time). From
+// source, it probes every 1 s once a probe goes unanswered
+// (network.tcp.keepalive.retry_interval) and gives up 30 s after the last answer
+// (network.tcp.user_timeout), as the lab saw with its server cut off.
 // While a response took 130 s the probes stopped after 62 s (port 8493): from source, 66 s
 // into a request (short_lived_time and a set of unanswered probes) it goes over to one every
 // 600 s (long_lived_idle_time). Over h2 it sent PINGs at about 60 s and
@@ -754,9 +776,11 @@ func firefoxHTTP() HTTPStack {
 			},
 		},
 		Conn: ConnPolicy{
-			IdleTimeout:  115 * time.Second,
-			Hangup:       HangupAtOnce,
-			TCPKeepAlive: 10 * time.Second,
+			IdleTimeout:    115 * time.Second,
+			Hangup:         HangupAtOnce,
+			TCPKeepAlive:   10 * time.Second,
+			ProbeInterval:  time.Second,
+			TCPUserTimeout: 30 * time.Second,
 			LongKeepAlive: &LongKeepAlive{
 				After: 66 * time.Second,
 				Idle:  10 * time.Minute,

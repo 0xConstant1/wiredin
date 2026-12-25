@@ -76,11 +76,15 @@ func isDecimal(s string) bool {
 
 func isToken(s string) bool {
 	for _, c := range []byte(s) {
-		if !isLetter(c) && (c < '0' || c > '9') && !strings.ContainsRune(_tokenSymbols, rune(c)) {
+		if !isTokenByte(c) {
 			return false
 		}
 	}
 	return s != ""
+}
+
+func isTokenByte(c byte) bool {
+	return isLetter(c) || '0' <= c && c <= '9' || strings.IndexByte(_tokenSymbols, c) >= 0
 }
 
 func isLetter(c byte) bool { return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' }

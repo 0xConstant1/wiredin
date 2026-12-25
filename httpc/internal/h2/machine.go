@@ -128,6 +128,7 @@ type machine struct {
 	phase   phase
 	reason  error             // why the connection ended
 	lingers bool              // GoAwayPolicy.ErrorLinger applies to that error
+	woke    bool              // a frame of this read told a request something, as wakes says
 	goAway  *wire.GoAwayError // the server's last GOAWAY
 	streams map[uint32]*stream
 	held    []heldHeaders // in open order
@@ -552,6 +553,7 @@ func (m *machine) onFrame(now time.Time, in inbound) {
 		m.after(now)
 		return
 	}
+	m.woke = m.woke || m.wakes(in)
 	switch in := in.(type) {
 	case inSettings:
 		m.onSettings(in)
@@ -589,7 +591,7 @@ func (m *machine) onFrame(now time.Time, in inbound) {
 		}
 		m.out = appendRSTStream(m.out, in.promised, wire.ErrCodeCancel)
 	case inStreamError:
-		m.streamError(now, in.id, in.code)
+		m.onStreamError(now, in)
 	case inConnError:
 		if in.inHeaders {
 			m.probe(now)
@@ -614,6 +616,7 @@ func startsConn(in inbound) bool {
 
 func (m *machine) onSettings(in inSettings) {
 	if in.ack {
+		m.raiseWindows() // before the ACK counts, since curl raises before it parses
 		m.settingsAcked = true
 		return
 	}
@@ -956,6 +959,38 @@ func (m *machine) onGoAway(now time.Time, in inGoAway) {
 	}
 }
 
+// onStreamError answers a frame at fault on one stream, as the stack's ErrorRule for it says.
+func (m *machine) onStreamError(now time.Time, in inStreamError) {
+	rule := ruleFor(m.stack.GoAway.Rules, in.cause)
+	if rule.Action == wiredin.RuleFatal && m.live(in.id) != nil {
+		m.connError(inConnError{
+			cause:  in.cause,
+			code:   in.code,
+			reason: "a stream error the client ends the connection over",
+			stream: in.id,
+		})
+		return
+	}
+	if rule.Code != 0 {
+		in.code = rule.Code
+	}
+	m.streamError(now, in.id, in.code)
+}
+
+// wakes reports whether in tells a request of the client something it acts on at once: a head,
+// the end of its response or a reset.
+func (m *machine) wakes(in inbound) bool {
+	switch in := in.(type) {
+	case inHeaders:
+		return m.live(in.id) != nil
+	case inData:
+		return in.end && m.live(in.id) != nil
+	case inRSTStream:
+		return m.live(in.id) != nil
+	}
+	return false
+}
+
 // streamError resets a stream whose frames broke a rule.
 func (m *machine) streamError(now time.Time, id uint32, code wire.ErrCode) {
 	if m.live(id) == nil {
@@ -978,7 +1013,7 @@ func (m *machine) ignores(cause wiredin.ConnErrorCause) bool {
 // the rule's code.
 func (m *machine) connError(e inConnError) {
 	m.breakOff(e)
-	m.lingers = m.stack.GoAway.ErrorLinger && m.streams[e.stream] == nil
+	m.lingers = m.stack.GoAway.ErrorLinger > 0 && m.streams[e.stream] == nil && !m.woke
 	m.finish(&wire.ConnError{Cause: e.cause, Code: e.code, Reason: e.reason})
 }
 

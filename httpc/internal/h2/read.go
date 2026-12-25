@@ -9,6 +9,7 @@ import (
 	"io"
 	"math"
 	"strings"
+	"time"
 
 	"golang.org/x/net/http/httpguts"
 	"golang.org/x/net/http2"
@@ -24,6 +25,11 @@ const (
 	// MAX_HEADER_LIST_SIZE, as x/net's Transport does.
 	_defaultMaxHeaderList = 10 << 20
 	_settingLen           = 6
+	// _maxRecord is the most octets of one TLS record, which a reader that must tell the
+	// frames of a record apart from later ones takes whole.
+	_maxRecord = 16 << 10
+	// _rejectedWait bounds the wait for the rest of a frame above SETTINGS_MAX_FRAME_SIZE.
+	_rejectedWait = 50 * time.Millisecond
 )
 
 // reader owns the Framer's read side and the HPACK decoder. It turns frames into inbound
@@ -63,7 +69,12 @@ func newReader(c *Conn, s wiredin.H2Stack) *reader {
 			maxList = int64(st.Value)
 		}
 	}
-	r := &reader{c: c, maxList: maxList, br: bufio.NewReader(c.nc), rules: s.GoAway.Rules}
+	r := &reader{c: c, maxList: maxList, rules: s.GoAway.Rules}
+	size := 4 << 10 // bufio's default
+	if s.GoAway.ErrorLinger > 0 {
+		size = _maxRecord
+	}
+	r.br = bufio.NewReaderSize(c.nc, size)
 	r.fr = http2.NewFramer(nil, r.br)
 	r.fr.SetMaxReadFrameSize(maxFrame)
 	// x/net's order check rejects the CONTINUATIONs of a PUSH_PROMISE, so next checks.
@@ -74,15 +85,17 @@ func newReader(c *Conn, s wiredin.H2Stack) *reader {
 }
 
 func (r *reader) run() {
+	joined := false
 	for {
 		early := r.br.Buffered() > 0
+		joined = joined && early
 		in, err := r.next()
 		if err != nil {
 			r.c.ioErr <- fmt.Errorf("%w: read: %w", errConnLost, err)
 			return
 		}
 		select {
-		case <-r.c.looped:
+		case <-r.c.deaf:
 			if early {
 				continue // it came along with what ended the connection
 			}
@@ -93,16 +106,23 @@ func (r *reader) run() {
 		if in == nil {
 			continue
 		}
+		if r.rejected > 0 && r.c.errorLinger == 0 && !r.c.tooLargeResets {
+			// The connection ends whatever this reads, which only decides between a FIN and a
+			// reset. A server that stops halfway holds the error up for no longer than this.
+			_ = r.c.nc.SetReadDeadline(time.Now().Add(_rejectedWait))
+			_, _ = r.br.Discard(r.rejected)
+		}
 		select {
-		case r.c.frames <- in:
-		case <-r.c.looped:
+		case r.c.frames <- arrival{in: in, joined: joined}:
+			joined = true
+		case <-r.c.deaf:
 			r.linger()
 			return
 		}
 		if _, ok := in.(inConnError); ok {
 			// Octets left unread would turn the close into a reset, which can cost the server
 			// our GOAWAY. The loop closes the socket, which ends this.
-			if r.c.errorLinger {
+			if r.c.errorLinger > 0 {
 				r.linger()
 			} else {
 				_, _ = io.Copy(io.Discard, r.br)
@@ -115,7 +135,7 @@ func (r *reader) run() {
 // linger waits, under ErrorLinger, for what the server does after a connection error, and has
 // the close reset the connection when it sent more.
 func (r *reader) linger() {
-	if !r.c.errorLinger {
+	if r.c.errorLinger == 0 {
 		return
 	}
 	if _, err := r.br.Discard(r.rejected); err != nil {
@@ -202,7 +222,11 @@ func (r *reader) next() (inbound, error) {
 // error only when the socket failed.
 func (r *reader) frameErr(fh http2.FrameHeader, err error) (inbound, error) {
 	if se, ok := errors.AsType[http2.StreamError](err); ok {
-		return inStreamError{id: se.StreamID, code: wire.ErrCode(se.Code)}, nil
+		in := inStreamError{id: se.StreamID, code: wire.ErrCode(se.Code)}
+		if fh.Type == http2.FrameWindowUpdate {
+			in.cause = wiredin.CauseStreamWindowIncrement
+		}
+		return in, nil
 	}
 	ce, ok := errors.AsType[http2.ConnectionError](err)
 	if !ok {
@@ -223,7 +247,7 @@ func onStream(in inbound, id uint32) inbound {
 		return in
 	}
 	switch e.cause {
-	case wiredin.CauseSettingsStreamID, wiredin.CausePingStreamID, wiredin.CauseWindowIncrement:
+	case wiredin.CauseSettingsStreamID, wiredin.CausePingStreamID:
 		e.stream = id
 	}
 	return e

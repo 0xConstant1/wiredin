@@ -279,12 +279,15 @@ func TestRoundTripperHeaderOrderH1(t *testing.T) {
 	tests := []struct {
 		preset string
 		want   []string
+		alpha  string
 	}{
 		{
-			// Host pinned first, the caller's slot, then the library's fields.
+			// Host pinned first, the caller's slot, then the library's fields. .NET joins
+			// the values of a header.
 			preset: "dotnet-10",
-			want: []string{"Host", "Accept", "User-Agent", "X-Alpha", "X-Alpha", "X-Zeta",
+			want: []string{"Host", "Accept", "User-Agent", "X-Alpha", "X-Zeta",
 				"Accept-Encoding", "Content-Type", "Content-Length"},
+			alpha: "X-Alpha: a1, a2\r\n",
 		},
 		{
 			// User-Agent is a template name, so it leads the caller's slot; the template
@@ -292,6 +295,7 @@ func TestRoundTripperHeaderOrderH1(t *testing.T) {
 			preset: "okhttp-jvm-25",
 			want: []string{"User-Agent", "Accept", "X-Alpha", "X-Alpha", "X-Zeta",
 				"Content-Type", "Content-Length", "Host", "Connection", "Accept-Encoding"},
+			alpha: "X-Alpha: a1\r\nX-Alpha: a2\r\n",
 		},
 	}
 
@@ -312,7 +316,7 @@ func TestRoundTripperHeaderOrderH1(t *testing.T) {
 			if got := headNames(head); !slices.Equal(got, tt.want) {
 				t.Errorf("wire order %q, want %q\n%s", got, tt.want, head)
 			}
-			if !strings.Contains(head, "X-Alpha: a1\r\nX-Alpha: a2\r\n") {
+			if !strings.Contains(head, tt.alpha) {
 				t.Errorf("X-Alpha's values out of order:\n%s", head)
 			}
 		})
@@ -327,7 +331,7 @@ func TestRoundTripperHeaderOrderH2(t *testing.T) {
 		{
 			preset: "dotnet-10",
 			want: []string{":method", ":scheme", ":authority", ":path", "accept",
-				"user-agent", "x-alpha", "x-alpha", "x-zeta", "accept-encoding", "content-type"},
+				"user-agent", "x-alpha", "x-zeta", "accept-encoding", "content-type"},
 		},
 		{
 			preset: "okhttp-jvm-25",

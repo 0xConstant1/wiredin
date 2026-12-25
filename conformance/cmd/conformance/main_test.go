@@ -78,6 +78,35 @@ func TestDiffBaselineSuppresses(t *testing.T) {
 	}
 }
 
+// TestGoldenAdd checks that golden -add keeps only runs unlike the goldens there are, and that
+// diff then takes a run like any of them.
+func TestGoldenAdd(t *testing.T) {
+	lab := newLab(t, dotnetRefs)
+	command := func(args ...string) int {
+		t.Helper()
+		var out bytes.Buffer
+		code := run(append(args, "-lab", lab, "-tier", "ci"), &out)
+		t.Log(out.String())
+		return code
+	}
+	for _, alert := range []int{40, 71, 40, 71} {
+		writeJSON(t, filepath.Join(lab, "results", "transcripts", "dotnet", "8441.json"), alertTranscript("dotnet", alert))
+		if code := command("golden", "-add"); code != 0 {
+			t.Fatalf("golden -add = %d", code)
+		}
+	}
+	files, _ := filepath.Glob(filepath.Join(lab, "..", "golden", "dotnet", "*.json"))
+	if len(files) != 2 {
+		t.Fatalf("goldens %q, want 8441.json and 8441~2.json", files)
+	}
+	for alert, want := range map[int]int{40: 0, 71: 0, 80: 1} {
+		writeJSON(t, filepath.Join(lab, "results", "transcripts", "wiredin-dotnet", "8441.json"), alertTranscript("wiredin-dotnet", alert))
+		if code := command("diff"); code != want {
+			t.Errorf("diff of alert %d = %d, want %d", alert, code, want)
+		}
+	}
+}
+
 func TestDiffMissingClientTranscript(t *testing.T) {
 	lab := newLab(t, dotnetRefs)
 	writeJSON(t, filepath.Join(lab, "..", "golden", "dotnet", "8441.json"), alertTranscript("dotnet", 40))

@@ -61,6 +61,8 @@ func fullHTTPStack() HTTPStack {
 				NoIndex:     []string{":path", "etag"},
 				Literal:     NameLast,
 
+				IgnoreMaxTableSize: true,
+
 				AnnounceUnchanged: true,
 				NeverShortCookies: true,
 				MaxEntryPercent:   75,
@@ -87,7 +89,7 @@ func fullHTTPStack() HTTPStack {
 				Drain:   DrainClose,
 				OnError: ErrorGoAwayAndResets,
 				OnClose: CloseGoAway, CloseDebug: "bye\x00", ErrorNoNotify: true,
-				ErrorLinger: true, OnHangup: true,
+				ErrorLinger: time.Second, OnHangup: true, TooLargeResets: true,
 				Rules: []ErrorRule{
 					{Cause: CauseFrameSize, Debug: "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
 					{Cause: CausePush, Code: H2InternalError},
@@ -105,6 +107,7 @@ func fullHTTPStack() HTTPStack {
 		Expect: &ExpectPolicy{
 			Timeout: time.Second, Above: 1 << 20, BodyOnSuccess: true, Retry417: true,
 		},
+		Spelling: SpellingDotNet6,
 		Conn: ConnPolicy{
 			IdleTimeout:    time.Minute,
 			IdleCheck:      IdleOnRequest,
@@ -112,6 +115,9 @@ func fullHTTPStack() HTTPStack {
 			MaxAge:         24 * time.Hour,
 			Hangup:         HangupAtOnce,
 			ForgetAfter:    30 * time.Second,
+			TCPKeepAlive:   10 * time.Second,
+			ProbeInterval:  time.Second,
+			TCPUserTimeout: 30 * time.Second,
 			LongKeepAlive:  &LongKeepAlive{After: 66 * time.Second, Idle: 10 * time.Minute},
 			Retry: RetryPolicy{
 				H1Stale:         Resend{Mode: RetryNoBody, Max: 3, EOFOnly: true},
@@ -594,6 +600,31 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 			want: "conn: negative TCP keep-alive -1s",
 		},
 		{
+			name: "negative error linger",
+			give: func(s *HTTPStack) { s.H2.GoAway.ErrorLinger = -time.Second },
+			want: "h2: negative error linger -1s",
+		},
+		{
+			name: "negative probe interval",
+			give: func(s *HTTPStack) { s.Conn.ProbeInterval = -time.Second },
+			want: "conn: negative TCP keep-alive probe interval -1s",
+		},
+		{
+			name: "negative user timeout",
+			give: func(s *HTTPStack) { s.Conn.TCPUserTimeout = -1 },
+			want: "conn: negative TCP user timeout -1ns",
+		},
+		{
+			name: "probe interval without a keep-alive",
+			give: func(s *HTTPStack) { s.Conn.TCPKeepAlive = 0 },
+			want: "conn: a TCP keep-alive probe interval without a TCP keep-alive",
+		},
+		{
+			name: "unknown header spelling",
+			give: func(s *HTTPStack) { s.Spelling = SpellingDotNet6 + 1 },
+			want: "unknown header spelling 3",
+		},
+		{
 			name: "unknown retry mode",
 			give: func(s *HTTPStack) { s.Conn.Retry.H1Stale.Mode = RetryNoBody + 1 },
 			want: "conn: retry h1 stale: unknown mode 4",
@@ -661,7 +692,7 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		{
 			name: "unknown conn error cause",
 			give: func(s *HTTPStack) { s.Conn.Retry.ConnErrorCauses[0] = CausePush + 1 },
-			want: "conn: retry conn error: unknown cause 27",
+			want: "conn: retry conn error: unknown cause 28",
 		},
 		{
 			name: "conn error cause twice",
@@ -724,7 +755,7 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		},
 		{
 			name: "error rule's goaway under ErrorClose",
-			give: func(s *HTTPStack) { s.H2.GoAway.OnError, s.H2.GoAway.ErrorLinger = ErrorClose, false },
+			give: func(s *HTTPStack) { s.H2.GoAway.OnError, s.H2.GoAway.ErrorLinger = ErrorClose, 0 },
 			want: "h2: error rule for cause 1: a GOAWAY under ErrorClose",
 		},
 		{
@@ -732,12 +763,12 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 			give: func(s *HTTPStack) {
 				s.H2.GoAway.Rules[0] = ErrorRule{Cause: CauseCompression, Action: RuleIgnore}
 			},
-			want: "h2: error rule for cause 17: the cause cannot be ignored",
+			want: "h2: error rule for cause 18: the cause cannot be ignored",
 		},
 		{
 			name: "error rule writes a goaway for an ignored cause",
 			give: func(s *HTTPStack) { s.H2.GoAway.Rules[3].Debug = "x" },
-			want: "h2: error rule for cause 18: a GOAWAY for an ignored cause",
+			want: "h2: error rule for cause 19: a GOAWAY for an ignored cause",
 		},
 		{
 			name: "error rule makes a connection error fatal",
@@ -774,7 +805,7 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		{
 			name: "error rule for unknown cause",
 			give: func(s *HTTPStack) { s.H2.GoAway.Rules[0].Cause = CausePingTimeout + 1 },
-			want: "h2: error rule for cause 28: unknown cause",
+			want: "h2: error rule for cause 29: unknown cause",
 		},
 		{
 			name: "error rule twice",

@@ -10,11 +10,11 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.22.0.18:42718",
-			"accepted": "2026-12-25T00:59:34.696957073Z",
+			"remote": "172.22.0.4:56532",
+			"accepted": "2026-12-25T07:40:15.97154634Z",
 			"requests": [
 				{
-					"at": 879.066,
+					"at": 171.889,
 					"server_bytes": 0,
 					"head": "POST /api?t=post HTTP/1.1\r\nHost: http-dotnet6-more.lab:8477\r\nUser-Agent: lab/dotnet/h1-expect\r\nExpect: 100-continue\r\nAccept-Encoding: gzip, br\r\nContent-Type: application/octet-stream\r\nContent-Length: 1024\r\n\r\n",
 					"body": "length",
@@ -23,8 +23,8 @@
 			],
 			"close": {
 				"how": "fin",
-				"at": 2106.885,
-				"idle": 179.0050000000001
+				"at": 1283.119,
+				"idle": 109.8409999999999
 			},
 			"records": [
 				208,
@@ -32,6 +32,35 @@
 			],
 			"writes": [
 				1,
+				1
+			]
+		},
+		{
+			"port": 8477,
+			"sni": "http-dotnet6-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.4:56534",
+			"accepted": "2026-12-25T07:40:19.358970419Z",
+			"requests": [
+				{
+					"at": 14.066,
+					"server_bytes": 0,
+					"head": "GET /headers HTTP/1.1\r\nHost: http-dotnet6-more.lab:8477\r\nUser-Agent: lab/dotnet/headers\r\nAccept: text/html; q=0.90, application/json; charset=utf-8, */*; Q=0.5\r\nAccept-Language: en-US, en; q=0.5\r\nCache-Control: no-cache, max-age=0\r\nIf-None-Match: \"a\", W/\"b\"\r\nReferer: https://example.com/\r\nX-Request-ID: 7 ,8\r\nx-twice: 1, 2\r\nCookie: a=1, b=2\r\nAccept-Encoding: gzip, br\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 24.201,
+				"idle": 10.038
+			},
+			"records": [
+				372
+			],
+			"writes": [
 				1
 			]
 		}

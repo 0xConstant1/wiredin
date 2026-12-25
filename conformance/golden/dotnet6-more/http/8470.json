@@ -10,11 +10,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.22.0.18:46746",
-			"accepted": "2026-12-25T00:59:30.85191879Z",
+			"remote": "172.22.0.4:50764",
+			"accepted": "2026-12-25T07:40:14.597698168Z",
 			"frames": [
 				{
-					"at": 748.875,
+					"at": 212.73,
 					"server_bytes": 15,
 					"type": "SETTINGS",
 					"len": 12,
@@ -30,21 +30,21 @@
 					]
 				},
 				{
-					"at": 748.896,
+					"at": 212.765,
 					"server_bytes": 15,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 67043329
 				},
 				{
-					"at": 789.964,
+					"at": 224.888,
 					"server_bytes": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 877.559,
+					"at": 236.069,
 					"server_bytes": 24,
 					"type": "HEADERS",
 					"flags": 5,
@@ -96,14 +96,14 @@
 					]
 				},
 				{
-					"at": 927.325,
+					"at": 239.733,
 					"server_bytes": 58,
 					"type": "PING",
 					"len": 8,
 					"ping": "ffffffffffffffff"
 				},
 				{
-					"at": 1249.011,
+					"at": 340.349,
 					"server_bytes": 75,
 					"type": "HEADERS",
 					"flags": 5,
@@ -155,7 +155,7 @@
 					]
 				},
 				{
-					"at": 1251.715,
+					"at": 341.158,
 					"server_bytes": 99,
 					"type": "PING",
 					"len": 8,
@@ -164,7 +164,7 @@
 			],
 			"server": [
 				{
-					"at": 243.38,
+					"at": 47.515,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -176,14 +176,14 @@
 					]
 				},
 				{
-					"at": 749.033,
+					"at": 212.871,
 					"end": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 877.68,
+					"at": 236.185,
 					"end": 58,
 					"type": "HEADERS",
 					"flags": 4,
@@ -191,7 +191,7 @@
 					"len": 13
 				},
 				{
-					"at": 877.68,
+					"at": 236.185,
 					"end": 58,
 					"type": "DATA",
 					"flags": 1,
@@ -199,7 +199,7 @@
 					"len": 3
 				},
 				{
-					"at": 928.537,
+					"at": 239.904,
 					"end": 75,
 					"type": "PING",
 					"flags": 1,
@@ -207,7 +207,7 @@
 					"ping": "ffffffffffffffff"
 				},
 				{
-					"at": 1249.174,
+					"at": 340.549,
 					"end": 99,
 					"type": "HEADERS",
 					"flags": 4,
@@ -215,7 +215,7 @@
 					"len": 3
 				},
 				{
-					"at": 1249.174,
+					"at": 340.549,
 					"end": 99,
 					"type": "DATA",
 					"flags": 1,
@@ -223,7 +223,7 @@
 					"len": 3
 				},
 				{
-					"at": 1251.809,
+					"at": 341.264,
 					"end": 116,
 					"type": "PING",
 					"flags": 1,
@@ -233,8 +233,8 @@
 			],
 			"close": {
 				"how": "fin",
-				"at": 1349.34,
-				"idle": 97.53099999999995
+				"at": 348.705,
+				"idle": 7.440999999999974
 			},
 			"records": [
 				58,
@@ -247,6 +247,210 @@
 			"writes": [
 				1,
 				1,
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8470,
+			"sni": "http-dotnet6-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.4:56860",
+			"accepted": "2026-12-25T07:40:18.938739328Z",
+			"frames": [
+				{
+					"at": 232.851,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 12,
+					"settings": [
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 65535
+						}
+					]
+				},
+				{
+					"at": 232.9,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 67043329
+				},
+				{
+					"at": 245.477,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 257.581,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 1,
+					"len": 258,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-dotnet6-more.lab:8470"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/headers"
+						},
+						{
+							"rep": "without",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/dotnet/headers"
+						},
+						{
+							"rep": "without",
+							"index": 19,
+							"name": "accept",
+							"value": "text/html; q=0.90, application/json; charset=utf-8, */*; Q=0.5"
+						},
+						{
+							"rep": "without",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US, en; q=0.5"
+						},
+						{
+							"rep": "without",
+							"index": 24,
+							"name": "cache-control",
+							"value": "no-cache, max-age=0"
+						},
+						{
+							"rep": "without",
+							"index": 41,
+							"name": "if-none-match",
+							"value": "\"a\", W/\"b\""
+						},
+						{
+							"rep": "without",
+							"index": 51,
+							"name": "referer",
+							"value": "https://example.com/"
+						},
+						{
+							"rep": "without",
+							"name": "x-request-id",
+							"value": "7 ,8"
+						},
+						{
+							"rep": "without",
+							"name": "x-twice",
+							"value": "1, 2"
+						},
+						{
+							"rep": "without",
+							"index": 32,
+							"name": "cookie",
+							"value": "a=1, b=2"
+						},
+						{
+							"rep": "without",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, br"
+						}
+					]
+				},
+				{
+					"at": 261.205,
+					"server_bytes": 58,
+					"type": "PING",
+					"len": 8,
+					"ping": "ffffffffffffffff"
+				}
+			],
+			"server": [
+				{
+					"at": 46.645,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 233.064,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 257.755,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 257.755,
+					"end": 58,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 261.34,
+					"end": 75,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "ffffffffffffffff"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 444.568,
+				"idle": 183.228
+			},
+			"records": [
+				58,
+				9,
+				267,
+				17
+			],
+			"writes": [
 				1,
 				1,
 				1,

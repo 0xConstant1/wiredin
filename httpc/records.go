@@ -3,7 +3,6 @@ package httpc
 import (
 	"net"
 	"sync"
-	"time"
 
 	"github.com/0xConstant1/wiredin"
 	"github.com/0xConstant1/wiredin/httpc/internal/wire"
@@ -94,7 +93,7 @@ func (c *tlsConn) WriteRecords(records ...[]byte) error {
 // setKeepAlive sets the TCP keep-alive of the socket under nc as a dialer's KeepAlive does,
 // with 0 for none. A socket that is not TCP, such as a caller's dialer may return, is left
 // alone.
-func setKeepAlive(nc net.Conn, d time.Duration) {
+func setKeepAlive(nc net.Conn, cfg net.KeepAliveConfig) {
 	if tc, ok := nc.(*tlsConn); ok {
 		nc = tc.raw.Conn
 	}
@@ -104,5 +103,5 @@ func setKeepAlive(nc net.Conn, d time.Duration) {
 	if !ok {
 		return
 	}
-	_ = ka.SetKeepAliveConfig(net.KeepAliveConfig{Enable: d > 0, Idle: d, Interval: d})
+	_ = ka.SetKeepAliveConfig(cfg)
 }

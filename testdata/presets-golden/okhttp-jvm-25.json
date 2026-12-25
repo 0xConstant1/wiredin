@@ -405,7 +405,8 @@
 					]
 				],
 				"insert": "regular",
-				"max_table_size": 16384
+				"max_table_size": 16384,
+				"ignore_max_table_size": true
 			},
 			"writes": {
 				"request_with_preface": true,
@@ -433,6 +434,10 @@
 					{
 						"cause": "stream_window",
 						"action": "ignore"
+					},
+					{
+						"cause": "stream_window_increment",
+						"action": "fatal"
 					}
 				]
 			},

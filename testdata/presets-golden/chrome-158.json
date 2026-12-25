@@ -563,6 +563,7 @@
 			"goaway": {
 				"drain": "close",
 				"on_error": "goaway",
+				"too_large_resets": true,
 				"rules": [
 					{
 						"cause": "frame_size",
@@ -595,6 +596,10 @@
 					{
 						"cause": "ping_stream_id",
 						"debug": "Framer error: 1 (INVALID_STREAM_ID)."
+					},
+					{
+						"cause": "stream_window_increment",
+						"code": "FLOW_CONTROL_ERROR"
 					},
 					{
 						"cause": "window_increment",

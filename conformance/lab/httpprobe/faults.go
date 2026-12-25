@@ -81,6 +81,9 @@ var _faults = map[string][]rawFrame{
 	"settings-window":    {{typ: http2.FrameSettings, payload: []byte{0, 4, 0x80, 0, 0, 0}}},
 	"settings-max-frame": {{typ: http2.FrameSettings, payload: []byte{0, 5, 0, 0, 0, 1}}},
 
+	// CauseStreamWindowIncrement.
+	"stream-window-zero": {{typ: http2.FrameWindowUpdate, onStream: true, payload: make([]byte, 4)}},
+
 	// CauseConnWindow and CauseStreamWindow.
 	"window-overflow":        {{typ: http2.FrameWindowUpdate, payload: []byte{0x7f, 0xff, 0xff, 0xff}}},
 	"stream-window-overflow": {{typ: http2.FrameWindowUpdate, onStream: true, payload: []byte{0x7f, 0xff, 0xff, 0xff}}},

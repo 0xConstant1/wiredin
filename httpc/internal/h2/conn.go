@@ -22,8 +22,6 @@ const (
 	_writeHighWater = 64 << 10
 	// _closeFlush bounds the last socket writes, such as our GOAWAY, once a connection ends.
 	_closeFlush = 250 * time.Millisecond
-	// _lingerMax bounds how long GoAwayPolicy.ErrorLinger waits for the server's close.
-	_lingerMax = time.Minute
 	// _bodyChunk is the most request body bytes one send hands the loop.
 	_bodyChunk = 16 << 10
 )
@@ -45,21 +43,23 @@ type Conn struct {
 	onGone func(*Conn, error)
 	// controlRecords cuts each write into records as H2Writes.ControlRecords says.
 	controlRecords  bool
-	headersWithBody bool // H2Writes.HeadersWithBody
-	bodyFirst       bool // H2Writes.BodyFirst
-	dataFilled      bool // H2Writes.Data is DataFilled
-	emptyInHeaders  bool // EmptyBodyInHeaders
-	errorNoNotify   bool // GoAwayPolicy.ErrorNoNotify
-	errorLinger     bool // GoAwayPolicy.ErrorLinger
-	unread          bool // the server sent more after the end; the reader's until it returns
+	headersWithBody bool          // H2Writes.HeadersWithBody
+	bodyFirst       bool          // H2Writes.BodyFirst
+	dataFilled      bool          // H2Writes.Data is DataFilled
+	emptyInHeaders  bool          // EmptyBodyInHeaders
+	errorNoNotify   bool          // GoAwayPolicy.ErrorNoNotify
+	tooLargeResets  bool          // GoAwayPolicy.TooLargeResets
+	errorLinger     time.Duration // GoAwayPolicy.ErrorLinger
+	unread          bool          // the server sent more after the end; the reader's until it returns
 
 	ops     chan op       // unbuffered: callers → loop
-	frames  chan inbound  // unbuffered: reader → loop, frames in memory the loop may keep
+	frames  chan arrival  // unbuffered: reader → loop, frames in memory the loop may keep
 	ioErr   chan error    // size 2: the reader's and the writer's single failure each
 	kick    chan struct{} // size 1: loop → writer, "pending is not empty"
 	drained chan struct{} // size 1: writer → loop, queued fell under _writeHighWater
 	quit    chan struct{} // closed by Close and Abort
 	aborted atomic.Bool   // Abort came first
+	deaf    chan struct{} // closed once the loop takes no more frames
 	looped  chan struct{} // closed once the loop takes no more input
 	done    chan struct{} // closed once the loop, reader and writer returned
 
@@ -94,13 +94,15 @@ func New(
 		dataFilled:      s.Writes.Data == wiredin.DataFilled,
 		emptyInHeaders:  s.EmptyBodyInHeaders,
 		errorNoNotify:   s.GoAway.ErrorNoNotify,
+		tooLargeResets:  s.GoAway.TooLargeResets,
 		errorLinger:     s.GoAway.ErrorLinger,
 		ops:             make(chan op),
-		frames:          make(chan inbound),
+		frames:          make(chan arrival),
 		ioErr:           make(chan error, 2),
 		kick:            make(chan struct{}, 1),
 		drained:         make(chan struct{}, 1),
 		quit:            make(chan struct{}),
+		deaf:            make(chan struct{}),
 		looped:          make(chan struct{}),
 		done:            make(chan struct{}),
 	}
@@ -373,6 +375,13 @@ func (opConsumed) isOp() {}
 func (opReset) isOp()    {}
 func (opClose) isOp()    {}
 
+// arrival is a server's frame on its way to the loop. joined is set when it came in one read
+// with the frame before it.
+type arrival struct {
+	in     inbound
+	joined bool
+}
+
 // loop is the state the loop goroutine owns.
 type loop struct {
 	c     *Conn
@@ -396,9 +405,12 @@ func (l *loop) run() {
 	for l.m.ended() == nil {
 		var now time.Time
 		select {
-		case in := <-c.frames:
+		case f := <-c.frames:
 			now = time.Now()
-			l.m.onFrame(now, in)
+			if !f.joined {
+				l.m.woke = false
+			}
+			l.m.onFrame(now, f.in)
 		case o := <-c.ops:
 			now = time.Now()
 			l.apply(now, o)
@@ -438,7 +450,9 @@ func (l *loop) settle(now time.Time) {
 	if !l.m.accepting() {
 		l.c.gate.shut()
 	}
-	l.deliver(now)
+	if !l.m.lingers { // else end tells the streams, once the wait is over
+		l.deliver(now)
+	}
 	if writes := l.m.flush(); len(writes) > 0 {
 		n := 0
 		for _, w := range writes {
@@ -635,10 +649,17 @@ func (l *loop) end() {
 	c.gate.shut()
 	l.timer.Stop()
 	_ = c.nc.SetWriteDeadline(time.Now().Add(_closeFlush))
+	close(c.deaf)
+	reset := false
+	if l.m.lingers {
+		reset = l.linger() && c.unread
+		l.deliver(time.Now())
+	}
 	close(c.looped)
 	<-l.writeDone
-	_, broken := errors.AsType[*wire.ConnError](err)
-	if l.m.lingers && l.linger() && c.unread {
+	ce, broken := errors.AsType[*wire.ConnError](err)
+	if reset || broken && c.tooLargeResets && (ce.Cause == wiredin.CauseDataTooLarge ||
+		ce.Cause == wiredin.CauseFrameTooLarge) {
 		wire.ResetOnClose(c.nc)
 	}
 	if c.aborted.Load() || broken && c.errorNoNotify {
@@ -652,18 +673,47 @@ func (l *loop) end() {
 	close(c.done)
 }
 
-// linger waits for the server to close the socket or to send more, which ends the reader, but no
-// longer than _lingerMax or the client's Close. It reports whether the reader ended.
+// linger waits for the server to close the socket or to send more, which ends the reader, or for
+// the client's Close, a request that sends more body, or ErrorLinger's end. It reports
+// whether the reader ended.
 func (l *loop) linger() bool {
-	t := time.NewTimer(_lingerMax)
+	t := time.NewTimer(l.c.errorLinger)
 	defer t.Stop()
-	select {
-	case <-l.readDone:
-		return true
-	case <-t.C:
-	case <-l.c.quit:
+	for {
+		select {
+		case <-l.readDone:
+			return true
+		case o := <-l.c.ops:
+			if !l.applyLast(o) {
+				return false
+			}
+		case <-t.C:
+			return false
+		case <-l.c.quit:
+			return false
+		}
 	}
-	return false
+}
+
+// applyLast is apply for a connection that lingers, whose streams the machine no longer holds. It
+// reports false for request body, which finds the connection ended.
+func (l *loop) applyLast(o op) bool {
+	switch o := o.(type) {
+	case opOpen:
+		l.c.gate.release()
+		l.fail(time.Now(), o.cl, l.m.ended())
+	case opRelease:
+		l.c.gate.release()
+	case opSend:
+		o.cl.sent <- sendResult{err: errStreamClosed}
+		return !l.live(o.cl)
+	case opReset:
+		l.fail(time.Now(), o.cl, o.err)
+	case opClose:
+		o.cl.discard()
+		l.leave(o.cl)
+	}
+	return true
 }
 
 // gate lets a pool reserve streams without racing the loop's decision to stop taking

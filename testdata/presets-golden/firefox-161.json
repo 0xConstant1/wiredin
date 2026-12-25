@@ -582,6 +582,8 @@
 			"idle_timeout_ms": 115000,
 			"hangup": "at_once",
 			"tcp_keep_alive_ms": 10000,
+			"probe_interval_ms": 1000,
+			"tcp_user_timeout_ms": 30000,
 			"long_keep_alive": {
 				"after_ms": 66000,
 				"idle_ms": 600000

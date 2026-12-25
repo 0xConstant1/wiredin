@@ -106,6 +106,7 @@ func TestLabGoAway(t *testing.T) {
 				if got := fmt.Sprintf("%v %q", f.code, f.debug); got != want {
 					t.Errorf("GOAWAY = %s, want %s", got, want)
 				}
+				tc.s.nc.Close() // curl's request waits for it
 				if _, ok := errors.AsType[*wire.ConnError](await(t, rt).err); !ok {
 					t.Error("the request did not fail with a ConnError")
 				}

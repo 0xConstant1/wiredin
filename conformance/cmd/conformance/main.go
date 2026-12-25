@@ -61,6 +61,7 @@ func run(args []string, stdout io.Writer) int {
 	lab := fs.String("lab", "lab", "the lab directory")
 	tier := fs.String("tier", "ci", "reference tier, as named in refs.json")
 	baseline := fs.String("baseline", "", "diff lines to tolerate")
+	add := fs.Bool("add", false, "golden keeps the goldens there are and adds the runs that differ from each")
 	prefix := fs.String("prefix", "wiredin-", "the client under test for profile p is <prefix>p")
 	layerName := fs.String("layer", "tls", "tls or http")
 	if err := fs.Parse(args[1:]); err != nil {
@@ -84,7 +85,7 @@ func run(args []string, stdout io.Writer) int {
 	case args[0] == "record":
 		err = l.record(*lab, stdout)
 	case args[0] == "golden":
-		err = golden(l, *lab, *tier)
+		err = golden(l, *lab, *tier, *add, stdout)
 	case args[0] == "diff":
 		code, err = diff(l, *lab, *tier, *prefix, *baseline, stdout)
 	default:
@@ -183,7 +184,11 @@ func steps(l layer, path string, stdout io.Writer) error {
 
 // golden copies each reference client's files of the layer to its goldens,
 // replacing the ones there.
-func golden(l layer, lab, tier string) error {
+// golden makes the reference clients' transcripts the goldens. With add it keeps the goldens there
+// are, and stores a transcript as another variant of its port's, <port>~<n>.json, when a
+// connection of it differs from every variant's. It refuses one with fewer connections than the
+// golden, which a set cut short by LAB_MODES leaves.
+func golden(l layer, lab, tier string, add bool, stdout io.Writer) error {
 	profiles, byProfile, err := loadRefs(lab, tier)
 	if err != nil {
 		return err
@@ -203,6 +208,9 @@ func golden(l layer, lab, tier string) error {
 		dst := filepath.Join(lab, "..", "golden", name, l.dir)
 		old, _ := filepath.Glob(filepath.Join(dst, "*.json"))
 		for _, f := range old {
+			if add {
+				break
+			}
 			if err := os.Remove(f); err != nil {
 				return err
 			}
@@ -215,12 +223,61 @@ func golden(l layer, lab, tier string) error {
 			if err != nil {
 				return err
 			}
-			if err := os.WriteFile(filepath.Join(dst, filepath.Base(f)), b, 0o644); err != nil {
+			to := filepath.Join(dst, filepath.Base(f))
+			if add {
+				if to, err = variantPath(l, f, dst); err != nil {
+					return err
+				}
+			}
+			if to == "" {
+				continue
+			}
+			if add && filepath.Base(to) != filepath.Base(f) {
+				fmt.Fprintf(stdout, "%s: added %s\n", name, filepath.Base(to))
+			}
+			if err := os.WriteFile(to, b, 0o644); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+// variantPath returns where transcript f goes among the goldens in dst, "" when they have it.
+func variantPath(l layer, f, dst string) (string, error) {
+	got, err := l.shape(f)
+	if err != nil {
+		return "", err
+	}
+	port := portOf(f)
+	known, err := variants(l, dst, port)
+	if err != nil {
+		return "", err
+	}
+	switch {
+	case len(known) == 0:
+		return filepath.Join(dst, fmt.Sprintf("%d.json", port)), nil
+	case len(got.Conns) < len(known[0].Conns):
+		return "", fmt.Errorf("%s has %d connections, its golden %d", f, len(got.Conns), len(known[0].Conns))
+	case len(diffVariants("", port, known, got, nil)) == 0:
+		return "", nil
+	}
+	return filepath.Join(dst, fmt.Sprintf("%d~%d.json", port, len(known)+1)), nil
+}
+
+// variants reads the goldens of port in dir: <port>.json, then <port>~2.json and on.
+func variants(l layer, dir string, port int) ([]transcript.Shape, error) {
+	var out []transcript.Shape
+	for name := fmt.Sprintf("%d.json", port); ; name = fmt.Sprintf("%d~%d.json", port, len(out)+1) {
+		s, err := l.shape(filepath.Join(dir, name))
+		if os.IsNotExist(err) {
+			return out, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
 }
 
 func readJSON(path string, v any) error {
@@ -270,23 +327,29 @@ func diff(l layer, lab, tier, prefix, baseline string, stdout io.Writer) (int, e
 	}
 	code := 0
 	for _, p := range profiles {
-		goldens, _ := filepath.Glob(filepath.Join(lab, "..", "golden", byProfile[p], l.dir, "*.json"))
-		slices.SortFunc(goldens, func(a, b string) int { return portOf(a) - portOf(b) })
-		client := prefix + p
+		dir := filepath.Join(lab, "..", "golden", byProfile[p], l.dir)
+		goldens, _ := filepath.Glob(filepath.Join(dir, "*.json"))
+		var ports []int
 		for _, g := range goldens {
-			want, err := l.shape(g)
+			ports = append(ports, portOf(g))
+		}
+		slices.Sort(ports)
+		client := prefix + p
+		for _, port := range slices.Compact(ports) {
+			want, err := variants(l, dir, port)
 			if err != nil {
 				return 0, err
 			}
-			got, err := l.shape(filepath.Join(lab, "results", "transcripts", client, l.dir, filepath.Base(g)))
+			got, err := l.shape(filepath.Join(lab, "results", "transcripts", client, l.dir,
+				fmt.Sprintf("%d.json", port)))
 			var lines []string
 			switch {
 			case os.IsNotExist(err):
-				lines = []string{fmt.Sprintf("%s %d missing", client, portOf(g))}
+				lines = []string{fmt.Sprintf("%s %d missing", client, port)}
 			case err != nil:
 				return 0, err
 			default:
-				lines = diffLines(client, portOf(g), want, dropOptional(l.optional, want, got))
+				lines = diffVariants(client, port, want, got, l.optional)
 			}
 			for _, line := range lines {
 				fmt.Fprintln(stdout, line)
@@ -319,8 +382,10 @@ func dropOptional(prefixes []string, want, got transcript.Shape) transcript.Shap
 	return out
 }
 
+// portOf returns the port of a transcript or of any variant of a golden.
 func portOf(path string) int {
-	n, _ := strconv.Atoi(strings.TrimSuffix(filepath.Base(path), ".json"))
+	port, _, _ := strings.Cut(strings.TrimSuffix(filepath.Base(path), ".json"), "~")
+	n, _ := strconv.Atoi(port)
 	return n
 }
 
@@ -622,6 +687,37 @@ func alignSteps(want, got []string) []stepDiff {
 	}
 	if cur != nil {
 		out = append(out, *cur)
+	}
+	return out
+}
+
+// diffVariants compares each connection with the variant it is closest to, since two of a
+// client's connections vary apart from each other.
+func diffVariants(client string, port int, want []transcript.Shape, got transcript.Shape, optional []string) []string {
+	conns := len(got.Conns)
+	for _, w := range want {
+		conns = max(conns, len(w.Conns))
+	}
+	var lines []string
+	for c := range conns {
+		var best []string
+		for i, w := range want {
+			only := onlyConn(w, c)
+			l := diffLines(client, port, only, dropOptional(optional, only, onlyConn(got, c)))
+			if i == 0 || len(l) < len(best) {
+				best = l
+			}
+		}
+		lines = append(lines, best...)
+	}
+	return lines
+}
+
+// onlyConn returns s with every connection but i empty.
+func onlyConn(s transcript.Shape, i int) transcript.Shape {
+	out := transcript.Shape{Conns: make([]transcript.ConnShape, i+1)}
+	if i < len(s.Conns) {
+		out.Conns[i] = s.Conns[i]
 	}
 	return out
 }

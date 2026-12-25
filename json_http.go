@@ -19,6 +19,8 @@ type (
 		H2     *h2JSON     `json:"h2,omitempty"`
 		Conn   connJSON    `json:"conn"`
 		Expect *expectJSON `json:"expect,omitempty"`
+
+		Spelling string `json:"spelling,omitempty"`
 	}
 
 	expectJSON struct {
@@ -56,6 +58,8 @@ type (
 		MaxAgeMS         int64              `json:"max_age_ms,omitempty"`
 		ForgetAfterMS    int64              `json:"forget_after_ms,omitempty"`
 		TCPKeepAliveMS   int64              `json:"tcp_keep_alive_ms,omitempty"`
+		ProbeIntervalMS  int64              `json:"probe_interval_ms,omitempty"`
+		TCPUserTimeoutMS int64              `json:"tcp_user_timeout_ms,omitempty"`
 		LongKeepAlive    *longKeepAliveJSON `json:"long_keep_alive,omitempty"`
 		Retry            *retryJSON         `json:"retry,omitempty"`
 	}
@@ -145,6 +149,8 @@ type (
 		MaxTableSize uint32   `json:"max_table_size,omitempty"`
 		Literal      string   `json:"literal,omitempty"`
 
+		IgnoreMaxTableSize bool `json:"ignore_max_table_size,omitempty"`
+
 		AnnounceUnchanged bool  `json:"announce_unchanged,omitempty"`
 		NeverShortCookies bool  `json:"never_short_cookies,omitempty"`
 		MaxEntryPercent   uint8 `json:"max_entry_percent,omitempty"`
@@ -176,14 +182,17 @@ type (
 	}
 
 	goAwayJSON struct {
-		Drain         string     `json:"drain,omitempty"`
-		OnError       string     `json:"on_error,omitempty"`
-		OnClose       string     `json:"on_close,omitempty"`
-		OnHangup      bool       `json:"on_hangup,omitempty"`
-		CloseDebug    string     `json:"close_debug,omitempty"`
-		ErrorNoNotify bool       `json:"error_no_notify,omitempty"`
-		ErrorLinger   bool       `json:"error_linger,omitempty"`
-		Rules         []ruleJSON `json:"rules,omitempty"`
+		Drain         string `json:"drain,omitempty"`
+		OnError       string `json:"on_error,omitempty"`
+		OnClose       string `json:"on_close,omitempty"`
+		OnHangup      bool   `json:"on_hangup,omitempty"`
+		CloseDebug    string `json:"close_debug,omitempty"`
+		ErrorNoNotify bool   `json:"error_no_notify,omitempty"`
+		ErrorLingerMS int64  `json:"error_linger_ms,omitempty"`
+
+		TooLargeResets bool `json:"too_large_resets,omitempty"`
+
+		Rules []ruleJSON `json:"rules,omitempty"`
 	}
 
 	ruleJSON struct {
@@ -226,6 +235,10 @@ var (
 		what: "idle check", first: IdleOnTimer,
 		names: []string{"timer", "socket_request", "request"},
 	}
+	_spellingNames = enumNames[HeaderSpelling]{
+		what: "header spelling", first: SpellingKept,
+		names: []string{"kept", "dotnet", "dotnet6"},
+	}
 	_hangupNames = enumNames[Hangup]{
 		what: "hangup mode", first: HangupOnRequest,
 		names: []string{"on_request", "at_once", "reset", "unseen"},
@@ -243,6 +256,7 @@ var (
 		names: []string{
 			"frame_size", "ping_size", "data_too_large", "frame_too_large", "data_stream_id",
 			"headers_stream_id", "settings_stream_id", "ping_stream_id", "window_increment",
+			"stream_window_increment",
 			"padding", "malformed_frame", "header_block", "continuation", "hpack_index",
 			"hpack_table_size", "hpack_truncated", "compression", "preface", "push_enabled",
 			"push_setting", "window_setting", "frame_size_setting", "conn_window",
@@ -560,6 +574,7 @@ func httpToJSON(s HTTPStack) (httpJSON, error) {
 			Hangup:    _hangupNames.name(s.Conn.Hangup),
 			Retry:     retryToJSON(s.Conn.Retry),
 		},
+		Spelling: _spellingNames.name(s.Spelling),
 	}
 	err := durationsToJSON(connDurations(&s.Conn, &out.Conn))
 	if err != nil {
@@ -598,6 +613,8 @@ func connDurations(c *ConnPolicy, j *connJSON) []durationField {
 		{"max age", &c.MaxAge, &j.MaxAgeMS},
 		{"refusal memory", &c.ForgetAfter, &j.ForgetAfterMS},
 		{"TCP keep-alive", &c.TCPKeepAlive, &j.TCPKeepAliveMS},
+		{"TCP keep-alive probe interval", &c.ProbeInterval, &j.ProbeIntervalMS},
+		{"TCP user timeout", &c.TCPUserTimeout, &j.TCPUserTimeoutMS},
 	}
 }
 
@@ -648,6 +665,8 @@ func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 			NoIndex:      h.HPACK.NoIndex,
 			MaxTableSize: h.HPACK.MaxTableSize,
 			Literal:      _literalNames.name(h.HPACK.Literal),
+
+			IgnoreMaxTableSize: h.HPACK.IgnoreMaxTableSize,
 
 			AnnounceUnchanged: h.HPACK.AnnounceUnchanged,
 			NeverShortCookies: h.HPACK.NeverShortCookies,
@@ -720,8 +739,13 @@ func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 			OnClose:       _closeActionNames.name(g.OnClose),
 			CloseDebug:    g.CloseDebug,
 			ErrorNoNotify: g.ErrorNoNotify,
-			ErrorLinger:   g.ErrorLinger,
 			OnHangup:      g.OnHangup,
+
+			TooLargeResets: g.TooLargeResets,
+		}
+		var err error
+		if out.GoAway.ErrorLingerMS, err = millis(g.ErrorLinger, "error linger"); err != nil {
+			return nil, err
 		}
 		for _, r := range g.Rules {
 			out.GoAway.Rules = append(out.GoAway.Rules, ruleJSON{
@@ -811,6 +835,9 @@ func (in httpJSON) stack() (HTTPStack, error) {
 	if s.Conn.IdleCheck, err = _idleCheckNames.value(in.Conn.IdleCheck); err != nil {
 		return s, err
 	}
+	if s.Spelling, err = _spellingNames.value(in.Spelling); err != nil {
+		return s, err
+	}
 	if s.Conn.Hangup, err = _hangupNames.value(in.Conn.Hangup); err != nil {
 		return s, err
 	}
@@ -851,9 +878,12 @@ func (in *h2JSON) stack() (*H2Stack, error) {
 		FirstStreamID:         in.FirstStreamID,
 		Priority:              in.Priority.priority(),
 		HPACK: HPACKPolicy{
-			Never:             in.HPACK.Never,
-			NoIndex:           in.HPACK.NoIndex,
-			MaxTableSize:      in.HPACK.MaxTableSize,
+			Never:        in.HPACK.Never,
+			NoIndex:      in.HPACK.NoIndex,
+			MaxTableSize: in.HPACK.MaxTableSize,
+
+			IgnoreMaxTableSize: in.HPACK.IgnoreMaxTableSize,
+
 			AnnounceUnchanged: in.HPACK.AnnounceUnchanged,
 			NeverShortCookies: in.HPACK.NeverShortCookies,
 			MaxEntryPercent:   in.HPACK.MaxEntryPercent,
@@ -942,7 +972,11 @@ func (in *h2JSON) stack() (*H2Stack, error) {
 	if g := in.GoAway; g != nil {
 		h.GoAway.CloseDebug = g.CloseDebug
 		h.GoAway.OnHangup = g.OnHangup
-		h.GoAway.ErrorNoNotify, h.GoAway.ErrorLinger = g.ErrorNoNotify, g.ErrorLinger
+		h.GoAway.TooLargeResets = g.TooLargeResets
+		h.GoAway.ErrorNoNotify = g.ErrorNoNotify
+		if h.GoAway.ErrorLinger, err = duration(g.ErrorLingerMS, "error linger"); err != nil {
+			return nil, err
+		}
 		if h.GoAway.Drain, err = _drainNames.value(g.Drain); err != nil {
 			return nil, err
 		}

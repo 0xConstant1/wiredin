@@ -3,6 +3,7 @@ package h2
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"strings"
 	"testing"
@@ -262,7 +263,7 @@ func TestConnErrorLinger(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tc := newTestConn(t, plain(func(s *wiredin.H2Stack) {
-				s.GoAway = wiredin.GoAwayPolicy{OnError: wiredin.ErrorGoAway, ErrorLinger: true}
+				s.GoAway = wiredin.GoAwayPolicy{OnError: wiredin.ErrorGoAway, ErrorLinger: time.Minute}
 			}), time.Minute)
 			tc.s.handshake()
 			tc.s.check(tc.s.fr.WriteRawFrame(http2.FrameSettings, 0, 0, make([]byte, 5)))
@@ -278,6 +279,121 @@ func TestConnErrorLinger(t *testing.T) {
 			await(t, tc.gone)
 		})
 	}
+}
+
+func closedAtOnce(tc *testConn) bool {
+	select {
+	case <-tc.gone:
+		return true
+	case <-time.After(50 * time.Millisecond):
+		return false
+	}
+}
+
+// TestConnErrorLingerRequest checks when a request on a connection that lingers fails: with the
+// connection, or once its context ends or it sends body, and at once when the same read brought
+// a request news before the frame at fault.
+func TestConnErrorLingerRequest(t *testing.T) {
+	bad := func(s *fakeServer) {
+		s.check(s.fr.WriteRawFrame(http2.FrameSettings, 0, 0, make([]byte, 5)))
+	}
+	head := func(s *fakeServer) { s.headers(1, false, ":status", "200") }
+	stack := plain(func(s *wiredin.H2Stack) {
+		s.GoAway = wiredin.GoAwayPolicy{OnError: wiredin.ErrorGoAway, ErrorLinger: time.Minute}
+	})
+	open := func(ctx context.Context, t *testing.T, req *wire.Request) (*testConn, chan rtResult) {
+		tc := newTestConn(t, stack, time.Minute)
+		tc.s.handshake()
+		rt := tc.start(ctx, req)
+		tc.s.until(http2.FrameHeaders)
+		return tc, rt
+	}
+	isConnError := func(t *testing.T, err error) {
+		t.Helper()
+		if _, ok := errors.AsType[*wire.ConnError](err); !ok {
+			t.Errorf("err = %v, want the connection's error", err)
+		}
+	}
+
+	t.Run("server closes", func(t *testing.T) {
+		tc, rt := open(context.Background(), t, get("/"))
+		bad(tc.s)
+		tc.s.until(http2.FrameGoAway)
+		select {
+		case r := <-rt:
+			t.Fatalf("the request ended with %v before the server closed", r.err)
+		case <-time.After(50 * time.Millisecond):
+		}
+		tc.s.nc.Close()
+		isConnError(t, await(t, rt).err)
+	})
+	t.Run("the wait ends", func(t *testing.T) {
+		tc := newTestConn(t, plain(func(s *wiredin.H2Stack) {
+			s.GoAway = wiredin.GoAwayPolicy{
+				OnError: wiredin.ErrorGoAway, ErrorLinger: 100 * time.Millisecond,
+			}
+		}), time.Minute)
+		tc.s.handshake()
+		rt := tc.start(context.Background(), get("/"))
+		tc.s.until(http2.FrameHeaders)
+		start := time.Now()
+		bad(tc.s)
+		tc.s.until(http2.FrameGoAway)
+		isConnError(t, await(t, rt).err)
+		if d := time.Since(start); d < 100*time.Millisecond {
+			t.Errorf("the request failed after %v, want 100ms or more", d)
+		}
+		await(t, tc.gone)
+	})
+	t.Run("context ends", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		tc, rt := open(ctx, t, get("/"))
+		bad(tc.s)
+		tc.s.until(http2.FrameGoAway)
+		cancel()
+		if err := await(t, rt).err; !errors.Is(err, context.Canceled) {
+			t.Errorf("err = %v, want context.Canceled", err)
+		}
+		if closedAtOnce(tc) {
+			t.Error("the connection closed with the request")
+		}
+	})
+	t.Run("request sends body", func(t *testing.T) {
+		body, pw := pipeBody()
+		tc, rt := open(context.Background(), t, postReq(body, 4))
+		bad(tc.s)
+		tc.s.until(http2.FrameGoAway)
+		if _, err := pw.Write([]byte("data")); err != nil {
+			t.Fatal(err)
+		}
+		isConnError(t, await(t, rt).err)
+		await(t, tc.gone)
+	})
+	t.Run("head in the same read", func(t *testing.T) {
+		tc, rt := open(context.Background(), t, get("/"))
+		tc.s.together(func() { head(tc.s); bad(tc.s) })
+		tc.s.until(http2.FrameGoAway)
+		if r := await(t, rt); r.err != nil {
+			t.Fatal(r.err)
+		}
+		await(t, tc.gone)
+	})
+	t.Run("head in an earlier read", func(t *testing.T) {
+		tc, rt := open(context.Background(), t, get("/"))
+		head(tc.s)
+		r := await(t, rt)
+		if r.err != nil {
+			t.Fatal(r.err)
+		}
+		bad(tc.s)
+		tc.s.until(http2.FrameGoAway)
+		if closedAtOnce(tc) {
+			t.Error("the connection closed at once")
+		}
+		tc.s.nc.Close()
+		_, err := io.ReadAll(r.resp.Body)
+		isConnError(t, err)
+	})
 }
 
 // TestConnErrorLingerStream checks that a frame at fault on an open stream closes the socket at
@@ -297,7 +413,7 @@ func TestConnErrorLingerStream(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tc := newTestConn(t, plain(func(s *wiredin.H2Stack) {
-				s.GoAway = wiredin.GoAwayPolicy{OnError: wiredin.ErrorGoAway, ErrorLinger: true}
+				s.GoAway = wiredin.GoAwayPolicy{OnError: wiredin.ErrorGoAway, ErrorLinger: time.Minute}
 			}), time.Minute)
 			tc.s.handshake()
 			rt := tc.start(context.Background(), get("/"))
@@ -308,17 +424,12 @@ func TestConnErrorLingerStream(t *testing.T) {
 			}
 			tc.s.check(tc.s.fr.WriteRawFrame(tt.typ, 0, tt.on, payload))
 			tc.s.expect("GOAWAY PROTOCOL_ERROR")
+			if closed := closedAtOnce(tc); closed != tt.want {
+				t.Errorf("closed at once = %v, want %v", closed, tt.want)
+			}
+			tc.s.nc.Close()
 			if r := await(t, rt); r.err == nil {
 				t.Error("the request got a response, want the connection's error")
-			}
-			closed := false
-			select {
-			case <-tc.gone:
-				closed = true
-			case <-time.After(50 * time.Millisecond):
-			}
-			if closed != tt.want {
-				t.Errorf("closed at once = %v, want %v", closed, tt.want)
 			}
 		})
 	}
@@ -347,6 +458,44 @@ func (c *lingerConn) SetLinger(sec int) error {
 	return nil
 }
 
+// TestTooLargeResets checks that a frame above SETTINGS_MAX_FRAME_SIZE resets the connection
+// under TooLargeResets alone, and that a server that stops halfway does not hold the close up.
+func TestTooLargeResets(t *testing.T) {
+	tests := []struct {
+		name   string
+		resets bool
+		cut    bool
+	}{
+		{name: "resets", resets: true},
+		{name: "reads it"},
+		{name: "reads what there is", cut: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			lc := &lingerConn{set: make(chan int, 1)}
+			tc := newTestConnOver(t, plain(func(s *wiredin.H2Stack) {
+				s.GoAway = wiredin.GoAwayPolicy{
+					OnError: wiredin.ErrorGoAway, TooLargeResets: tt.resets,
+				}
+			}), time.Minute, func(nc net.Conn) net.Conn {
+				lc.Conn = nc
+				return lc
+			})
+			tc.s.handshake()
+			frame := append([]byte{0, 0x40, 1, 0, 0, 0, 0, 0, 1}, make([]byte, 16385)...)
+			if tt.cut {
+				frame = frame[:100]
+			}
+			go func() { _, _ = tc.s.nc.Write(frame) }() // cut short by the reset
+			tc.s.expect("GOAWAY FRAME_SIZE_ERROR")
+			await(t, tc.gone)
+			if got := len(lc.set) == 1; got != tt.resets {
+				t.Errorf("connection reset = %v, want %v", got, tt.resets)
+			}
+		})
+	}
+}
+
 // TestConnErrorLingerReset checks that octets the server sends after our GOAWAY end the wait and
 // reset the connection, and that its close alone does not.
 func TestConnErrorLingerReset(t *testing.T) {
@@ -364,7 +513,7 @@ func TestConnErrorLingerReset(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			stack := plain(func(s *wiredin.H2Stack) {
-				s.GoAway = wiredin.GoAwayPolicy{OnError: wiredin.ErrorGoAway, ErrorLinger: true}
+				s.GoAway = wiredin.GoAwayPolicy{OnError: wiredin.ErrorGoAway, ErrorLinger: time.Minute}
 			})
 			lc := &lingerConn{set: make(chan int, 1)}
 			tc := newTestConnOver(t, stack, time.Minute, func(nc net.Conn) net.Conn {

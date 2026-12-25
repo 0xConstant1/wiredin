@@ -50,8 +50,9 @@ type (
 	// inStreamError is a frame the reader rejected for one stream, such as a malformed
 	// header block.
 	inStreamError struct {
-		id   uint32
-		code wire.ErrCode
+		id    uint32
+		code  wire.ErrCode
+		cause wiredin.ConnErrorCause // 0 when no ErrorRule covers it
 	}
 	// inConnError is a rule the server broke that ends the connection. The reader reports
 	// the ones it finds and the stack does not ignore.

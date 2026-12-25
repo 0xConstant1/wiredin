@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -37,8 +36,6 @@ const (
 	_okHTTPReadTimeout = 10 * time.Second
 	// _clickWait is how long drive.py rests after it clicks a link or a form's button.
 	_clickWait = 2 * time.Second
-	// _curlErrorWait outlasts httpprobe's wait to end a connection the client found at fault.
-	_curlErrorWait = 1200 * time.Millisecond
 )
 
 // _postBody is what every reference client POSTs for a post: URL, and _curlExpectBody what
@@ -53,6 +50,21 @@ const (
 	_shortCookie = "a=1"
 	_bothCookies = "a=1; session=0123456789abcdefghijklmnop"
 )
+
+// _dotnetHeaders are what the .NET client's headers: URLs add (Spelling.Lab), as its app
+// gives them.
+var _dotnetHeaders = []httpc.Field{
+	{Name: "accept", Value: "text/html;q=0.90 ,application/json;charset=utf-8,*/*;Q=0.5"},
+	{Name: "accept-language", Value: "en-US,en;q=0.50"},
+	{Name: "CACHE-CONTROL", Value: "max-age=0,no-cache"},
+	{Name: "if-none-match", Value: `"a",W/"b"`},
+	{Name: "referer", Value: "https://example.com"},
+	{Name: "x-request-id", Value: "7 ,8"},
+	{Name: "x-twice", Value: "1"},
+	{Name: "cookie", Value: "a=1"},
+	{Name: "X-Twice", Value: "2"},
+	{Name: "Cookie", Value: "b=2"},
+}
 
 // _browsers are the profiles whose reference is a browser's fetch() from
 // drive.py's page.
@@ -108,6 +120,8 @@ func (s *script) request(word string) (*httpc.Request, error) {
 		header = append(header, httpc.Field{Name: "Cookie", Value: _bothCookies})
 	case "field":
 		header = append(header, httpc.Field{Name: "X-Big", Value: strings.Repeat("x", 3100)})
+	case "headers":
+		header = append(header, _dotnetHeaders...)
 	case "expect":
 		if body = _curlExpectBody; !curl {
 			body = _postBody
@@ -302,11 +316,6 @@ func fetchHTTP(c *httpc.Client, name, tag string, urls []string, out io.Writer) 
 		report(raw, resp, err)
 		if strings.HasPrefix(raw, "link:") || strings.HasPrefix(raw, "form:") {
 			time.Sleep(_clickWait)
-		}
-		if _, ok := errors.AsType[*httpc.ConnError](err); ok && name == "curl" {
-			// curl's request fails only once the server sent more or closed, where httpc's
-			// fails at once. The process must not end before that.
-			time.Sleep(_curlErrorWait)
 		}
 	}
 	if len(holds) > 0 {

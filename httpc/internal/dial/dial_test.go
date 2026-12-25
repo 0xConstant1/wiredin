@@ -818,22 +818,31 @@ func TestDialRefusedIsOpError(t *testing.T) {
 func TestDefaultDialerKeepAlive(t *testing.T) {
 	tests := []struct {
 		name string
-		give time.Duration
+		give wiredin.ConnPolicy
 		want net.Dialer
 	}{
-		{name: "zero sends no probes", give: 0, want: net.Dialer{KeepAlive: -1}},
+		{name: "zero sends no probes", want: net.Dialer{KeepAlive: -1}},
 		{
 			name: "profile's period for idle and interval",
-			give: 10 * time.Second,
+			give: wiredin.ConnPolicy{TCPKeepAlive: 10 * time.Second},
 			want: net.Dialer{KeepAliveConfig: net.KeepAliveConfig{
 				Enable: true, Idle: 10 * time.Second, Interval: 10 * time.Second,
+			}},
+		},
+		{
+			name: "a client's own retry interval",
+			give: wiredin.ConnPolicy{
+				TCPKeepAlive: 10 * time.Second, ProbeInterval: time.Second,
+			},
+			want: net.Dialer{KeepAliveConfig: net.KeepAliveConfig{
+				Enable: true, Idle: 10 * time.Second, Interval: time.Second,
 			}},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			d := defaultDialer(wiredin.ConnPolicy{TCPKeepAlive: tt.give})
+			d := defaultDialer(tt.give)
 			if d.KeepAlive != tt.want.KeepAlive || d.KeepAliveConfig != tt.want.KeepAliveConfig {
 				t.Errorf("KeepAlive, KeepAliveConfig = %v, %+v, want %v, %+v",
 					d.KeepAlive, d.KeepAliveConfig, tt.want.KeepAlive, tt.want.KeepAliveConfig)

@@ -18,7 +18,26 @@ type HTTPStack struct {
 	// Expect is how the client waits for a 100 (Continue); nil sends every body at once, as
 	// urllib and the browsers do.
 	Expect *ExpectPolicy
+	// Spelling is how the client's library writes the headers its app adds, before the
+	// protocol's template places them.
+	Spelling HeaderSpelling
 }
+
+// HeaderSpelling is what a client's library makes of the headers its app adds.
+type HeaderSpelling int
+
+const (
+	SpellingKept HeaderSpelling = iota // names and values go out as the app gave them
+	// SpellingDotNet writes them as .NET 10 does after HttpHeaders.Add or ParseAdd. A header
+	// .NET knows takes .NET's name for it, and its value is parsed and written back: "a,b" as
+	// "a, b", ";q=0.50" as "; q=0.5", Cache-Control's directives in .NET's order, a URL in its
+	// escaped form. Repeats of a header become one field. A value .NET would refuse goes out as
+	// given. An app that uses TryAddWithoutValidation needs SpellingKept.
+	SpellingDotNet
+	// SpellingDotNet6 is SpellingDotNet as .NET 6 does it, which joins Cookie headers with a
+	// comma.
+	SpellingDotNet6
+)
 
 // ExpectPolicy is how a request that carries Expect: 100-continue and a body waits, over
 // either protocol. Its head goes out alone, and the body after the server's 100. A final
@@ -54,6 +73,13 @@ type ConnPolicy struct {
 	// and no connection to it is left (.NET); 0 never does.
 	ForgetAfter  time.Duration
 	TCPKeepAlive time.Duration // 0 sends no probes, as .NET, the JDK and Python
+	// ProbeInterval is the time between TCP keep-alive probes the server leaves unanswered,
+	// LongKeepAlive's included; 0 is the time before the first.
+	ProbeInterval time.Duration
+	// TCPUserTimeout is Linux's TCP_USER_TIMEOUT: how long octets or keep-alive probes may go
+	// unacknowledged before the connection ends with a reset (Firefox: 30 s); 0 leaves that to
+	// the kernel, and other systems ignore it.
+	TCPUserTimeout time.Duration
 	// LongKeepAlive slows the probes of an HTTP/1 connection whose request takes long
 	// (Firefox); nil keeps TCPKeepAlive.
 	LongKeepAlive *LongKeepAlive
@@ -428,6 +454,9 @@ type HPACKPolicy struct {
 	Never        []string // lowercase names always sent never-indexed
 	NoIndex      []string // lowercase names, pseudo-headers included, Insert leaves out
 	MaxTableSize uint32   // the encoder's own cap; 0 means 4096
+	// IgnoreMaxTableSize drops a SETTINGS_HEADER_TABLE_SIZE of 2^32-1, which OkHttp reads as
+	// one the server never sent.
+	IgnoreMaxTableSize bool
 	// AnnounceUnchanged announces the table size after every SETTINGS_HEADER_TABLE_SIZE,
 	// even one that leaves it as it was (nghttp2).
 	AnnounceUnchanged bool
@@ -558,12 +587,17 @@ type GoAwayPolicy struct {
 	CloseDebug string
 	// ErrorNoNotify closes the socket after a connection error without close_notify (curl).
 	ErrorNoNotify bool
-	// ErrorLinger leaves the socket open after a connection error until the server closes it, or
-	// sends more, which goes unread and so resets the connection, for at most a minute (curl).
-	// The requests on it fail at once. A frame on an open stream that is at fault as a whole
-	// (CauseSettingsStreamID, CausePingStreamID, CauseWindowIncrement, CauseStreamWindow and
-	// CausePush) still closes the socket at once.
-	ErrorLinger bool
+	// ErrorLinger leaves the socket open for this long after a connection error (curl: 1 s), or
+	// until the server closes it, or sends more, which goes unread and so resets the connection.
+	// The requests on it fail only then, or once they send body. The socket closes and they
+	// fail at once when the frame at fault is on an open stream (CauseSettingsStreamID,
+	// CausePingStreamID, CauseStreamWindowIncrement, CauseStreamWindow and CausePush), or when
+	// a response head, the end of a response or an RST_STREAM came before it in the same TLS
+	// record.
+	ErrorLinger time.Duration
+	// TooLargeResets closes after a frame above SETTINGS_MAX_FRAME_SIZE with the rest of it
+	// unread, which resets the connection (Chrome). Else the client reads the frame first.
+	TooLargeResets bool
 	// Rules is what the client does over the causes it lists. Any other cause ends the
 	// connection as OnError says, with the broken rule's code and no debug data.
 	Rules []ErrorRule
@@ -573,7 +607,7 @@ type GoAwayPolicy struct {
 type ErrorRule struct {
 	Cause  ConnErrorCause
 	Action RuleAction
-	Code   H2ErrorCode // the GOAWAY's; 0 keeps the rule's
+	Code   H2ErrorCode // the GOAWAY's, or a stream error's RST_STREAM's; 0 keeps the rule's
 	// Debug is the GOAWAY's debug data, as Chrome and curl write a text of their own per
 	// error. In it {delta} stands for the octets a flow-control error adds to a window or
 	// takes from it, and {window} for the window before them.
@@ -588,12 +622,14 @@ const (
 	// RuleIgnore drops the frame or the SETTINGS value, or lets the window grow, and goes on.
 	// Only the causes that say so may be ignored.
 	RuleIgnore
-	// RuleFatal makes CauseStreamWindow's stream error a connection error.
+	// RuleFatal makes a stream error, CauseStreamWindow's or CauseStreamWindowIncrement's, a
+	// connection error.
 	RuleFatal
 )
 
 // ConnErrorCause is a rule of HTTP/2 the server can break. Each names the error code the RFC
-// gives it, and all but CauseStreamWindow are connection errors (RFC 9113 5.4.1). "May be
+// gives it, and all but CauseStreamWindow and CauseStreamWindowIncrement are connection errors (RFC 9113
+// 5.4.1). "May be
 // ignored" allows RuleIgnore.
 type ConnErrorCause int
 
@@ -618,6 +654,9 @@ const (
 	CausePingStreamID
 	// CauseWindowIncrement is a WINDOW_UPDATE of 0 for the connection (PROTOCOL_ERROR).
 	CauseWindowIncrement
+	// CauseStreamWindowIncrement is a WINDOW_UPDATE of 0 for a stream (PROTOCOL_ERROR), a
+	// stream error unless RuleFatal makes it a connection error.
+	CauseStreamWindowIncrement
 	// CausePadding is DATA with more padding than payload (PROTOCOL_ERROR).
 	CausePadding
 	// CauseMalformedFrame is any other frame the client cannot parse (PROTOCOL_ERROR).
@@ -817,6 +856,9 @@ func (s HTTPStack) Validate() error {
 }
 
 func (s HTTPStack) validate() error {
+	if s.Spelling < SpellingKept || s.Spelling > SpellingDotNet6 {
+		return fmt.Errorf("unknown header spelling %d", s.Spelling)
+	}
 	if err := s.H1.validate(); err != nil {
 		return fmt.Errorf("h1: %w", err)
 	}
@@ -873,6 +915,12 @@ func (c ConnPolicy) validate() error {
 		return errors.New("a max age under IdleOnTimer, which checks no connection's age")
 	case c.TCPKeepAlive < 0:
 		return fmt.Errorf("negative TCP keep-alive %v", c.TCPKeepAlive)
+	case c.ProbeInterval < 0:
+		return fmt.Errorf("negative TCP keep-alive probe interval %v", c.ProbeInterval)
+	case c.TCPUserTimeout < 0:
+		return fmt.Errorf("negative TCP user timeout %v", c.TCPUserTimeout)
+	case c.ProbeInterval > 0 && c.TCPKeepAlive == 0:
+		return errors.New("a TCP keep-alive probe interval without a TCP keep-alive")
 	case c.LongKeepAlive != nil && (c.LongKeepAlive.After <= 0 || c.LongKeepAlive.Idle <= 0):
 		return fmt.Errorf("long TCP keep-alive %+v is not positive", *c.LongKeepAlive)
 	}
@@ -1099,7 +1147,9 @@ func (h *H2Stack) validate() error {
 		return fmt.Errorf("unknown start mode %d", h.Start)
 	case h.Writes.BodyFirst && !h.Writes.HeadersWithBody:
 		return errors.New("a request that waits for its body without HeadersWithBody")
-	case h.GoAway.ErrorLinger && h.GoAway.OnError == ErrorClose:
+	case h.GoAway.ErrorLinger < 0:
+		return fmt.Errorf("negative error linger %v", h.GoAway.ErrorLinger)
+	case h.GoAway.ErrorLinger > 0 && h.GoAway.OnError == ErrorClose:
 		return errors.New("a socket left open after an error under ErrorClose")
 	case h.Writes.RequestWithPreface && h.Start != StartImmediately:
 		return errors.New("a request cannot share the preface's write and wait for SETTINGS")
@@ -1213,7 +1263,8 @@ func (r ErrorRule) validate(onError ErrorAction) error {
 		return fmt.Errorf("unknown action %d", r.Action)
 	case r.Action == RuleIgnore && !_ignorable[r.Cause]:
 		return errors.New("the cause cannot be ignored")
-	case r.Action == RuleFatal && r.Cause != CauseStreamWindow:
+	case r.Action == RuleFatal && r.Cause != CauseStreamWindow &&
+		r.Cause != CauseStreamWindowIncrement:
 		return errors.New("the cause is a connection error already")
 	case writes && r.Action == RuleIgnore:
 		return errors.New("a GOAWAY for an ignored cause")
