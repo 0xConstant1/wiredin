@@ -73,6 +73,7 @@ func TestLabFaults(t *testing.T) {
 		{stack: "chrome", client: "chrome"},
 		{stack: "firefox", client: "firefox"},
 		{stack: "okhttp4", client: "okhttp"},
+		{stack: "okhttp5", client: "android-okhttp"},
 		{stack: "curl", client: "curl"},
 		{stack: "dotnet", client: "dotnet"},
 		{stack: "dotnet6", client: "dotnet6"},

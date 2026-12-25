@@ -245,6 +245,25 @@ func okHTTP4() HTTPStack {
 	}
 }
 
+// okHTTP5 is OkHttp 5.5.1's, on Android's Conscrypt: OkHttp 4.11's but for its version, what
+// it does with a refused request and how it closes a connection that ended.
+//
+// It resent a refused request only when the request had not opened its connection (ports 8479
+// and 8485): from source, a request that did has no other route to try.
+//
+// After GOAWAY and RST_STREAM it closed without close_notify (8474, 8483, 8484): its
+// Http2Connection.close cancels the raw socket where OkHttp 4's closes the TLS one. When the
+// server hung up it closed with close_notify and no GOAWAY (8496).
+func okHTTP5() HTTPStack {
+	s := okHTTP4()
+	for _, t := range []HeaderTemplate{s.H1.Headers, s.H2.Headers} {
+		t[len(t)-1].Value = "okhttp/5.5.1"
+	}
+	s.H2.GoAway.ErrorNoNotify, s.H2.GoAway.OnHangup = true, false
+	s.Conn.Retry.RefusedMax, s.Conn.Retry.RefusedReusedOnly = 0, true
+	return s
+}
+
 // urllibHTTP is Python's urllib.request.urlopen: HTTP/1.1 over a new connection per request,
 // closed after the response. http.client adds Accept-Encoding, Host and the body's length
 // only when the caller set none, and urllib adds User-Agent the same way, so none is
@@ -1131,6 +1150,7 @@ var _namedHTTPStacks = []struct {
 	{name: "dotnet", stack: dotNetHTTP},
 	{name: "dotnet6", stack: dotNet6HTTP},
 	{name: "okhttp4", stack: okHTTP4},
+	{name: "okhttp5", stack: okHTTP5},
 	{name: "urllib", stack: urllibHTTP},
 	{name: "http10", stack: http10},
 	{name: "chrome", stack: chromeHTTP},

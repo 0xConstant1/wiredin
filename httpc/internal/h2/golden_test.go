@@ -174,6 +174,11 @@ func TestLabFirstFlight(t *testing.T) {
 			caller:    fields("User-Agent", "lab/okhttp/h2"),
 		},
 		{
+			stack:     "android-16",
+			client:    "android-okhttp",
+			authority: "http-android-okhttp.lab:8470",
+		},
+		{
 			stack:     "chrome-158",
 			client:    "chrome",
 			authority: "http-chrome.lab:8470",

@@ -85,6 +85,8 @@ type (
 		ConnErrorCauses []string    `json:"conn_error_causes,omitempty"`
 		RefusedMax      int         `json:"refused_max,omitempty"`
 		RefusedLimit    int         `json:"refused_limit,omitempty"`
+
+		RefusedReusedOnly bool `json:"refused_reused_only,omitempty"`
 	}
 
 	resendJSON struct {
@@ -466,6 +468,8 @@ func retryToJSON(p RetryPolicy) *retryJSON {
 		ConnError:    resendToJSON(p.ConnError),
 		RefusedMax:   p.RefusedMax,
 		RefusedLimit: p.RefusedLimit,
+
+		RefusedReusedOnly: p.RefusedReusedOnly,
 	}
 	for _, c := range p.ConnErrorCauses {
 		out.ConnErrorCauses = append(out.ConnErrorCauses, _causeNames.name(c))
@@ -484,6 +488,8 @@ func (in *retryJSON) policy() (RetryPolicy, error) {
 		MaxAttempts:  in.MaxAttempts,
 		RefusedMax:   in.RefusedMax,
 		RefusedLimit: in.RefusedLimit,
+
+		RefusedReusedOnly: in.RefusedReusedOnly,
 	}
 	for _, r := range []struct {
 		dst *Resend

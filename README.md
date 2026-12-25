@@ -62,8 +62,7 @@ Presets: `Chrome()`, `Edge()`, `Firefox()`, `Safari()`, `Android()` and
 `ChromeQUIC()`, and `ChromeAndroid()`. Chrome's extensions are shuffled per connection as Chrome
 does. Chrome on Android sends the same hello as `Chrome()`, so
 `ChromeAndroid()` differs only in its HTTP, and every iOS browser sends
-Safari's hello; `Android()` is Android apps on the platform's TLS,
-such as OkHttp.
+Safari's hello; `Android()` is Android apps on OkHttp 5 and the platform's TLS.
 
 Each preset function returns the newest captured version of its browser,
 so upgrading wiredin can change what it sends; `Profile.Version` says which

@@ -76,9 +76,14 @@ func BoringSSL() Stack { return gotls.BoringSSL() }
 // NSS is Firefox's, measured.
 func NSS() Stack { return gotls.NSS() }
 
+// conscrypt is Android's platform TLS, BoringSSL without Chrome's own False Start and chain
+// rule. OkHttp 5's connections in the lab closed with close_notify, left Nagle's algorithm
+// on, which joined what it flushed apart, and wrote an HTTP/1 head and its 1 KiB body as one
+// record on a new connection. The rest is unmeasured.
 func conscrypt() Stack {
 	s := BoringSSL()
-	s.FalseStart, s.RejectBrainpoolChain = false, false
+	s.FalseStart, s.RejectBrainpoolChain, s.NoCloseNotify = false, false, false
+	s.Nagle, s.FullRecords = true, true
 	return s
 }
 

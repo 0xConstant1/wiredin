@@ -32,7 +32,8 @@ func Firefox() Profile { return mustPreset("firefox") }
 func Safari() Profile { return mustPreset("safari") }
 
 // Android returns the hello of Android apps that use the platform's TLS
-// (Conscrypt), as OkHttp does; Version is the Android release. Conscrypt is
-// BoringSSL, so the stack is BoringSSL's without Chrome's own False Start
-// and chain rule; Conscrypt's behaviour is unmeasured.
+// (Conscrypt), as OkHttp 5 does, with OkHttp 5's HTTP stack; Version is the Android
+// release. Conscrypt is BoringSSL, so the stack is BoringSSL's without Chrome's own
+// False Start and chain rule. Of Conscrypt's behaviour only its close_notify, its use
+// of Nagle's algorithm and its record sizes are measured.
 func Android() Profile { return mustPreset("android") }

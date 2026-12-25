@@ -514,7 +514,7 @@ func TestPresetHTTPStacks(t *testing.T) {
 		{give: "firefox-161", want: firefoxHTTP()},
 		{give: "edge-158", want: edgeHTTP()},
 		{give: "safari-26", want: safariHTTP()},
-		{give: "android-16", want: HTTPStack{}},
+		{give: "android-16", want: okHTTP5()},
 	}
 	for _, tt := range tests {
 		t.Run(tt.give, func(t *testing.T) {
@@ -544,6 +544,7 @@ func TestPresetFilesNameHTTPStacks(t *testing.T) {
 		"okhttp-jvm-25":      "okhttp4",
 		"python-urllib-3.14": "urllib",
 		"openssl-3.5":        "http10",
+		"android-16":         "okhttp5",
 		"chrome-158":         "chrome",
 		"firefox-161":        "firefox",
 		"edge-158":           "edge",

@@ -1,5 +1,5 @@
 {
-	"version": 2,
+	"version": 3,
 	"name": "android",
 	"browser_versions": [
 		"16"
@@ -103,5 +103,6 @@
 			}
 		]
 	},
-	"stack": "conscrypt"
+	"stack": "conscrypt",
+	"http": "okhttp5"
 }

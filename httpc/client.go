@@ -262,14 +262,18 @@ const (
 // resend returns why rerr may be sent again, and how many resends that cause allows.
 func (c *Client) resend(req *Request, rerr *RequestError) (resendCause, int) {
 	err := rerr.Err
-	refused := c.profile.HTTP.Conn.Retry.RefusedMax
-	if refused == 0 {
+	retry := c.profile.HTTP.Conn.Retry
+	refused := retry.RefusedMax
+	switch {
+	case retry.RefusedReusedOnly && !rerr.Reused:
+		refused = 0
+	case refused == 0:
 		refused = _maxRefusedResends
 	}
 	if _, ok := errors.AsType[*GoAwayError](err); ok {
 		return _resendRefused, refused
 	}
-	cause, r := failure(c.profile.HTTP.Conn.Retry, rerr)
+	cause, r := failure(retry, rerr)
 	switch {
 	case cause == _resendRefused:
 		return cause, refused

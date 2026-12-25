@@ -267,6 +267,8 @@ func TestRefusedResendBudget(t *testing.T) {
 		{name: "okhttp gives the connection up", preset: "okhttp-jvm-25", refusals: 100,
 			streams: 2, conns: 2, wantErr: true},
 		{name: "okhttp after one", preset: "okhttp-jvm-25", refusals: 1, streams: 2, conns: 1},
+		{name: "okhttp 5 on the connection it opened", preset: "android-16", refusals: 1,
+			streams: 1, conns: 1, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -894,7 +896,9 @@ func TestNewRejects(t *testing.T) {
 	}{
 		{
 			name: "h2 hello without an h2 stack",
-			give: func(t *testing.T) wiredin.Profile { return preset(t, "android-16", nil) },
+			give: func(t *testing.T) wiredin.Profile {
+				return preset(t, "android-16", func(h *wiredin.HTTPStack) { h.H2 = nil })
+			},
 			want: "no HTTP/2 stack",
 		},
 		{
@@ -973,5 +977,33 @@ func TestPinnedAddrs(t *testing.T) {
 
 	if resp, _ := do(t, c, req); resp.StatusCode != http.StatusOK {
 		t.Errorf("status = %d, want 200 from the pinned address", resp.StatusCode)
+	}
+}
+
+// TestRefusedOnReusedConn refuses OkHttp 5's second request as the lab's port 8485 does: it
+// goes out again, on the connection that refused it once and on a new one after that, where
+// the refusal is final.
+func TestRefusedOnReusedConn(t *testing.T) {
+	leakCheck(t)
+	var streams atomic.Int32
+	u, trust, conns := h2Server(t, func(s h2Stream) {
+		if streams.Add(1) > 1 {
+			_ = s.fr.WriteRSTStream(s.id, http2ErrCode(ErrCodeRefusedStream))
+			return
+		}
+		s.respond("ok")
+	})
+	c := newClient(t, preset(t, "android-16", nil), trust)
+
+	do(t, c, get(t, u))
+	err := try(t, c, get(t, u))
+	if se, ok := errors.AsType[*StreamError](err); !ok || se.Code != ErrCodeRefusedStream {
+		t.Errorf("Do error = %v, want a REFUSED_STREAM error", err)
+	}
+	if n := streams.Load(); n != 4 {
+		t.Errorf("server saw %d streams, want 4", n)
+	}
+	if n := conns.Load(); n != 2 {
+		t.Errorf("server saw %d connections, want 2", n)
 	}
 }

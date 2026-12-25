@@ -148,6 +148,8 @@ func fullHTTPStack() HTTPStack {
 				ConnErrorCauses: []ConnErrorCause{CausePush, CauseFrameSize},
 				RefusedMax:      2,
 				RefusedLimit:    1,
+
+				RefusedReusedOnly: true,
 			},
 		},
 	}
@@ -818,6 +820,13 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 			name: "negative refused limit",
 			give: func(s *HTTPStack) { s.Conn.Retry.RefusedLimit = -1 },
 			want: "conn: retry negative refused limit -1",
+		},
+		{
+			name: "refused reused only under max attempts",
+			give: func(s *HTTPStack) {
+				s.Conn.Retry = RetryPolicy{MaxAttempts: 3, RefusedReusedOnly: true}
+			},
+			want: "conn: retry refused reused only under max attempts 3",
 		},
 		{
 			name: "refused max under max attempts",

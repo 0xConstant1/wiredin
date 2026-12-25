@@ -126,8 +126,8 @@ const (
 
 // RetryPolicy is which requests that failed before any response byte are sent again on
 // another connection, per cause. A refused h2 stream (REFUSED_STREAM, or above the
-// server's GOAWAY) is always resent, since the server did not process it: RefusedMax times,
-// or as MaxAttempts says.
+// server's GOAWAY) is resent, since the server did not process it: RefusedMax times, or as
+// MaxAttempts says, and under RefusedReusedOnly not always.
 type RetryPolicy struct {
 	// MaxAttempts is how many times a request is sent in all, whatever the causes of its
 	// resends (Firefox, .NET, curl). 0 has each cause count its own resends, up to its Max.
@@ -149,6 +149,9 @@ type RetryPolicy struct {
 	// RefusedMax is how many times a refused request is resent; 0 means 5. It must be 0
 	// under MaxAttempts.
 	RefusedMax int
+	// RefusedReusedOnly resends a refused request only when its connection had carried
+	// another (OkHttp 5). It must be false under MaxAttempts.
+	RefusedReusedOnly bool
 	// RefusedLimit gives up a connection that refused this many streams: it closes once its
 	// other streams end, and resends go out on another (1 in curl, 2 in OkHttp). 0 keeps it.
 	// Under GoAwayPolicy.ErrorNoNotify it closes with neither GOAWAY nor close_notify when
@@ -1010,6 +1013,8 @@ func (p RetryPolicy) validate() error {
 		return fmt.Errorf("negative refused max %d", p.RefusedMax)
 	case p.MaxAttempts > 0 && p.RefusedMax != 0:
 		return fmt.Errorf("refused max %d under max attempts %d", p.RefusedMax, p.MaxAttempts)
+	case p.MaxAttempts > 0 && p.RefusedReusedOnly:
+		return fmt.Errorf("refused reused only under max attempts %d", p.MaxAttempts)
 	case p.RefusedLimit < 0:
 		return fmt.Errorf("negative refused limit %d", p.RefusedLimit)
 	}
