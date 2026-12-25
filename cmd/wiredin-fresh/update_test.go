@@ -16,22 +16,73 @@ import (
 	"github.com/0xConstant1/wiredin"
 )
 
-// repoFixture copies the module's Chrome and Firefox presets and the capture
-// index into a temporary repository.
+// repoFixture builds a temporary repository from the module's Chrome and
+// Firefox presets. It fixes the versions they list and the capture index, so
+// preset updates to the module do not reach these tests.
 func repoFixture(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	for _, p := range []string{"presets/chrome/158.json", "presets/firefox/161.json", "testdata/browsers/captures.json"} {
-		b, err := os.ReadFile(filepath.Join("../..", p))
+	for _, p := range []struct {
+		path     string
+		versions []string
+	}{
+		{path: "presets/chrome/158.json", versions: []string{"158", "159"}},
+		{path: "presets/firefox/161.json", versions: []string{"161"}},
+	} {
+		b, err := os.ReadFile(filepath.Join("../..", p.path))
 		if err != nil {
 			t.Fatal(err)
 		}
-		os.MkdirAll(filepath.Join(dir, filepath.Dir(p)), 0o755)
-		if err := os.WriteFile(filepath.Join(dir, p), b, 0o644); err != nil {
-			t.Fatal(err)
-		}
+		writeFile(t, filepath.Join(dir, p.path), pinVersions(t, b, p.versions))
 	}
+	writeFile(t, filepath.Join(dir, "testdata/browsers/captures.json"), []byte(`[
+	{"file": "chrome158.hex", "preset": "chrome-158", "host": "localhost"},
+	{"file": "firefox161.hex", "preset": "firefox-161", "host": "localhost"}
+]
+`))
 	return dir
+}
+
+// pinVersions replaces the browser versions preset lists and drops its
+// captured builds.
+func pinVersions(t *testing.T, preset []byte, versions []string) []byte {
+	t.Helper()
+	var f map[string]json.RawMessage
+	if err := json.Unmarshal(preset, &f); err != nil {
+		t.Fatal(err)
+	}
+	v, err := json.Marshal(versions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f["browser_versions"] = v
+	delete(f, "captured")
+	b, err := json.Marshal(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func writeFile(t *testing.T, path string, b []byte) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// pinned returns the preset called name. The tests start from the presets
+// repoFixture copies, since the newest ones change with every new hello.
+func pinned(t *testing.T, name string) wiredin.Profile {
+	t.Helper()
+	p, err := wiredin.Preset(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
 }
 
 // hello renders p's first ClientHello as hex TLS records.
@@ -109,7 +160,7 @@ func readFile(t *testing.T, path string) presetFile {
 
 func TestUpdateSameHello(t *testing.T) {
 	repo := repoFixture(t)
-	r, err := Update(repo, "chrome", capturesFixture(t, "160.0.7500.1", 20, wiredin.Chrome()))
+	r, err := Update(repo, "chrome", capturesFixture(t, "160.0.7500.1", 20, pinned(t, "chrome-159")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +178,7 @@ func TestUpdateSameHello(t *testing.T) {
 
 func TestUpdateNewHello(t *testing.T) {
 	repo := repoFixture(t)
-	caps := capturesFixture(t, "160.0.7500.1", 20, withSpec(wiredin.Chrome(), withoutSCT))
+	caps := capturesFixture(t, "160.0.7500.1", 20, withSpec(pinned(t, "chrome-159"), withoutSCT))
 	r, err := Update(repo, "chrome", caps)
 	if err != nil {
 		t.Fatal(err)
@@ -179,7 +230,7 @@ func TestUpdateNewHello(t *testing.T) {
 
 func TestUpdateSplit(t *testing.T) {
 	repo := repoFixture(t)
-	r, err := Update(repo, "chrome", capturesFixture(t, "160.0.7500.1", 10, wiredin.Chrome(), withSpec(wiredin.Chrome(), withoutSCT)))
+	r, err := Update(repo, "chrome", capturesFixture(t, "160.0.7500.1", 10, pinned(t, "chrome-159"), withSpec(pinned(t, "chrome-159"), withoutSCT)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +245,7 @@ func TestUpdateSplit(t *testing.T) {
 func TestUpdatePointReleaseConflict(t *testing.T) {
 	repo := repoFixture(t)
 	before, _ := os.ReadFile(filepath.Join(repo, "presets/chrome/158.json"))
-	r, err := Update(repo, "chrome", capturesFixture(t, "159.0.9999.1", 20, withSpec(wiredin.Chrome(), withoutSCT)))
+	r, err := Update(repo, "chrome", capturesFixture(t, "159.0.9999.1", 20, withSpec(pinned(t, "chrome-159"), withoutSCT)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +263,7 @@ func TestUpdatePointReleaseConflict(t *testing.T) {
 
 func TestUpdateKnownVersion(t *testing.T) {
 	repo := repoFixture(t)
-	r, err := Update(repo, "chrome", capturesFixture(t, "159.0.9999.1", 20, wiredin.Chrome()))
+	r, err := Update(repo, "chrome", capturesFixture(t, "159.0.9999.1", 20, pinned(t, "chrome-159")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +274,7 @@ func TestUpdateKnownVersion(t *testing.T) {
 
 func TestUpdateECHLengths(t *testing.T) {
 	repo := repoFixture(t)
-	longer := withSpec(wiredin.Chrome(), func(s *wiredin.ClientHelloSpec) {
+	longer := withSpec(pinned(t, "chrome-159"), func(s *wiredin.ClientHelloSpec) {
 		for _, e := range s.Extensions {
 			if x, ok := e.(*wiredin.GREASEECHExtension); ok {
 				x.PayloadLengths = []uint16{256}
@@ -243,7 +294,7 @@ func TestDeriveShuffle(t *testing.T) {
 	for _, c := range []struct {
 		p    wiredin.Profile
 		want bool
-	}{{wiredin.Chrome(), true}, {wiredin.Firefox(), false}} {
+	}{{pinned(t, "chrome-159"), true}, {pinned(t, "firefox-161"), false}} {
 		d, err := derive(loadHellosT(t, capturesFixture(t, "1", 20, c.p)))
 		if err != nil {
 			t.Fatal(err)
@@ -265,14 +316,14 @@ func loadHellosT(t *testing.T, dir string) []*wiredin.ClientHelloSpec {
 
 func TestUpdateECHSuites(t *testing.T) {
 	repo := repoFixture(t)
-	chacha := withSpec(wiredin.Firefox(), func(s *wiredin.ClientHelloSpec) {
+	chacha := withSpec(pinned(t, "firefox-161"), func(s *wiredin.ClientHelloSpec) {
 		for _, e := range s.Extensions {
 			if x, ok := e.(*wiredin.GREASEECHExtension); ok {
 				x.CipherSuites = []wiredin.HPKESymmetricCipherSuite{{KDF: 1, AEAD: 2}}
 			}
 		}
 	})
-	r, err := Update(repo, "firefox", capturesFixture(t, "162.0", 10, wiredin.Firefox(), chacha))
+	r, err := Update(repo, "firefox", capturesFixture(t, "162.0", 10, pinned(t, "firefox-161"), chacha))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +334,7 @@ func TestUpdateECHSuites(t *testing.T) {
 
 func TestUpdateDetailTitle(t *testing.T) {
 	repo := repoFixture(t)
-	dir := capturesFixture(t, "160.0.1.2", 20, wiredin.Chrome())
+	dir := capturesFixture(t, "160.0.1.2", 20, pinned(t, "chrome-159"))
 	if err := os.WriteFile(filepath.Join(dir, "detail.txt"), []byte("Chrome 160.0.1.2 on Linux\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
