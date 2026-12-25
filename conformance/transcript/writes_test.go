@@ -1,8 +1,13 @@
 package transcript
 
 import (
+	"bytes"
+	"io"
+	"reflect"
 	"slices"
 	"testing"
+
+	"github.com/google/gopacket/pcapgo"
 )
 
 func TestParseConnsKeepAlive(t *testing.T) {
@@ -28,6 +33,72 @@ func TestParseConnsKeepAlive(t *testing.T) {
 	}
 	if got, want := keepAliveStep(keepAlives(conns[0].Events)), "tcp:keepalive after=45s every=45s"; got != want {
 		t.Errorf("step %q, want %q", got, want)
+	}
+}
+
+// TestParseConnsPcapng checks that the pcapng pktmon writes reads as tcpdump's pcap does.
+func TestParseConnsPcapng(t *testing.T) {
+	c := &conn{cliIP: cliIP, cliPort: 40000, srvPort: 8478}
+	pcap := writePcap(t, append(open(c, 0), pk{c, seg{fromClient: true, seq: 1, payload: record(22, hsMsg(1, 100)), at: 1}}))
+	want, err := ParseConns(bytes.NewReader(pcap.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := pcapgo.NewReader(pcap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ng bytes.Buffer
+	w, err := pcapgo.NewNgWriter(&ng, r.LinkType())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		data, ci, err := r.ReadPacketData()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		ci.InterfaceIndex = 0
+		if err := w.WritePacket(ci, data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ParseConns(&ng)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || len(want) != 1 || got[0].Client != want[0].Client || !reflect.DeepEqual(got[0].Events, want[0].Events) {
+		t.Errorf("pcapng gives %+v, pcap %+v", got, want)
+	}
+}
+
+func TestFromWiFi(t *testing.T) {
+	payload := []byte{0x08, 0x00, 0x45, 0x01}
+	snap := []byte{0xaa, 0xaa, 3, 0, 0, 0}
+	ethernet := append(make([]byte, 12), payload...)
+	tests := []struct {
+		name string
+		give []byte
+		want []byte
+	}{
+		{name: "data", give: slices.Concat([]byte{0x08, 1}, make([]byte, 22), snap, payload), want: ethernet},
+		{name: "qos data", give: slices.Concat([]byte{0x88, 2}, make([]byte, 24), snap, payload), want: ethernet},
+		{name: "ethernet", give: ethernet, want: ethernet},
+		{name: "ethernet to a vendor's 08", give: append([]byte{0x08}, make([]byte, 40)...), want: append([]byte{0x08}, make([]byte, 40)...)},
+		{name: "short", give: []byte{0x08, 1}, want: []byte{0x08, 1}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := fromWiFi(tt.give); !bytes.Equal(got, tt.want) {
+				t.Errorf("fromWiFi = %x, want %x", got, tt.want)
+			}
+		})
 	}
 }
 

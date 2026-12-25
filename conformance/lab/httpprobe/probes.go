@@ -152,6 +152,14 @@ const (
 	// navigations of the device's user.
 	_devicePath = "/lab/device"
 	_tapPrefix  = "/lab/tap/"
+	// _againPath is _devicePath for a second walk, of what the first leaves
+	// open; _typedPrefix paths, whose address the user types, begin it.
+	_againPath   = "/lab/again"
+	_typedPrefix = "/lab/typed/"
+	// _stalePath goes stale under a GET on 8482, as 8482 does under a POST.
+	_stalePath = "/stale"
+	// _h1RequiredPath resets its stream with HTTP_1_1_REQUIRED on any port.
+	_h1RequiredPath = "/h1-required"
 	// _navHost ends the server names of the clients that navigate.
 	_navHost = "-nav.lab"
 	_page    = `<!doctype html><link rel="icon" href="data:,"><title>lab</title>`
@@ -162,7 +170,9 @@ var _devicePage []byte
 
 // isPage reports whether path, as a connection's first request, loads the
 // page a browser fetches from.
-func isPage(path string) bool { return path == _pagePath || path == _devicePath }
+func isPage(path string) bool {
+	return path == _pagePath || path == _devicePath || path == _againPath
+}
 
 // response is the content type and body the probe answers path with. A
 // browser that navigates to it (http-<client>-nav.lab) gets the page, padded
@@ -171,7 +181,8 @@ func isPage(path string) bool { return path == _pagePath || path == _devicePath 
 func response(sni, path string) (string, []byte) {
 	big := strings.HasPrefix(path, _bigPrefix)
 	switch {
-	case path == _devicePath, strings.HasPrefix(path, _tapPrefix):
+	case path == _devicePath, path == _againPath,
+		strings.HasPrefix(path, _tapPrefix), strings.HasPrefix(path, _typedPrefix):
 		return "text/html; charset=utf-8", _devicePage
 	case big && strings.HasSuffix(sni, _navHost):
 		return "text/html", append([]byte(_page), bytes.Repeat([]byte(" "), _bigSize-len(_page))...)

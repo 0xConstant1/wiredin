@@ -103,7 +103,7 @@ connections' TCP segments and TLS records into `results/pcap/http.pcap`.
 | 8479 | h2, RST_STREAM(REFUSED_STREAM) on the first stream, the second answered, the TCP connection dropped when the third opens |
 | 8480 | h2, `HEADER_TABLE_SIZE` 65536: the table size each encoder then announces |
 | 8481 | h2, the TCP connection dropped when a POST opens a stream on a connection that already carried a request |
-| 8482 | ALPN `http/1.1` only, the TCP connection dropped on the head of a POST on a reused connection |
+| 8482 | ALPN `http/1.1` only, the TCP connection dropped on the head of a POST, or a GET of `/stale`, on a reused connection |
 | 8483 | h2, `/err/<fault>`: the response's body without END_STREAM, 50 ms later the frames of the connection error it names (`_faults` in `lab/httpprobe/faults.go`), and after another second the END_STREAM, for a client that let them pass |
 | 8484 | h2, requests answered but no SETTINGS, nor an ACK, ever sent |
 | 8485 | h2, RST_STREAM(REFUSED_STREAM) on every stream |
@@ -111,7 +111,7 @@ connections' TCP segments and TLS records into `results/pcap/http.pcap`.
 | 8487 | h2: a POST whose body's first octet comes 500 ms late, on a new connection and on a used one |
 | 8488 | h2, PINGs never answered, then idle as 8478 |
 | 8489 | h2, 16 MiB a response, sent as fast as the streams' windows allow whatever the connection's |
-| 8490 | h2, RST_STREAM(HTTP_1_1_REQUIRED) on every stream |
+| 8490 | h2, RST_STREAM(HTTP_1_1_REQUIRED) on every stream; on any h2 port, on a GET of `/h1-required` |
 | 8491 | h2, `INITIAL_WINDOW_SIZE` 0, raised to 65535 a second after the first response |
 | 8492 | h2, `HEADER_TABLE_SIZE` 4294967295 |
 | 8493 | ALPN `http/1.1` only, each response held back for 130 s |
@@ -262,7 +262,16 @@ clears them, so run `device` for each right before it.
 
 The devices reached the probe through Docker's relay, so their goldens say nothing
 of socket writes or TCP keep-alive, and a close may read `fin` where the lab sees a
-reset. A device's tap run begins with `warned:`, a page reloaded behind the
+reset. `lab/capture-native.ps1` records what the relay hides: elevated on Windows, it opens
+the ports to the local network, records them with pktmon and waits for `<dir>/stop`, while
+`httpprobe`, built as `<dir>/httpprobe.exe`, runs beside it. The devices then open
+`https://<address>:8470/lab/typed/1`, whose walk asks what the first one leaves open: an address
+typed by hand, a script's own headers, a GET on a stale HTTP/1.1 connection, PINGs after
+HTTP_1_1_REQUIRED and 330 s of silence. `transcript.ParseConns` reads its pcapng. Its records have
+no goldens; `TestMergeSafariOrder`, `TestH1RequiredPing` and `TestCloseResets` hold what
+they showed.
+
+A device's tap run begins with `warned:`, a page reloaded behind the
 certificate warning, or `hop:`, a link from another port.
 
 ```sh
@@ -372,8 +381,10 @@ None shows in every run. The `more`, `nav` and `idle` tiers need no baseline.
 - `close:fin idle=2s` on the `-nav` clients: the lab client waits after a click.
   Edge's user took longer, which is its extra WINDOW_UPDATE.
 - 8485 and `wiredin-safari 8483`: which of two frames that cross is seen first.
+- `close:reset` for `close:fin` on every client's own close of `wiredin-safari`: Safari
+  resets them, as `capture-native.ps1` showed; the relay made that a FIN.
 - `wiredin-safari-more 8490`: Safari PINGs a connection whose stream was reset with
-  HTTP_1_1_REQUIRED every 2 s until it closes. The stack does not.
+  HTTP_1_1_REQUIRED every 2 s. So does the stack, but the lab client closes sooner.
 
 - `wiredin-okhttp 8474`: GOAWAY and RST_STREAM are two writes in both, which
   Nagle's algorithm sometimes joins.

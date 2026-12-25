@@ -37,7 +37,8 @@ func serveH1(s *session, p probe) {
 		req := transcript.H1Request{At: s.since(), ServerBytes: s.sent.Load(), Head: string(head)}
 		s.last = req.At
 		h, err := parseHead(head)
-		if err == nil && p.twist == twistStalePost && h.method == "POST" && len(s.rec.Requests) > 0 {
+		if err == nil && p.twist == twistStalePost && len(s.rec.Requests) > 0 &&
+			(h.method == "POST" || h.path == _stalePath) {
 			// A connection gone stale: the client learns only from the close.
 			s.rec.Requests = append(s.rec.Requests, req)
 			s.end("server", "")

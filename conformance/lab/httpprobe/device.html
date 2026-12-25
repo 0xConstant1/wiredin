@@ -62,6 +62,19 @@ const RUNS = [
   [8502, "cookies:", GET],
   [8478, GET, GET],
 ];
+// The second walk, /lab/again, begins at /lab/typed/1 and asks what the first
+// could not show. Its last run waits past every client's idle timeout.
+const CUSTOM = {"x-lab-b": "1", "X-Lab-A": "2", "accept": "application/json", "authorization": "Bearer lab",
+  "cache-control": "no-cache", "If-None-Match": '"a"'};
+const AGAIN = [
+  [8488, "/h1-required"],
+  [8471, GET, "/h1-required", GET],
+  [8490, GET],
+  [8470, "custom:/a", "customPost:/b", GET],
+  [8482, GET, "/stale", GET],
+  [8477, "custom:/a", "customPost:/b", GET],
+  [8478, GET, "wait:330", GET],
+];
 const RESULTS = 8506, IDLE_H1 = 8505, IDLE_MINUTES = 7, GIVE_UP = 45000;
 
 async function body(response) {
@@ -80,13 +93,18 @@ async function outcome(promise) {
 async function run(words) {
   const out = [], held = [];
   for (const w of words) {
-    const [, word, arg] = w.match(/^(?:([a-z0-9]+):)?(.*)$/);
+    const [, word, arg] = w.match(/^(?:([a-zA-Z0-9]+):)?(.*)$/);
     if (word === "wait") {
-      await sleep(1000 * arg);
+      await rest(Number(arg));
     } else if (word === "cookies") {
       setCookies();
     } else if (word === "hold") {
       held.push(fetch(arg));
+    } else if (word === "custom") {
+      out.push(await outcome(body(fetch(arg, {headers: CUSTOM}))));
+    } else if (word === "customPost") {
+      out.push(await outcome(body(fetch(arg, {method: "POST",
+        headers: {...CUSTOM, "content-type": "application/json"}, body: "{}"}))));
     } else if (word) {
       const size = word === "post" ? 1024 : Number(word.slice(3));
       out.push(await outcome(body(fetch(arg, {method: "POST",
@@ -101,18 +119,31 @@ async function run(words) {
   return out;
 }
 
+// rest waits, and says for how long when it is long enough to walk away.
+async function rest(seconds) {
+  for (let left = seconds; left > 0; left -= 5) {
+    if (seconds > 30) say(`Not done yet. Keep this page open and the screen on for ${Math.ceil(left / 60)} more minutes.`);
+    await sleep(1000 * Math.min(left, 5));
+  }
+}
+
 async function auto() {
+  const again = location.pathname === "/lab/again", runs = again ? AGAIN : RUNS;
   // Kept only while the page shows; a browser may refuse it.
   try { await navigator.wakeLock.request("screen"); } catch {}
   const state = location.hash ? JSON.parse(decodeURIComponent(location.hash.slice(1))) : {i: 0, got: []};
-  const [port, ...words] = RUNS[state.i];
-  say(`Step ${state.i + 1} of ${RUNS.length}. Keep this page open and the screen on.`);
+  const [port, ...words] = runs[state.i];
+  say(`Step ${state.i + 1} of ${runs.length}. Keep this page open and the screen on.`);
   dropCookies();
   await sleep(300);
   state.got.push([port, ...await run(words)]);
   dropCookies();
-  if (++state.i < RUNS.length) {
-    location.replace(origin(RUNS[state.i][0]) + "/lab/device#" + encodeURIComponent(JSON.stringify(state)));
+  if (++state.i < runs.length) {
+    location.replace(origin(runs[state.i][0]) + location.pathname + "#" + encodeURIComponent(JSON.stringify(state)));
+    return;
+  }
+  if (again) {
+    say("All done. You can close this page. " + JSON.stringify(state.got));
     return;
   }
   const results = encodeURIComponent(JSON.stringify({ua: navigator.userAgent, got: state.got}));
@@ -147,5 +178,20 @@ function taps() {
   tap.append(link);
 }
 
-if (location.pathname === "/lab/device") auto(); else taps();
+// The typed address: the user edits the one this page was opened at.
+function typed() {
+  if (location.pathname.endsWith("1")) {
+    say("Tap the address bar, change the 1 at the end of the address to a 2, and press Go.");
+    return;
+  }
+  say("Good. Now tap Start.");
+  const link = document.createElement("a");
+  link.textContent = "Start";
+  link.href = origin(AGAIN[0][0]) + "/lab/again";
+  document.getElementById("tap").append(link);
+}
+
+if (location.pathname.startsWith("/lab/typed/")) typed();
+else if (location.pathname.startsWith("/lab/tap/")) taps();
+else auto();
 </script>

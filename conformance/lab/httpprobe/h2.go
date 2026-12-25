@@ -337,13 +337,14 @@ func (c *h2conn) open(id uint32, method, path string) *h2stream {
 		c.prefaceSent = true // and its SETTINGS never come
 		c.acks = 0           // a SETTINGS ACK would come first
 	case c.p.twist == twistRefuse && len(c.order) == 1, c.p.twist == twistRefuseAll,
-		c.p.twist == twistH1Required, c.p.twist == twistResetSecond && len(c.order) == 2:
+		path == _h1RequiredPath, c.p.twist == twistH1Required,
+		c.p.twist == twistResetSecond && len(c.order) == 2:
 		st.ignored = true
 		c.resetCode = http2.ErrCodeRefusedStream
-		switch c.p.twist {
-		case twistH1Required:
+		switch {
+		case path == _h1RequiredPath, c.p.twist == twistH1Required:
 			c.resetCode = http2.ErrCodeHTTP11Required
-		case twistResetSecond:
+		case c.p.twist == twistResetSecond:
 			c.resetCode = http2.ErrCodeInternal
 		}
 		c.resets = append(c.resets, id)

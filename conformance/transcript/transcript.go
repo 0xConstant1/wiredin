@@ -3,6 +3,8 @@
 package transcript
 
 import (
+	"bufio"
+	"bytes"
 	"fmt"
 	"io"
 	"net/netip"
@@ -110,10 +112,61 @@ func ParseConns(r io.Reader) ([]PcapConn, error) {
 	return conns, nil
 }
 
+// packetReader reads a capture file's packets.
+type packetReader interface {
+	gopacket.PacketDataSource
+	LinkType() layers.LinkType
+}
+
+// newPacketReader reads tcpdump's pcap or the pcapng Windows' pktmon writes.
+func newPacketReader(r io.Reader) (packetReader, error) {
+	br := bufio.NewReader(r)
+	if magic, _ := br.Peek(4); string(magic) == "\x0a\x0d\x0d\x0a" {
+		ng, err := pcapgo.NewNgReader(br, pcapgo.DefaultNgReaderOptions)
+		return pktmonReader{ng}, err
+	}
+	return pcapgo.NewReader(br)
+}
+
+// pktmonReader reads the pcapng pktmon writes, which calls the 802.11 frames
+// of a Wi-Fi adapter Ethernet.
+type pktmonReader struct{ *pcapgo.NgReader }
+
+func (r pktmonReader) ReadPacketData() ([]byte, gopacket.CaptureInfo, error) {
+	data, ci, err := r.NgReader.ReadPacketData()
+	if err != nil {
+		return nil, ci, err
+	}
+	return fromWiFi(data), ci, nil
+}
+
+// fromWiFi returns an 802.11 data frame as the Ethernet frame it carries, its
+// addresses left zero, and any other frame as it is.
+func fromWiFi(frame []byte) []byte {
+	const (
+		header     = 24   // of an 802.11 data frame
+		dataFrame  = 0x08 // the frame control's type and version bits
+		qosFrame   = 0x80
+		etherAddrs = 12
+	)
+	snap := []byte{0xaa, 0xaa, 3, 0, 0, 0} // LLC and SNAP, ahead of the EtherType
+	if len(frame) == 0 || frame[0]&0x0f != dataFrame {
+		return frame
+	}
+	n := header
+	if frame[0]&qosFrame != 0 {
+		n += 2
+	}
+	if len(frame) < n || !bytes.HasPrefix(frame[n:], snap) {
+		return frame
+	}
+	return append(make([]byte, etherAddrs), frame[n+len(snap):]...)
+}
+
 // track follows each TCP connection in a pcap, in the order each was first
 // seen, dropping and counting those who does not know.
 func track(r io.Reader, who Who) (order []*tracked, dropped int, err error) {
-	pr, err := pcapgo.NewReader(r)
+	pr, err := newPacketReader(r)
 	if err != nil {
 		return nil, 0, err
 	}

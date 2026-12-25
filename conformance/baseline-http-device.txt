@@ -30,8 +30,25 @@ wiredin-edge-more 8492 conn0 step5 want= got=c:hf size=4294967295
 wiredin-edge-more 8497 conn0 step15 want=close:fin idle=4s got=close:reset idle=4s
 wiredin-edge-nav 8470 conn0 step89 want=c:wu s0 used=0%,close:fin got=close:fin idle=2s
 wiredin-edge-nav 8477 conn0 step72 want=close:fin got=close:fin idle=2s
+wiredin-safari 8470 conn0 step65 want=close:fin got=close:reset
+wiredin-safari 8471 conn0 step32 want=close:fin got=close:reset
+wiredin-safari 8472 conn0 step49 want=close:fin got=close:reset
+wiredin-safari 8477 conn0 step41 want=close:fin got=close:reset
+wiredin-safari 8479 conn2 step33 want=close:fin got=close:reset
+wiredin-safari 8480 conn0 step33 want=close:fin got=close:reset
 wiredin-safari 8483 conn12 step18 want=s:fault hpack-index got=
 wiredin-safari 8483 conn12 step20 want= got=s:fault hpack-index
-wiredin-safari-more 8490 conn0 step53 want=c:ping n=232 idle=2s gap=<10s p=other,close:fin idle=1s got=close:fin
-wiredin-safari-nav 8470 conn0 step68 want=close:fin got=close:fin idle=2s
-wiredin-safari-nav 8477 conn0 step55 want=close:fin got=close:fin idle=2s
+wiredin-safari 8485 conn0 step140 want=close:fin got=close:reset
+wiredin-safari 8486 conn0 step33 want=close:fin got=close:reset
+wiredin-safari-idle 8478 conn0 step32 want=close:fin idle=240s got=close:reset idle=240s
+wiredin-safari-more 8470 conn0 step36 want=close:fin got=close:reset
+wiredin-safari-more 8470 conn1 step75 want=close:fin got=close:reset
+wiredin-safari-more 8477 conn0 step14 want=close:fin got=close:reset
+wiredin-safari-more 8490 conn0 step53 want=c:ping n=232 idle=2s gap=<10s p=other,close:fin idle=1s got=close:reset
+wiredin-safari-more 8490 conn1 step41 want=close:fin got=close:reset
+wiredin-safari-more 8491 conn0 step37 want=close:fin got=close:reset
+wiredin-safari-more 8492 conn0 step33 want=close:fin got=close:reset
+wiredin-safari-more 8496 conn1 step18 want=close:fin got=close:reset
+wiredin-safari-more 8498 conn0 step61 want=close:fin got=close:reset
+wiredin-safari-nav 8470 conn0 step68 want=close:fin got=close:reset idle=2s
+wiredin-safari-nav 8477 conn0 step55 want=close:fin got=close:reset idle=2s

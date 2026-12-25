@@ -234,18 +234,30 @@ func TestNetHTTPH1(t *testing.T) {
 	}
 }
 
-// TestStalePostH1 checks 8482's HTTP/1.1 twist: a POST on a connection that
-// carried a request meets a close in place of a response.
-func TestStalePostH1(t *testing.T) {
-	verifyNoLeaks(t)
-	l := startLab(t, 8482)
-	l.run(false, []request{{method: "GET", path: "/a"}, {method: "POST", path: "/b", body: []byte("x")}})
-	rec := l.record(8482, 1)
-	if len(rec.Requests) != 2 || rec.Close.How != "server" {
-		t.Fatalf("%d requests, close %q; want 2 and server", len(rec.Requests), rec.Close.How)
+// TestStaleH1 checks 8482's HTTP/1.1 twist: a POST, or a GET of _stalePath, on a
+// connection that carried a request meets a close in place of a response.
+func TestStaleH1(t *testing.T) {
+	tests := []struct {
+		name string
+		give request
+	}{
+		{name: "post", give: request{method: "POST", path: "/b", body: []byte("x")}},
+		{name: "get", give: request{method: "GET", path: _stalePath}},
 	}
-	if !strings.HasPrefix(rec.Requests[1].Head, "POST /b ") || rec.Requests[1].Body != "" {
-		t.Errorf("second request %+v, want the POST's head alone", rec.Requests[1])
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			verifyNoLeaks(t)
+			l := startLab(t, 8482)
+			l.run(false, []request{{method: "GET", path: "/a"}, tt.give})
+			rec := l.record(8482, 1)
+			if len(rec.Requests) != 2 || rec.Close.How != "server" {
+				t.Fatalf("%d requests, close %q; want 2 and server", len(rec.Requests), rec.Close.How)
+			}
+			want := tt.give.method + " " + tt.give.path + " "
+			if !strings.HasPrefix(rec.Requests[1].Head, want) || rec.Requests[1].Body != "" {
+				t.Errorf("second request %+v, want %q's head alone", rec.Requests[1], want)
+			}
+		})
 	}
 }
 
@@ -267,6 +279,13 @@ func TestTwists(t *testing.T) {
 			give:  get,
 			want:  []int{3, 3},
 			steps: []string{"c:settings ", "c:headers s1", "s:settings 3=100", "close:close_notify"},
+		},
+		{
+			name:  "http/1.1 required by path",
+			port:  8470,
+			give:  []request{{method: "GET", path: "/a"}, {method: "GET", path: _h1RequiredPath}},
+			want:  []int{3, -1},
+			steps: []string{"c:headers s1", "c:headers s3", "s:rst s3 HTTP_1_1_REQUIRED", "close:"},
 		},
 		{
 			name:  "table size",
@@ -398,6 +417,8 @@ func TestResponse(t *testing.T) {
 		{sni: "http-chrome.lab", path: "/api?t=caps", ctype: "text/plain", size: 3},
 		{sni: "http-chrome.lab", path: _pagePath, ctype: "text/html", size: len(_page)},
 		{path: _devicePath, ctype: "text/html; charset=utf-8", size: len(_devicePage)},
+		{path: _againPath, ctype: "text/html; charset=utf-8", size: len(_devicePage)},
+		{path: _typedPrefix + "1", ctype: "text/html; charset=utf-8", size: len(_devicePage)},
 		{path: _tapPrefix + "0", ctype: "text/html; charset=utf-8", size: len(_devicePage)},
 		{sni: "http-chrome-nav.lab", path: "/api?t=caps", ctype: "text/html", size: len(_page)},
 		{sni: "http-chrome-nav.lab", path: "/big", ctype: "text/html", size: _bigSize},
