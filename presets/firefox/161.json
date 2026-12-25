@@ -2,7 +2,11 @@
 	"version": 3,
 	"name": "firefox",
 	"browser_versions": [
-		"161"
+		"161",
+		"162"
+	],
+	"captured": [
+		"162.0.2"
 	],
 	"spec": {
 		"version": 1,
