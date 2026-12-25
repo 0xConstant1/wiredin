@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -495,8 +496,8 @@ func fillExtension(e Extension, x extJSON, use func(...string)) (Extension, erro
 	return e, nil
 }
 
-// The profile format's version: 2 adds browser versions and named stacks.
-const profileJSONVersion = 2
+// The profile format's version: 2 adds browser versions and named stacks, 3 the HTTP stack.
+const profileJSONVersion = 3
 
 type profileJSON struct {
 	Version         int             `json:"version"`
@@ -505,11 +506,14 @@ type profileJSON struct {
 	Captured        []string        `json:"captured,omitempty"`
 	Spec            json.RawMessage `json:"spec"`
 	Stack           json.RawMessage `json:"stack"`
+	HTTP            json.RawMessage `json:"http,omitempty"`
 }
 
-// MarshalProfileJSON writes p's name, version, stack and spec. A stack equal
+// MarshalProfileJSON writes p's name, version, stack, HTTP stack and spec. A stack equal
 // to a named one (boringssl, nss, conscrypt, openssl3, sunjsse25, go, dotnet,
-// dotnet6, urllib) is written as its name.
+// dotnet6, urllib) is written as its name, and so is an HTTP stack equal to a
+// built-in (dotnet, dotnet6, okhttp4, urllib, http10). The zero HTTPStack is
+// left out.
 func MarshalProfileJSON(p Profile) ([]byte, error) {
 	if p.Spec == nil {
 		return nil, fmt.Errorf("wiredin: profile has no Spec")
@@ -523,6 +527,11 @@ func MarshalProfileJSON(p Profile) ([]byte, error) {
 		return nil, err
 	}
 	out := profileJSON{Version: profileJSONVersion, Name: p.Name, Spec: spec, Stack: stack}
+	if !reflect.DeepEqual(p.HTTP, HTTPStack{}) {
+		if out.HTTP, err = marshalHTTP(p.HTTP); err != nil {
+			return nil, err
+		}
+	}
 	if p.Version != "" {
 		out.BrowserVersions = []string{p.Version}
 	}
@@ -548,6 +557,8 @@ type profileFile struct {
 	spec     specTemplate
 	stack    Stack
 	stackRef string
+	http     HTTPStack
+	httpRef  string
 }
 
 func unmarshalProfileFile(b []byte) (profileFile, error) {
@@ -560,7 +571,7 @@ func unmarshalProfileFile(b []byte) (profileFile, error) {
 	if d.More() {
 		return profileFile{}, fmt.Errorf("wiredin: profile JSON has data after the object")
 	}
-	if in.Version != 1 && in.Version != profileJSONVersion {
+	if in.Version < 1 || in.Version > profileJSONVersion {
 		return profileFile{}, fmt.Errorf("wiredin: profile JSON version %d, want %d", in.Version, profileJSONVersion)
 	}
 	spec, _, err := decodeSpecJSON(in.Spec)
@@ -577,6 +588,14 @@ func unmarshalProfileFile(b []byte) (profileFile, error) {
 		f.stack, f.stackRef = stack, name
 	} else if err := json.Unmarshal(in.Stack, &f.stack); err != nil {
 		return profileFile{}, fmt.Errorf("wiredin: profile JSON stack: %w", err)
+	}
+	if in.HTTP != nil {
+		if in.Version < 3 {
+			return profileFile{}, fmt.Errorf("wiredin: profile JSON version %d has no http", in.Version)
+		}
+		if f.http, f.httpRef, err = unmarshalHTTP(in.HTTP); err != nil {
+			return profileFile{}, err
+		}
 	}
 	for _, v := range f.versions {
 		if v == "" || strings.Contains(v, "-") {
@@ -596,6 +615,7 @@ func (f profileFile) profile(v string) Profile {
 		Name:    f.name,
 		Version: v,
 		Stack:   f.stack,
+		HTTP:    f.http.Clone(),
 		Spec: func() *ClientHelloSpec {
 			s, _ := spec.spec()
 			return s

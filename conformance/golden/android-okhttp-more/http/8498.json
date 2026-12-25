@@ -1,0 +1,546 @@
+{
+	"client": "android-okhttp-more",
+	"port": 8498,
+	"conns": [
+		{
+			"port": 8498,
+			"sni": "http-android-okhttp-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "127.0.0.1:37940",
+			"accepted": "2026-12-25T12:55:05.3860976Z",
+			"frames": [
+				{
+					"at": 46.758,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 46.847,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 47.083,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 54,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-android-okhttp-more.lab:8498",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "okhttp/5.5.1",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 59.456,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 113.991,
+					"server_bytes": 58,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 5,
+					"len": 15,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": ":authority",
+							"value": "http-android-okhttp-more.lab:8498"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "accept-encoding",
+							"value": "gzip"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "user-agent",
+							"value": "okhttp/5.5.1"
+						}
+					]
+				}
+			],
+			"server": [
+				{
+					"at": 33.912,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 47.045,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 47.491,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 47.491,
+					"end": 58,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 114.322,
+					"end": 71,
+					"type": "RST_STREAM",
+					"stream": 5,
+					"len": 4,
+					"error": "INTERNAL_ERROR"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 128.606,
+				"idle": 14.283999999999992
+			},
+			"records": [
+				24,
+				15,
+				13,
+				63,
+				9,
+				24
+			],
+			"writes": [
+				4,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8498,
+			"sni": "http-android-okhttp-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "127.0.0.1:37946",
+			"accepted": "2026-12-25T12:55:05.5285329Z",
+			"frames": [
+				{
+					"at": 32.754,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 32.855,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 33.056,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 54,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-android-okhttp-more.lab:8498",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "okhttp/5.5.1",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 45.751,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 99.902,
+					"server_bytes": 58,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 5,
+					"len": 15,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": ":authority",
+							"value": "http-android-okhttp-more.lab:8498"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "accept-encoding",
+							"value": "gzip"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "user-agent",
+							"value": "okhttp/5.5.1"
+						}
+					]
+				}
+			],
+			"server": [
+				{
+					"at": 19.287,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 33.024,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 33.32,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 33.32,
+					"end": 58,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 100.135,
+					"end": 71,
+					"type": "RST_STREAM",
+					"stream": 5,
+					"len": 4,
+					"error": "INTERNAL_ERROR"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 114.961,
+				"idle": 14.825999999999993
+			},
+			"records": [
+				24,
+				15,
+				13,
+				63,
+				9,
+				24
+			],
+			"writes": [
+				4,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8498,
+			"sni": "http-android-okhttp-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "127.0.0.1:37954",
+			"accepted": "2026-12-25T12:55:05.6574281Z",
+			"frames": [
+				{
+					"at": 31.518,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 31.716,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 31.987,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 54,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-android-okhttp-more.lab:8498",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "okhttp/5.5.1",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 45.91,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				}
+			],
+			"server": [
+				{
+					"at": 18.771,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 31.924,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 32.408,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 32.408,
+					"end": 58,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 553.869,
+				"idle": 507.95900000000006
+			},
+			"records": [
+				24,
+				15,
+				13,
+				63,
+				9
+			],
+			"writes": [
+				4,
+				1
+			]
+		}
+	]
+}

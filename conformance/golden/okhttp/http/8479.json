@@ -1,0 +1,701 @@
+{
+	"client": "okhttp",
+	"port": 8479,
+	"conns": [
+		{
+			"port": 8479,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.3:59538",
+			"accepted": "2026-12-11T23:55:22.384832901Z",
+			"frames": [
+				{
+					"at": 49.009,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 49.047,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 49.149,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 51,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8479",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-refused",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 49.354,
+					"server_bytes": 37,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 99.371,
+					"server_bytes": 37,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 5,
+					"len": 15,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8479"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-refused"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "accept-encoding",
+							"value": "gzip"
+						}
+					]
+				},
+				{
+					"at": 100.695,
+					"server_bytes": 71,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 7,
+					"len": 15,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8479"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-refused"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "accept-encoding",
+							"value": "gzip"
+						}
+					]
+				}
+			],
+			"server": [
+				{
+					"at": 48.947,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 49.118,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 49.264,
+					"end": 37,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "REFUSED_STREAM"
+				},
+				{
+					"at": 99.524,
+					"end": 71,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 13
+				},
+				{
+					"at": 99.524,
+					"end": 71,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 5,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 100.735,
+				"idle": 0.04000000000000625
+			},
+			"records": [
+				24,
+				15,
+				13,
+				60,
+				9,
+				24,
+				24
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8479,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.3:59552",
+			"accepted": "2026-12-11T23:55:22.486918219Z",
+			"frames": [
+				{
+					"at": 56.929,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 56.932,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 56.968,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 51,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8479",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-refused",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 57.386,
+					"server_bytes": 37,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 106.793,
+					"server_bytes": 37,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 5,
+					"len": 15,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8479"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-refused"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "accept-encoding",
+							"value": "gzip"
+						}
+					]
+				},
+				{
+					"at": 108.031,
+					"server_bytes": 71,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 7,
+					"len": 15,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8479"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-refused"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "accept-encoding",
+							"value": "gzip"
+						}
+					]
+				}
+			],
+			"server": [
+				{
+					"at": 56.862,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 56.963,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 57.016,
+					"end": 37,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "REFUSED_STREAM"
+				},
+				{
+					"at": 107.003,
+					"end": 71,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 13
+				},
+				{
+					"at": 107.003,
+					"end": 71,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 5,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 108.067,
+				"idle": 0.03599999999998715
+			},
+			"records": [
+				24,
+				15,
+				13,
+				60,
+				9,
+				24,
+				24
+			],
+			"writes": [
+				4,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8479,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.3:59560",
+			"accepted": "2026-12-11T23:55:22.595926608Z",
+			"frames": [
+				{
+					"at": 47.819,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 47.85,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 47.912,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 51,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8479",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-refused",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 48.103,
+					"server_bytes": 37,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 97.581,
+					"server_bytes": 37,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 5,
+					"len": 15,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8479"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-refused"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "accept-encoding",
+							"value": "gzip"
+						}
+					]
+				}
+			],
+			"server": [
+				{
+					"at": 47.745,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 47.88,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 48.005,
+					"end": 37,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "REFUSED_STREAM"
+				},
+				{
+					"at": 97.715,
+					"end": 71,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 13
+				},
+				{
+					"at": 97.715,
+					"end": 71,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 5,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 99.88,
+				"idle": 2.164999999999992
+			},
+			"records": [
+				24,
+				15,
+				13,
+				60,
+				9,
+				24
+			],
+			"writes": [
+				4,
+				1,
+				1
+			]
+		}
+	]
+}

@@ -1,0 +1,66 @@
+{
+	"client": "chrome-more",
+	"port": 8495,
+	"conns": [
+		{
+			"port": 8495,
+			"sni": "http-chrome-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"resumed": true,
+			"remote": "172.22.0.24:51294",
+			"accepted": "2026-12-25T00:59:48.416749631Z",
+			"requests": [
+				{
+					"at": 362.445,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-chrome-more.lab:8495\r\nConnection: keep-alive\r\nsec-ch-ua-platform: \"Linux\"\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?0\r\nAccept: */*\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Dest: empty\r\nReferer: https://http-chrome-more.lab:8495/lab/page\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 362.728,
+				"idle": 0
+			},
+			"records": [
+				551
+			],
+			"writes": [
+				1
+			]
+		},
+		{
+			"port": 8495,
+			"sni": "http-chrome-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"resumed": true,
+			"remote": "172.22.0.24:51310",
+			"accepted": "2026-12-25T00:59:48.425882265Z",
+			"requests": [
+				{
+					"at": 333.53,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-chrome-more.lab:8495\r\nConnection: keep-alive\r\nsec-ch-ua-platform: \"Linux\"\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?0\r\nAccept: */*\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Dest: empty\r\nReferer: https://http-chrome-more.lab:8495/lab/page\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 333.657,
+				"idle": 0
+			},
+			"records": [
+				551
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

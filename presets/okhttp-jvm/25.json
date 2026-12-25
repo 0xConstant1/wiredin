@@ -1,5 +1,5 @@
 {
-	"version": 2,
+	"version": 3,
 	"name": "okhttp-jvm",
 	"browser_versions": [
 		"25"
@@ -147,5 +147,6 @@
 			}
 		]
 	},
-	"stack": "sunjsse25"
+	"stack": "sunjsse25",
+	"http": "okhttp4"
 }

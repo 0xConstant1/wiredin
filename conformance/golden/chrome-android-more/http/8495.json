@@ -1,0 +1,60 @@
+{
+	"client": "chrome-android-more",
+	"port": 8495,
+	"conns": [
+		{
+			"port": 8495,
+			"sni": "http-chrome-android-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"resumed": true,
+			"remote": "172.17.0.1:56608",
+			"accepted": "2026-12-25T10:13:47.25376918Z",
+			"requests": [
+				{
+					"at": 9.188,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-chrome-android-more.lab:8495\r\nConnection: keep-alive\r\nsec-ch-ua-platform: \"Android\"\r\nUser-Agent: Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?1\r\nAccept: */*\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Dest: empty\r\nReferer: https://http-chrome-android-more.lab:8495/lab/page\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 9.248,
+				"idle": 0
+			},
+			"records": [
+				559
+			]
+		},
+		{
+			"port": 8495,
+			"sni": "http-chrome-android-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"resumed": true,
+			"remote": "172.17.0.1:56630",
+			"accepted": "2026-12-25T10:13:47.312197267Z",
+			"requests": [
+				{
+					"at": 16.783,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-chrome-android-more.lab:8495\r\nConnection: keep-alive\r\nsec-ch-ua-platform: \"Android\"\r\nUser-Agent: Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?1\r\nAccept: */*\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Dest: empty\r\nReferer: https://http-chrome-android-more.lab:8495/lab/page\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 16.856,
+				"idle": 0
+			},
+			"records": [
+				559
+			]
+		}
+	]
+}

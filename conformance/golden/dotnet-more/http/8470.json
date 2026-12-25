@@ -1,0 +1,468 @@
+{
+	"client": "dotnet-more",
+	"port": 8470,
+	"conns": [
+		{
+			"port": 8470,
+			"sni": "http-dotnet-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:50936",
+			"accepted": "2026-12-25T07:40:14.61743174Z",
+			"frames": [
+				{
+					"at": 139.077,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 12,
+					"settings": [
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 65535
+						}
+					]
+				},
+				{
+					"at": 139.118,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 67043329
+				},
+				{
+					"at": 140.672,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 149.995,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 1,
+					"len": 119,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-dotnet-more.lab:8470"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps"
+						},
+						{
+							"rep": "without",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/dotnet/h2-cookies"
+						},
+						{
+							"rep": "without",
+							"index": 32,
+							"name": "cookie",
+							"value": "a=1; session=0123456789abcdefghijklmnop"
+						},
+						{
+							"rep": "without",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, br"
+						}
+					]
+				},
+				{
+					"at": 153.768,
+					"server_bytes": 58,
+					"type": "PING",
+					"len": 8,
+					"ping": "ffffffffffffffff"
+				},
+				{
+					"at": 215.591,
+					"server_bytes": 75,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 119,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-dotnet-more.lab:8470"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps"
+						},
+						{
+							"rep": "without",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/dotnet/h2-cookies"
+						},
+						{
+							"rep": "without",
+							"index": 32,
+							"name": "cookie",
+							"value": "a=1; session=0123456789abcdefghijklmnop"
+						},
+						{
+							"rep": "without",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, br"
+						}
+					]
+				},
+				{
+					"at": 216.99,
+					"server_bytes": 99,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 3
+				},
+				{
+					"at": 217.019,
+					"server_bytes": 99,
+					"type": "PING",
+					"len": 8,
+					"ping": "fffffffffffffffe"
+				}
+			],
+			"server": [
+				{
+					"at": 36.374,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 139.252,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 150.15,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 150.15,
+					"end": 58,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 154.036,
+					"end": 75,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "ffffffffffffffff"
+				},
+				{
+					"at": 215.755,
+					"end": 99,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 215.755,
+					"end": 99,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 217.129,
+					"end": 116,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "fffffffffffffffe"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 226.148,
+				"idle": 9.019000000000005
+			},
+			"records": [
+				58,
+				9,
+				128,
+				17,
+				128,
+				30
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8470,
+			"sni": "http-dotnet-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:34916",
+			"accepted": "2026-12-25T07:40:18.807844561Z",
+			"frames": [
+				{
+					"at": 140.693,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 12,
+					"settings": [
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 65535
+						}
+					]
+				},
+				{
+					"at": 140.731,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 67043329
+				},
+				{
+					"at": 141.991,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 151.038,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 1,
+					"len": 257,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-dotnet-more.lab:8470"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/headers"
+						},
+						{
+							"rep": "without",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/dotnet/headers"
+						},
+						{
+							"rep": "without",
+							"index": 19,
+							"name": "accept",
+							"value": "text/html; q=0.90, application/json; charset=utf-8, */*; Q=0.5"
+						},
+						{
+							"rep": "without",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US, en; q=0.5"
+						},
+						{
+							"rep": "without",
+							"index": 24,
+							"name": "cache-control",
+							"value": "no-cache, max-age=0"
+						},
+						{
+							"rep": "without",
+							"index": 41,
+							"name": "if-none-match",
+							"value": "\"a\", W/\"b\""
+						},
+						{
+							"rep": "without",
+							"index": 51,
+							"name": "referer",
+							"value": "https://example.com/"
+						},
+						{
+							"rep": "without",
+							"name": "x-request-id",
+							"value": "7 ,8"
+						},
+						{
+							"rep": "without",
+							"name": "x-twice",
+							"value": "1, 2"
+						},
+						{
+							"rep": "without",
+							"index": 32,
+							"name": "cookie",
+							"value": "a=1; b=2"
+						},
+						{
+							"rep": "without",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, br"
+						}
+					]
+				},
+				{
+					"at": 154.674,
+					"server_bytes": 58,
+					"type": "PING",
+					"len": 8,
+					"ping": "ffffffffffffffff"
+				}
+			],
+			"server": [
+				{
+					"at": 48.754,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 140.909,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 151.208,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 151.208,
+					"end": 58,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 154.853,
+					"end": 75,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "ffffffffffffffff"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 259.085,
+				"idle": 104.23199999999997
+			},
+			"records": [
+				58,
+				9,
+				266,
+				17
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
+		}
+	]
+}

@@ -2,10 +2,10 @@ package tls
 
 import (
 	"fmt"
-	"io"
 	"net"
 	"slices"
 	"strings"
+	"sync/atomic"
 )
 
 type uState struct {
@@ -25,12 +25,14 @@ type uState struct {
 	renegHello                   bool             // a renegotiation hello awaits its ServerHello
 	renegData                    []byte           // application data kept across a renegotiation
 	renegAbort                   bool             // abandon the renegotiation once the server answers
-	peerClosed                   bool             // the server sent close_notify
+	peerClosed                   atomic.Bool      // the server sent close_notify
 	lateSecret                   []byte           // the client handshake secret, held for the second flight
 	falseStart                   uFalseStart
+	nagle                        bool // Stack.Nagle is in effect on the socket
 	sessionID                    USessionIDFunc
 	clientHello, serverHello     []byte // the handshake's, while it runs
 	serverSchemes                []SignatureScheme
+	first                        uFirstHandshake
 	random                       []byte // the first handshake's client random, if the caller chose it
 }
 
@@ -41,7 +43,7 @@ func UClient(conn net.Conn, config *Config, spec *ClientHelloSpec) *Conn {
 	return c
 }
 
-func (c *Conn) uApply(hello *clientHelloMsg, keys **keySharePrivateKeys) error {
+func (c *Conn) uApply(hello *clientHelloMsg, keys *map[CurveID]*keySharePrivateKeys) error {
 	if c.u == nil {
 		return nil
 	}
@@ -136,13 +138,14 @@ func (c *Conn) uApply(hello *clientHelloMsg, keys **keySharePrivateKeys) error {
 	return nil
 }
 
-func (c *Conn) uKeyShares(hello *clientHelloMsg, e *KeyShareExtension, keys **keySharePrivateKeys) error {
+func (c *Conn) uKeyShares(hello *clientHelloMsg, e *KeyShareExtension, keys *map[CurveID]*keySharePrivateKeys) error {
 	c.u.keys = map[CurveID]*keySharePrivateKeys{}
 	fallbacks := map[CurveID]keyShare{}
 	fallbackOf := map[CurveID]CurveID{}
 	for _, g := range curveIDs(e.Groups) {
 		if isGREASEValue(uint16(g)) {
 			hello.keyShares = append(hello.keyShares, keyShare{group: g, data: []byte{0}})
+			c.u.keys[g] = &keySharePrivateKeys{} // the handshake looks every share up here
 			continue
 		}
 		if ks, ok := fallbacks[g]; ok {
@@ -168,27 +171,8 @@ func (c *Conn) uKeyShares(hello *clientHelloMsg, e *KeyShareExtension, keys **ke
 			fallbackOf[s.group] = g
 		}
 	}
-	for _, g := range e.Groups {
-		if k := c.u.keys[CurveID(g)]; k != nil {
-			*keys = k
-			break
-		}
-	}
+	*keys = c.u.keys
 	return nil
-}
-
-// uKeyShareKeys returns the private keys of the share the server picked, or
-// fallback if the hello did not send that share, and drops the rest.
-func (c *Conn) uKeyShareKeys(group CurveID, fallback *keySharePrivateKeys) *keySharePrivateKeys {
-	if c.u == nil {
-		return fallback
-	}
-	k := c.u.keys[group]
-	c.uDropKeyShares()
-	if k == nil {
-		return fallback
-	}
-	return k
 }
 
 // uDropKeyShares lets the key shares' private keys go once the server has
@@ -202,14 +186,14 @@ func (c *Conn) uDropKeyShares() {
 // uTestGoKeyShares, when set, is called whenever Go's own key share is made.
 var uTestGoKeyShares func()
 
-// uGoKeyShares is ke.keyShares for a Conn without a spec; a spec's key shares
+// uGoKeyShares is clientKeyShares for a Conn without a spec; a spec's key shares
 // are made in uApply.
-func (c *Conn) uGoKeyShares(ke keyExchange, rand io.Reader) (*keySharePrivateKeys, []keyShare, error) {
+func (c *Conn) uGoKeyShares(curves []CurveID) (map[CurveID]*keySharePrivateKeys, []keyShare, error) {
 	if c.u != nil {
 		return nil, nil, nil
 	}
 	if uTestGoKeyShares != nil {
 		uTestGoKeyShares()
 	}
-	return ke.keyShares(rand)
+	return c.config.clientKeyShares(curves)
 }

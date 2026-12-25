@@ -1,0 +1,139 @@
+{
+	"client": "android-okhttp",
+	"port": 8484,
+	"conns": [
+		{
+			"port": 8484,
+			"sni": "http-android-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "127.0.0.1:36380",
+			"accepted": "2026-12-25T12:54:56.219111Z",
+			"frames": [
+				{
+					"at": 80.595,
+					"server_bytes": 0,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 80.727,
+					"server_bytes": 0,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 80.786,
+					"server_bytes": 0,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 51,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-android-okhttp.lab:8484",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "okhttp/5.5.1",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 93.867,
+					"server_bytes": 34,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				},
+				{
+					"at": 93.942,
+					"server_bytes": 34,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 80.95,
+					"end": 34,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 80.95,
+					"end": 34,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 94.018,
+				"idle": 0.07600000000000762
+			},
+			"records": [
+				24,
+				15,
+				13,
+				60,
+				17,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1
+			]
+		}
+	]
+}

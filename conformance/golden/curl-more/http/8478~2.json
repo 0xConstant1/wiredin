@@ -1,0 +1,3927 @@
+{
+	"client": "curl-more",
+	"port": 8478,
+	"conns": [
+		{
+			"port": 8478,
+			"sni": "http-curl-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.9:43898",
+			"accepted": "2026-12-25T07:43:09.177964627Z",
+			"frames": [
+				{
+					"at": 8.481,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 18,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						},
+						{
+							"id": 4,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						}
+					]
+				},
+				{
+					"at": 8.52,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 1048510465
+				},
+				{
+					"at": 8.614,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 77,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 3,
+							"name": ":method",
+							"value": "POST"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-curl-more.lab:8478",
+							"huffman_value": true
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=post",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/curl/h2-expect",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"index": 31,
+							"name": "content-type",
+							"value": "application/octet-stream",
+							"huffman_value": true
+						},
+						{
+							"rep": "without",
+							"index": 28,
+							"name": "content-length",
+							"value": "2097152",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 8.699,
+					"server_bytes": 24,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 8.828,
+					"server_bytes": 50,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 8.847,
+					"server_bytes": 50,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 8.981,
+					"server_bytes": 102,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16216
+				},
+				{
+					"at": 8.983,
+					"server_bytes": 102,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 9.019,
+					"server_bytes": 128,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 10420225
+				},
+				{
+					"at": 9.02,
+					"server_bytes": 128,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 10420225
+				},
+				{
+					"at": 9.025,
+					"server_bytes": 128,
+					"type": "DATA",
+					"stream": 1,
+					"len": 167
+				},
+				{
+					"at": 9.039,
+					"server_bytes": 128,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 9.271,
+					"server_bytes": 180,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 9.318,
+					"server_bytes": 180,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 9.545,
+					"server_bytes": 232,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 9.576,
+					"server_bytes": 232,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16383
+				},
+				{
+					"at": 9.733,
+					"server_bytes": 284,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 9.736,
+					"server_bytes": 284,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 10.382,
+					"server_bytes": 336,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 10.414,
+					"server_bytes": 336,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16383
+				},
+				{
+					"at": 10.563,
+					"server_bytes": 388,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 10.566,
+					"server_bytes": 388,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 10.977,
+					"server_bytes": 440,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 11.031,
+					"server_bytes": 440,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 11.208,
+					"server_bytes": 492,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 11.238,
+					"server_bytes": 492,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16219
+				},
+				{
+					"at": 11.354,
+					"server_bytes": 544,
+					"type": "DATA",
+					"stream": 1,
+					"len": 164
+				},
+				{
+					"at": 11.404,
+					"server_bytes": 544,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16220
+				},
+				{
+					"at": 11.704,
+					"server_bytes": 596,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 11.731,
+					"server_bytes": 596,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 11.919,
+					"server_bytes": 648,
+					"type": "DATA",
+					"stream": 1,
+					"len": 164
+				},
+				{
+					"at": 11.946,
+					"server_bytes": 648,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 12.017,
+					"server_bytes": 700,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16219
+				},
+				{
+					"at": 12.182,
+					"server_bytes": 726,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 12.212,
+					"server_bytes": 726,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 12.417,
+					"server_bytes": 778,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 12.469,
+					"server_bytes": 778,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16383
+				},
+				{
+					"at": 12.679,
+					"server_bytes": 830,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 12.715,
+					"server_bytes": 830,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 13.073,
+					"server_bytes": 882,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 13.104,
+					"server_bytes": 882,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16383
+				},
+				{
+					"at": 13.278,
+					"server_bytes": 934,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 13.311,
+					"server_bytes": 934,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 13.655,
+					"server_bytes": 986,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 13.698,
+					"server_bytes": 986,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 13.801,
+					"server_bytes": 1038,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 13.849,
+					"server_bytes": 1038,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 13.917,
+					"server_bytes": 1090,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16380
+				},
+				{
+					"at": 14.165,
+					"server_bytes": 1116,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 14.196,
+					"server_bytes": 1116,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 14.354,
+					"server_bytes": 1168,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 14.382,
+					"server_bytes": 1168,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 14.421,
+					"server_bytes": 1194,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16380
+				},
+				{
+					"at": 14.443,
+					"server_bytes": 1220,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 14.798,
+					"server_bytes": 1272,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 14.801,
+					"server_bytes": 1272,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 14.932,
+					"server_bytes": 1298,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 15.035,
+					"server_bytes": 1350,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16380
+				},
+				{
+					"at": 15.099,
+					"server_bytes": 1350,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 15.352,
+					"server_bytes": 1402,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 15.391,
+					"server_bytes": 1402,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 15.452,
+					"server_bytes": 1454,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 15.629,
+					"server_bytes": 1480,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 15.659,
+					"server_bytes": 1480,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16380
+				},
+				{
+					"at": 15.924,
+					"server_bytes": 1532,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 15.957,
+					"server_bytes": 1532,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 16.079,
+					"server_bytes": 1584,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 16.081,
+					"server_bytes": 1584,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 16.32,
+					"server_bytes": 1636,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 16.617,
+					"server_bytes": 1662,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 16.67,
+					"server_bytes": 1688,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16380
+				},
+				{
+					"at": 16.986,
+					"server_bytes": 1714,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 17.219,
+					"server_bytes": 1740,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 17.387,
+					"server_bytes": 1766,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 17.397,
+					"server_bytes": 1766,
+					"type": "DATA",
+					"stream": 1,
+					"len": 8
+				},
+				{
+					"at": 17.566,
+					"server_bytes": 1818,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16375
+				},
+				{
+					"at": 17.763,
+					"server_bytes": 1844,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 17.914,
+					"server_bytes": 1870,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 17.953,
+					"server_bytes": 1870,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 18.114,
+					"server_bytes": 1922,
+					"type": "DATA",
+					"stream": 1,
+					"len": 8
+				},
+				{
+					"at": 18.36,
+					"server_bytes": 1948,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 18.378,
+					"server_bytes": 1948,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 18.504,
+					"server_bytes": 2000,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16375
+				},
+				{
+					"at": 18.909,
+					"server_bytes": 2026,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 18.946,
+					"server_bytes": 2026,
+					"type": "DATA",
+					"stream": 1,
+					"len": 10
+				},
+				{
+					"at": 19.663,
+					"server_bytes": 2078,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 19.704,
+					"server_bytes": 2078,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 19.803,
+					"server_bytes": 2130,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16373
+				},
+				{
+					"at": 19.847,
+					"server_bytes": 2130,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 19.949,
+					"server_bytes": 2156,
+					"type": "DATA",
+					"stream": 1,
+					"len": 10
+				},
+				{
+					"at": 20.093,
+					"server_bytes": 2208,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 20.279,
+					"server_bytes": 2234,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 20.349,
+					"server_bytes": 2234,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 20.662,
+					"server_bytes": 2260,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16373
+				},
+				{
+					"at": 21.055,
+					"server_bytes": 2286,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 21.205,
+					"server_bytes": 2312,
+					"type": "DATA",
+					"stream": 1,
+					"len": 10
+				},
+				{
+					"at": 21.295,
+					"server_bytes": 2338,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 21.46,
+					"server_bytes": 2390,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 21.497,
+					"server_bytes": 2390,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16373
+				},
+				{
+					"at": 21.637,
+					"server_bytes": 2442,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 21.646,
+					"server_bytes": 2442,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 21.759,
+					"server_bytes": 2494,
+					"type": "DATA",
+					"stream": 1,
+					"len": 10
+				},
+				{
+					"at": 21.781,
+					"server_bytes": 2494,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 21.821,
+					"server_bytes": 2546,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16373
+				},
+				{
+					"at": 22.226,
+					"server_bytes": 2572,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 22.29,
+					"server_bytes": 2572,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 22.416,
+					"server_bytes": 2624,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 22.418,
+					"server_bytes": 2624,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16383
+				},
+				{
+					"at": 22.671,
+					"server_bytes": 2676,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 22.723,
+					"server_bytes": 2676,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 23.157,
+					"server_bytes": 2728,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 23.165,
+					"server_bytes": 2728,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 23.232,
+					"server_bytes": 2780,
+					"type": "DATA",
+					"stream": 1,
+					"len": 15
+				},
+				{
+					"at": 23.244,
+					"server_bytes": 2780,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16368
+				},
+				{
+					"at": 23.495,
+					"server_bytes": 2832,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 23.571,
+					"server_bytes": 2832,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 23.637,
+					"server_bytes": 2884,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 23.638,
+					"server_bytes": 2884,
+					"type": "DATA",
+					"stream": 1,
+					"len": 15
+				},
+				{
+					"at": 23.868,
+					"server_bytes": 2936,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 24.011,
+					"server_bytes": 2962,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 24.042,
+					"server_bytes": 2962,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 24.154,
+					"server_bytes": 3014,
+					"type": "DATA",
+					"stream": 1,
+					"len": 1
+				},
+				{
+					"at": 24.179,
+					"server_bytes": 3014,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16367
+				},
+				{
+					"at": 24.254,
+					"server_bytes": 3066,
+					"type": "DATA",
+					"stream": 1,
+					"len": 17
+				},
+				{
+					"at": 24.275,
+					"server_bytes": 3066,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16382
+				},
+				{
+					"at": 24.511,
+					"server_bytes": 3118,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 24.562,
+					"server_bytes": 3118,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 24.628,
+					"server_bytes": 3170,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16368
+				},
+				{
+					"at": 24.639,
+					"server_bytes": 3170,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 24.687,
+					"server_bytes": 3222,
+					"type": "DATA",
+					"stream": 1,
+					"len": 15
+				},
+				{
+					"at": 25.209,
+					"server_bytes": 3248,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 25.277,
+					"server_bytes": 3248,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 25.495,
+					"server_bytes": 3300,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 25.497,
+					"server_bytes": 3300,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 25.556,
+					"server_bytes": 3352,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16380
+				},
+				{
+					"at": 25.979,
+					"server_bytes": 3378,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 26.028,
+					"server_bytes": 3378,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 26.172,
+					"server_bytes": 3430,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 26.174,
+					"server_bytes": 3430,
+					"type": "DATA",
+					"stream": 1,
+					"len": 4
+				},
+				{
+					"at": 26.376,
+					"server_bytes": 3482,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16379
+				},
+				{
+					"at": 26.654,
+					"server_bytes": 3508,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 26.871,
+					"server_bytes": 3534,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 27.059,
+					"server_bytes": 3560,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 27.062,
+					"server_bytes": 3560,
+					"type": "DATA",
+					"stream": 1,
+					"len": 5
+				},
+				{
+					"at": 27.458,
+					"server_bytes": 3612,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16378
+				},
+				{
+					"at": 27.648,
+					"server_bytes": 3638,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 27.721,
+					"server_bytes": 3664,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 27.915,
+					"server_bytes": 3690,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 27.923,
+					"server_bytes": 3690,
+					"type": "DATA",
+					"stream": 1,
+					"len": 5
+				},
+				{
+					"at": 28.161,
+					"server_bytes": 3742,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 28.179,
+					"server_bytes": 3742,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 28.248,
+					"server_bytes": 3794,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16378
+				},
+				{
+					"at": 28.441,
+					"server_bytes": 3820,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 28.473,
+					"server_bytes": 3820,
+					"type": "DATA",
+					"stream": 1,
+					"len": 5
+				},
+				{
+					"at": 28.633,
+					"server_bytes": 3872,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 28.641,
+					"server_bytes": 3872,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 28.879,
+					"server_bytes": 3924,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16384
+				},
+				{
+					"at": 29.079,
+					"server_bytes": 3924,
+					"type": "DATA",
+					"stream": 1,
+					"len": 16383
+				},
+				{
+					"at": 29.282,
+					"server_bytes": 3950,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 171
+				},
+				{
+					"at": 29.878,
+					"server_bytes": 4023,
+					"type": "GOAWAY",
+					"len": 17,
+					"error": "NO_ERROR",
+					"debug": "shutdown\u0000"
+				}
+			],
+			"server": [
+				{
+					"at": 6.649,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 8.595,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 8.805,
+					"end": 50,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 8.805,
+					"end": 50,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 8.89,
+					"end": 76,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 8.89,
+					"end": 76,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 8.973,
+					"end": 102,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 8.973,
+					"end": 102,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 9.015,
+					"end": 128,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16216
+				},
+				{
+					"at": 9.015,
+					"end": 128,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16216
+				},
+				{
+					"at": 9.106,
+					"end": 154,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 167
+				},
+				{
+					"at": 9.106,
+					"end": 154,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 167
+				},
+				{
+					"at": 9.163,
+					"end": 180,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 9.163,
+					"end": 180,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 9.355,
+					"end": 206,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 9.355,
+					"end": 206,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 9.428,
+					"end": 232,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 9.428,
+					"end": 232,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 9.635,
+					"end": 258,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 9.635,
+					"end": 258,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 9.68,
+					"end": 284,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16383
+				},
+				{
+					"at": 9.68,
+					"end": 284,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16383
+				},
+				{
+					"at": 9.766,
+					"end": 310,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 9.766,
+					"end": 310,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 9.795,
+					"end": 336,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 9.795,
+					"end": 336,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 10.499,
+					"end": 362,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 10.499,
+					"end": 362,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 10.538,
+					"end": 388,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16383
+				},
+				{
+					"at": 10.538,
+					"end": 388,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16383
+				},
+				{
+					"at": 10.59,
+					"end": 414,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 10.59,
+					"end": 414,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 10.608,
+					"end": 440,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 10.608,
+					"end": 440,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 11.072,
+					"end": 466,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 11.072,
+					"end": 466,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 11.129,
+					"end": 492,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 11.129,
+					"end": 492,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 11.277,
+					"end": 518,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 11.277,
+					"end": 518,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 11.342,
+					"end": 544,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16219
+				},
+				{
+					"at": 11.342,
+					"end": 544,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16219
+				},
+				{
+					"at": 11.453,
+					"end": 570,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 164
+				},
+				{
+					"at": 11.453,
+					"end": 570,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 164
+				},
+				{
+					"at": 11.535,
+					"end": 596,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16220
+				},
+				{
+					"at": 11.535,
+					"end": 596,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16220
+				},
+				{
+					"at": 11.841,
+					"end": 622,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 11.841,
+					"end": 622,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 11.915,
+					"end": 648,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 11.915,
+					"end": 648,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 11.972,
+					"end": 674,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 164
+				},
+				{
+					"at": 11.972,
+					"end": 674,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 164
+				},
+				{
+					"at": 12.015,
+					"end": 700,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 12.015,
+					"end": 700,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 12.077,
+					"end": 726,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16219
+				},
+				{
+					"at": 12.077,
+					"end": 726,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16219
+				},
+				{
+					"at": 12.264,
+					"end": 752,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 12.264,
+					"end": 752,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 12.29,
+					"end": 778,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 12.29,
+					"end": 778,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 12.57,
+					"end": 804,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 12.57,
+					"end": 804,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 12.602,
+					"end": 830,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16383
+				},
+				{
+					"at": 12.602,
+					"end": 830,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16383
+				},
+				{
+					"at": 12.762,
+					"end": 856,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 12.762,
+					"end": 856,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 12.846,
+					"end": 882,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 12.846,
+					"end": 882,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 13.141,
+					"end": 908,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 13.141,
+					"end": 908,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 13.251,
+					"end": 934,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16383
+				},
+				{
+					"at": 13.251,
+					"end": 934,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16383
+				},
+				{
+					"at": 13.343,
+					"end": 960,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 13.343,
+					"end": 960,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 13.362,
+					"end": 986,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 13.362,
+					"end": 986,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 13.736,
+					"end": 1012,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 13.736,
+					"end": 1012,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 13.797,
+					"end": 1038,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 13.797,
+					"end": 1038,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 13.885,
+					"end": 1064,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 3
+				},
+				{
+					"at": 13.885,
+					"end": 1064,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 3
+				},
+				{
+					"at": 13.909,
+					"end": 1090,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 13.909,
+					"end": 1090,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 13.975,
+					"end": 1116,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16380
+				},
+				{
+					"at": 13.975,
+					"end": 1116,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16380
+				},
+				{
+					"at": 14.296,
+					"end": 1142,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 14.296,
+					"end": 1142,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 14.35,
+					"end": 1168,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 14.35,
+					"end": 1168,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 14.406,
+					"end": 1194,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 3
+				},
+				{
+					"at": 14.406,
+					"end": 1194,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 3
+				},
+				{
+					"at": 14.423,
+					"end": 1220,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 14.423,
+					"end": 1220,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 14.652,
+					"end": 1246,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16380
+				},
+				{
+					"at": 14.652,
+					"end": 1246,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16380
+				},
+				{
+					"at": 14.77,
+					"end": 1272,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 14.77,
+					"end": 1272,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 14.853,
+					"end": 1298,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 14.853,
+					"end": 1298,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 14.939,
+					"end": 1324,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 14.939,
+					"end": 1324,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 14.972,
+					"end": 1350,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 3
+				},
+				{
+					"at": 14.972,
+					"end": 1350,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 3
+				},
+				{
+					"at": 15.136,
+					"end": 1376,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16380
+				},
+				{
+					"at": 15.136,
+					"end": 1376,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16380
+				},
+				{
+					"at": 15.177,
+					"end": 1402,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 15.177,
+					"end": 1402,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 15.43,
+					"end": 1428,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 15.43,
+					"end": 1428,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 15.449,
+					"end": 1454,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 15.449,
+					"end": 1454,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 15.575,
+					"end": 1480,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 3
+				},
+				{
+					"at": 15.575,
+					"end": 1480,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 3
+				},
+				{
+					"at": 15.692,
+					"end": 1506,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 15.692,
+					"end": 1506,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 15.882,
+					"end": 1532,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16380
+				},
+				{
+					"at": 15.882,
+					"end": 1532,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16380
+				},
+				{
+					"at": 15.997,
+					"end": 1558,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 15.997,
+					"end": 1558,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 16.063,
+					"end": 1584,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 16.063,
+					"end": 1584,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 16.104,
+					"end": 1610,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 16.104,
+					"end": 1610,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 16.121,
+					"end": 1636,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 3
+				},
+				{
+					"at": 16.121,
+					"end": 1636,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 3
+				},
+				{
+					"at": 16.393,
+					"end": 1662,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 16.393,
+					"end": 1662,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 16.661,
+					"end": 1688,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 16.661,
+					"end": 1688,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 16.702,
+					"end": 1714,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16380
+				},
+				{
+					"at": 16.702,
+					"end": 1714,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16380
+				},
+				{
+					"at": 17.077,
+					"end": 1740,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 17.077,
+					"end": 1740,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 17.265,
+					"end": 1766,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 17.265,
+					"end": 1766,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 17.442,
+					"end": 1792,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 17.442,
+					"end": 1792,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 17.464,
+					"end": 1818,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 8
+				},
+				{
+					"at": 17.464,
+					"end": 1818,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 8
+				},
+				{
+					"at": 17.607,
+					"end": 1844,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16375
+				},
+				{
+					"at": 17.607,
+					"end": 1844,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16375
+				},
+				{
+					"at": 17.797,
+					"end": 1870,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 17.797,
+					"end": 1870,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 17.995,
+					"end": 1896,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 17.995,
+					"end": 1896,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 18.059,
+					"end": 1922,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 18.059,
+					"end": 1922,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 18.298,
+					"end": 1948,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 8
+				},
+				{
+					"at": 18.298,
+					"end": 1948,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 8
+				},
+				{
+					"at": 18.463,
+					"end": 1974,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 18.463,
+					"end": 1974,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 18.496,
+					"end": 2000,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 18.496,
+					"end": 2000,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 18.557,
+					"end": 2026,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16375
+				},
+				{
+					"at": 18.557,
+					"end": 2026,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16375
+				},
+				{
+					"at": 18.989,
+					"end": 2052,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 18.989,
+					"end": 2052,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 19.046,
+					"end": 2078,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 10
+				},
+				{
+					"at": 19.046,
+					"end": 2078,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 10
+				},
+				{
+					"at": 19.753,
+					"end": 2104,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 19.753,
+					"end": 2104,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 19.789,
+					"end": 2130,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 19.789,
+					"end": 2130,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 19.91,
+					"end": 2156,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16373
+				},
+				{
+					"at": 19.91,
+					"end": 2156,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16373
+				},
+				{
+					"at": 19.971,
+					"end": 2182,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 19.971,
+					"end": 2182,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 20.032,
+					"end": 2208,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 10
+				},
+				{
+					"at": 20.032,
+					"end": 2208,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 10
+				},
+				{
+					"at": 20.202,
+					"end": 2234,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 20.202,
+					"end": 2234,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 20.514,
+					"end": 2260,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 20.514,
+					"end": 2260,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 20.994,
+					"end": 2286,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 20.994,
+					"end": 2286,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 21.07,
+					"end": 2312,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16373
+				},
+				{
+					"at": 21.07,
+					"end": 2312,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16373
+				},
+				{
+					"at": 21.21,
+					"end": 2338,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 21.21,
+					"end": 2338,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 21.3,
+					"end": 2364,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 10
+				},
+				{
+					"at": 21.3,
+					"end": 2364,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 10
+				},
+				{
+					"at": 21.436,
+					"end": 2390,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 21.436,
+					"end": 2390,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 21.539,
+					"end": 2416,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 21.539,
+					"end": 2416,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 21.604,
+					"end": 2442,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16373
+				},
+				{
+					"at": 21.604,
+					"end": 2442,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16373
+				},
+				{
+					"at": 21.724,
+					"end": 2468,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 21.724,
+					"end": 2468,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 21.756,
+					"end": 2494,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 21.756,
+					"end": 2494,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 21.801,
+					"end": 2520,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 10
+				},
+				{
+					"at": 21.801,
+					"end": 2520,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 10
+				},
+				{
+					"at": 21.817,
+					"end": 2546,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 21.817,
+					"end": 2546,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 21.842,
+					"end": 2572,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16373
+				},
+				{
+					"at": 21.842,
+					"end": 2572,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16373
+				},
+				{
+					"at": 22.361,
+					"end": 2598,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 22.361,
+					"end": 2598,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 22.392,
+					"end": 2624,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 22.392,
+					"end": 2624,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 22.44,
+					"end": 2650,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 22.44,
+					"end": 2650,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 22.458,
+					"end": 2676,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16383
+				},
+				{
+					"at": 22.458,
+					"end": 2676,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16383
+				},
+				{
+					"at": 22.764,
+					"end": 2702,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 22.764,
+					"end": 2702,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 22.822,
+					"end": 2728,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 22.822,
+					"end": 2728,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 23.213,
+					"end": 2754,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 23.213,
+					"end": 2754,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 23.23,
+					"end": 2780,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 23.23,
+					"end": 2780,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 23.262,
+					"end": 2806,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15
+				},
+				{
+					"at": 23.262,
+					"end": 2806,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 15
+				},
+				{
+					"at": 23.274,
+					"end": 2832,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16368
+				},
+				{
+					"at": 23.274,
+					"end": 2832,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16368
+				},
+				{
+					"at": 23.603,
+					"end": 2858,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 23.603,
+					"end": 2858,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 23.626,
+					"end": 2884,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 23.626,
+					"end": 2884,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 23.66,
+					"end": 2910,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 23.66,
+					"end": 2910,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 23.678,
+					"end": 2936,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15
+				},
+				{
+					"at": 23.678,
+					"end": 2936,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 15
+				},
+				{
+					"at": 23.912,
+					"end": 2962,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 23.912,
+					"end": 2962,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 24.08,
+					"end": 2988,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 24.08,
+					"end": 2988,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 24.14,
+					"end": 3014,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 24.14,
+					"end": 3014,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 24.216,
+					"end": 3040,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 1
+				},
+				{
+					"at": 24.216,
+					"end": 3040,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 1
+				},
+				{
+					"at": 24.249,
+					"end": 3066,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16367
+				},
+				{
+					"at": 24.249,
+					"end": 3066,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16367
+				},
+				{
+					"at": 24.369,
+					"end": 3092,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 17
+				},
+				{
+					"at": 24.369,
+					"end": 3092,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 17
+				},
+				{
+					"at": 24.434,
+					"end": 3118,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16382
+				},
+				{
+					"at": 24.434,
+					"end": 3118,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16382
+				},
+				{
+					"at": 24.599,
+					"end": 3144,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 24.599,
+					"end": 3144,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 24.622,
+					"end": 3170,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 24.622,
+					"end": 3170,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 24.666,
+					"end": 3196,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16368
+				},
+				{
+					"at": 24.666,
+					"end": 3196,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16368
+				},
+				{
+					"at": 24.685,
+					"end": 3222,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 24.685,
+					"end": 3222,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 24.725,
+					"end": 3248,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15
+				},
+				{
+					"at": 24.725,
+					"end": 3248,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 15
+				},
+				{
+					"at": 25.411,
+					"end": 3274,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 25.411,
+					"end": 3274,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 25.487,
+					"end": 3300,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 25.487,
+					"end": 3300,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 25.524,
+					"end": 3326,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 25.524,
+					"end": 3326,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 25.54,
+					"end": 3352,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 3
+				},
+				{
+					"at": 25.54,
+					"end": 3352,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 3
+				},
+				{
+					"at": 25.616,
+					"end": 3378,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16380
+				},
+				{
+					"at": 25.616,
+					"end": 3378,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16380
+				},
+				{
+					"at": 26.062,
+					"end": 3404,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 26.062,
+					"end": 3404,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 26.165,
+					"end": 3430,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 26.165,
+					"end": 3430,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 26.201,
+					"end": 3456,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 26.201,
+					"end": 3456,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 26.229,
+					"end": 3482,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 4
+				},
+				{
+					"at": 26.229,
+					"end": 3482,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 4
+				},
+				{
+					"at": 26.422,
+					"end": 3508,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16379
+				},
+				{
+					"at": 26.422,
+					"end": 3508,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16379
+				},
+				{
+					"at": 26.691,
+					"end": 3534,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 26.691,
+					"end": 3534,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 26.902,
+					"end": 3560,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 26.902,
+					"end": 3560,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 27.1,
+					"end": 3586,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 27.1,
+					"end": 3586,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 27.123,
+					"end": 3612,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 5
+				},
+				{
+					"at": 27.123,
+					"end": 3612,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 5
+				},
+				{
+					"at": 27.537,
+					"end": 3638,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16378
+				},
+				{
+					"at": 27.537,
+					"end": 3638,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16378
+				},
+				{
+					"at": 27.694,
+					"end": 3664,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 27.694,
+					"end": 3664,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 27.751,
+					"end": 3690,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 27.751,
+					"end": 3690,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 28.021,
+					"end": 3716,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 28.021,
+					"end": 3716,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 28.128,
+					"end": 3742,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 5
+				},
+				{
+					"at": 28.128,
+					"end": 3742,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 5
+				},
+				{
+					"at": 28.212,
+					"end": 3768,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 28.212,
+					"end": 3768,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 28.242,
+					"end": 3794,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 28.242,
+					"end": 3794,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 28.39,
+					"end": 3820,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16378
+				},
+				{
+					"at": 28.39,
+					"end": 3820,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16378
+				},
+				{
+					"at": 28.516,
+					"end": 3846,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 28.516,
+					"end": 3846,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 28.555,
+					"end": 3872,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 5
+				},
+				{
+					"at": 28.555,
+					"end": 3872,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 5
+				},
+				{
+					"at": 28.667,
+					"end": 3898,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 28.667,
+					"end": 3898,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 28.682,
+					"end": 3924,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 28.682,
+					"end": 3924,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 29.217,
+					"end": 3950,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 29.217,
+					"end": 3950,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16384
+				},
+				{
+					"at": 29.292,
+					"end": 3976,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16383
+				},
+				{
+					"at": 29.292,
+					"end": 3976,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 16383
+				},
+				{
+					"at": 29.35,
+					"end": 4023,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 171
+				},
+				{
+					"at": 29.35,
+					"end": 4023,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 29.35,
+					"end": 4023,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 29.925,
+				"idle": 0.0470000000000006
+			},
+			"records": [
+				16384,
+				16384,
+				16384,
+				16384,
+				18,
+				35,
+				176,
+				16384,
+				9,
+				16384,
+				16384,
+				18,
+				16384,
+				16384,
+				17,
+				16384,
+				16384,
+				18,
+				16384,
+				16384,
+				17,
+				16384,
+				16384,
+				18,
+				16384,
+				16384,
+				16384,
+				16255,
+				173,
+				16229,
+				16384,
+				16384,
+				191,
+				16384,
+				16237,
+				16384,
+				16384,
+				18,
+				16384,
+				16384,
+				17,
+				16384,
+				16384,
+				18,
+				16384,
+				16384,
+				17,
+				16384,
+				16384,
+				18,
+				16384,
+				16384,
+				30,
+				16384,
+				16384,
+				14,
+				16384,
+				16384,
+				30,
+				16384,
+				16384,
+				14,
+				16384,
+				9,
+				16384,
+				16384,
+				30,
+				16384,
+				5,
+				16384,
+				9,
+				16384,
+				16384,
+				30,
+				16384,
+				16384,
+				14,
+				16384,
+				16384,
+				18,
+				16384,
+				21,
+				16384,
+				16384,
+				16384,
+				23,
+				16384,
+				16384,
+				16384,
+				44,
+				16384,
+				16384,
+				16384,
+				16384,
+				44,
+				16384,
+				16384,
+				16384,
+				18,
+				16384,
+				28,
+				16384,
+				16384,
+				16384,
+				16,
+				16384,
+				28,
+				16384,
+				9,
+				16384,
+				16384,
+				16384,
+				16,
+				16384,
+				28,
+				16384,
+				9,
+				16384,
+				9,
+				16382,
+				16384,
+				9,
+				16384,
+				28,
+				16384,
+				16384,
+				7,
+				16384,
+				16384,
+				18,
+				16384,
+				16384,
+				17,
+				16384,
+				16384,
+				18,
+				16384,
+				16384,
+				42,
+				16377,
+				16384,
+				16384,
+				16384,
+				51,
+				16384,
+				16384,
+				16384,
+				37,
+				16376,
+				26,
+				16384,
+				7,
+				16384,
+				16384,
+				16384,
+				11,
+				16384,
+				33,
+				16384,
+				16384,
+				16384,
+				39,
+				16384,
+				5,
+				16384,
+				16384,
+				16384,
+				40,
+				16384,
+				4,
+				16384,
+				16384,
+				16384,
+				41,
+				16384,
+				3,
+				16384,
+				16384,
+				16384,
+				41,
+				16384,
+				16384,
+				16384,
+				21,
+				16384,
+				23,
+				16384,
+				16384,
+				18,
+				16384,
+				16384,
+				17,
+				180,
+				26
+			],
+			"writes": [
+				7,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		}
+	]
+}

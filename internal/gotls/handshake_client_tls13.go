@@ -24,7 +24,7 @@ type clientHandshakeStateTLS13 struct {
 	ctx          context.Context
 	serverHello  *serverHelloMsg
 	hello        *clientHelloMsg
-	keyShareKeys *keySharePrivateKeys
+	keyShareKeys map[CurveID]*keySharePrivateKeys
 
 	session     *SessionState
 	earlySecret *tls13.EarlySecret
@@ -54,8 +54,7 @@ func (hs *clientHandshakeStateTLS13) handshake() error {
 	}
 
 	// Consistency check on the presence of a keyShare and its parameters.
-	if hs.keyShareKeys == nil || (hs.keyShareKeys.ecdhe == nil && hs.keyShareKeys.mlkem == nil && hs.keyShareKeys.extra == nil) || // [wiredin]
-		len(hs.hello.keyShares) == 0 {
+	if len(hs.keyShareKeys) == 0 || len(hs.keyShareKeys) != len(hs.hello.keyShares) {
 		return c.sendAlert(alertInternalError)
 	}
 
@@ -161,6 +160,9 @@ func (hs *clientHandshakeStateTLS13) handshake() error {
 		return &ECHRejectionError{hs.echContext.retryConfigs}
 	}
 
+	if err := c.uVerifyLate(); err != nil { // [wiredin]
+		return err // [wiredin]
+	} // [wiredin]
 	c.isHandshakeComplete.Store(true)
 
 	return nil
@@ -320,9 +322,7 @@ func (hs *clientHandshakeStateTLS13) processHelloRetryRequest() error {
 			c.sendAlert(alertIllegalParameter)
 			return errors.New("tls: server selected unsupported group")
 		}
-		if slices.ContainsFunc(hs.hello.keyShares, func(ks keyShare) bool {
-			return ks.group == curveID
-		}) {
+		if hs.keyShareKeys[curveID] != nil {
 			c.sendAlert(alertIllegalParameter)
 			return errors.New("tls: server sent an unnecessary HelloRetryRequest key_share")
 		}
@@ -331,13 +331,14 @@ func (hs *clientHandshakeStateTLS13) processHelloRetryRequest() error {
 			c.sendAlert(alertInternalError)
 			return errors.New("tls: internal error: supportsCurve accepted unimplemented curve")
 		}
-		hs.keyShareKeys, hello.keyShares, err = ke.keyShares(c.config.rand())
+		priv, shares, err := ke.keyShares(c.config.rand())
 		if err != nil {
 			c.sendAlert(alertInternalError)
 			return err
 		}
 		// Do not send the fallback ECDH key share in a HRR response.
-		hello.keyShares = hello.keyShares[:1]
+		hello.keyShares = shares[:1]
+		hs.keyShareKeys = map[CurveID]*keySharePrivateKeys{curveID: priv}
 	}
 
 	if len(hello.pskIdentities) > 0 {
@@ -440,9 +441,7 @@ func (hs *clientHandshakeStateTLS13) processServerHello() error {
 		c.sendAlert(alertIllegalParameter)
 		return errors.New("tls: server did not send a key share")
 	}
-	if !slices.ContainsFunc(hs.hello.keyShares, func(ks keyShare) bool {
-		return ks.group == hs.serverHello.serverShare.group
-	}) {
+	if hs.keyShareKeys[hs.serverHello.serverShare.group] == nil {
 		c.sendAlert(alertIllegalParameter)
 		return errors.New("tls: server selected unsupported group")
 	}
@@ -480,18 +479,19 @@ func (hs *clientHandshakeStateTLS13) processServerHello() error {
 func (hs *clientHandshakeStateTLS13) establishHandshakeKeys() error {
 	c := hs.c
 
-	ke, err := keyExchangeForCurveID(hs.serverHello.serverShare.group)
+	serverShare := hs.serverHello.serverShare
+	ke, err := keyExchangeForCurveID(serverShare.group)
 	if err != nil {
 		c.sendAlert(uUnusableGroupAlert(hs.serverHello.serverShare.group)) // [wiredin]
 		return err
 	}
-	hs.keyShareKeys = c.uKeyShareKeys(hs.serverHello.serverShare.group, hs.keyShareKeys) // [wiredin]
-	sharedKey, err := ke.clientSharedSecret(hs.keyShareKeys, hs.serverHello.serverShare.data)
+	sharedKey, err := ke.clientSharedSecret(hs.keyShareKeys[serverShare.group], serverShare.data)
+	c.uDropKeyShares() // [wiredin]
 	if err != nil {
 		c.sendAlert(alertIllegalParameter)
 		return errors.New("tls: invalid server key share")
 	}
-	c.curveID = hs.serverHello.serverShare.group
+	c.curveID = serverShare.group
 
 	earlySecret := hs.earlySecret
 	if !hs.usingPSK {
@@ -606,7 +606,7 @@ func (hs *clientHandshakeStateTLS13) readServerCertificate() error {
 		// Make sure the connection is still being verified whether or not this
 		// is a resumption. Resumptions currently don't reverify certificates so
 		// they don't call verifyServerCertificate. See Issue 31641.
-		if c.config.VerifyConnection != nil {
+		if c.config.VerifyConnection != nil && !c.uVerifyAllLater() { // [wiredin]
 			if err := c.config.VerifyConnection(c.connectionStateLocked()); err != nil {
 				c.sendAlert(alertBadCertificate)
 				return err

@@ -19,7 +19,21 @@ type Handoff struct {
 	Buffered                []byte // decrypted application data not yet read
 	Unread                  []byte // bytes read from Conn but not yet decrypted
 	PendingHandshake        []byte // a post-handshake message read in part
-	Conn                    net.Conn
+	// How the stack writes records: each padded with WritePadding zero bytes
+	// (Stack.TLS13Padding) and carrying at most MaxWritePayload bytes of
+	// content, which leaves room for the padding and keeps to the server's
+	// record_size_limit. FullRecords fills records to that from the first
+	// write on (Stack.FullRecords, Config.DynamicRecordSizingDisabled), where
+	// Go starts with small ones.
+	WritePadding    int
+	MaxWritePayload int
+	FullRecords     bool
+	// CloseAlerts are the warning alerts the stack sends on close, in order:
+	// none, close_notify, or user_canceled then close_notify
+	// (Stack.CloseUserCanceled), which drops user_canceled once the server
+	// has sent close_notify. None after CloseWrite.
+	CloseAlerts []uint8
+	Conn        net.Conn
 }
 
 // UHandoff stops c and returns its record layer state. Afterwards Read and
@@ -48,6 +62,13 @@ func (c *Conn) UHandoff() (*Handoff, error) {
 	case c.out.err != nil:
 		return nil, c.out.err
 	}
+	var closeAlerts []uint8
+	if !c.closeNotifySent && c.uCloseNotify() {
+		closeAlerts = []uint8{uint8(alertCloseNotify)}
+		if c.u != nil && c.u.stack.CloseUserCanceled {
+			closeAlerts = []uint8{uint8(alertUserCanceled), uint8(alertCloseNotify)}
+		}
+	}
 	h := &Handoff{
 		Version:          c.vers,
 		CipherSuite:      c.cipherSuite,
@@ -58,6 +79,10 @@ func (c *Conn) UHandoff() (*Handoff, error) {
 		Buffered:         make([]byte, c.input.Len()),
 		Unread:           bytes.Clone(c.rawInput.Bytes()),
 		PendingHandshake: bytes.Clone(c.hand.Bytes()),
+		WritePadding:     c.out.uPad,
+		MaxWritePayload:  c.uMaxPayload(recordTypeApplicationData, nil, maxPlaintext),
+		FullRecords:      c.config.DynamicRecordSizingDisabled || c.uFullRecords(),
+		CloseAlerts:      closeAlerts,
 		Conn:             c.conn,
 	}
 	c.input.Read(h.Buffered)

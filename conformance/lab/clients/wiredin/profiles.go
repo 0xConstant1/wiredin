@@ -61,6 +61,12 @@ func plainOpenSSL() wiredin.Profile {
 var profiles = map[string]func() wiredin.Profile{
 	"chrome":  wiredin.Chrome,
 	"firefox": wiredin.Firefox,
+	"edge":    wiredin.Edge,
+	"safari":  wiredin.Safari,
+
+	"chrome-android": wiredin.ChromeAndroid,
+	"android-okhttp": wiredin.Android,
+
 	"dotnet":  preset("dotnet-10"),
 	"dotnet6": preset("dotnet-6"),
 	"okhttp":  preset("okhttp-jvm-25"),
@@ -69,12 +75,41 @@ var profiles = map[string]func() wiredin.Profile{
 	"curl":    captured("curl", curlStack()),
 }
 
+// _navSuffix marks a browser profile that navigates instead of fetching.
+const _navSuffix = "-nav"
+
+// httpProfile is the profile LAB_HTTP builds its httpc.Client from. curl is no
+// preset, so its HTTP stack joins its captured hello here, and the hello
+// offers h2 as the reference curl's does in this mode: the TLS script's curl
+// runs with --http1.1.
+func httpProfile(name string) wiredin.Profile {
+	base, nav := strings.CutSuffix(name, _navSuffix)
+	p := profiles[base]()
+	if nav || name == "curl" {
+		p.HTTP, _ = wiredin.HTTPStackByName(name)
+	}
+	if name != "curl" {
+		return p
+	}
+	hello := p.Spec
+	p.Spec = func() *wiredin.ClientHelloSpec {
+		s := hello()
+		for _, e := range s.Extensions {
+			if a, ok := e.(*wiredin.ALPNExtension); ok {
+				a.Protocols = []string{"h2", "http/1.1"}
+			}
+		}
+		return s
+	}
+	return p
+}
+
 // oneShot profiles take a fresh client per URL and close it after the
 // response, as urllib (which also asks the server to close), the openssl
 // reference client and a
 // curl process per URL do.
 var oneShot = map[string]bool{"python": true, "curl": true, "openssl": true}
 
-// The .NET and JVM reference processes exit with their pooled connections
+// The .NET, JVM and Android reference processes exit with their pooled connections
 // still open.
-var leaveOpen = map[string]bool{"dotnet": true, "dotnet6": true, "okhttp": true}
+var leaveOpen = map[string]bool{"dotnet": true, "dotnet6": true, "okhttp": true, "android-okhttp": true}

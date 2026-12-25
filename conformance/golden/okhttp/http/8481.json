@@ -1,0 +1,382 @@
+{
+	"client": "okhttp",
+	"port": 8481,
+	"conns": [
+		{
+			"port": 8481,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.3:43074",
+			"accepted": "2026-12-11T23:55:22.814584841Z",
+			"frames": [
+				{
+					"at": 49.588,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 49.618,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 49.701,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 53,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8481",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-stale-post",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 50.334,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 109.554,
+					"server_bytes": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 38,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 3,
+							"name": ":method",
+							"value": "POST"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=post",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8481"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-stale-post"
+						},
+						{
+							"rep": "incremental",
+							"index": 31,
+							"name": "content-type",
+							"value": "application/octet-stream",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 28,
+							"name": "content-length",
+							"value": "1024",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "accept-encoding",
+							"value": "gzip"
+						}
+					]
+				}
+			],
+			"server": [
+				{
+					"at": 49.507,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 49.664,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 49.855,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 49.855,
+					"end": 58,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 109.629,
+				"idle": 0.07500000000000284
+			},
+			"records": [
+				24,
+				15,
+				13,
+				62,
+				9,
+				1080
+			],
+			"writes": [
+				4,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8481,
+			"sni": "http-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.3:43082",
+			"accepted": "2026-12-11T23:55:22.925812485Z",
+			"frames": [
+				{
+					"at": 57.862,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 57.886,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 57.925,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 76,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 3,
+							"name": ":method",
+							"value": "POST"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=post",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-okhttp.lab:8481",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/okhttp/h2-stale-post",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 31,
+							"name": "content-type",
+							"value": "application/octet-stream",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 28,
+							"name": "content-length",
+							"value": "1024",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 57.954,
+					"server_bytes": 24,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 1024
+				},
+				{
+					"at": 58.22,
+					"server_bytes": 71,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				}
+			],
+			"server": [
+				{
+					"at": 57.8,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 57.911,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 57.993,
+					"end": 71,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 1024
+				},
+				{
+					"at": 57.993,
+					"end": 71,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 57.993,
+					"end": 71,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 60.173,
+				"idle": 1.953000000000003
+			},
+			"records": [
+				24,
+				15,
+				13,
+				1118,
+				9
+			],
+			"writes": [
+				4,
+				1
+			]
+		}
+	]
+}

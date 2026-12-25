@@ -3,6 +3,7 @@ package tls
 import (
 	"maps"
 	"net"
+	"time"
 )
 
 // Stack is how a client stack behaves beyond its ClientHello. The zero Stack
@@ -38,7 +39,50 @@ type Stack struct {
 	// RejectBrainpoolChain fails the handshake without an alert when any
 	// certificate the server sends has a brainpool key, as Chrome does.
 	RejectBrainpoolChain bool
+	// LateVerify is which checks of the server's certificate wait until the
+	// client's Finished is sent and, in TLS 1.2, the server's is read.
+	LateVerify LateVerifyMode
+	// TLS13Padding pads every record the client encrypts under TLS 1.3 keys
+	// with this many zero bytes, and fits a record's content into the 2^14
+	// bytes of plaintext with them, as the JDK's 16. It is 0 to 255.
+	TLS13Padding int
+	// CloseUserCanceled has Close send a warning user_canceled before
+	// close_notify under TLS 1.3, unless the server sent close_notify, and
+	// at any version in a first handshake that timed out or still runs, as
+	// the JDK does. A HandshakeContext whose deadline passes sends both
+	// too; one that is cancelled sends nothing. In a renegotiation Close
+	// sends close_notify alone, as CloseWrite does.
+	CloseUserCanceled bool
+	// FullRecords fills application data records up to the most a record
+	// holds from the first write on, as OpenSSL, .NET and the JDK do, in
+	// place of Go's small records for the first 128 KiB.
+	FullRecords bool
+	// Nagle leaves Nagle's algorithm on for a socket that lets the client
+	// choose (a SetNoDelay method, as *net.TCPConn's), as the JDK does and Go
+	// does not: a write waits for the server to acknowledge the one before.
+	Nagle bool
+	// TicketLifetime drops a TLS 1.2 session ticket whose lifetime hint is 0
+	// or above seven days, as the JDK does. Go's servers send 0.
+	TicketLifetime bool
 }
+
+// LateVerifyMode is which certificate checks wait for the end of the
+// handshake. A late failure ends the handshake: Handshake returns it and the
+// connection is unusable. Any late check turns off FalseStart.
+type LateVerifyMode int
+
+const (
+	LateVerifyNone LateVerifyMode = iota // all in the handshake, as Go
+	// LateVerifyAll verifies the chain and name, then runs
+	// VerifyPeerCertificate and VerifyConnection, as .NET does on Linux. A
+	// failure sends no alert and no close_notify. The server's signatures
+	// are still checked with the leaf's key in the handshake.
+	LateVerifyAll
+	// LateVerifyName verifies the chain in the handshake without the name,
+	// then the name, as OkHttp on the JDK does. A name failure sends what
+	// Close sends.
+	LateVerifyName
+)
 
 // ResumePolicy is which sessions a connection may resume.
 type ResumePolicy int
@@ -61,6 +105,11 @@ const (
 	// The server sent close_notify mid-handshake. Unmapped, the client
 	// sends no alert; 0 answers with close_notify.
 	FailureCloseNotifyInHandshake
+	// The server's chain leads to no trusted root (x509.UnknownAuthorityError),
+	// whatever else is wrong with it: OpenSSL and the JDK check trust first.
+	FailureUnknownCA
+	// A trusted certificate whose NotAfter has passed and whose name matches.
+	FailureCertificateExpired
 )
 
 type AlertMap map[FailureKind]uint8
@@ -86,9 +135,16 @@ const (
 
 // WriteShaping is how the client's handshake records are grouped into writes.
 type WriteShaping struct {
-	HRRCCS           HRRCCSMode
-	CCSApart         bool // the TLS 1.3 compatibility ChangeCipherSpec in a write of its own
-	KeyExchangeApart bool // the TLS 1.2 ClientKeyExchange flight before ChangeCipherSpec
+	HRRCCS HRRCCSMode
+	// CCSApart puts the TLS 1.3 compatibility ChangeCipherSpec, and that of
+	// a TLS 1.2 resumption, in a write of its own.
+	CCSApart bool
+	// KeyExchangeApart puts the TLS 1.2 ClientKeyExchange flight in a write
+	// before ChangeCipherSpec and Finished. With CCSApart and Stack.Nagle in
+	// effect those two are written apart as well, as the JDK does: Nagle's
+	// algorithm joins them while the key exchange is not acknowledged. On a
+	// socket without it they share a write, for the same segments.
+	KeyExchangeApart bool
 	// LateCCS holds the TLS 1.3 compatibility ChangeCipherSpec until the
 	// client's second flight, as BoringSSL and NSS do.
 	LateCCS bool
@@ -110,21 +166,24 @@ const (
 func OpenSSL3() Stack {
 	return Stack{
 		Alerts: AlertMap{FailureDHEPrimeTooSmall: 40, FailureDHEPrimeTooLarge: 47,
-			FailureHandshakeEOF: 50, FailureKeyExchangeSignature: 51, FailureUnofferedSuite: 47},
+			FailureHandshakeEOF: 50, FailureKeyExchangeSignature: 51, FailureUnofferedSuite: 47,
+			FailureUnknownCA: 48, FailureCertificateExpired: 45},
 		Renegotiation:  RenegOpenSSL,
 		HRRCookieAfter: extensionKeyShare,
 		DHEMinBits:     2048, DHEMaxBits: 10000,
 		Writes:        WriteShaping{HRRCCS: HRRCCSWithHello, LateClientKeys: true},
 		NoCloseNotify: true,
 		RenegAppData:  true,
+		FullRecords:   true,
 	}
 }
 
-// SunJSSE25 is the JDK 25 client.
+// SunJSSE25 is the JDK 25 client under OkHttp, which checks the server's name.
 func SunJSSE25() Stack {
 	return Stack{
 		Alerts: AlertMap{FailureDHEPrimeTooSmall: 47, FailureDHEPrimeTooLarge: 47,
-			FailureHandshakeEOF: 40, FailureUnofferedSuite: 47, FailureCloseNotifyInHandshake: 0},
+			FailureHandshakeEOF: 40, FailureUnofferedSuite: 47, FailureCloseNotifyInHandshake: 0,
+			FailureUnknownCA: 46, FailureCertificateExpired: 45},
 		Renegotiation:  RenegSunJSSE,
 		HRRCookieAfter: extensionSupportedVersions,
 		DHEMinBits:     1024, DHEMaxBits: 8192,
@@ -133,6 +192,12 @@ func SunJSSE25() Stack {
 		Writes:             WriteShaping{HRRCCS: HRRCCSBeforeFinished, CCSApart: true, KeyExchangeApart: true},
 		Resumption:         ResumePerHostPort,
 		RenegAppData:       true,
+		LateVerify:         LateVerifyName,
+		TLS13Padding:       16,
+		CloseUserCanceled:  true,
+		FullRecords:        true,
+		Nagle:              true,
+		TicketLifetime:     true,
 	}
 }
 
@@ -149,7 +214,8 @@ func BoringSSL() Stack {
 	}
 }
 
-// NSS is Firefox's, measured.
+// NSS is Firefox's, measured. Firefox wrote an HTTP/1 head and its 1 KiB body as one
+// record on a new connection, which Go's small first records would split.
 func NSS() Stack {
 	return Stack{
 		Alerts:         AlertMap{FailureUnofferedSuite: 47},
@@ -158,16 +224,39 @@ func NSS() Stack {
 		Writes:         WriteShaping{HRRCCS: HRRCCSWithHello, LateCCS: true},
 		Resumption:     ResumePerHostPort,
 		RenegAppData:   true,
+		FullRecords:    true,
 	}
 }
 
 func (c *Conn) uCloseNotify() bool { return c.u == nil || !c.u.stack.NoCloseNotify }
+
+// uSendClose is closeNotify for Close, after a warning user_canceled under
+// TLS 1.3 for Stack.CloseUserCanceled.
+func (c *Conn) uSendClose() error {
+	if c.u != nil && c.u.stack.CloseUserCanceled && c.vers == VersionTLS13 && !c.u.peerClosed.Load() {
+		c.out.Lock()
+		if !c.closeNotifySent {
+			c.SetWriteDeadline(time.Now().Add(5 * time.Second))
+			c.writeRecordLocked(recordTypeAlert, []byte{alertLevelWarning, byte(alertUserCanceled)})
+		}
+		c.out.Unlock()
+	}
+	return c.closeNotify()
+}
+
+func (c *Conn) uFullRecords() bool { return c.u != nil && c.u.stack.FullRecords }
 
 // UClientWithStack is UClient behaving as stack.
 func UClientWithStack(conn net.Conn, config *Config, spec *ClientHelloSpec, stack Stack) *Conn {
 	c := UClient(conn, config, spec)
 	stack.Alerts = maps.Clone(stack.Alerts)
 	c.u.stack = stack
+	c.out.uPad = stack.TLS13Padding
+	if stack.Nagle {
+		if s, ok := conn.(interface{ SetNoDelay(bool) error }); ok {
+			c.u.nagle = s.SetNoDelay(false) == nil
+		}
+	}
 	return c
 }
 
@@ -179,3 +268,6 @@ func (u *uState) alert(k FailureKind, def alert) alert {
 	}
 	return def
 }
+
+// uZeros is TLS 1.3 padding, up to the most a stack may ask for.
+var uZeros [255]byte

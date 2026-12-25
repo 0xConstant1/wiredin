@@ -1,0 +1,4 @@
+wiredin-android-okhttp 8474 conn0 step15 want=c:w[goaway rst] got=c:w[goaway],c:w[rst]
+wiredin-android-okhttp 8485 conn1 step13 want=c:data s3 len=1024 end_stream got=
+wiredin-android-okhttp 8485 conn1 step15 want= got=c:data s3 len=1024 end_stream
+wiredin-android-okhttp-more 8478 conn1 step25 want=c:w[pre],c:w[settings wu headers] got=c:w[pre settings wu headers]

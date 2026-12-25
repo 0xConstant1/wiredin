@@ -302,6 +302,317 @@
 		"RenegAppData": true,
 		"RenegAppDataAbort": false,
 		"FalseStart": false,
-		"RejectBrainpoolChain": false
+		"RejectBrainpoolChain": false,
+		"LateVerify": 0,
+		"TLS13Padding": 0,
+		"CloseUserCanceled": false,
+		"FullRecords": true,
+		"Nagle": false,
+		"TicketLifetime": false
+	},
+	"HTTP": {
+		"h1": {
+			"headers": [
+				{
+					"name": "Host",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "User-Agent",
+					"value": "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Accept",
+					"value": "*/*",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Accept-Language",
+					"value": "en-US,en;q=0.9",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Accept-Encoding",
+					"value": "gzip, deflate, br, zstd",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Referer",
+					"kind": "caller"
+				},
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "Content-Length",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "Origin",
+					"kind": "caller"
+				},
+				{
+					"name": "Connection",
+					"value": "keep-alive",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Cookie",
+					"kind": "caller"
+				},
+				{
+					"name": "Sec-Fetch-Dest",
+					"value": "empty",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Sec-Fetch-Mode",
+					"value": "cors",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Sec-Fetch-Site",
+					"value": "same-origin",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Priority",
+					"value": "u=4",
+					"kind": "default",
+					"pin": true
+				}
+			]
+		},
+		"h2": {
+			"settings": [
+				{
+					"id": "HEADER_TABLE_SIZE",
+					"value": 65536
+				},
+				{
+					"id": "ENABLE_PUSH",
+					"value": 0
+				},
+				{
+					"id": "INITIAL_WINDOW_SIZE",
+					"value": 131072
+				},
+				{
+					"id": "MAX_FRAME_SIZE",
+					"value": 16384
+				}
+			],
+			"conn_window_increment": 12517377,
+			"stream_window_increment": 12451840,
+			"first_stream_id": 3,
+			"pseudo_order": [
+				":method",
+				":path",
+				":authority",
+				":scheme"
+			],
+			"priority": {
+				"weight": 21
+			},
+			"headers": [
+				{
+					"name": "user-agent",
+					"value": "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "accept",
+					"value": "*/*",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "accept-language",
+					"value": "en-US,en;q=0.9",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "accept-encoding",
+					"value": "gzip, deflate, br, zstd",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "referer",
+					"kind": "caller"
+				},
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "content-length",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "origin",
+					"kind": "caller"
+				},
+				{
+					"name": "cookie",
+					"kind": "caller"
+				},
+				{
+					"name": "sec-fetch-dest",
+					"value": "empty",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "sec-fetch-mode",
+					"value": "cors",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "sec-fetch-site",
+					"value": "same-origin",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "priority",
+					"value": "u=4",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "te",
+					"value": "trailers",
+					"kind": "default",
+					"pin": true
+				}
+			],
+			"hpack": {
+				"huffman": "always",
+				"index_static": [
+					[
+						1,
+						61
+					]
+				],
+				"insert": "regular",
+				"never": [
+					"authorization"
+				],
+				"max_table_size": 4294967295,
+				"literal": "last",
+				"never_short_cookies": true,
+				"max_entry_percent": 50
+			},
+			"flow": {
+				"update_divisor": 3
+			},
+			"goaway": {
+				"drain": "close",
+				"on_error": "goaway",
+				"on_close": "goaway_always",
+				"on_hangup": true,
+				"rules": [
+					{
+						"cause": "frame_size",
+						"code": "PROTOCOL_ERROR"
+					},
+					{
+						"cause": "data_too_large",
+						"code": "PROTOCOL_ERROR"
+					},
+					{
+						"cause": "frame_too_large",
+						"code": "PROTOCOL_ERROR"
+					},
+					{
+						"cause": "headers_stream_id",
+						"action": "ignore"
+					},
+					{
+						"cause": "continuation",
+						"code": "INTERNAL_ERROR"
+					},
+					{
+						"cause": "push_enabled",
+						"action": "ignore"
+					},
+					{
+						"cause": "push_setting",
+						"action": "ignore"
+					},
+					{
+						"cause": "window_setting",
+						"action": "ignore"
+					},
+					{
+						"cause": "conn_data",
+						"action": "ignore"
+					},
+					{
+						"cause": "push",
+						"code": "INTERNAL_ERROR"
+					}
+				]
+			},
+			"no_settings": "h1_only",
+			"h1_required": "request",
+			"split_cookies": true,
+			"idle": {
+				"timeout_ms": 170000,
+				"ping_ms": 58000,
+				"ping_timeout_ms": 8000
+			}
+		},
+		"conn": {
+			"idle_timeout_ms": 115000,
+			"hangup": "at_once",
+			"tcp_keep_alive_ms": 10000,
+			"probe_interval_ms": 1000,
+			"tcp_user_timeout_ms": 30000,
+			"long_keep_alive": {
+				"after_ms": 66000,
+				"idle_ms": 600000
+			},
+			"retry": {
+				"max_attempts": 10,
+				"h1_stale": {
+					"mode": "unanswered"
+				},
+				"h2_stale": {
+					"mode": "unanswered"
+				},
+				"h1_new": {
+					"mode": "safe"
+				},
+				"h2_new": {
+					"mode": "unanswered"
+				},
+				"h2_reset": {
+					"mode": "unanswered"
+				},
+				"conn_error": {
+					"mode": "unanswered"
+				},
+				"conn_error_causes": [
+					"preface",
+					"push"
+				]
+			}
+		}
 	}
 }

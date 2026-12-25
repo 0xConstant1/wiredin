@@ -5,6 +5,7 @@ import (
 	"crypto/ecdh"
 	"crypto/tls"
 	"errors"
+	"fmt"
 	"net"
 	"slices"
 	"sync/atomic"
@@ -20,6 +21,10 @@ type Profile struct {
 	Version string
 	Spec    func() *ClientHelloSpec // called once per connection
 	Stack   Stack
+	// HTTP is how the client speaks HTTP over the connection; package httpc reads it and
+	// UClient ignores it. The zero HTTPStack is HTTP/1.1 only, in the caller's order, with a
+	// fresh connection per request.
+	HTTP HTTPStack
 }
 
 // UConn is a TLS client connection whose ClientHello follows a Profile.
@@ -106,6 +111,9 @@ func mirrorConfig(config *tls.Config, spec *ClientHelloSpec, stack Stack, remote
 	}
 	if err := o.setALPN(spec); err != nil {
 		return nil, o, err
+	}
+	if stack.TLS13Padding < 0 || stack.TLS13Padding > 255 {
+		return nil, o, fmt.Errorf("wiredin: Stack.TLS13Padding %d is outside 0 to 255", stack.TLS13Padding)
 	}
 	g, err := convertConfig(config, spec, stack, remote)
 	if err != nil {

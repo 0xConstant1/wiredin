@@ -1,0 +1,64 @@
+{
+	"client": "curl-more",
+	"port": 8495,
+	"conns": [
+		{
+			"port": 8495,
+			"sni": "http-curl-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.28:53780",
+			"accepted": "2026-12-25T00:59:26.910382727Z",
+			"requests": [
+				{
+					"at": 38.229,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-curl-more.lab:8495\r\nUser-Agent: lab/curl/tls12-again\r\nAccept: */*\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 38.406,
+				"idle": 0
+			},
+			"records": [
+				106
+			],
+			"writes": [
+				1
+			]
+		},
+		{
+			"port": 8495,
+			"sni": "http-curl-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.28:53796",
+			"accepted": "2026-12-25T00:59:26.949972719Z",
+			"requests": [
+				{
+					"at": 16.777,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-curl-more.lab:8495\r\nUser-Agent: lab/curl/tls12-again\r\nAccept: */*\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 19.471,
+				"idle": 0
+			},
+			"records": [
+				106
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

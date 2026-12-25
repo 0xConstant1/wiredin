@@ -1,0 +1,43 @@
+{
+	"client": "firefox-more",
+	"port": 8493,
+	"conns": [
+		{
+			"port": 8493,
+			"sni": "http-firefox-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.27:56062",
+			"accepted": "2026-12-25T00:59:49.069322807Z",
+			"requests": [
+				{
+					"at": 42.545,
+					"server_bytes": 0,
+					"head": "GET /api?t=slow HTTP/1.1\r\nHost: http-firefox-more.lab:8493\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox-more.lab:8493/lab/page\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 130068.117,
+				"idle": 14.875
+			},
+			"records": [
+				401
+			],
+			"writes": [
+				1
+			],
+			"keepalives": [
+				10597.294,
+				20834.541,
+				31074.774,
+				41314.653999999995,
+				51554.572,
+				61794.581999999995
+			]
+		}
+	]
+}

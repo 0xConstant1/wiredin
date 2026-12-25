@@ -1,0 +1,65 @@
+{
+	"client": "firefox-more",
+	"port": 8495,
+	"conns": [
+		{
+			"port": 8495,
+			"sni": "http-firefox-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"resumed": true,
+			"remote": "172.22.0.26:55364",
+			"accepted": "2026-12-25T01:00:10.652339371Z",
+			"requests": [
+				{
+					"at": 1.34,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox-more.lab:8495\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox-more.lab:8495/lab/page\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 1.434,
+				"idle": 0
+			},
+			"records": [
+				401
+			],
+			"writes": [
+				1
+			]
+		},
+		{
+			"port": 8495,
+			"sni": "http-firefox-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.26:55376",
+			"accepted": "2026-12-25T01:00:10.659117837Z",
+			"requests": [
+				{
+					"at": 2.259,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox-more.lab:8495\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox-more.lab:8495/lab/page\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 2.324,
+				"idle": 0
+			},
+			"records": [
+				401
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

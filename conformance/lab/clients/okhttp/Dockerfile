@@ -1,6 +1,8 @@
 # OkHttp 4.11 compiled by native-image, as NZBHydra2 ships its core: the
 # GraalVM release its buildNative workflow sets up (25.1, JDK 25.0.3), on the
-# Ubuntu its linuxserver.io image runs.
+# Ubuntu its linuxserver.io image runs. reflect.json is the constructor Kotlin
+# looks up when OkHttp gives a request up (addSuppressed); without it the
+# client dies there.
 FROM ubuntu:24.04 AS build
 ARG GRAAL=graal-25.1.3
 ARG TGZ=graalvm-community-jdk-25i1-25.0.3_linux-x64_bin.tar.gz
@@ -17,10 +19,10 @@ RUN M=https://repo1.maven.org/maven2 && \
              org/jetbrains/kotlin/kotlin-stdlib-common/1.8.21/kotlin-stdlib-common-1.8.21.jar \
              org/jetbrains/kotlin/kotlin-stdlib-jdk8/1.8.21/kotlin-stdlib-jdk8-1.8.21.jar \
              org/jetbrains/kotlin/kotlin-stdlib-jdk7/1.8.21/kotlin-stdlib-jdk7-1.8.21.jar; do \
-      curl -fsSLO $M/$j; done
-COPY Client.java ./
+      curl -fsSLO $M/$j || exit 1; done
+COPY Client.java reflect.json ./
 RUN /graal/bin/javac -cp '*' Client.java && \
-    /graal/bin/native-image -cp '.:*' --no-fallback -H:+StaticExecutableWithDynamicLibC -march=compatibility -o client Client
+    /graal/bin/native-image -cp '.:*' -H:ReflectionConfigurationFiles=reflect.json --no-fallback -H:+StaticExecutableWithDynamicLibC -march=compatibility -o client Client
 
 FROM ubuntu:24.04
 COPY --from=build /app/client /app/client

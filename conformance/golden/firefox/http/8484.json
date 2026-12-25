@@ -1,0 +1,236 @@
+{
+	"client": "firefox",
+	"port": 8484,
+	"conns": [
+		{
+			"port": 8484,
+			"sni": "http-firefox.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.21.0.11:34140",
+			"accepted": "2026-12-24T17:52:25.040215083Z",
+			"frames": [
+				{
+					"at": 2.663,
+					"server_bytes": 0,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 131072
+						},
+						{
+							"id": 5,
+							"value": 16384
+						}
+					]
+				},
+				{
+					"at": 2.699,
+					"server_bytes": 0,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 12517377
+				},
+				{
+					"at": 2.785,
+					"server_bytes": 0,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 3,
+					"len": 235,
+					"priority": {
+						"dep": 0,
+						"weight": 21
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 5,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-firefox.lab:8484",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-firefox.lab:8484/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=4",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "te",
+							"value": "trailers",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 2.862,
+					"server_bytes": 0,
+					"type": "WINDOW_UPDATE",
+					"stream": 3,
+					"len": 4,
+					"increment": 12451840
+				},
+				{
+					"at": 3.153,
+					"server_bytes": 34,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "PROTOCOL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 2.93,
+					"end": 34,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 2.93,
+					"end": 34,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 3.234,
+				"idle": 0.08099999999999996
+			},
+			"records": [
+				70,
+				257,
+				17
+			],
+			"writes": [
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8484,
+			"sni": "http-firefox.lab",
+			"offered": [
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.11:34144",
+			"accepted": "2026-12-24T17:52:25.043953487Z",
+			"requests": [
+				{
+					"at": 2.24,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox.lab:8484\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox.lab:8484/lab/page\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 288.127,
+				"idle": 285.826
+			},
+			"records": [
+				391
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

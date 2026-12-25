@@ -1,0 +1,234 @@
+{
+	"client": "curl-more",
+	"port": 8487,
+	"conns": [
+		{
+			"port": 8487,
+			"sni": "http-curl-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.28:52734",
+			"accepted": "2026-12-25T00:59:27.2283886Z",
+			"frames": [
+				{
+					"at": 1024.388,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 18,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						},
+						{
+							"id": 4,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						}
+					]
+				},
+				{
+					"at": 1024.437,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 1048510465
+				},
+				{
+					"at": 1024.56,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 54,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 3,
+							"name": ":method",
+							"value": "POST"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-curl-more.lab:8487",
+							"huffman_value": true
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=post",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/curl/h2-slow-body",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						}
+					]
+				},
+				{
+					"at": 1024.583,
+					"server_bytes": 24,
+					"type": "DATA",
+					"stream": 1,
+					"len": 1024
+				},
+				{
+					"at": 1026.911,
+					"server_bytes": 50,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1026.922,
+					"server_bytes": 50,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 10420225
+				},
+				{
+					"at": 1026.938,
+					"server_bytes": 50,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 10420225
+				},
+				{
+					"at": 1523.641,
+					"server_bytes": 50,
+					"type": "DATA",
+					"stream": 1,
+					"len": 1024
+				},
+				{
+					"at": 1523.649,
+					"server_bytes": 50,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 0
+				},
+				{
+					"at": 1524.251,
+					"server_bytes": 110,
+					"type": "GOAWAY",
+					"len": 17,
+					"error": "NO_ERROR",
+					"debug": "shutdown\u0000"
+				}
+			],
+			"server": [
+				{
+					"at": 5.659,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1024.546,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1024.66,
+					"end": 50,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 1024
+				},
+				{
+					"at": 1024.66,
+					"end": 50,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 1024
+				},
+				{
+					"at": 1523.747,
+					"end": 76,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 1024
+				},
+				{
+					"at": 1523.747,
+					"end": 76,
+					"type": "WINDOW_UPDATE",
+					"stream": 1,
+					"len": 4,
+					"increment": 1024
+				},
+				{
+					"at": 1523.855,
+					"end": 110,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1523.855,
+					"end": 110,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 1524.314,
+				"idle": 0.06300000000010186
+			},
+			"records": [
+				1160,
+				35,
+				1033,
+				9,
+				26
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		}
+	]
+}

@@ -282,7 +282,9 @@
 			"2": 47,
 			"3": 40,
 			"5": 47,
-			"6": 0
+			"6": 0,
+			"7": 46,
+			"8": 45
 		},
 		"Renegotiation": 2,
 		"HRRCookieAfter": 43,
@@ -302,6 +304,163 @@
 		"RenegAppData": true,
 		"RenegAppDataAbort": false,
 		"FalseStart": false,
-		"RejectBrainpoolChain": false
+		"RejectBrainpoolChain": false,
+		"LateVerify": 2,
+		"TLS13Padding": 16,
+		"CloseUserCanceled": true,
+		"FullRecords": true,
+		"Nagle": true,
+		"TicketLifetime": true
+	},
+	"HTTP": {
+		"h1": {
+			"headers": [
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "Content-Type",
+					"kind": "caller"
+				},
+				{
+					"name": "Content-Length",
+					"kind": "computed",
+					"pin": true,
+					"on_caller": "override"
+				},
+				{
+					"name": "Transfer-Encoding",
+					"kind": "computed",
+					"pin": true,
+					"on_caller": "override"
+				},
+				{
+					"name": "Host",
+					"kind": "computed"
+				},
+				{
+					"name": "Connection",
+					"value": "Keep-Alive",
+					"kind": "default"
+				},
+				{
+					"name": "Accept-Encoding",
+					"value": "gzip",
+					"kind": "default"
+				},
+				{
+					"name": "User-Agent",
+					"value": "okhttp/4.11.0",
+					"kind": "default"
+				}
+			],
+			"fail_no_notify": true
+		},
+		"h2": {
+			"settings": [
+				{
+					"id": "INITIAL_WINDOW_SIZE",
+					"value": 16777216
+				}
+			],
+			"conn_window_increment": 16711681,
+			"first_stream_id": 3,
+			"pseudo_order": [
+				":method",
+				":path",
+				":authority",
+				":scheme"
+			],
+			"headers": [
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "content-type",
+					"kind": "caller"
+				},
+				{
+					"name": "content-length",
+					"kind": "computed",
+					"pin": true,
+					"on_caller": "override"
+				},
+				{
+					"name": "accept-encoding",
+					"value": "gzip",
+					"kind": "default"
+				},
+				{
+					"name": "user-agent",
+					"value": "okhttp/4.11.0",
+					"kind": "default"
+				}
+			],
+			"hpack": {
+				"huffman": "shorter",
+				"index_static": [
+					[
+						2,
+						7
+					]
+				],
+				"insert": "regular",
+				"max_table_size": 16384,
+				"ignore_max_table_size": true
+			},
+			"writes": {
+				"request_with_preface": true,
+				"headers_with_body": true,
+				"data": "filled",
+				"control_records": true
+			},
+			"goaway": {
+				"drain": "until_next_request",
+				"on_error": "goaway_and_resets",
+				"on_hangup": true,
+				"rules": [
+					{
+						"cause": "continuation",
+						"action": "ignore"
+					},
+					{
+						"cause": "push_enabled",
+						"action": "ignore"
+					},
+					{
+						"cause": "conn_window",
+						"action": "ignore"
+					},
+					{
+						"cause": "stream_window",
+						"action": "ignore"
+					},
+					{
+						"cause": "stream_window_increment",
+						"action": "fatal"
+					}
+				]
+			},
+			"reset_retires": true
+		},
+		"conn": {
+			"idle_timeout_ms": 300000,
+			"hangup": "unseen",
+			"retry": {
+				"h1_stale": {
+					"mode": "unanswered"
+				},
+				"h2_stale": {
+					"mode": "unanswered"
+				},
+				"h2_reset": {
+					"mode": "unanswered",
+					"reused_only": true
+				},
+				"refused_max": 1,
+				"refused_limit": 2
+			}
+		},
+		"expect": {}
 	}
 }

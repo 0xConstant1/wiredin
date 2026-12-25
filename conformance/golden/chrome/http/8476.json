@@ -1,0 +1,64 @@
+{
+	"client": "chrome",
+	"port": 8476,
+	"conns": [
+		{
+			"port": 8476,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:46164",
+			"accepted": "2026-12-11T23:55:36.708646686Z",
+			"requests": [
+				{
+					"at": 3.646,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-chrome.lab:8476\r\nConnection: keep-alive\r\nsec-ch-ua-platform: \"Linux\"\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?0\r\nAccept: */*\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Dest: empty\r\nReferer: https://http-chrome.lab:8476/lab/page\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 3.695,
+				"idle": 0
+			},
+			"records": [
+				541
+			],
+			"writes": [
+				1
+			]
+		},
+		{
+			"port": 8476,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:46178",
+			"accepted": "2026-12-11T23:55:36.714139714Z",
+			"requests": [
+				{
+					"at": 1.103,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-chrome.lab:8476\r\nConnection: keep-alive\r\nsec-ch-ua-platform: \"Linux\"\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?0\r\nAccept: */*\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Dest: empty\r\nReferer: https://http-chrome.lab:8476/lab/page\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 1.151,
+				"idle": 0
+			},
+			"records": [
+				541
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

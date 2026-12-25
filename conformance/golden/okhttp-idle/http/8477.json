@@ -1,0 +1,42 @@
+{
+	"client": "okhttp-idle",
+	"port": 8477,
+	"conns": [
+		{
+			"port": 8477,
+			"sni": "http-okhttp-idle.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.5:47374",
+			"accepted": "2026-12-24T17:49:19.688380319Z",
+			"requests": [
+				{
+					"at": 66.166,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nUser-Agent: lab/okhttp/h1-idle\r\nHost: http-okhttp-idle.lab:8477\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\n\r\n"
+				},
+				{
+					"at": 70.403,
+					"server_bytes": 67,
+					"head": "GET /api?t=caps HTTP/1.1\r\nUser-Agent: lab/okhttp/h1-idle\r\nHost: http-okhttp-idle.lab:8477\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 300073.176,
+				"idle": 300002.25299999997
+			},
+			"records": [
+				140,
+				140
+			],
+			"writes": [
+				1,
+				1
+			]
+		}
+	]
+}

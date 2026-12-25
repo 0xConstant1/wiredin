@@ -11,7 +11,7 @@ import (
 	"golang.org/x/crypto/cryptobyte"
 )
 
-func testECHConfigList(t *testing.T, publicName string) []byte {
+func uTestECHConfigList(t *testing.T, publicName string) []byte {
 	t.Helper()
 	key, err := ecdh.X25519().GenerateKey(rand.Reader)
 	if err != nil {
@@ -125,14 +125,14 @@ var echCompressed = []uint16{GREASE, extensionALPN, extensionPSKModes, extension
 	extensionSupportedCurves, uExtensionCompressCertificate, uExtensionALPS, extensionSCT, extensionStatusRequest, GREASE}
 
 func TestECHCloneKeepsRenderer(t *testing.T) {
-	hello, _ := echHellos(t, testECHConfigList(t, "public.test"))
+	hello, _ := echHellos(t, uTestECHConfigList(t, "public.test"))
 	if hello.u == nil || hello.clone().u != hello.u {
 		t.Fatal("clone dropped the renderer")
 	}
 }
 
 func TestECHInnerHello(t *testing.T) {
-	outer, inner := echHellos(t, testECHConfigList(t, "public.test"))
+	outer, inner := echHellos(t, uTestECHConfigList(t, "public.test"))
 	raw, err := inner.marshal()
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ func TestECHInnerHello(t *testing.T) {
 }
 
 func TestECHEncodedInner(t *testing.T) {
-	_, inner := echHellos(t, testECHConfigList(t, "public.test"))
+	_, inner := echHellos(t, uTestECHConfigList(t, "public.test"))
 	raw, err := inner.marshalMsg(true)
 	if err != nil {
 		t.Fatal(err)
@@ -181,7 +181,7 @@ func TestECHEncodedInner(t *testing.T) {
 }
 
 func TestECHOuterHello(t *testing.T) {
-	outer, _ := echHellos(t, testECHConfigList(t, "public.test"))
+	outer, _ := echHellos(t, uTestECHConfigList(t, "public.test"))
 	raw, err := outer.marshal()
 	if err != nil {
 		t.Fatal(err)
@@ -224,7 +224,7 @@ func TestECHEarlyData(t *testing.T) {
 	spec := echTestSpec()
 	n := len(spec.Extensions)
 	spec.Extensions = append(spec.Extensions[:n-1:n-1], &EarlyDataExtension{}, spec.Extensions[n-1])
-	c := UClient(nil, &Config{ServerName: "inner.test", EncryptedClientHelloConfigList: testECHConfigList(t, "public.test")}, spec)
+	c := UClient(nil, &Config{ServerName: "inner.test", EncryptedClientHelloConfigList: uTestECHConfigList(t, "public.test")}, spec)
 	hello, _, _, err := c.makeClientHello()
 	if err != nil {
 		t.Fatal(err)
@@ -254,14 +254,14 @@ func TestECHEarlyData(t *testing.T) {
 }
 
 func TestECHOffersNoTLS12Session(t *testing.T) {
-	hello, _ := echHellos(t, testECHConfigList(t, "public.test"))
+	hello, _ := echHellos(t, uTestECHConfigList(t, "public.test"))
 	if !slices.Equal(hello.supportedVersions, []uint16{VersionTLS13}) {
 		t.Fatalf("versions a cached session is checked against: %#04x", hello.supportedVersions)
 	}
 }
 
 func TestECHOuterHidesTicket(t *testing.T) {
-	outer, _ := echHellos(t, testECHConfigList(t, "public.test"))
+	outer, _ := echHellos(t, uTestECHConfigList(t, "public.test"))
 	outer.sessionTicket = []byte("tls12-ticket")
 	raw, err := outer.marshal()
 	if err != nil {
@@ -279,7 +279,7 @@ func TestECHVersionsAbove13Uncompressed(t *testing.T) {
 			v.Versions = []uint16{GREASE, 0x7f1c, VersionTLS13}
 		}
 	}
-	_, inner := echSpecHellos(t, spec, testECHConfigList(t, "public.test"))
+	_, inner := echSpecHellos(t, spec, uTestECHConfigList(t, "public.test"))
 	raw, err := inner.marshalMsg(true)
 	if err != nil {
 		t.Fatal(err)
@@ -297,7 +297,7 @@ func TestECHEmptyExtensionNotReferenced(t *testing.T) {
 	spec := echTestSpec()
 	n := len(spec.Extensions)
 	spec.Extensions = append(spec.Extensions[:n-1:n-1], &QUICTransportParametersExtension{}, spec.Extensions[n-1])
-	_, inner := echSpecHellos(t, spec, testECHConfigList(t, "public.test"))
+	_, inner := echSpecHellos(t, spec, uTestECHConfigList(t, "public.test"))
 	raw, err := inner.marshalMsg(true)
 	if err != nil {
 		t.Fatal(err)

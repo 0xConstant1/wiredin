@@ -1,0 +1,64 @@
+{
+	"client": "firefox",
+	"port": 8476,
+	"conns": [
+		{
+			"port": 8476,
+			"sni": "http-firefox.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:54822",
+			"accepted": "2026-12-11T23:56:35.09416973Z",
+			"requests": [
+				{
+					"at": 2.018,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox.lab:8476\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox.lab:8476/lab/page\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 2.048,
+				"idle": 0.0009999999999998899
+			},
+			"records": [
+				391
+			],
+			"writes": [
+				1
+			]
+		},
+		{
+			"port": 8476,
+			"sni": "http-firefox.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:54832",
+			"accepted": "2026-12-11T23:56:35.121649232Z",
+			"requests": [
+				{
+					"at": 2.139,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox.lab:8476\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox.lab:8476/lab/page\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 2.168,
+				"idle": 0
+			},
+			"records": [
+				391
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

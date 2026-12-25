@@ -224,6 +224,12 @@
 		"RenegAppData": false,
 		"RenegAppDataAbort": false,
 		"FalseStart": true,
-		"RejectBrainpoolChain": true
+		"RejectBrainpoolChain": true,
+		"LateVerify": 0,
+		"TLS13Padding": 0,
+		"CloseUserCanceled": false,
+		"FullRecords": false,
+		"Nagle": false,
+		"TicketLifetime": false
 	}
 }

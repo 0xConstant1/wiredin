@@ -1,0 +1,47 @@
+{
+	"client": "safari",
+	"port": 8477,
+	"conns": [
+		{
+			"port": 8477,
+			"sni": "http-safari.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.17.0.1:38884",
+			"accepted": "2026-12-25T10:15:47.978826979Z",
+			"requests": [
+				{
+					"at": 16.466,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-safari.lab:8477\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1\r\nAccept: */*\r\nReferer: https://http-safari.lab:8477/lab/page\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nAccept-Language: en-US,en;q=0.9\r\nPriority: u=3, i\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\n\r\n"
+				},
+				{
+					"at": 25.332,
+					"server_bytes": 67,
+					"head": "POST /api?t=post HTTP/1.1\r\nHost: http-safari.lab:8477\r\nAccept: */*\r\nContent-Type: application/octet-stream\r\nOrigin: https://http-safari.lab:8477\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nUser-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1\r\nReferer: https://http-safari.lab:8477/lab/page\r\nSec-Fetch-Dest: empty\r\nContent-Length: 1024\r\nAccept-Language: en-US,en;q=0.9\r\nPriority: u=3, i\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\n\r\n",
+					"body": "length",
+					"body_len": 1024
+				},
+				{
+					"at": 34.744,
+					"server_bytes": 134,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-safari.lab:8477\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1\r\nAccept: */*\r\nReferer: https://http-safari.lab:8477/lab/page\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nAccept-Language: en-US,en;q=0.9\r\nPriority: u=3, i\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 29065.499,
+				"idle": 0
+			},
+			"records": [
+				457,
+				557,
+				1024,
+				457
+			]
+		}
+	]
+}

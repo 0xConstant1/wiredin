@@ -177,9 +177,10 @@ func TestPresetNames(t *testing.T) {
 		t.Error("firefox stack differs from NSS()")
 	}
 	want := BoringSSL()
-	want.FalseStart, want.RejectBrainpoolChain = false, false
+	want.FalseStart, want.RejectBrainpoolChain, want.NoCloseNotify = false, false, false
+	want.Nagle, want.FullRecords = true, true
 	if !reflect.DeepEqual(Android().Stack, want) {
-		t.Error("android stack is not BoringSSL() without Chrome's False Start and chain rule")
+		t.Error("android stack is not BoringSSL() without Chrome's False Start and chain rule, with close_notify, Nagle's algorithm and full records")
 	}
 }
 

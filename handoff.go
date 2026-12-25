@@ -3,8 +3,9 @@ package wiredin
 import gotls "github.com/0xConstant1/wiredin/internal/gotls"
 
 // Handoff is a TLS 1.3 connection's record layer state, for a kernel or
-// custom record layer to carry on: traffic secrets, sequence numbers and the
-// bytes the connection had read but not returned. Conn is the socket.
+// custom record layer to carry on: traffic secrets, sequence numbers, how the
+// stack sizes and pads records and which alerts it closes with, and the bytes
+// the connection had read but not returned. Conn is the socket.
 type Handoff = gotls.Handoff
 
 // ErrHandedOff is returned by Read, Write and Close after Handoff.

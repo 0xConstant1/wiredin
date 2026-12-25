@@ -1,0 +1,4883 @@
+{
+	"client": "chrome",
+	"port": 8483,
+	"conns": [
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59220",
+			"accepted": "2026-12-25T07:55:55.037867757Z",
+			"frames": [
+				{
+					"at": 1.35,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.38,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 1.448,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.51,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 361,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/ping-size",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 52.412,
+					"server_bytes": 74,
+					"type": "GOAWAY",
+					"len": 53,
+					"error": "FRAME_SIZE_ERROR",
+					"debug": "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."
+				}
+			],
+			"server": [
+				{
+					"at": 1.024,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1.419,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.62,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1.62,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 52.091,
+					"end": 74,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "ping-size"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 52.457,
+				"idle": 0.045000000000001705
+			},
+			"records": [
+				70,
+				9,
+				370,
+				62
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59232",
+			"accepted": "2026-12-25T07:55:55.091808453Z",
+			"frames": [
+				{
+					"at": 1.012,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.035,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 1.299,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.33,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 366,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/settings-ack-len",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 52.135,
+					"server_bytes": 73,
+					"type": "GOAWAY",
+					"len": 53,
+					"error": "FRAME_SIZE_ERROR",
+					"debug": "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."
+				}
+			],
+			"server": [
+				{
+					"at": 0.969,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1.063,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.424,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1.424,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 51.769,
+					"end": 73,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "settings-ack-len"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 52.178,
+				"idle": 0.04299999999999926
+			},
+			"records": [
+				70,
+				9,
+				375,
+				62
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59234",
+			"accepted": "2026-12-25T07:55:55.145538246Z",
+			"frames": [
+				{
+					"at": 1.053,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.061,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 1.301,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.353,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 365,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/data-too-large",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 52.306,
+					"server_bytes": 16452,
+					"type": "GOAWAY",
+					"len": 45,
+					"error": "FRAME_SIZE_ERROR",
+					"debug": "Framer error: 10 (OVERSIZED_PAYLOAD)."
+				}
+			],
+			"server": [
+				{
+					"at": 1.011,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1.096,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.428,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1.428,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 51.983,
+					"end": 16452,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "data-too-large"
+				}
+			],
+			"close": {
+				"how": "reset",
+				"at": 52.395,
+				"idle": 0.08900000000000574
+			},
+			"records": [
+				70,
+				9,
+				374,
+				54
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59248",
+			"accepted": "2026-12-25T07:55:55.19936418Z",
+			"frames": [
+				{
+					"at": 1.15,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.175,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 1.348,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.41,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 367,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/headers-too-large",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 52.401,
+					"server_bytes": 16452,
+					"type": "GOAWAY",
+					"len": 52,
+					"error": "FRAME_SIZE_ERROR",
+					"debug": "Framer error: 3 (CONTROL_PAYLOAD_TOO_LARGE)."
+				}
+			],
+			"server": [
+				{
+					"at": 1.009,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1.226,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.533,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1.533,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 52.075,
+					"end": 16452,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "headers-too-large"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 52.46,
+				"idle": 0.0589999999999975
+			},
+			"records": [
+				70,
+				9,
+				376,
+				61
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59250",
+			"accepted": "2026-12-25T07:55:55.253365843Z",
+			"frames": [
+				{
+					"at": 1.162,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.203,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 1.435,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.453,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 364,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/data-stream-0",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 52.396,
+					"server_bytes": 70,
+					"type": "GOAWAY",
+					"len": 44,
+					"error": "PROTOCOL_ERROR",
+					"debug": "Framer error: 1 (INVALID_STREAM_ID)."
+				}
+			],
+			"server": [
+				{
+					"at": 1.063,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1.235,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.551,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1.551,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 52.085,
+					"end": 70,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "data-stream-0"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 52.432,
+				"idle": 0.036000000000001364
+			},
+			"records": [
+				70,
+				9,
+				373,
+				53
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59264",
+			"accepted": "2026-12-25T07:55:55.307360069Z",
+			"frames": [
+				{
+					"at": 1.061,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.088,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 1.248,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.301,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 366,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/headers-stream-0",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 52.051,
+					"server_bytes": 72,
+					"type": "GOAWAY",
+					"len": 44,
+					"error": "PROTOCOL_ERROR",
+					"debug": "Framer error: 1 (INVALID_STREAM_ID)."
+				}
+			],
+			"server": [
+				{
+					"at": 1.013,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1.121,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.379,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1.379,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 51.777,
+					"end": 72,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "headers-stream-0"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 52.088,
+				"idle": 0.036999999999999034
+			},
+			"records": [
+				70,
+				9,
+				375,
+				53
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59274",
+			"accepted": "2026-12-25T07:55:55.360808366Z",
+			"frames": [
+				{
+					"at": 1.022,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.024,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 1.197,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.258,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 367,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/settings-on-stream",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 52.11,
+					"server_bytes": 73,
+					"type": "GOAWAY",
+					"len": 44,
+					"error": "PROTOCOL_ERROR",
+					"debug": "Framer error: 1 (INVALID_STREAM_ID)."
+				}
+			],
+			"server": [
+				{
+					"at": 0.984,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1.048,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.347,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1.347,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 51.771,
+					"end": 73,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "settings-on-stream"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 52.154,
+				"idle": 0.044000000000004036
+			},
+			"records": [
+				70,
+				9,
+				376,
+				53
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59290",
+			"accepted": "2026-12-25T07:55:55.414465157Z",
+			"frames": [
+				{
+					"at": 1.011,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.013,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 1.226,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.257,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 365,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/ping-on-stream",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 52.015,
+					"server_bytes": 75,
+					"type": "GOAWAY",
+					"len": 44,
+					"error": "PROTOCOL_ERROR",
+					"debug": "Framer error: 1 (INVALID_STREAM_ID)."
+				}
+			],
+			"server": [
+				{
+					"at": 0.971,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1.037,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.351,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1.351,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 51.693,
+					"end": 75,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "ping-on-stream"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 52.057,
+				"idle": 0.04200000000000159
+			},
+			"records": [
+				70,
+				9,
+				374,
+				53
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59306",
+			"accepted": "2026-12-25T07:55:55.468053912Z",
+			"frames": [
+				{
+					"at": 1.076,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.078,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 1.254,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.313,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 363,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/window-zero",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 52.939,
+					"server_bytes": 71,
+					"type": "GOAWAY",
+					"len": 66,
+					"error": "PROTOCOL_ERROR",
+					"debug": "Received WINDOW_UPDATE with an invalid delta_window_size 0"
+				}
+			],
+			"server": [
+				{
+					"at": 1.027,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1.115,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.422,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1.422,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 52.615,
+					"end": 71,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "window-zero"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 53.01,
+				"idle": 0.07099999999999795
+			},
+			"records": [
+				70,
+				9,
+				372,
+				75
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59310",
+			"accepted": "2026-12-25T07:55:55.52270788Z",
+			"frames": [
+				{
+					"at": 1.048,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.075,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 1.239,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.29,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 363,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/data-padding",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 52.119,
+					"server_bytes": 70,
+					"type": "GOAWAY",
+					"len": 42,
+					"error": "PROTOCOL_ERROR",
+					"debug": "Framer error: 5 (INVALID_PADDING)."
+				}
+			],
+			"server": [
+				{
+					"at": 0.991,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1.109,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.391,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1.391,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 51.792,
+					"end": 70,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "data-padding"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 52.155,
+				"idle": 0.036000000000001364
+			},
+			"records": [
+				70,
+				9,
+				372,
+				51
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59322",
+			"accepted": "2026-12-25T07:55:55.576264711Z",
+			"frames": [
+				{
+					"at": 1.954,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.978,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 2.068,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 2.072,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 367,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/continuation-alone",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 53.379,
+					"server_bytes": 72,
+					"type": "GOAWAY",
+					"len": 43,
+					"error": "PROTOCOL_ERROR",
+					"debug": "Framer error: 7 (UNEXPECTED_FRAME)."
+				}
+			],
+			"server": [
+				{
+					"at": 1.613,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 2.026,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 2.142,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 2.142,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 52.99,
+					"end": 72,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "continuation-alone"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 53.42,
+				"idle": 0.04100000000000392
+			},
+			"records": [
+				70,
+				9,
+				376,
+				52
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59330",
+			"accepted": "2026-12-25T07:55:55.631116423Z",
+			"frames": [
+				{
+					"at": 1.209,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.236,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 1.389,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.451,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 363,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/headers-cut",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 52.352,
+					"server_bytes": 89,
+					"type": "GOAWAY",
+					"len": 43,
+					"error": "PROTOCOL_ERROR",
+					"debug": "Framer error: 7 (UNEXPECTED_FRAME)."
+				}
+			],
+			"server": [
+				{
+					"at": 1.088,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1.277,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.568,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1.568,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 52.017,
+					"end": 89,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "headers-cut"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 52.418,
+				"idle": 0.0660000000000025
+			},
+			"records": [
+				70,
+				9,
+				372,
+				52
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59346",
+			"accepted": "2026-12-25T07:55:55.685056311Z",
+			"frames": [
+				{
+					"at": 1.119,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.121,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 1.342,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.393,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 363,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/hpack-index",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 52.24,
+					"server_bytes": 71,
+					"type": "GOAWAY",
+					"len": 47,
+					"error": "COMPRESSION_ERROR",
+					"debug": "Framer error: 19 (HPACK_INVALID_INDEX)."
+				}
+			],
+			"server": [
+				{
+					"at": 1.075,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1.145,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.514,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1.514,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 51.905,
+					"end": 71,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "hpack-index"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 52.282,
+				"idle": 0.041999999999994486
+			},
+			"records": [
+				70,
+				9,
+				372,
+				56
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59350",
+			"accepted": "2026-12-25T07:55:55.738794131Z",
+			"frames": [
+				{
+					"at": 1.143,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.165,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 1.408,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.439,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 362,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/hpack-size",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 52.297,
+					"server_bytes": 72,
+					"type": "GOAWAY",
+					"len": 89,
+					"error": "COMPRESSION_ERROR",
+					"debug": "Framer error: 23 (HPACK_DYNAMIC_TABLE_SIZE_UPDATE_IS_ABOVE_ACKNOWLEDGED_SETTING)."
+				}
+			],
+			"server": [
+				{
+					"at": 1.036,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1.198,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.526,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1.526,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 51.951,
+					"end": 72,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "hpack-size"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 52.36,
+				"idle": 0.06300000000000239
+			},
+			"records": [
+				70,
+				9,
+				371,
+				98
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59356",
+			"accepted": "2026-12-25T07:55:55.79264653Z",
+			"frames": [
+				{
+					"at": 1.051,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.079,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 1.325,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.387,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 366,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/hpack-truncated",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 52.318,
+					"server_bytes": 72,
+					"type": "GOAWAY",
+					"len": 49,
+					"error": "COMPRESSION_ERROR",
+					"debug": "Framer error: 24 (HPACK_TRUNCATED_BLOCK)."
+				}
+			],
+			"server": [
+				{
+					"at": 1.005,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1.111,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.528,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1.528,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 51.951,
+					"end": 72,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "hpack-truncated"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 52.407,
+				"idle": 0.08899999999999864
+			},
+			"records": [
+				70,
+				9,
+				375,
+				58
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59364",
+			"accepted": "2026-12-25T07:55:55.846522486Z",
+			"frames": [
+				{
+					"at": 1.03,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.032,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 1.212,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.263,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 365,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/settings-push-1",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 51.884,
+					"server_bytes": 73,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1053.825,
+					"server_bytes": 82,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 3,
+					"len": 36,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/settings-push-2",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 73,
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\""
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\""
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "sec-ch-ua-mobile",
+							"value": "?0"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "sec-fetch-mode",
+							"value": "cors"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "sec-fetch-dest",
+							"value": "empty"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "priority",
+							"value": "u=1, i"
+						}
+					]
+				},
+				{
+					"at": 1104.507,
+					"server_bytes": 121,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 2106.242,
+					"server_bytes": 130,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 5,
+					"len": 37,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/settings-window",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 73,
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\""
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\""
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "sec-ch-ua-mobile",
+							"value": "?0"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "sec-fetch-mode",
+							"value": "cors"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "sec-fetch-dest",
+							"value": "empty"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "priority",
+							"value": "u=1, i"
+						}
+					]
+				},
+				{
+					"at": 2156.92,
+					"server_bytes": 169,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 3158.834,
+					"server_bytes": 178,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 7,
+					"len": 39,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/settings-max-frame",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 73,
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\""
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\""
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "sec-ch-ua-mobile",
+							"value": "?0"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "sec-fetch-mode",
+							"value": "cors"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "sec-fetch-dest",
+							"value": "empty"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "priority",
+							"value": "u=1, i"
+						}
+					]
+				},
+				{
+					"at": 3209.671,
+					"server_bytes": 217,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 4212.558,
+					"server_bytes": 226,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 9,
+					"len": 37,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/window-overflow",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 73,
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\""
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\""
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "sec-ch-ua-mobile",
+							"value": "?0"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "sec-fetch-mode",
+							"value": "cors"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "sec-fetch-dest",
+							"value": "empty"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "priority",
+							"value": "u=1, i"
+						}
+					]
+				},
+				{
+					"at": 4263.649,
+					"server_bytes": 263,
+					"type": "GOAWAY",
+					"len": 115,
+					"error": "PROTOCOL_ERROR",
+					"debug": "Received WINDOW_UPDATE [delta: 2147483647] for session overflows session_send_window_size_ [current: 65535]"
+				}
+			],
+			"server": [
+				{
+					"at": 0.991,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1.056,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.344,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1.344,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 51.715,
+					"end": 73,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "settings-push-1"
+				},
+				{
+					"at": 1052.156,
+					"end": 82,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 0
+				},
+				{
+					"at": 1053.935,
+					"end": 106,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 1053.935,
+					"end": 106,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 1104.299,
+					"end": 121,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "settings-push-2"
+				},
+				{
+					"at": 2104.739,
+					"end": 130,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 0
+				},
+				{
+					"at": 2106.342,
+					"end": 154,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 3
+				},
+				{
+					"at": 2106.342,
+					"end": 154,
+					"type": "DATA",
+					"stream": 5,
+					"len": 3
+				},
+				{
+					"at": 2156.744,
+					"end": 169,
+					"type": "FAULT",
+					"stream": 5,
+					"len": 0,
+					"fault": "settings-window"
+				},
+				{
+					"at": 3157.23,
+					"end": 178,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 5,
+					"len": 0
+				},
+				{
+					"at": 3158.95,
+					"end": 202,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 7,
+					"len": 3
+				},
+				{
+					"at": 3158.95,
+					"end": 202,
+					"type": "DATA",
+					"stream": 7,
+					"len": 3
+				},
+				{
+					"at": 3209.447,
+					"end": 217,
+					"type": "FAULT",
+					"stream": 7,
+					"len": 0,
+					"fault": "settings-max-frame"
+				},
+				{
+					"at": 4210.176,
+					"end": 226,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 7,
+					"len": 0
+				},
+				{
+					"at": 4212.683,
+					"end": 250,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 9,
+					"len": 3
+				},
+				{
+					"at": 4212.683,
+					"end": 250,
+					"type": "DATA",
+					"stream": 9,
+					"len": 3
+				},
+				{
+					"at": 4263.213,
+					"end": 263,
+					"type": "FAULT",
+					"stream": 9,
+					"len": 0,
+					"fault": "window-overflow"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 4263.691,
+				"idle": 0.04199999999946158
+			},
+			"records": [
+				70,
+				9,
+				374,
+				9,
+				45,
+				9,
+				46,
+				9,
+				48,
+				9,
+				46,
+				124
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8483,
+			"sni": "http-chrome.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:59370",
+			"accepted": "2026-12-25T07:56:00.111766237Z",
+			"frames": [
+				{
+					"at": 1.38,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 1.407,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 1.502,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.508,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 371,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/stream-window-overflow",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 52.453,
+					"server_bytes": 71,
+					"type": "RST_STREAM",
+					"stream": 1,
+					"len": 4,
+					"error": "FLOW_CONTROL_ERROR"
+				},
+				{
+					"at": 53.832,
+					"server_bytes": 71,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 3,
+					"len": 39,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": ":authority",
+							"value": "http-chrome.lab:8483"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/err/stream-window-zero",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 73,
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\""
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\""
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "sec-ch-ua-mobile",
+							"value": "?0"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "sec-fetch-mode",
+							"value": "cors"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "sec-fetch-dest",
+							"value": "empty"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "referer",
+							"value": "https://http-chrome.lab:8483/lab/page"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "priority",
+							"value": "u=1, i"
+						}
+					]
+				},
+				{
+					"at": 104.747,
+					"server_bytes": 108,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "FLOW_CONTROL_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 1.328,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 1.442,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1.624,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 1.624,
+					"end": 58,
+					"type": "DATA",
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 52.081,
+					"end": 71,
+					"type": "FAULT",
+					"stream": 1,
+					"len": 0,
+					"fault": "stream-window-overflow"
+				},
+				{
+					"at": 53.945,
+					"end": 95,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 53.945,
+					"end": 95,
+					"type": "DATA",
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 104.453,
+					"end": 108,
+					"type": "FAULT",
+					"stream": 3,
+					"len": 0,
+					"fault": "stream-window-zero"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 129.195,
+				"idle": 24.447999999999993
+			},
+			"records": [
+				70,
+				9,
+				380,
+				13,
+				48,
+				13
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		}
+	]
+}

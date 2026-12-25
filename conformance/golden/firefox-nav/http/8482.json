@@ -1,0 +1,35 @@
+{
+	"client": "firefox-nav",
+	"port": 8482,
+	"conns": [
+		{
+			"port": 8482,
+			"sni": "http-firefox-nav.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.3:52358",
+			"accepted": "2026-12-25T02:17:51.171499628Z",
+			"requests": [
+				{
+					"at": 3.172,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox-nav.lab:8482\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\nUpgrade-Insecure-Requests: 1\r\nSec-Fetch-Dest: document\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-Site: none\r\nSec-Fetch-User: ?1\r\nPriority: u=0, i\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 279.066,
+				"idle": 275.85499999999996
+			},
+			"records": [
+				459
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

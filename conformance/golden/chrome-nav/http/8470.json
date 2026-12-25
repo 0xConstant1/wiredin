@@ -1,0 +1,3031 @@
+{
+	"client": "chrome-nav",
+	"port": 8470,
+	"conns": [
+		{
+			"port": 8470,
+			"sni": "http-chrome-nav.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:39528",
+			"accepted": "2026-12-25T02:16:02.361509608Z",
+			"frames": [
+				{
+					"at": 12.203,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 12.232,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 12.334,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 475,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 255
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome-nav.lab:8470",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"name": "upgrade-insecure-requests",
+							"value": "1",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "none",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "navigate",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-user",
+							"value": "?1",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "document",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=0, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 12.392,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 54.036,
+					"server_bytes": 120,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 3,
+					"len": 31,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 255
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 75,
+							"name": ":authority",
+							"value": "http-chrome-nav.lab:8470"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\""
+						},
+						{
+							"rep": "indexed",
+							"index": 73,
+							"name": "sec-ch-ua-mobile",
+							"value": "?0"
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\""
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "upgrade-insecure-requests",
+							"value": "1"
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "accept",
+							"value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "sec-fetch-site",
+							"value": "none"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "sec-fetch-mode",
+							"value": "navigate"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "sec-fetch-user",
+							"value": "?1"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "sec-fetch-dest",
+							"value": "document"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "priority",
+							"value": "u=0, i"
+						}
+					]
+				},
+				{
+					"at": 82.598,
+					"server_bytes": 205,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 5,
+					"len": 26,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 255
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 75,
+							"name": ":authority",
+							"value": "http-chrome-nav.lab:8470"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/big",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\""
+						},
+						{
+							"rep": "indexed",
+							"index": 73,
+							"name": "sec-ch-ua-mobile",
+							"value": "?0"
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\""
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "upgrade-insecure-requests",
+							"value": "1"
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "accept",
+							"value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "sec-fetch-site",
+							"value": "none"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "sec-fetch-mode",
+							"value": "navigate"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "sec-fetch-user",
+							"value": "?1"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "sec-fetch-dest",
+							"value": "document"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "priority",
+							"value": "u=0, i"
+						}
+					]
+				},
+				{
+					"at": 111.417,
+					"server_bytes": 4196831,
+					"type": "WINDOW_UPDATE",
+					"stream": 5,
+					"len": 4,
+					"increment": 3145737
+				}
+			],
+			"server": [
+				{
+					"at": 11.531,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 12.277,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 12.48,
+					"end": 120,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 14
+				},
+				{
+					"at": 12.48,
+					"end": 120,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 64
+				},
+				{
+					"at": 54.149,
+					"end": 205,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 54.149,
+					"end": 205,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 64
+				},
+				{
+					"at": 85.495,
+					"end": 16616,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 9
+				},
+				{
+					"at": 85.495,
+					"end": 16616,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 85.551,
+					"end": 33009,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 85.566,
+					"end": 49402,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 85.598,
+					"end": 65795,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 85.657,
+					"end": 82188,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 85.67,
+					"end": 98581,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 85.704,
+					"end": 114974,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 85.717,
+					"end": 131367,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 85.726,
+					"end": 147760,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.332,
+					"end": 164153,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.346,
+					"end": 180546,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.356,
+					"end": 196939,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.365,
+					"end": 213332,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.375,
+					"end": 229725,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.384,
+					"end": 246118,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.398,
+					"end": 262511,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.422,
+					"end": 278904,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.435,
+					"end": 295297,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.444,
+					"end": 311690,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.457,
+					"end": 328083,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.527,
+					"end": 344476,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.537,
+					"end": 360869,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.547,
+					"end": 377262,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.563,
+					"end": 393655,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.578,
+					"end": 410048,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.591,
+					"end": 426441,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.605,
+					"end": 442834,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.617,
+					"end": 459227,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.864,
+					"end": 475620,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.882,
+					"end": 492013,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.895,
+					"end": 508406,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.904,
+					"end": 524799,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.915,
+					"end": 541192,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.927,
+					"end": 557585,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.938,
+					"end": 573978,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.948,
+					"end": 590371,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 86.97,
+					"end": 606764,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.035,
+					"end": 623157,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.05,
+					"end": 639550,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.061,
+					"end": 655943,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.075,
+					"end": 672336,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.165,
+					"end": 688729,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.184,
+					"end": 705122,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.197,
+					"end": 721515,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.215,
+					"end": 737908,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.232,
+					"end": 754301,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.25,
+					"end": 770694,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.264,
+					"end": 787087,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.282,
+					"end": 803480,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.304,
+					"end": 819873,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.324,
+					"end": 836266,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.343,
+					"end": 852659,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.363,
+					"end": 869052,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.377,
+					"end": 885445,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 87.395,
+					"end": 901838,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 91.577,
+					"end": 918231,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 91.829,
+					"end": 934624,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 92.04,
+					"end": 951017,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 92.234,
+					"end": 967410,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 92.427,
+					"end": 983803,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 92.635,
+					"end": 1000196,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 92.836,
+					"end": 1016589,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 93.038,
+					"end": 1032982,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 93.18,
+					"end": 1049375,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 93.311,
+					"end": 1065768,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 93.454,
+					"end": 1082161,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 93.597,
+					"end": 1098554,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 93.713,
+					"end": 1114947,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 93.895,
+					"end": 1131340,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 94.03,
+					"end": 1147733,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 94.159,
+					"end": 1164126,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 94.23,
+					"end": 1180519,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 94.314,
+					"end": 1196912,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 94.385,
+					"end": 1213305,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 94.514,
+					"end": 1229698,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 94.655,
+					"end": 1246091,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 94.747,
+					"end": 1262484,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 94.831,
+					"end": 1278877,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 94.91,
+					"end": 1295270,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 95.053,
+					"end": 1311663,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 95.183,
+					"end": 1328056,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 95.314,
+					"end": 1344449,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 95.498,
+					"end": 1360842,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 95.632,
+					"end": 1377235,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 95.74,
+					"end": 1393628,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 95.902,
+					"end": 1410021,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 96.035,
+					"end": 1426414,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 96.166,
+					"end": 1442807,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 96.241,
+					"end": 1459200,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 96.412,
+					"end": 1475593,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 96.58,
+					"end": 1491986,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 96.73,
+					"end": 1508379,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 96.803,
+					"end": 1524772,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 96.905,
+					"end": 1541165,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 97.031,
+					"end": 1557558,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 97.16,
+					"end": 1573951,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 97.258,
+					"end": 1590344,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 97.338,
+					"end": 1606737,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 97.483,
+					"end": 1623130,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 97.632,
+					"end": 1639523,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 97.798,
+					"end": 1655916,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 97.946,
+					"end": 1672309,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 98.09,
+					"end": 1688702,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 98.168,
+					"end": 1705095,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 98.242,
+					"end": 1721488,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 98.322,
+					"end": 1737881,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 98.399,
+					"end": 1754274,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 98.47,
+					"end": 1770667,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 98.583,
+					"end": 1787060,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 98.66,
+					"end": 1803453,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 98.733,
+					"end": 1819846,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 98.806,
+					"end": 1836239,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 98.886,
+					"end": 1852632,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 98.956,
+					"end": 1869025,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 99.028,
+					"end": 1885418,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 99.139,
+					"end": 1901811,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 99.216,
+					"end": 1918204,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 99.29,
+					"end": 1934597,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 99.362,
+					"end": 1950990,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 99.438,
+					"end": 1967383,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 99.508,
+					"end": 1983776,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 99.582,
+					"end": 2000169,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 99.692,
+					"end": 2016562,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 99.812,
+					"end": 2032955,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 99.888,
+					"end": 2049348,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 99.963,
+					"end": 2065741,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 100.034,
+					"end": 2082134,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 100.114,
+					"end": 2098527,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 100.224,
+					"end": 2114920,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 100.303,
+					"end": 2131313,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 100.376,
+					"end": 2147706,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 100.449,
+					"end": 2164099,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 100.527,
+					"end": 2180492,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 100.601,
+					"end": 2196885,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 100.675,
+					"end": 2213278,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 100.75,
+					"end": 2229671,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 100.867,
+					"end": 2246064,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 100.954,
+					"end": 2262457,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 101.029,
+					"end": 2278850,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 101.121,
+					"end": 2295243,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 101.196,
+					"end": 2311636,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 101.268,
+					"end": 2328029,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 101.347,
+					"end": 2344422,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 101.418,
+					"end": 2360815,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 101.491,
+					"end": 2377208,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 101.609,
+					"end": 2393601,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 101.687,
+					"end": 2409994,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 101.759,
+					"end": 2426387,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 101.861,
+					"end": 2442780,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 101.939,
+					"end": 2459173,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 102.012,
+					"end": 2475566,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 102.083,
+					"end": 2491959,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 102.193,
+					"end": 2508352,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 102.27,
+					"end": 2524745,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 102.379,
+					"end": 2541138,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 102.465,
+					"end": 2557531,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 102.539,
+					"end": 2573924,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 102.609,
+					"end": 2590317,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 102.682,
+					"end": 2606710,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 102.754,
+					"end": 2623103,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 102.834,
+					"end": 2639496,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 102.909,
+					"end": 2655889,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 102.981,
+					"end": 2672282,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 103.056,
+					"end": 2688675,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 103.188,
+					"end": 2705068,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 103.267,
+					"end": 2721461,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 103.342,
+					"end": 2737854,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 103.414,
+					"end": 2754247,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 103.552,
+					"end": 2770640,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 103.672,
+					"end": 2787033,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 103.748,
+					"end": 2803426,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 103.853,
+					"end": 2819819,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 103.928,
+					"end": 2836212,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 104.012,
+					"end": 2852605,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 104.1,
+					"end": 2868998,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 104.178,
+					"end": 2885391,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 104.289,
+					"end": 2901784,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 104.367,
+					"end": 2918177,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 104.438,
+					"end": 2934570,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 104.545,
+					"end": 2950963,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 104.623,
+					"end": 2967356,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 104.729,
+					"end": 2983749,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 104.814,
+					"end": 3000142,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 104.893,
+					"end": 3016535,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 104.968,
+					"end": 3032928,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 105.075,
+					"end": 3049321,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 105.152,
+					"end": 3065714,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 105.223,
+					"end": 3082107,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 105.295,
+					"end": 3098500,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 105.402,
+					"end": 3114893,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 105.481,
+					"end": 3131286,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 105.552,
+					"end": 3147679,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 105.625,
+					"end": 3164072,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 105.696,
+					"end": 3180465,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 105.768,
+					"end": 3196858,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 105.87,
+					"end": 3213251,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 105.945,
+					"end": 3229644,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 106.018,
+					"end": 3246037,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 106.09,
+					"end": 3262430,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 106.162,
+					"end": 3278823,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 106.272,
+					"end": 3295216,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 106.349,
+					"end": 3311609,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 106.422,
+					"end": 3328002,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 106.512,
+					"end": 3344395,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 106.643,
+					"end": 3360788,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 106.752,
+					"end": 3377181,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 106.832,
+					"end": 3393574,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 106.937,
+					"end": 3409967,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 107.012,
+					"end": 3426360,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 107.085,
+					"end": 3442753,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 107.19,
+					"end": 3459146,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 107.267,
+					"end": 3475539,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 107.34,
+					"end": 3491932,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 107.445,
+					"end": 3508325,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 107.521,
+					"end": 3524718,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 107.593,
+					"end": 3541111,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 107.701,
+					"end": 3557504,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 107.777,
+					"end": 3573897,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 107.877,
+					"end": 3590290,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 107.954,
+					"end": 3606683,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 108.028,
+					"end": 3623076,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 108.097,
+					"end": 3639469,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 108.167,
+					"end": 3655862,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 108.24,
+					"end": 3672255,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 108.346,
+					"end": 3688648,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 108.421,
+					"end": 3705041,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 108.493,
+					"end": 3721434,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 108.6,
+					"end": 3737827,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 108.676,
+					"end": 3754220,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 108.748,
+					"end": 3770613,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 108.853,
+					"end": 3787006,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 108.98,
+					"end": 3803399,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 109.059,
+					"end": 3819792,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 109.169,
+					"end": 3836185,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 109.31,
+					"end": 3852578,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 109.383,
+					"end": 3868971,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 109.491,
+					"end": 3885364,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 109.603,
+					"end": 3901757,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 109.718,
+					"end": 3918150,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 109.795,
+					"end": 3934543,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 109.922,
+					"end": 3950936,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 109.999,
+					"end": 3967329,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 110.071,
+					"end": 3983722,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 110.144,
+					"end": 4000115,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 110.252,
+					"end": 4016508,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 110.33,
+					"end": 4032901,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 110.437,
+					"end": 4049294,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 110.511,
+					"end": 4065687,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 110.585,
+					"end": 4082080,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 110.657,
+					"end": 4098473,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 110.733,
+					"end": 4114866,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 110.806,
+					"end": 4131259,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 110.879,
+					"end": 4147652,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 110.953,
+					"end": 4164045,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 111.028,
+					"end": 4180438,
+					"type": "DATA",
+					"stream": 5,
+					"len": 16384
+				},
+				{
+					"at": 111.115,
+					"end": 4196831,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 5,
+					"len": 16384
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 188.387,
+				"idle": 76.97
+			},
+			"records": [
+				70,
+				484,
+				9,
+				40,
+				35,
+				13
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8470,
+			"sni": "http-chrome-nav.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.3:43222",
+			"accepted": "2026-12-25T02:16:09.00903028Z",
+			"frames": [
+				{
+					"at": 9.997,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 10.028,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 10.139,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 469,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 255
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome-nav.lab:8470",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/a"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\"",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"name": "upgrade-insecure-requests",
+							"value": "1",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "none",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "navigate",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-user",
+							"value": "?1",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "document",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=0, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 10.208,
+					"server_bytes": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 141.199,
+					"server_bytes": 120,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 3,
+					"len": 62,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 255
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 75,
+							"name": ":authority",
+							"value": "http-chrome-nav.lab:8470"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/b"
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\""
+						},
+						{
+							"rep": "indexed",
+							"index": 73,
+							"name": "sec-ch-ua-mobile",
+							"value": "?0"
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\""
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "upgrade-insecure-requests",
+							"value": "1"
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "accept",
+							"value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+						},
+						{
+							"rep": "incremental",
+							"index": 68,
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "sec-fetch-mode",
+							"value": "navigate"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "sec-fetch-user",
+							"value": "?1"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "sec-fetch-dest",
+							"value": "document"
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome-nav.lab:8470/a",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "priority",
+							"value": "u=0, i"
+						}
+					]
+				},
+				{
+					"at": 2233.524,
+					"server_bytes": 205,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 5,
+					"len": 82,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 255
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 77,
+							"name": ":authority",
+							"value": "http-chrome-nav.lab:8470"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/c"
+						},
+						{
+							"rep": "indexed",
+							"index": 76,
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\""
+						},
+						{
+							"rep": "indexed",
+							"index": 75,
+							"name": "sec-ch-ua-mobile",
+							"value": "?0"
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\""
+						},
+						{
+							"rep": "indexed",
+							"index": 73,
+							"name": "upgrade-insecure-requests",
+							"value": "1"
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "accept",
+							"value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "sec-fetch-mode",
+							"value": "navigate"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "sec-fetch-user",
+							"value": "?1"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "sec-fetch-dest",
+							"value": "document"
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome-nav.lab:8470/b",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "incremental",
+							"index": 32,
+							"name": "cookie",
+							"value": "a=1",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 32,
+							"name": "cookie",
+							"value": "session=0123456789abcdefghijklmnop",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "priority",
+							"value": "u=0, i"
+						}
+					]
+				},
+				{
+					"at": 4337.527,
+					"server_bytes": 290,
+					"type": "HEADERS",
+					"flags": 36,
+					"stream": 7,
+					"len": 123,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 255
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 3,
+							"name": ":method",
+							"value": "POST"
+						},
+						{
+							"rep": "indexed",
+							"index": 80,
+							"name": ":authority",
+							"value": "http-chrome-nav.lab:8470"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/d"
+						},
+						{
+							"rep": "incremental",
+							"index": 28,
+							"name": "content-length",
+							"value": "5"
+						},
+						{
+							"rep": "incremental",
+							"index": 24,
+							"name": "cache-control",
+							"value": "max-age=0",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 81,
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\""
+						},
+						{
+							"rep": "indexed",
+							"index": 80,
+							"name": "sec-ch-ua-mobile",
+							"value": "?0"
+						},
+						{
+							"rep": "indexed",
+							"index": 79,
+							"name": "sec-ch-ua-platform",
+							"value": "\"Linux\""
+						},
+						{
+							"rep": "indexed",
+							"index": 78,
+							"name": "upgrade-insecure-requests",
+							"value": "1"
+						},
+						{
+							"rep": "incremental",
+							"index": 31,
+							"name": "content-type",
+							"value": "application/x-www-form-urlencoded",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 78,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+						},
+						{
+							"rep": "incremental",
+							"name": "origin",
+							"value": "https://http-chrome-nav.lab:8470",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 78,
+							"name": "accept",
+							"value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 76,
+							"name": "sec-fetch-mode",
+							"value": "navigate"
+						},
+						{
+							"rep": "indexed",
+							"index": 75,
+							"name": "sec-fetch-user",
+							"value": "?1"
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": "sec-fetch-dest",
+							"value": "document"
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome-nav.lab:8470/c",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 73,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "cookie",
+							"value": "a=1"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "cookie",
+							"value": "session=0123456789abcdefghijklmnop"
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": "priority",
+							"value": "u=0, i"
+						}
+					]
+				},
+				{
+					"at": 4337.576,
+					"server_bytes": 290,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 7,
+					"len": 5
+				}
+			],
+			"server": [
+				{
+					"at": 9.229,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 10.075,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 10.307,
+					"end": 120,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 14
+				},
+				{
+					"at": 10.307,
+					"end": 120,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 64
+				},
+				{
+					"at": 141.354,
+					"end": 205,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 141.354,
+					"end": 205,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 64
+				},
+				{
+					"at": 2233.699,
+					"end": 290,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 3
+				},
+				{
+					"at": 2233.699,
+					"end": 290,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 5,
+					"len": 64
+				},
+				{
+					"at": 4337.657,
+					"end": 388,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 5
+				},
+				{
+					"at": 4337.657,
+					"end": 388,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 7,
+					"len": 3
+				},
+				{
+					"at": 4337.657,
+					"end": 388,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 7,
+					"len": 64
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 6367.367,
+				"idle": 2029.71
+			},
+			"records": [
+				70,
+				478,
+				9,
+				71,
+				91,
+				132,
+				14
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		}
+	]
+}

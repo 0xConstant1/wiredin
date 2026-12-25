@@ -1,0 +1,51 @@
+{
+	"client": "firefox",
+	"port": 8477,
+	"conns": [
+		{
+			"port": 8477,
+			"sni": "http-firefox.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:52732",
+			"accepted": "2026-12-11T23:56:42.905474713Z",
+			"requests": [
+				{
+					"at": 1.976,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox.lab:8477\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox.lab:8477/lab/page\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n"
+				},
+				{
+					"at": 5.159,
+					"server_bytes": 67,
+					"head": "POST /api?t=post HTTP/1.1\r\nHost: http-firefox.lab:8477\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox.lab:8477/lab/page\r\ncontent-type: application/octet-stream\r\nContent-Length: 1024\r\nOrigin: https://http-firefox.lab:8477\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n",
+					"body": "length",
+					"body_len": 1024
+				},
+				{
+					"at": 7.061,
+					"server_bytes": 134,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox.lab:8477\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox.lab:8477/lab/page\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 228.595,
+				"idle": 221.473
+			},
+			"records": [
+				391,
+				1517,
+				391
+			],
+			"writes": [
+				1,
+				1,
+				1
+			]
+		}
+	]
+}

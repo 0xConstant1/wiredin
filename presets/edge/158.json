@@ -1,8 +1,9 @@
 {
-	"version": 2,
+	"version": 3,
 	"name": "edge",
 	"browser_versions": [
-		"158"
+		"158",
+		"159"
 	],
 	"spec": {
 		"version": 1,
@@ -150,5 +151,6 @@
 		],
 		"shuffle_extensions": true
 	},
-	"stack": "boringssl"
+	"stack": "boringssl",
+	"http": "edge"
 }

@@ -1,0 +1,30 @@
+{
+	"client": "openssl",
+	"port": 8474,
+	"conns": [
+		{
+			"port": 8474,
+			"sni": "http-openssl.lab",
+			"remote": "172.21.0.3:35892",
+			"accepted": "2026-12-11T23:55:27.319614551Z",
+			"requests": [
+				{
+					"at": 53.915,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.0\r\nHost: http-openssl.lab\r\nUser-Agent: lab/openssl/h2-malformed\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 54.014,
+				"idle": 0
+			},
+			"records": [
+				90
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

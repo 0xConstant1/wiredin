@@ -262,7 +262,9 @@
 			"2": 47,
 			"3": 50,
 			"4": 51,
-			"5": 47
+			"5": 47,
+			"7": 48,
+			"8": 45
 		},
 		"Renegotiation": 1,
 		"HRRCookieAfter": 51,
@@ -282,6 +284,34 @@
 		"RenegAppData": true,
 		"RenegAppDataAbort": false,
 		"FalseStart": false,
-		"RejectBrainpoolChain": false
+		"RejectBrainpoolChain": false,
+		"LateVerify": 0,
+		"TLS13Padding": 0,
+		"CloseUserCanceled": false,
+		"FullRecords": true,
+		"Nagle": false,
+		"TicketLifetime": false
+	},
+	"HTTP": {
+		"h1": {
+			"version": "1.0",
+			"headers": [
+				{
+					"name": "Host",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "Content-Length",
+					"kind": "computed",
+					"pin": true
+				}
+			],
+			"body_write": "record_apart"
+		},
+		"conn": {}
 	}
 }

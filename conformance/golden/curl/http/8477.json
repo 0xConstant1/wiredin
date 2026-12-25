@@ -1,0 +1,51 @@
+{
+	"client": "curl",
+	"port": 8477,
+	"conns": [
+		{
+			"port": 8477,
+			"sni": "http-curl.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:52516",
+			"accepted": "2026-12-11T23:55:30.076288715Z",
+			"requests": [
+				{
+					"at": 3.209,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-curl.lab:8477\r\nUser-Agent: lab/curl/h1\r\nAccept: */*\r\n\r\n"
+				},
+				{
+					"at": 3.492,
+					"server_bytes": 67,
+					"head": "POST /api?t=post HTTP/1.1\r\nHost: http-curl.lab:8477\r\nUser-Agent: lab/curl/h1\r\nAccept: */*\r\nContent-Type: application/octet-stream\r\nContent-Length: 1024\r\n\r\n",
+					"body": "length",
+					"body_len": 1024
+				},
+				{
+					"at": 3.787,
+					"server_bytes": 134,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-curl.lab:8477\r\nUser-Agent: lab/curl/h1\r\nAccept: */*\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 4.021,
+				"idle": 0.18100000000000005
+			},
+			"records": [
+				92,
+				1179,
+				92
+			],
+			"writes": [
+				1,
+				1,
+				1
+			]
+		}
+	]
+}

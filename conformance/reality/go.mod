@@ -1,6 +1,6 @@
 module github.com/0xConstant1/wiredin/conformance/reality
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/0xConstant1/wiredin v0.0.0
@@ -17,8 +17,8 @@ require (
 	github.com/molecule-man/go-brrr v1.2.0 // indirect
 	github.com/pires/go-proxyproto v0.15.0 // indirect
 	github.com/refraction-networking/utls v1.8.2 // indirect
-	golang.org/x/crypto v0.57.0 // indirect
-	golang.org/x/sys v0.48.0 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 )
 
 replace github.com/0xConstant1/wiredin => ../..

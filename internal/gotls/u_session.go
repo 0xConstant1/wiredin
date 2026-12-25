@@ -3,6 +3,7 @@ package tls
 import (
 	"crypto/x509"
 	"slices"
+	"time"
 )
 
 // uSessionCert parses a stored certificate, which may have been accepted by
@@ -53,4 +54,11 @@ func (s *SessionState) UWithoutPeerChain(extra [][]byte) *SessionState {
 	out := *s
 	out.peerCertificates, out.verifiedChains, out.Extra = nil, nil, extra
 	return &out
+}
+
+// uDropsTicket reports whether the stack refuses a TLS 1.2 session ticket whose
+// lifetime hint is seconds (Stack.TicketLifetime).
+func (c *Conn) uDropsTicket(seconds uint32) bool {
+	return c.u != nil && c.u.stack.TicketLifetime &&
+		(seconds == 0 || time.Duration(seconds)*time.Second > maxSessionTicketLifetime)
 }

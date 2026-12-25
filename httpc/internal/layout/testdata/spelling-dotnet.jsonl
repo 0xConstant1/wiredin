@@ -1,0 +1,776 @@
+{"give":[["Accept","*/*"]],"want":["Accept: */*"]}
+{"give":[["Accept","text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"]],"want":["Accept: text/html, application/xhtml+xml, application/xml; q=0.9, */*; q=0.8"]}
+{"give":[["Accept","text/html;q=0.90 ,application/json;charset=utf-8,*/*;Q=0.5"]],"want":["Accept: text/html; q=0.90, application/json; charset=utf-8, */*; Q=0.5"]}
+{"give":[["Accept","application/json"]],"want":["Accept: application/json"]}
+{"give":[["Accept","text/html ; level=1;q=0.4"]],"want":["Accept: text/html; level=1; q=0.4"]}
+{"give":[["Accept","a/b;q=1.0,,c/d ;x=\"y z\""]],"want":["Accept: a/b; q=1.0, c/d; x=\"y z\""]}
+{"give":[["Accept","text/html;q=\"0.5\""]],"want":["Accept: text/html; q=\"0.5\""]}
+{"give":[["Accept","foo"]],"want":null}
+{"give":[["Accept",""]],"want":[]}
+{"give":[["Accept","text/*;q=.5"]],"want":["Accept: text/*; q=.5"]}
+{"give":[["Accept","application/json;"]],"want":null}
+{"give":[["Accept","a/b;flag"]],"want":["Accept: a/b; flag"]}
+{"give":[["Accept","a / b"]],"want":["Accept: a/b"]}
+{"give":[["Accept"," a/b "]],"want":["Accept: a/b"]}
+{"give":[["Accept","a/b;q=0.12345"]],"want":["Accept: a/b; q=0.12345"]}
+{"give":[["Accept","a/b,"]],"want":["Accept: a/b"]}
+{"give":[["Accept","a/b;q = 0.5"]],"want":["Accept: a/b; q=0.5"]}
+{"give":[["Accept","a/b; q=2"]],"want":["Accept: a/b; q=2"]}
+{"give":[["Accept-Encoding","gzip"]],"want":["Accept-Encoding: gzip"]}
+{"give":[["Accept-Encoding","gzip,deflate, br"]],"want":["Accept-Encoding: gzip, deflate, br"]}
+{"give":[["Accept-Encoding","gzip;q=1.0,identity;q=0"]],"want":["Accept-Encoding: gzip; q=1.0, identity; q=0.0"]}
+{"give":[["Accept-Encoding","*;q=0.1"]],"want":["Accept-Encoding: *; q=0.1"]}
+{"give":[["Accept-Encoding","gzip;level=1"]],"want":null}
+{"give":[["Accept-Language","en-US,en;q=0.50"]],"want":["Accept-Language: en-US, en; q=0.5"]}
+{"give":[["Accept-Language","en-US,en;q=0.5"]],"want":["Accept-Language: en-US, en; q=0.5"]}
+{"give":[["Accept-Language","da, en-gb;q=0.8 , en;q=0.7"]],"want":["Accept-Language: da, en-gb; q=0.8, en; q=0.7"]}
+{"give":[["Accept-Language","*"]],"want":["Accept-Language: *"]}
+{"give":[["Accept-Language","en;q=1"]],"want":["Accept-Language: en; q=1.0"]}
+{"give":[["Accept-Language","en_US"]],"want":["Accept-Language: en_US"]}
+{"give":[["Accept-Language","en;Q=0.5"]],"want":["Accept-Language: en; q=0.5"]}
+{"give":[["Accept-Language","en ;q=0.1234"]],"want":["Accept-Language: en; q=0.123"]}
+{"give":[["Accept-Language","en;q=0.1235,,"]],"want":["Accept-Language: en; q=0.124"]}
+{"give":[["Accept-Language","de;q=0"]],"want":["Accept-Language: de; q=0.0"]}
+{"give":[["Accept-Charset","utf-8,iso-8859-1;q=0.5"]],"want":["Accept-Charset: utf-8, iso-8859-1; q=0.5"]}
+{"give":[["Accept-Charset","utf-8 ; q=0.700"]],"want":["Accept-Charset: utf-8; q=0.7"]}
+{"give":[["Authorization","Bearer abc"]],"want":["Authorization: Bearer abc"]}
+{"give":[["Authorization","bearer  abc "]],"want":["Authorization: bearer abc"]}
+{"give":[["Authorization","Basic dXNlcjpwYXNz"]],"want":["Authorization: Basic dXNlcjpwYXNz"]}
+{"give":[["Authorization","Digest username=\"a\",realm=\"b\", nonce=\"c\""]],"want":["Authorization: Digest username=\"a\",realm=\"b\", nonce=\"c\""]}
+{"give":[["Authorization","Digest username=\"a\""]],"want":["Authorization: Digest username=\"a\""]}
+{"give":[["Authorization","token"]],"want":["Authorization: token"]}
+{"give":[["Authorization","MediaBrowser Client=\"x\", Device=\"y z\""]],"want":["Authorization: MediaBrowser Client=\"x\", Device=\"y z\""]}
+{"give":[["Authorization","a b, c d"]],"want":null}
+{"give":[["Authorization","Bearer a,b"]],"want":null}
+{"give":[["Authorization","Negotiate abc=="]],"want":["Authorization: Negotiate abc=="]}
+{"give":[["Cache-Control","no-cache"]],"want":["Cache-Control: no-cache"]}
+{"give":[["Cache-Control","max-age=0,no-cache"]],"want":["Cache-Control: no-cache, max-age=0"]}
+{"give":[["Cache-Control","no-cache, no-store,must-revalidate"]],"want":["Cache-Control: no-store, must-revalidate, no-cache"]}
+{"give":[["Cache-Control","max-age=0"]],"want":["Cache-Control: max-age=0"]}
+{"give":[["Cache-Control","private"]],"want":["Cache-Control: private"]}
+{"give":[["Cache-Control","no-store,max-age=5,foo=bar,baz"]],"want":["Cache-Control: no-store, max-age=5, foo=bar, baz"]}
+{"give":[["Cache-Control","only-if-cached, max-stale"]],"want":["Cache-Control: only-if-cached, max-stale"]}
+{"give":[["Cache-Control","max-stale=5 , min-fresh=3"]],"want":["Cache-Control: max-stale=5, min-fresh=3"]}
+{"give":[["Cache-Control","MAX-AGE=007"]],"want":["Cache-Control: max-age=7"]}
+{"give":[["Cache-Control","no-transform,no-cache,public,s-maxage=4,proxy-revalidate"]],"want":["Cache-Control: no-transform, public, proxy-revalidate, no-cache, s-maxage=4"]}
+{"give":[["Cache-Control","private=\"x,y\""]],"want":["Cache-Control: private=\"x, y\""]}
+{"give":[["Cache-Control","no-cache=\"set-cookie\""]],"want":["Cache-Control: no-cache=\"set-cookie\""]}
+{"give":[["Cache-Control","foo"]],"want":["Cache-Control: foo"]}
+{"give":[["Cache-Control","foo=\"a b\", max-age=1"]],"want":["Cache-Control: max-age=1, foo=\"a b\""]}
+{"give":[["Cache-Control","stale-while-revalidate=5,max-age=1"]],"want":["Cache-Control: max-age=1, stale-while-revalidate=5"]}
+{"give":[["Cache-Control","max-age=x"]],"want":null}
+{"give":[["Cache-Control",""]],"want":[]}
+{"give":[["Connection","keep-alive"]],"want":["Connection: keep-alive"]}
+{"give":[["Connection","Keep-Alive"]],"want":["Connection: Keep-Alive"]}
+{"give":[["Connection","close"]],"want":["Connection: close"]}
+{"give":[["Connection","close,TE"]],"want":["Connection: close, TE"]}
+{"give":[["Connection","Close"]],"want":["Connection: Close"]}
+{"give":[["Connection","Upgrade"]],"want":["Connection: Upgrade"]}
+{"give":[["Connection","upgrade, close"]],"want":["Connection: upgrade, close"]}
+{"give":[["Connection","keep-alive,,x"]],"want":["Connection: keep-alive, x"]}
+{"give":[["Cookie","a=1"]],"want":["Cookie: a=1"]}
+{"give":[["Cookie","a=1;b=2"]],"want":["Cookie: a=1;b=2"]}
+{"give":[["Cookie","a=1; b=2 "]],"want":["Cookie: a=1; b=2 "]}
+{"give":[["Cookie"," a=1"]],"want":["Cookie:  a=1"]}
+{"give":[["Cookie",""]],"want":null}
+{"give":[["Cookie","a=\"x y\"; b"]],"want":["Cookie: a=\"x y\"; b"]}
+{"give":[["Content-Type","application/json"]],"want":["Content-Type: application/json"]}
+{"give":[["Content-Type","application/json;charset=utf-8"]],"want":["Content-Type: application/json; charset=utf-8"]}
+{"give":[["Content-Type","application/x-www-form-urlencoded; charset=UTF-8"]],"want":["Content-Type: application/x-www-form-urlencoded; charset=UTF-8"]}
+{"give":[["Content-Type","multipart/form-data;boundary=\"abc def\""]],"want":["Content-Type: multipart/form-data; boundary=\"abc def\""]}
+{"give":[["Content-Type","text/plain;  charset=\"utf-8\" ;a=b"]],"want":["Content-Type: text/plain; charset=\"utf-8\"; a=b"]}
+{"give":[["Content-Type","json"]],"want":null}
+{"give":[["Content-Encoding","gzip"]],"want":["Content-Encoding: gzip"]}
+{"give":[["Content-Encoding","GZIP,br"]],"want":["Content-Encoding: GZIP, br"]}
+{"give":[["Content-Disposition","attachment;filename=a.txt"]],"want":["Content-Disposition: attachment; filename=a.txt"]}
+{"give":[["Content-Disposition","form-data; name=\"x\";filename=\"y z\""]],"want":["Content-Disposition: form-data; name=\"x\"; filename=\"y z\""]}
+{"give":[["Content-Language","en,de"]],"want":["Content-Language: en, de"]}
+{"give":[["Content-Range","bytes 0-5/10"]],"want":["Content-Range: bytes 0-5/10"]}
+{"give":[["Content-Range","bytes  0 - 5 / *"]],"want":["Content-Range: bytes 0-5/*"]}
+{"give":[["Content-Range","bytes */10"]],"want":["Content-Range: bytes */10"]}
+{"give":[["Content-Location","/a"]],"want":["Content-Location: /a"]}
+{"give":[["Content-Location","http://x/y z"]],"want":["Content-Location: http://x/y%20z"]}
+{"give":[["Content-MD5","AAAAAAAAAAAAAAAAAAAAAA=="]],"want":["Content-MD5: AAAAAAAAAAAAAAAAAAAAAA=="]}
+{"give":[["Allow","GET,POST"]],"want":["Allow: GET, POST"]}
+{"give":[["Allow","get"]],"want":["Allow: get"]}
+{"give":[["Expires","0"]],"want":null}
+{"give":[["Expires","Tue, 15 Nov 1994 08:12:31 GMT"]],"want":["Expires: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["Last-Modified","Tue, 15 Nov 1994 08:12:31 GMT"]],"want":["Last-Modified: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["Date","Tue, 15 Nov 1994 08:12:31 GMT"]],"want":["Date: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["Date","Tuesday, 15-Nov-94 08:12:31 GMT"]],"want":["Date: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["Date","Tue Nov 15 08:12:31 1994"]],"want":["Date: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["Date","1994-11-15T08:12:31Z"]],"want":null}
+{"give":[["Date","Tue, 15 Nov 1994 08:12:31 +0200"]],"want":["Date: Tue, 15 Nov 1994 06:12:31 GMT"]}
+{"give":[["Date","15 Nov 1994 08:12:31 GMT"]],"want":["Date: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["Date","Tue, 5 Nov 1994 08:12:31 GMT"]],"want":null}
+{"give":[["If-Modified-Since","Tue, 15 Nov 1994 08:12:31 GMT"]],"want":["If-Modified-Since: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["If-Modified-Since","Sat, 29 Oct 1994 19:43:31 UT"]],"want":null}
+{"give":[["If-Modified-Since","Sunday, 06-Nov-94 08:49:37 GMT"]],"want":["If-Modified-Since: Sun, 06 Nov 1994 08:49:37 GMT"]}
+{"give":[["If-Modified-Since","Sun Nov  6 08:49:37 1994"]],"want":["If-Modified-Since: Sun, 06 Nov 1994 08:49:37 GMT"]}
+{"give":[["If-Modified-Since","Sun, 6 Nov 1994 8:49:37 GMT"]],"want":["If-Modified-Since: Sun, 06 Nov 1994 08:49:37 GMT"]}
+{"give":[["If-Modified-Since","x"]],"want":null}
+{"give":[["If-Unmodified-Since","Tue, 15 Nov 1994 08:12:31 GMT"]],"want":["If-Unmodified-Since: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["Expect","100-continue"]],"want":["Expect: 100-continue"]}
+{"give":[["Expect","100-Continue"]],"want":["Expect: 100-Continue"]}
+{"give":[["Expect","foo=bar;a=b"]],"want":["Expect: foo=bar; a=b"]}
+{"give":[["Expect","foo ,bar"]],"want":["Expect: foo, bar"]}
+{"give":[["From","a@b.c"]],"want":["From: a@b.c"]}
+{"give":[["From","A <a@b.c>"]],"want":["From: A <a@b.c>"]}
+{"give":[["From",""]],"want":null}
+{"give":[["If-Match","\"a\""]],"want":["If-Match: \"a\""]}
+{"give":[["If-Match","\"a\",W/\"b\""]],"want":["If-Match: \"a\", W/\"b\""]}
+{"give":[["If-Match","*"]],"want":["If-Match: *"]}
+{"give":[["If-Match","\"a\" , \"b\","]],"want":["If-Match: \"a\", \"b\""]}
+{"give":[["If-Match","a"]],"want":null}
+{"give":[["If-None-Match","\"a\",W/\"b\""]],"want":["If-None-Match: \"a\", W/\"b\""]}
+{"give":[["If-None-Match","W/\"b\""]],"want":["If-None-Match: W/\"b\""]}
+{"give":[["If-None-Match","w/\"b\""]],"want":["If-None-Match: W/\"b\""]}
+{"give":[["If-None-Match","*"]],"want":["If-None-Match: *"]}
+{"give":[["If-Range","\"a\""]],"want":["If-Range: \"a\""]}
+{"give":[["If-Range","W/\"a\""]],"want":["If-Range: W/\"a\""]}
+{"give":[["If-Range","Tue, 15 Nov 1994 08:12:31 GMT"]],"want":["If-Range: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["If-Range","Tuesday, 15-Nov-94 08:12:31 GMT"]],"want":["If-Range: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["Max-Forwards","5"]],"want":["Max-Forwards: 5"]}
+{"give":[["Max-Forwards","05"]],"want":["Max-Forwards: 5"]}
+{"give":[["Max-Forwards"," 7 "]],"want":["Max-Forwards: 7"]}
+{"give":[["Max-Forwards","x"]],"want":null}
+{"give":[["Pragma","no-cache"]],"want":["Pragma: no-cache"]}
+{"give":[["Pragma","no-cache,foo=bar"]],"want":["Pragma: no-cache, foo=bar"]}
+{"give":[["Pragma","foo = bar , x=\"a b\""]],"want":["Pragma: foo=bar, x=\"a b\""]}
+{"give":[["Proxy-Authorization","Basic abc"]],"want":["Proxy-Authorization: Basic abc"]}
+{"give":[["Range","bytes=0-"]],"want":["Range: bytes=0-"]}
+{"give":[["Range","bytes=0-499"]],"want":["Range: bytes=0-499"]}
+{"give":[["Range","bytes=0-0,-1"]],"want":["Range: bytes=0-0, -1"]}
+{"give":[["Range","bytes = 5 - 6 , 7-"]],"want":["Range: bytes=5-6, 7-"]}
+{"give":[["Range","Bytes=1-2"]],"want":["Range: Bytes=1-2"]}
+{"give":[["Range","bytes=-500"]],"want":["Range: bytes=-500"]}
+{"give":[["Range","bytes=00-05"]],"want":["Range: bytes=0-5"]}
+{"give":[["Range","bytes=5-1"]],"want":null}
+{"give":[["Range","items=0-1"]],"want":["Range: items=0-1"]}
+{"give":[["Referer","https://example.com"]],"want":["Referer: https://example.com/"]}
+{"give":[["Referer","https://example.com/"]],"want":["Referer: https://example.com/"]}
+{"give":[["Referer","https://example.com/a b"]],"want":["Referer: https://example.com/a%20b"]}
+{"give":[["Referer","https://EXAMPLE.com/A?b=c#d"]],"want":["Referer: https://example.com/A?b=c#d"]}
+{"give":[["Referer","/rel/path"]],"want":["Referer: /rel/path"]}
+{"give":[["Referer","rel path"]],"want":["Referer: rel%20path"]}
+{"give":[["Referer","http://example.com:80/x"]],"want":["Referer: http://example.com/x"]}
+{"give":[["Referer","https://example.com/%7ea%2fb"]],"want":["Referer: https://example.com/~a%2fb"]}
+{"give":[["Referer","https://example.com/é"]],"want":["Referer: https://example.com/%C3%A9"]}
+{"give":[["Referer","https://user@h/"]],"want":["Referer: https://user@h/"]}
+{"give":[["Referer","http://h/a/../b"]],"want":["Referer: http://h/b"]}
+{"give":[["Referer","about:blank"]],"want":["Referer: about:blank"]}
+{"give":[["Referer","https://example.com/a?x=[1]|{2}"]],"want":["Referer: https://example.com/a?x=[1]%7C%7B2%7D"]}
+{"give":[["Referer","android-app://com.x"]],"want":["Referer: android-app://com.x/"]}
+{"give":[["Referer","http://h/a%zz"]],"want":["Referer: http://h/a%25zz"]}
+{"give":[["Referer","https://xn--bcher-kva.example/"]],"want":["Referer: https://xn--bcher-kva.example/"]}
+{"give":[["Referer","HTTP://h/<>\""]],"want":["Referer: http://h/%3C%3E%22"]}
+{"give":[["Referer","?q=1"]],"want":["Referer: ?q=1"]}
+{"give":[["Referer","//h/p"]],"want":["Referer: //h/p"]}
+{"give":[["Referer"," https://h/a "]],"want":["Referer: https://h/a"]}
+{"give":[["TE","trailers"]],"want":["TE: trailers"]}
+{"give":[["TE","trailers, deflate;q=0.5"]],"want":["TE: trailers, deflate; q=0.5"]}
+{"give":[["TE","gzip;q=0.50 ,TRAILERS"]],"want":["TE: gzip; q=0.50, TRAILERS"]}
+{"give":[["Trailer","a,b"]],"want":["Trailer: a, b"]}
+{"give":[["Upgrade","websocket"]],"want":["Upgrade: websocket"]}
+{"give":[["Upgrade","h2c,foo/2"]],"want":["Upgrade: h2c, foo/2"]}
+{"give":[["Upgrade","HTTP/2.0, SHTTP/1.3"]],"want":["Upgrade: HTTP/2.0, SHTTP/1.3"]}
+{"give":[["User-Agent","Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"]],"want":["User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"]}
+{"give":[["User-Agent","Radarr/6.0.4 (alpine 3.24)"]],"want":["User-Agent: Radarr/6.0.4 (alpine 3.24)"]}
+{"give":[["User-Agent","a/b  c/d"]],"want":["User-Agent: a/b c/d"]}
+{"give":[["User-Agent","a/b (x (y) z)  (q)"]],"want":["User-Agent: a/b (x (y) z) (q)"]}
+{"give":[["User-Agent","lab/dotnet/headers"]],"want":null}
+{"give":[["User-Agent","foo"]],"want":["User-Agent: foo"]}
+{"give":[["User-Agent","a / b"]],"want":["User-Agent: a/b"]}
+{"give":[["User-Agent","Sonarr/4.0 "]],"want":["User-Agent: Sonarr/4.0"]}
+{"give":[["User-Agent","a/b (x"]],"want":null}
+{"give":[["User-Agent","a/"]],"want":null}
+{"give":[["User-Agent","a,b"]],"want":null}
+{"give":[["User-Agent","(only)"]],"want":["User-Agent: (only)"]}
+{"give":[["User-Agent","a/b(c)d"]],"want":null}
+{"give":[["Via","1.1 a"]],"want":["Via: 1.1 a"]}
+{"give":[["Via","HTTP/1.1 a (c),1.0  b"]],"want":["Via: HTTP/1.1 a (c), 1.0 b"]}
+{"give":[["Via","1.1 a:80"]],"want":["Via: 1.1 a:80"]}
+{"give":[["Warning","199 a \"b\""]],"want":["Warning: 199 a \"b\""]}
+{"give":[["Warning","199 a \"b\" \"Tue, 15 Nov 1994 08:12:31 GMT\",110 - \"x\""]],"want":["Warning: 199 a \"b\" \"Tue, 15 Nov 1994 08:12:31 GMT\", 110 - \"x\""]}
+{"give":[["Warning","199  h:80   \"t\""]],"want":["Warning: 199 h:80 \"t\""]}
+{"give":[["Origin","https://a"]],"want":["Origin: https://a"]}
+{"give":[["Origin","null"]],"want":["Origin: null"]}
+{"give":[["Origin"," https://a "]],"want":["Origin:  https://a "]}
+{"give":[["X-Custom","a"]],"want":["X-Custom: a"]}
+{"give":[["X-Custom","a ,b"]],"want":["X-Custom: a ,b"]}
+{"give":[["X-Custom"," a "]],"want":["X-Custom:  a "]}
+{"give":[["X-Custom",""]],"want":["X-Custom: "]}
+{"give":[["X-Custom","a  b"]],"want":["X-Custom: a  b"]}
+{"give":[["X-Custom","a,,b"]],"want":["X-Custom: a,,b"]}
+{"give":[["x-api-key","K"]],"want":["x-api-key: K"]}
+{"give":[["X-Requested-With","XMLHttpRequest"]],"want":["X-Requested-With: XMLHttpRequest"]}
+{"give":[["accept","*/*"]],"want":["Accept: */*"]}
+{"give":[["ACCEPT","*/*"]],"want":["Accept: */*"]}
+{"give":[["accept-encoding","gzip"]],"want":["Accept-Encoding: gzip"]}
+{"give":[["ACCEPT-ENCODING","gzip"]],"want":["Accept-Encoding: gzip"]}
+{"give":[["accept-language","en-US,en;q=0.50"]],"want":["Accept-Language: en-US, en; q=0.5"]}
+{"give":[["ACCEPT-LANGUAGE","en-US,en;q=0.50"]],"want":["Accept-Language: en-US, en; q=0.5"]}
+{"give":[["accept-charset","utf-8,iso-8859-1;q=0.5"]],"want":["Accept-Charset: utf-8, iso-8859-1; q=0.5"]}
+{"give":[["ACCEPT-CHARSET","utf-8,iso-8859-1;q=0.5"]],"want":["Accept-Charset: utf-8, iso-8859-1; q=0.5"]}
+{"give":[["authorization","Bearer abc"]],"want":["Authorization: Bearer abc"]}
+{"give":[["AUTHORIZATION","Bearer abc"]],"want":["Authorization: Bearer abc"]}
+{"give":[["cache-control","no-cache"]],"want":["Cache-Control: no-cache"]}
+{"give":[["CACHE-CONTROL","no-cache"]],"want":["Cache-Control: no-cache"]}
+{"give":[["connection","keep-alive"]],"want":["Connection: keep-alive"]}
+{"give":[["CONNECTION","keep-alive"]],"want":["Connection: keep-alive"]}
+{"give":[["cookie","a=1"]],"want":["Cookie: a=1"]}
+{"give":[["COOKIE","a=1"]],"want":["Cookie: a=1"]}
+{"give":[["content-type","application/json"]],"want":["Content-Type: application/json"]}
+{"give":[["CONTENT-TYPE","application/json"]],"want":["Content-Type: application/json"]}
+{"give":[["content-encoding","gzip"]],"want":["Content-Encoding: gzip"]}
+{"give":[["CONTENT-ENCODING","gzip"]],"want":["Content-Encoding: gzip"]}
+{"give":[["content-disposition","attachment;filename=a.txt"]],"want":["Content-Disposition: attachment; filename=a.txt"]}
+{"give":[["CONTENT-DISPOSITION","attachment;filename=a.txt"]],"want":["Content-Disposition: attachment; filename=a.txt"]}
+{"give":[["content-language","en,de"]],"want":["Content-Language: en, de"]}
+{"give":[["CONTENT-LANGUAGE","en,de"]],"want":["Content-Language: en, de"]}
+{"give":[["content-range","bytes 0-5/10"]],"want":["Content-Range: bytes 0-5/10"]}
+{"give":[["CONTENT-RANGE","bytes 0-5/10"]],"want":["Content-Range: bytes 0-5/10"]}
+{"give":[["content-location","/a"]],"want":["Content-Location: /a"]}
+{"give":[["CONTENT-LOCATION","/a"]],"want":["Content-Location: /a"]}
+{"give":[["content-md5","AAAAAAAAAAAAAAAAAAAAAA=="]],"want":["Content-MD5: AAAAAAAAAAAAAAAAAAAAAA=="]}
+{"give":[["CONTENT-MD5","AAAAAAAAAAAAAAAAAAAAAA=="]],"want":["Content-MD5: AAAAAAAAAAAAAAAAAAAAAA=="]}
+{"give":[["allow","GET,POST"]],"want":["Allow: GET, POST"]}
+{"give":[["ALLOW","GET,POST"]],"want":["Allow: GET, POST"]}
+{"give":[["expires","0"]],"want":null}
+{"give":[["EXPIRES","0"]],"want":null}
+{"give":[["last-modified","Tue, 15 Nov 1994 08:12:31 GMT"]],"want":["Last-Modified: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["LAST-MODIFIED","Tue, 15 Nov 1994 08:12:31 GMT"]],"want":["Last-Modified: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["date","Tue, 15 Nov 1994 08:12:31 GMT"]],"want":["Date: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["DATE","Tue, 15 Nov 1994 08:12:31 GMT"]],"want":["Date: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["if-modified-since","Tue, 15 Nov 1994 08:12:31 GMT"]],"want":["If-Modified-Since: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["IF-MODIFIED-SINCE","Tue, 15 Nov 1994 08:12:31 GMT"]],"want":["If-Modified-Since: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["if-unmodified-since","Tue, 15 Nov 1994 08:12:31 GMT"]],"want":["If-Unmodified-Since: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["IF-UNMODIFIED-SINCE","Tue, 15 Nov 1994 08:12:31 GMT"]],"want":["If-Unmodified-Since: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["expect","100-continue"]],"want":["Expect: 100-continue"]}
+{"give":[["EXPECT","100-continue"]],"want":["Expect: 100-continue"]}
+{"give":[["from","a@b.c"]],"want":["From: a@b.c"]}
+{"give":[["FROM","a@b.c"]],"want":["From: a@b.c"]}
+{"give":[["if-match","\"a\""]],"want":["If-Match: \"a\""]}
+{"give":[["IF-MATCH","\"a\""]],"want":["If-Match: \"a\""]}
+{"give":[["if-none-match","\"a\",W/\"b\""]],"want":["If-None-Match: \"a\", W/\"b\""]}
+{"give":[["IF-NONE-MATCH","\"a\",W/\"b\""]],"want":["If-None-Match: \"a\", W/\"b\""]}
+{"give":[["if-range","\"a\""]],"want":["If-Range: \"a\""]}
+{"give":[["IF-RANGE","\"a\""]],"want":["If-Range: \"a\""]}
+{"give":[["max-forwards","5"]],"want":["Max-Forwards: 5"]}
+{"give":[["MAX-FORWARDS","5"]],"want":["Max-Forwards: 5"]}
+{"give":[["pragma","no-cache"]],"want":["Pragma: no-cache"]}
+{"give":[["PRAGMA","no-cache"]],"want":["Pragma: no-cache"]}
+{"give":[["proxy-authorization","Basic abc"]],"want":["Proxy-Authorization: Basic abc"]}
+{"give":[["PROXY-AUTHORIZATION","Basic abc"]],"want":["Proxy-Authorization: Basic abc"]}
+{"give":[["range","bytes=0-"]],"want":["Range: bytes=0-"]}
+{"give":[["RANGE","bytes=0-"]],"want":["Range: bytes=0-"]}
+{"give":[["referer","https://example.com"]],"want":["Referer: https://example.com/"]}
+{"give":[["REFERER","https://example.com"]],"want":["Referer: https://example.com/"]}
+{"give":[["te","trailers"]],"want":["TE: trailers"]}
+{"give":[["TE","trailers"]],"want":["TE: trailers"]}
+{"give":[["trailer","a,b"]],"want":["Trailer: a, b"]}
+{"give":[["TRAILER","a,b"]],"want":["Trailer: a, b"]}
+{"give":[["upgrade","websocket"]],"want":["Upgrade: websocket"]}
+{"give":[["UPGRADE","websocket"]],"want":["Upgrade: websocket"]}
+{"give":[["user-agent","Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"]],"want":["User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"]}
+{"give":[["USER-AGENT","Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"]],"want":["User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"]}
+{"give":[["via","1.1 a"]],"want":["Via: 1.1 a"]}
+{"give":[["VIA","1.1 a"]],"want":["Via: 1.1 a"]}
+{"give":[["warning","199 a \"b\""]],"want":["Warning: 199 a \"b\""]}
+{"give":[["WARNING","199 a \"b\""]],"want":["Warning: 199 a \"b\""]}
+{"give":[["origin","https://a"]],"want":["Origin: https://a"]}
+{"give":[["ORIGIN","https://a"]],"want":["Origin: https://a"]}
+{"give":[["x-custom","a"]],"want":["x-custom: a"]}
+{"give":[["X-CUSTOM","a"]],"want":["X-CUSTOM: a"]}
+{"give":[["x-api-key","K"]],"want":["x-api-key: K"]}
+{"give":[["X-API-KEY","K"]],"want":["X-API-KEY: K"]}
+{"give":[["x-requested-with","XMLHttpRequest"]],"want":["x-requested-with: XMLHttpRequest"]}
+{"give":[["X-REQUESTED-WITH","XMLHttpRequest"]],"want":["X-REQUESTED-WITH: XMLHttpRequest"]}
+{"give":[["accept-datetime","1"]],"want":["accept-datetime: 1"]}
+{"give":[["ACCEPT-DATETIME","1"]],"want":["ACCEPT-DATETIME: 1"]}
+{"give":[["accept-patch","1"]],"want":["Accept-Patch: 1"]}
+{"give":[["ACCEPT-PATCH","1"]],"want":["Accept-Patch: 1"]}
+{"give":[["alt-used","1"]],"want":["Alt-Used: 1"]}
+{"give":[["ALT-USED","1"]],"want":["Alt-Used: 1"]}
+{"give":[["content-security-policy","1"]],"want":["Content-Security-Policy: 1"]}
+{"give":[["CONTENT-SECURITY-POLICY","1"]],"want":["Content-Security-Policy: 1"]}
+{"give":[["cookie2","1"]],"want":["Cookie2: 1"]}
+{"give":[["COOKIE2","1"]],"want":["Cookie2: 1"]}
+{"give":[["keep-alive","1"]],"want":["Keep-Alive: 1"]}
+{"give":[["KEEP-ALIVE","1"]],"want":["Keep-Alive: 1"]}
+{"give":[["link","1"]],"want":["Link: 1"]}
+{"give":[["LINK","1"]],"want":["Link: 1"]}
+{"give":[["origin","https://a"]],"want":["Origin: https://a"]}
+{"give":[["ORIGIN","https://a"]],"want":["Origin: https://a"]}
+{"give":[["p3p","1"]],"want":["P3P: 1"]}
+{"give":[["P3P","1"]],"want":["P3P: 1"]}
+{"give":[["proxy-connection","1"]],"want":["Proxy-Connection: 1"]}
+{"give":[["PROXY-CONNECTION","1"]],"want":["Proxy-Connection: 1"]}
+{"give":[["referrer-policy","1"]],"want":["Referrer-Policy: 1"]}
+{"give":[["REFERRER-POLICY","1"]],"want":["Referrer-Policy: 1"]}
+{"give":[["refresh","1"]],"want":["Refresh: 1"]}
+{"give":[["REFRESH","1"]],"want":["Refresh: 1"]}
+{"give":[["sec-websocket-key","1"]],"want":["Sec-WebSocket-Key: 1"]}
+{"give":[["SEC-WEBSOCKET-KEY","1"]],"want":["Sec-WebSocket-Key: 1"]}
+{"give":[["sec-websocket-protocol","1"]],"want":["Sec-WebSocket-Protocol: 1"]}
+{"give":[["SEC-WEBSOCKET-PROTOCOL","1"]],"want":["Sec-WebSocket-Protocol: 1"]}
+{"give":[["sec-websocket-version","1"]],"want":["Sec-WebSocket-Version: 1"]}
+{"give":[["SEC-WEBSOCKET-VERSION","1"]],"want":["Sec-WebSocket-Version: 1"]}
+{"give":[["sec-websocket-extensions","1"]],"want":["Sec-WebSocket-Extensions: 1"]}
+{"give":[["SEC-WEBSOCKET-EXTENSIONS","1"]],"want":["Sec-WebSocket-Extensions: 1"]}
+{"give":[["sec-fetch-mode","1"]],"want":["sec-fetch-mode: 1"]}
+{"give":[["SEC-FETCH-MODE","1"]],"want":["SEC-FETCH-MODE: 1"]}
+{"give":[["sec-ch-ua","1"]],"want":["sec-ch-ua: 1"]}
+{"give":[["SEC-CH-UA","1"]],"want":["SEC-CH-UA: 1"]}
+{"give":[["dnt","1"]],"want":["dnt: 1"]}
+{"give":[["DNT","1"]],"want":["DNT: 1"]}
+{"give":[["upgrade-insecure-requests","1"]],"want":["Upgrade-Insecure-Requests: 1"]}
+{"give":[["UPGRADE-INSECURE-REQUESTS","1"]],"want":["Upgrade-Insecure-Requests: 1"]}
+{"give":[["x-request-id","1"]],"want":["X-Request-ID: 1"]}
+{"give":[["X-REQUEST-ID","1"]],"want":["X-Request-ID: 1"]}
+{"give":[["x-ua-compatible","1"]],"want":["X-UA-Compatible: 1"]}
+{"give":[["X-UA-COMPATIBLE","1"]],"want":["X-UA-Compatible: 1"]}
+{"give":[["x-frame-options","1"]],"want":["X-Frame-Options: 1"]}
+{"give":[["X-FRAME-OPTIONS","1"]],"want":["X-Frame-Options: 1"]}
+{"give":[["x-forwarded-for","1"]],"want":["x-forwarded-for: 1"]}
+{"give":[["X-FORWARDED-FOR","1"]],"want":["X-FORWARDED-FOR: 1"]}
+{"give":[["x-requested-with","XMLHttpRequest"]],"want":["x-requested-with: XMLHttpRequest"]}
+{"give":[["X-REQUESTED-WITH","XMLHttpRequest"]],"want":["X-REQUESTED-WITH: XMLHttpRequest"]}
+{"give":[["x-api-key","1"]],"want":["x-api-key: 1"]}
+{"give":[["X-API-KEY","1"]],"want":["X-API-KEY: 1"]}
+{"give":[["x-emby-token","1"]],"want":["x-emby-token: 1"]}
+{"give":[["X-EMBY-TOKEN","1"]],"want":["X-EMBY-TOKEN: 1"]}
+{"give":[["x-powered-by","1"]],"want":["X-Powered-By: 1"]}
+{"give":[["X-POWERED-BY","1"]],"want":["X-Powered-By: 1"]}
+{"give":[["x-cache","1"]],"want":["X-Cache: 1"]}
+{"give":[["X-CACHE","1"]],"want":["X-Cache: 1"]}
+{"give":[["x-content-type-options","1"]],"want":["X-Content-Type-Options: 1"]}
+{"give":[["X-CONTENT-TYPE-OPTIONS","1"]],"want":["X-Content-Type-Options: 1"]}
+{"give":[["x-xss-protection","1"]],"want":["X-XSS-Protection: 1"]}
+{"give":[["X-XSS-PROTECTION","1"]],"want":["X-XSS-Protection: 1"]}
+{"give":[["grpc-encoding","1"]],"want":["grpc-encoding: 1"]}
+{"give":[["GRPC-ENCODING","1"]],"want":["grpc-encoding: 1"]}
+{"give":[["strict-transport-security","1"]],"want":["Strict-Transport-Security: 1"]}
+{"give":[["STRICT-TRANSPORT-SECURITY","1"]],"want":["Strict-Transport-Security: 1"]}
+{"give":[["timing-allow-origin","1"]],"want":["Timing-Allow-Origin: 1"]}
+{"give":[["TIMING-ALLOW-ORIGIN","1"]],"want":["Timing-Allow-Origin: 1"]}
+{"give":[["server-timing","1"]],"want":["Server-Timing: 1"]}
+{"give":[["SERVER-TIMING","1"]],"want":["Server-Timing: 1"]}
+{"give":[["priority","1"]],"want":["priority: 1"]}
+{"give":[["PRIORITY","1"]],"want":["PRIORITY: 1"]}
+{"give":[["X-A","1"],["Accept","a/b"],["x-a","2"]],"want":["X-A: 1, 2","Accept: a/b"]}
+{"give":[["Accept","a/b"],["accept","c/d;q=0.5"]],"want":["Accept: a/b, c/d; q=0.5"]}
+{"give":[["Cookie","a=1"],["X","1"],["cookie","b=2"]],"want":["Cookie: a=1; b=2","X: 1"]}
+{"give":[["User-Agent","a/1"],["user-agent","b/2 (c)"]],"want":["User-Agent: a/1 b/2 (c)"]}
+{"give":[["Referer","https://a/"],["Referer","https://b/"]],"want":null}
+{"give":[["x-request-id","1"],["X-Request-Id","2"]],"want":["X-Request-ID: 1, 2"]}
+{"give":[["Cache-Control","no-cache"],["Cache-Control","max-age=1"]],"want":["Cache-Control: no-cache, max-age=1"]}
+{"give":[["Connection","close"],["Connection","TE"]],"want":["Connection: close, TE"]}
+{"give":[["Pragma","a"],["Accept","x/y"],["Pragma","b"]],"want":["Pragma: a, b","Accept: x/y"]}
+{"give":[["Range","bytes=0-1"],["Range","bytes=2-3"]],"want":null}
+{"give":[["Connection","keep-alive"],["Accept","a/b"]],"want":["Connection: keep-alive","Accept: a/b"]}
+{"give":[["Accept",""],["X-A",""],["Accept","a/b"]],"want":["X-A: ","Accept: a/b"]}
+{"give":[["If-Match","\"a\""],["If-Match","\"b\""]],"want":["If-Match: \"a\", \"b\""]}
+{"give":[["Cache-Control","foo"],["Cache-Control","foo"]],"want":["Cache-Control: foo, foo"]}
+{"give":[["Accept-Language","en"],["Accept-Language","en"]],"want":["Accept-Language: en, en"]}
+{"give":[["Connection","close"],["Connection","close"]],"want":["Connection: close, close"]}
+{"give":[["If-Match","\"a\",W/;\"b\""]],"want":null}
+{"give":[["Accept-Charset","utf-8 ;q,0.700"]],"want":null}
+{"give":[["User-Agent","a/b (xa"]],"want":null}
+{"give":[["Accept"," \\a/b)"]],"want":null}
+{"give":[["Authorization","Ne-gotiate ab=="]],"want":["Authorization: Ne-gotiate ab=="]}
+{"give":[["Referer","/rel.path"]],"want":["Referer: /rel.path"]}
+{"give":[["Date","Tuesday, 15-No,v-94/ 08:12:31 GMT"]],"want":null}
+{"give":[["Authorization","MediaBrowser Cliet=\"x\", Device\"y z\""]],"want":null}
+{"give":[["Cookie","#"]],"want":["Cookie: #"]}
+{"give":[["SEC-CH-UA","*"]],"want":["SEC-CH-UA: *"]}
+{"give":[["Date","194-11-15T08:12:31Z"]],"want":null}
+{"give":[["Range","bytes\\0-0,-1"]],"want":null}
+{"give":[["CONTENT-MD5","AAAAAAAAAAAAAAAAAAAAA=="]],"want":null}
+{"give":[["Range","bytes\"=00-05"]],"want":null}
+{"give":[["X-FRAME-OPTIONS","aq1"]],"want":["X-Frame-Options: aq1"]}
+{"give":[["Content-Type","])son"]],"want":null}
+{"give":[["content-encoding",",zip"]],"want":["Content-Encoding: zip"]}
+{"give":[["p3p","\\"]],"want":["P3P: \\"]}
+{"give":[["ACCEPT-ENCODING","g[z[ip"]],"want":null}
+{"give":[["CONTENT-DISPOSITION","attachqmaent;fi:ename=a.txt"]],"want":null}
+{"give":[["From","%"]],"want":["From: %"]}
+{"give":[["x-forwarded-for","1a/"]],"want":["x-forwarded-for: 1a/"]}
+{"give":[["Trailer","a."]],"want":["Trailer: a."]}
+{"give":[["GRPC-ENCODING","1&"]],"want":["grpc-encoding: 1&"]}
+{"give":[["Last-Modified","Tue, 15 Nov 1994 08:12:3& GM"]],"want":null}
+{"give":[["Accept-Language","en q=0.12:%34"]],"want":null}
+{"give":[["If-Modified-Since","Sun Nov  6 08:49:37=1994"]],"want":null}
+{"give":[["X-Custom","a  ba"]],"want":["X-Custom: a  ba"]}
+{"give":[["Content-Encoding","q?gzi]"]],"want":null}
+{"give":[["REFRESH","1."]],"want":["Refresh: 1."]}
+{"give":[["Accept","a/-b;q=1.0,,c/\\d ;x=\"y z\""]],"want":null}
+{"give":[["X-Custom","a="]],"want":["X-Custom: a="]}
+{"give":[["User-Agent","(onaly)"]],"want":["User-Agent: (onaly)"]}
+{"give":[["upgrade-insecure-requests","/1-"]],"want":["Upgrade-Insecure-Requests: /1-"]}
+{"give":[["Content-Location","/q "]],"want":["Content-Location: /q%20"]}
+{"give":[["User-Agent","a/=1"],["user-agent","b/2 (c)"]],"want":null}
+{"give":[["EXPECT","10-on)inue"]],"want":null}
+{"give":[["sec-fetch-mode",""]],"want":["sec-fetch-mode: "]}
+{"give":[["accept-patch","1q&"]],"want":["Accept-Patch: 1q&"]}
+{"give":[["Upgrade","hc),foo/2"]],"want":null}
+{"give":[["Date","1994-)11-15T0:12:31;"]],"want":null}
+{"give":[["Referer","/h/p;"]],"want":["Referer: /h/p;"]}
+{"give":[["User-Agent","Soarr/4.0 "]],"want":["User-Agent: Soarr/4.0"]}
+{"give":[["IF-MATCH","\"\""]],"want":["If-Match: \"\""]}
+{"give":[["X-CACHE","10%:"]],"want":["X-Cache: 10%:"]}
+{"give":[["Referer","//*h/(p"]],"want":["Referer: //*h/(p"]}
+{"give":[["Accept","text/html;q=\"0.5\"-"]],"want":null}
+{"give":[["sec-websocket-protocol",""]],"want":["Sec-WebSocket-Protocol: "]}
+{"give":[["content-md5","AAAAAAAAAqAAAAA:AAAAAA=="]],"want":null}
+{"give":[["Content-Type","applicati,on/json"]],"want":null}
+{"give":[["Content-Encoding","GZP(0,br"]],"want":null}
+{"give":[["Authorization","Med#aBrowser Clien=\"x\", Device=\"y z\""]],"want":["Authorization: Med#aBrowser Clien=\"x\", Device=\"y z\""]}
+{"give":[["SEC-CH-UA",";"]],"want":["SEC-CH-UA: ;"]}
+{"give":[["Connection","keep-aq\\ive"],["Accept","a/b"]],"want":null}
+{"give":[["PROXY-AUTHORIZATION","&Ba[si( abc"]],"want":null}
+{"give":[["Accept","t?ext/*;q=.5"]],"want":null}
+{"give":[["Accept","-foo"]],"want":null}
+{"give":[["Allow",")get/"]],"want":null}
+{"give":[["Referer","https:&//example.c:om/%7e#a%2fb"]],"want":["Referer: https:&//example.c:om/%7e#a%2fb"]}
+{"give":[["sec-fetch-mode","="]],"want":["sec-fetch-mode: ="]}
+{"give":[["X-REQUESTED-WITH","XMLHt/Reque.st"]],"want":["X-REQUESTED-WITH: XMLHt/Reque.st"]}
+{"give":[["WARNING","199a \"b\""]],"want":null}
+{"give":[["Trailer","0a,. b"]],"want":null}
+{"give":[["Connection","cloe"],["Connection","close"]],"want":["Connection: cloe, close"]}
+{"give":[["If-Modified-Since","Sun, 6 Nov 1994 8:49:37GMT"]],"want":["If-Modified-Since: Sun, 06 Nov 1994 08:49:37 GMT"]}
+{"give":[["Referer","https://EXAMP;LE.com//A?=c#d"]],"want":null}
+{"give":[["pragma","[no-cchae"]],"want":null}
+{"give":[["Range","bytes0-49["]],"want":null}
+{"give":[["If-Modified-Since","Sunday, 06-Nov-94 08:49:37 GMT"]],"want":["If-Modified-Since: Sun, 06 Nov 1994 08:49:37 GMT"]}
+{"give":[["X-CACHE","1/"]],"want":["X-Cache: 1/"]}
+{"give":[["x-request-id","1*"]],"want":["X-Request-ID: 1*"]}
+{"give":[["Date","Tue, 5 ov 1994 08:12:31 GMT"]],"want":null}
+{"give":[["Cache-Control","ma;-*ge=0"]],"want":null}
+{"give":[["x-api-key","("]],"want":["x-api-key: ("]}
+{"give":[["SEC-CH-UA","/"]],"want":["SEC-CH-UA: /"]}
+{"give":[["grpc-encoding","?1a"]],"want":["grpc-encoding: ?1a"]}
+{"give":[["WARNING",")99 a% \"b\""]],"want":null}
+{"give":[["Expect","100-cntinue"]],"want":["Expect: 100-cntinue"]}
+{"give":[["Date","Tueaday, 15-Nov-94 08:1:31 GMT"]],"want":null}
+{"give":[["User-Agent","a/b(=  c,/d"]],"want":null}
+{"give":[["Referer","http?://example.com/%7ea%2fb"]],"want":["Referer: http?://example.com/%7ea%2fb"]}
+{"give":[["ALLOW","\"GET,PO[ST"]],"want":null}
+{"give":[["If-Modified-Since","S:n Nov   08:49:37 1994"]],"want":null}
+{"give":[["Content-Encoding","gzip("]],"want":null}
+{"give":[["proxy-connection","0\\1,"]],"want":["Proxy-Connection: 0\\1,"]}
+{"give":[["If-Match","\")(a"]],"want":null}
+{"give":[["USER-AGENT","Mozilla/5?0 (X11; Lainux x86_64) AppleWebKit/537.36 (KHTML, lik=e Gecko) Chrome/159.0.0.0 Safari/537.36"]],"want":null}
+{"give":[["Date","Tue Nov 15 08:12:1 1994"]],"want":["Date: Tue, 15 Nov 1994 08:12:01 GMT"]}
+{"give":[["P3P","1?"]],"want":["P3P: 1?"]}
+{"give":[["Max-Forwards","  q"]],"want":null}
+{"give":[["Range","Byte,=1-2"]],"want":null}
+{"give":[["Accept","text/html,,pplication/xhtml+xml,appl&ication/xm[l;q=0.9,*/*;q=0.8"]],"want":null}
+{"give":[["Date","Tue Nov 15 08:12:31 19;4"]],"want":null}
+{"give":[["Cache-Control","no-cache, no-storemust-revalidate"]],"want":["Cache-Control: no-cache, no-storemust-revalidate"]}
+{"give":[["te","tailers"]],"want":["TE: tailers"]}
+{"give":[["Upgrade","w\"ebocket,"]],"want":null}
+{"give":[["Cache-Control","M-AE=007"]],"want":["Cache-Control: M-AE=007"]}
+{"give":[["SEC-WEBSOCKET-EXTENSIONS","q"]],"want":["Sec-WebSocket-Extensions: q"]}
+{"give":[["Content-Type","application/x-www-form-urlen:c?oded; charet=UTF-8"]],"want":null}
+{"give":[["Accept"," a/b]"]],"want":null}
+{"give":[["TE","trail\\ers,deflate;q=0.5"]],"want":null}
+{"give":[["UPGRADE","we0bsocket"]],"want":["Upgrade: we0bsocket"]}
+{"give":[["Date","Tusda\\, 15-Nov-94 08:12:31 GMT"]],"want":null}
+{"give":[["Accept-Language","en-US0,en;q%]0.50"]],"want":null}
+{"give":[["Accept-Language","en"],["Accept-Language","[en,"]],"want":null}
+{"give":[["Accept","text/html;q=0.90 ,applicatin/json;charset=utf-8,*/*;Q=0.5"]],"want":["Accept: text/html; q=0.90, applicatin/json; charset=utf-8, */*; Q=0.5"]}
+{"give":[["Accept-Encoding","gzip;evel=)1"]],"want":null}
+{"give":[["User-Agent","a*,"]],"want":null}
+{"give":[["Cache-Control","ma.x-age=0,no-cache"]],"want":["Cache-Control: no-cache, ma.x-age=0"]}
+{"give":[["If-Modified-Since","Sunday, 0\"6-Nov-94 08:49:37 GMT"]],"want":null}
+{"give":[["CONTENT-LOCATION","/%"]],"want":["Content-Location: /%25"]}
+{"give":[["If-Match","\"a\");"],["If-Match","\"b\""]],"want":null}
+{"give":[["From","@-b.c"]],"want":["From: @-b.c"]}
+{"give":[["sec-ch-ua",")-"]],"want":["sec-ch-ua: )-"]}
+{"give":[["X-EMBY-TOKEN","[q"]],"want":["X-EMBY-TOKEN: [q"]}
+{"give":[["Date","Tue Nov 15 -08:12:31 1&94"]],"want":null}
+{"give":[["IF-UNMODIFIED-SINCE","Tue, 15 Nov1994 08:12:31 GMT:"]],"want":null}
+{"give":[["Accept","a/-;q = 05"]],"want":["Accept: a/-; q=05"]}
+{"give":[["Content-Location","/0a\\"]],"want":["Content-Location: /0a%5C"]}
+{"give":[["Upgrade","h2c,,f*o/2"]],"want":["Upgrade: h2c, f*o/2"]}
+{"give":[["x-powered-by","1#"]],"want":["X-Powered-By: 1#"]}
+{"give":[["If-None-Match","\"a \",W/\"b?\""]],"want":["If-None-Match: \"a \", W/\"b?\""]}
+{"give":[["Date","uesday, 15-Nov-94 08:12:31 GMT"]],"want":null}
+{"give":[["Referer","//h/\""]],"want":["Referer: //h/%22"]}
+{"give":[["Upgrade","webs,,0cket"]],"want":["Upgrade: webs, 0cket"]}
+{"give":[["Accept-Language","da, en-gb;q=#0.8 , en;\"]0.7"]],"want":null}
+{"give":[["X-A","1"],["Accept","a/b"],["x-a","/2="]],"want":["X-A: 1, /2=","Accept: a/b"]}
+{"give":[["sec-ch-ua","1) #"]],"want":["sec-ch-ua: 1) #"]}
+{"give":[["Pragma","na-ca\\he"]],"want":null}
+{"give":[["X-Custom","b"]],"want":["X-Custom: b"]}
+{"give":[["Authorization","barer  abc "]],"want":["Authorization: barer abc"]}
+{"give":[["X-CACHE","qa1q"]],"want":["X-Cache: qa1q"]}
+{"give":[["Accept","appliationjson"]],"want":null}
+{"give":[["PROXY-CONNECTION","/"]],"want":["Proxy-Connection: /"]}
+{"give":[["If-Modified-Since","Sunday, 06-Nov-94. 0/8:9:37 GMT"]],"want":null}
+{"give":[["cookie","a=;q"]],"want":["Cookie: a=;q"]}
+{"give":[["Content-Type","application/x-www-form-urlencodd; chaset]=UTF-8"]],"want":null}
+{"give":[["content-md5","AAAAAAAAAAAAAAAAAAAA=="]],"want":null}
+{"give":[["sec-websocket-key","1"]],"want":["Sec-WebSocket-Key: 1"]}
+{"give":[["Content-Location","0//a"]],"want":["Content-Location: 0//a"]}
+{"give":[["Last-Modified","Tu, 15 aNov 1994 08:1%2:31 GMT"]],"want":null}
+{"give":[["ALT-USED",","]],"want":["Alt-Used: ,"]}
+{"give":[["Connection","close"]],"want":["Connection: close"]}
+{"give":[["authorization","Beare%r abc"]],"want":["Authorization: Beare%r abc"]}
+{"give":[["CONTENT-SECURITY-POLICY","["]],"want":["Content-Security-Policy: ["]}
+{"give":[["Connection","close"],["Connection","?*E"]],"want":null}
+{"give":[["PROXY-AUTHORIZATION","Basic ac"]],"want":["Proxy-Authorization: Basic ac"]}
+{"give":[["x-requested-with","qXMLHttpRequaes t"]],"want":["x-requested-with: qXMLHttpRequaes t"]}
+{"give":[["Cache-Control","private=;\"x,yq"]],"want":null}
+{"give":[["dnt","1q "]],"want":["dnt: 1q "]}
+{"give":[["X-Custom","qa"]],"want":["X-Custom: qa"]}
+{"give":[["accept-datetime","?1"]],"want":["accept-datetime: ?1"]}
+{"give":[["Range","b[tes=099"]],"want":null}
+{"give":[["Content-Encoding","G.Z)I,br"]],"want":null}
+{"give":[["proxy-connection","1]("]],"want":["Proxy-Connection: 1]("]}
+{"give":[["SEC-WEBSOCKET-VERSION","10;"]],"want":["Sec-WebSocket-Version: 10;"]}
+{"give":[["Max-Forwards",""]],"want":null}
+{"give":[["X-Requested-With","XMLHqtpRequest("]],"want":["X-Requested-With: XMLHqtpRequest("]}
+{"give":[["CONTENT-ENCODING","gzi:p"]],"want":null}
+{"give":[["ORIGIN","http ://a"]],"want":["Origin: http ://a"]}
+{"give":[["Content-Type","aplicatio\"n/json"]],"want":null}
+{"give":[["Accept-Language","enq=0.1235,),"]],"want":null}
+{"give":[["pragma","no-ca\"ch#"]],"want":null}
+{"give":[["WARNING","199a \"b\"/"]],"want":null}
+{"give":[["content-encoding","gz-i p("]],"want":null}
+{"give":[["Content-Type","mu\\ltipart/form-data;boundar==\"abc def\""]],"want":null}
+{"give":[["Content-Range","bytes 0-5/1a0"]],"want":null}
+{"give":[["sec-fetch-mode",""]],"want":["sec-fetch-mode: "]}
+{"give":[["Authorization","ear/rq  abc "]],"want":null}
+{"give":[["EXPIRES",""]],"want":null}
+{"give":[["Range","items=0&1"]],"want":null}
+{"give":[["te","traiers"]],"want":["TE: traiers"]}
+{"give":[["Accept-Language","e]n ;=0:.1234"]],"want":null}
+{"give":[["RANGE","by\\t[es=0-,"]],"want":null}
+{"give":[["If-Modified-Since","["]],"want":null}
+{"give":[["cookie2","&"]],"want":["Cookie2: &"]}
+{"give":[["Range","bytes=0%1"],["Range","bytes=2-3"]],"want":null}
+{"give":[["Content-Disposition","atqtachment;filename=a.txt"]],"want":["Content-Disposition: atqtachment; filename=a.txt"]}
+{"give":[["If-Modified-Since","Sun, 6 Nov 1994 8:49:37 G;T"]],"want":null}
+{"give":[["CACHE-CONTROL","no-ccha"]],"want":["Cache-Control: no-ccha"]}
+{"give":[["Authorization","bearer aqbc "]],"want":["Authorization: bearer aqbc"]}
+{"give":[["Referer","https://:EXAMPLE.com/A?b=c#d"]],"want":null}
+{"give":[["Expect","100-C)oqntinue"]],"want":null}
+{"give":[["If-Match","\"a\",W/\"b#\""]],"want":["If-Match: \"a\", W/\"b#\""]}
+{"give":[["If-Match","*%"]],"want":null}
+{"give":[["From","A </a@b.c>"]],"want":["From: A </a@b.c>"]}
+{"give":[["Content-Language","en\",de"]],"want":null}
+{"give":[["If-Modified-Since","Sunday,  6a-Nov-94 0849:37 GMT"]],"want":null}
+{"give":[["X-Custom","a,,/"]],"want":["X-Custom: a,,/"]}
+{"give":[["Referer","rel% path"]],"want":["Referer: rel%25%20path"]}
+{"give":[["X-Custom"," ;a "]],"want":["X-Custom:  ;a "]}
+{"give":[["If-Range","Tuesday, 15Nov-94 08:12:31 GT"]],"want":null}
+{"give":[["Expect","foo=ba?;r;a=&b"]],"want":null}
+{"give":[["SEC-CH-UA","-"]],"want":["SEC-CH-UA: -"]}
+{"give":[["User-Agent","lab/dotnet/he)aders"]],"want":null}
+{"give":[["if-unmodified-since","Tue, 15 Nov )1994 08:12:31 GMT"]],"want":null}
+{"give":[["Date","Tue, 15 Nov# 1994 q08:12:31+0200"]],"want":null}
+{"give":[["Accept","a/b;q=1.0,,c/d ;[x=\"y z\""]],"want":null}
+{"give":[["Authorization","a b,\" c d"]],"want":null}
+{"give":[["Via","1.1:[ a"]],"want":null}
+{"give":[["Expect","100-contiue"]],"want":["Expect: 100-contiue"]}
+{"give":[["SEC-CH-UA","?"]],"want":["SEC-CH-UA: ?"]}
+{"give":[["Cache-Control","foo=\"a b\",. max-age=1"]],"want":null}
+{"give":[["CONTENT-SECURITY-POLICY","#1"]],"want":["Content-Security-Policy: #1"]}
+{"give":[["TRAILER","a,&b"]],"want":["Trailer: a, &b"]}
+{"give":[["x-xss-protection","%1"]],"want":["X-XSS-Protection: %1"]}
+{"give":[["Expect","f]oo=qar;a,b"]],"want":null}
+{"give":[["Trailer","a[b*"]],"want":null}
+{"give":[["Content-Type","multipart/form-dat?;boundary=\"a def\""]],"want":null}
+{"give":[["X-Custom"," ]a "]],"want":["X-Custom:  ]a "]}
+{"give":[["Content-Type","ultipart/form-data;bou]dary=\"abc def\""]],"want":null}
+{"give":[["Date",".994=-11-1T08:12:31Z"]],"want":null}
+{"give":[["link",""]],"want":["Link: "]}
+{"give":[["IF-MODIFIED-SINCE","Tue 15 Nov 1994 a08:12:31 GMT"]],"want":null}
+{"give":[["Content-Range","bytes *1\""]],"want":null}
+{"give":[["Accept-Language","e?q=0"]],"want":null}
+{"give":[["X-REQUESTED-WITH","XMLHttpR,equest"]],"want":["X-REQUESTED-WITH: XMLHttpR,equest"]}
+{"give":[["PROXY-CONNECTION","&1"]],"want":["Proxy-Connection: &1"]}
+{"give":[["Range","Bytes=1#/-2"]],"want":null}
+{"give":[["Accept","a/b;flag("]],"want":null}
+{"give":[["Authorization","Di#gest username=\"a\""]],"want":["Authorization: Di#gest username=\"a\""]}
+{"give":[["Connection","keep-al)i\"e-"],["Accept","a/b"]],"want":null}
+{"give":[["from","a&b.c"]],"want":["From: a&b.c"]}
+{"give":[["Referer","HTTP://h/<>\"%"]],"want":["Referer: http://h/%3C%3E%22%25"]}
+{"give":[["Cache-Control","st?ale-whilae*-revalidate=5,max-age=1"]],"want":null}
+{"give":[["Accept",".fo#o"]],"want":null}
+{"give":[["Accept-Language","e#n_US"]],"want":["Accept-Language: e#n_US"]}
+{"give":[["Warning","199 a \"b\" \"Tue, 15 Nov 1994 08:12?:31 GMT\",110 - \"x\""]],"want":null}
+{"give":[["allow","GET,POT"]],"want":["Allow: GET, POT"]}
+{"give":[["Date","15 Nov 199408:12:31 GMT"]],"want":["Date: Tue, 15 Nov 1994 08:12:31 GMT"]}
+{"give":[["ALLOW","GET,P(ST\\)"]],"want":null}
+{"give":[["SEC-CH-UA",""]],"want":["SEC-CH-UA: "]}
+{"give":[["Authorization","Be;&rer a,b"]],"want":null}
+{"give":[["Range","bytes=-50="]],"want":null}
+{"give":[["X-Custom","\" "]],"want":["X-Custom: \" "]}
+{"give":[["Max-Forwards","q"]],"want":null}
+{"give":[["sec-websocket-version","1"]],"want":["Sec-WebSocket-Version: 1"]}
+{"give":[["Connection","keep-alive"],["Accept","a/b0%"]],"want":["Connection: keep-alive","Accept: a/b0%"]}
+{"give":[["IF-UNMODIFIED-SINCE","Tue, 15% Nov[ 1994 08:12:31 GM"]],"want":null}
+{"give":[["User-Agent","Mozilla/5.0 (X11; L\"inux x86_64)  ppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537\"36"]],"want":null}
+{"give":[["Cache-Control","no-c]he"],["Cache-Control","max-age=1"]],"want":null}
+{"give":[["User-Agent","(onla\"y)"]],"want":["User-Agent: (onla\"y)"]}
+{"give":[["accept-patch","1"]],"want":["Accept-Patch: 1"]}
+{"give":[["X-REQUEST-ID","[-"]],"want":["X-Request-ID: [-"]}
+{"give":[["Content-Type","jon"]],"want":null}
+{"give":[["TE","gzip;q=0.50 ,TRA)ILERS"]],"want":null}
+{"give":[["X-API-KEY",""]],"want":["X-API-KEY: "]}
+{"give":[["X-FORWARDED-FOR","-1"]],"want":["X-FORWARDED-FOR: -1"]}
+{"give":[["Accept","**"]],"want":null}
+{"give":[["If-Match","\";\""]],"want":["If-Match: \";\""]}
+{"give":[["Accept-Language","en;q=1("]],"want":null}
+{"give":[["x-content-type-options","1-,"]],"want":["X-Content-Type-Options: 1-,"]}
+{"give":[["x-requested-with","XMLHt]tpReques0t"]],"want":["x-requested-with: XMLHt]tpReques0t"]}
+{"give":[["Accept-Language","a*"]],"want":["Accept-Language: a*"]}
+{"give":[["x-requested-with","XMLHt(tpRe=quest#"]],"want":["x-requested-with: XMLHt(tpRe=quest#"]}
+{"give":[["CONTENT-RANGE","byte 0-5/10"]],"want":["Content-Range: byte 0-5/10"]}
+{"give":[["if-match","\"a\""]],"want":["If-Match: \"a\""]}
+{"give":[["content-language","(n,de"]],"want":null}
+{"give":[["MAX-FORWARDS","5"]],"want":["Max-Forwards: 5"]}
+{"give":[["Accept-Language","en;q;=.1235,,"]],"want":null}
+{"give":[["Cache-Control","foo=\"a% b\", max-ag=1"]],"want":["Cache-Control: foo=\"a% b\", max-ag=1"]}
+{"give":[["referrer-policy","01"]],"want":["Referrer-Policy: 01"]}
+{"give":[["Allow","GE*,POST"]],"want":["Allow: GE*, POST"]}
+{"give":[["Pragma","no-cach,foo=bar"]],"want":["Pragma: no-cach, foo=bar"]}
+{"give":[["CONTENT-ENCODING","gip]"]],"want":null}
+{"give":[["Referer","h:ttps://user:.@h/"]],"want":null}
+{"give":[["if-match","]a\""]],"want":null}
+{"give":[["TIMING-ALLOW-ORIGIN",""]],"want":["Timing-Allow-Origin: "]}
+{"give":[["ACCEPT-PATCH","?1"]],"want":["Accept-Patch: ?1"]}
+{"give":[["Accept-Language","/n;q\"1"]],"want":null}
+{"give":[["ORIGIN","ttps://a"]],"want":["Origin: ttps://a"]}
+{"give":[["connection","eaep-al,ive"]],"want":["Connection: eaep-al, ive"]}
+{"give":[["keep-alive","1"]],"want":["Keep-Alive: 1"]}
+{"give":[["from","a@b.c="]],"want":["From: a@b.c="]}
+{"give":[["Connection","clos?(e"],["Connection","TE"]],"want":null}
+{"give":[["Referer","https:/%/example.com/"]],"want":["Referer: https:/%25/example.com/"]}
+{"give":[["last-modified","Tue, 15 ov 1/994 08:12:a31 GMT"]],"want":null}
+{"give":[["UPGRADE-INSECURE-REQUESTS","("]],"want":["Upgrade-Insecure-Requests: ("]}
+{"give":[["Cache-Control","only-if-cached, ma-x-stale"]],"want":["Cache-Control: only-if-cached, ma-x-stale"]}
+{"give":[["Range","items=0-/1"]],"want":null}
+{"give":[["P3P","\\1="]],"want":["P3P: \\1="]}
+{"give":[["SEC-CH-UA",""]],"want":["SEC-CH-UA: "]}
+{"give":[["X-FRAME-OPTIONS",""]],"want":["X-Frame-Options: "]}
+{"give":[["Expect","1]00-*ontinue."]],"want":null}
+{"give":[["X-Custom"," 0a"]],"want":["X-Custom:  0a"]}
+{"give":[["ALT-USED","-1"]],"want":["Alt-Used: -1"]}
+{"give":[["Date","Tue, 5 Nv 1994 08:12:31 GMT*"]],"want":null}
+{"give":[["Via","*1.1 a:8=0"]],"want":null}
+{"give":[["CONTENT-TYPE","a-pplication\\j(on"]],"want":null}
+{"give":[["Content-Type","applicaion/x-www-form-urlenco,ded; charset=UTF-8"]],"want":null}
+{"give":[["server-timing","01."]],"want":["Server-Timing: 01."]}
+{"give":[["x-forwarded-for",""]],"want":["x-forwarded-for: "]}
+{"give":[["UPGRADE-INSECURE-REQUESTS","q=1)"]],"want":["Upgrade-Insecure-Requests: q=1)"]}
+{"give":[["Accept","text#htm; ; level=1;q=0.4"]],"want":null}
+{"give":[["If-Modified-Since","Su-n Nov  6 %08:49:37 1994"]],"want":null}
+{"give":[["Content-Type","te=xt/plain;  \"harset=\"tf-8\" ;a=b"]],"want":null}
+{"give":[["Accept-Language","-n ;q=0.123"]],"want":["Accept-Language: -n; q=0.123"]}
+{"give":[["If-Range","a\""]],"want":null}
+{"give":[["X-CUSTOM",""]],"want":["X-CUSTOM: "]}
+{"give":[["Accept-Encoding","zip,defla?e), br"]],"want":null}
+{"give":[["content-encoding","gip:\""]],"want":null}
+{"give":[["sec-websocket-version",".10."]],"want":["Sec-WebSocket-Version: .10."]}
+{"give":[["Referer","h.ttps://example.com/é"]],"want":["Referer: h.ttps://example.com/%C3%A9"]}
+{"give":[["accept","0*)*"]],"want":null}
+{"give":[["TIMING-ALLOW-ORIGIN","*"]],"want":["Timing-Allow-Origin: *"]}
+{"give":[["Cache-Control","no-stoe,max-age=5,foo=ba0,bz"]],"want":["Cache-Control: max-age=5, no-stoe, foo=ba0, bz"]}
+{"give":[["Cache-Control","no-cache no-store,must-revaidate"]],"want":null}
+{"give":[["If-Modified-Since",":ue, 15 Nov 1994. 08:12:31 GMT"]],"want":null}
+{"give":[["Accept-Language","de;*q =0"]],"want":null}
+{"give":[["priority",""]],"want":["priority: "]}
+{"give":[["Referer","https://xn--bc her-kva.example/"]],"want":null}
+{"give":[["Cache-Control","max-age=0,n--cache"]],"want":["Cache-Control: max-age=0, n--cache"]}
+{"give":[["Expires","Tue, 15 Nov 1994 08:12:31 [GMT"]],"want":null}
+{"give":[["TE","=railers"]],"want":null}
+{"give":[["Origin"," htt]ps(://a "]],"want":["Origin:  htt]ps(://a "]}
+{"give":[["content-location","/a&"]],"want":["Content-Location: /a&"]}
+{"give":[["DATE","Tue, 15 Nov 199 08:12:31 GMT"]],"want":null}
+{"give":[["Referer","TTP://h/</>\""]],"want":["Referer: ttp://h/%3C/%3E%22"]}
+{"give":[["Content-Type","applicaion/jso"]],"want":["Content-Type: applicaion/jso"]}
+{"give":[["Accept","application/,json"]],"want":null}
+{"give":[["Upgrade","we\\?bsock;t"]],"want":null}
+{"give":[["Referer","android-app://0com.x"]],"want":["Referer: android-app://0com.x/"]}
+{"give":[["Range","byt/es=-500"]],"want":null}
+{"give":[["if-match","(\"a?"]],"want":null}
+{"give":[["link","]"]],"want":["Link: ]"]}
+{"give":[["Max-Forwards","()5"]],"want":null}
+{"give":[["TE","trailer%s%"]],"want":["TE: trailer%s%"]}
+{"give":[["CONTENT-LOCATION","a"]],"want":["Content-Location: a"]}
+{"give":[["Referer","ttps\"//EXAMPLE.com/A?b=c#d"]],"want":["Referer: ttps%22//EXAMPLE.com/A?b=c#d"]}
+{"give":[["Connection","%Keep-Al%e"]],"want":["Connection: %Keep-Al%e"]}
+{"give":[["Accept","a/; \\q=2"]],"want":null}
+{"give":[["Origin"," ht[s://a "]],"want":["Origin:  ht[s://a "]}
+{"give":[["UPGRADE","web]socket"]],"want":null}
+{"give":[["range","byte.s=?0-"]],"want":null}
+{"give":[["X-CACHE",",\"1"]],"want":["X-Cache: ,\"1"]}
+{"give":[["Allow","eq"]],"want":["Allow: eq"]}
+{"give":[["ACCEPT-CHARSET","utf-8,iso\\-.8859-1;q=0.5"]],"want":null}
+{"give":[["upgrade","websocket,"]],"want":["Upgrade: websocket"]}
+{"give":[["SEC-WEBSOCKET-PROTOCOL","1"]],"want":["Sec-WebSocket-Protocol: 1"]}
+{"give":[["If-Modified-Since","&x:\\"]],"want":null}
+{"give":[["ACCEPT-DATETIME","1:;"]],"want":["ACCEPT-DATETIME: 1:;"]}
+{"give":[["X-A","1"],["Accept","a/b"],["x-a","2"]],"want":["X-A: 1, 2","Accept: a/b"]}
+{"give":[["x-powered-by","[1"]],"want":["X-Powered-By: [1"]}
+{"give":[["X-Custom","-\""]],"want":["X-Custom: -\""]}
+{"give":[["If-Modified-Since","Sun Nov  6 08:49:37 -1994"]],"want":null}
+{"give":[["sec-websocket-extensions",""]],"want":["Sec-WebSocket-Extensions: "]}
+{"give":[["Accept","a:b;q = 0.5"]],"want":null}
+{"give":[["ACCEPT-ENCODING","gz\\i("]],"want":null}
+{"give":[["CONTENT-ENCODING","gzi."]],"want":["Content-Encoding: gzi."]}
+{"give":[["x-api-key","q"]],"want":["x-api-key: q"]}
+{"give":[["X-CUSTOM","aa "]],"want":["X-CUSTOM: aa "]}
+{"give":[["Accept-Encoding","gp"]],"want":["Accept-Encoding: gp"]}
+{"give":[["Referer","https://EXAMPE.co0/A?b=*c#d"]],"want":["Referer: https://exampe.co0/A?b=*c#d"]}
+{"give":[["Accept-Language","enUS,e?n;q=0.50"]],"want":null}
+{"give":[["If-Match","a\",W\"b\"&"]],"want":null}
+{"give":[["ACCEPT-CHARSET","utf-8,is;-8859-1q=0.5"]],"want":null}
+{"give":[["accept-encoding","gip"]],"want":["Accept-Encoding: gip"]}
+{"give":[["If-Match"," a="]],"want":null}
+{"give":[["Range","-y/tes=-500/"]],"want":null}
+{"give":[["Referer","htt*ps://xn--bcher-kva.example/"]],"want":["Referer: htt*ps://xn--bcher-kva.example/"]}
+{"give":[["allow",")GET,POT"]],"want":null}
+{"give":[["ALT-USED",""]],"want":["Alt-Used: "]}
+{"give":[["If-Range","Tue 15 Nov 1994 08:12:31 GMT:"]],"want":null}
+{"give":[["if-range","aq"]],"want":null}
+{"give":[["If-Match","#"]],"want":null}
+{"give":[["If-None-Match","\"\",W/\"b\""]],"want":["If-None-Match: \"\", W/\"b\""]}
+{"give":[["Cache-Control","no*c,ach"],["Cache-Control","max-age=1"]],"want":["Cache-Control: max-age=1, no*c, ach"]}
+{"give":[["Content-Range","byte 0-5/10"]],"want":["Content-Range: byte 0-5/10"]}
+{"give":[["x-requested-with","XMLHttpReques"]],"want":["x-requested-with: XMLHttpReques"]}
+{"give":[["strict-transport-security","a"]],"want":["Strict-Transport-Security: a"]}
+{"give":[["Content-Disposition","f*orm-qdat\\a; name=\"x\";filename=\"y z\""]],"want":null}
+{"give":[["accept-language","en-US,en;=0.50"]],"want":null}
+{"give":[["Accept","text/html;q=0.900 ,application/json;charset=utf-8,*/*;Q=0.5"]],"want":["Accept: text/html; q=0.900, application/json; charset=utf-8, */*; Q=0.5"]}
+{"give":[["TE","gzi;q=;0(.50 ,TRAILERS"]],"want":null}
+{"give":[["Authorization","Digest user&*name\"a\""]],"want":["Authorization: Digest user&*name\"a\""]}
+{"give":[["accept-charset","utf-8,iso-88?59-1;q=0.5"]],"want":null}
+{"give":[["Range","bytes = 5 -  , 7"]],"want":null}
+{"give":[["keep-alive","1"]],"want":["Keep-Alive: 1"]}
+{"give":[["Connection","\"Kee.-Alive"]],"want":null}
+{"give":[["Referer","http/://h/a%zz"]],"want":["Referer: http/://h/a%25zz"]}
+{"give":[["Referer","h-ttps://xn\\--?bcher-kva.example/"]],"want":null}
+{"give":[["Accept","a/,;flag#"]],"want":null}
+{"give":[["x-cache",""]],"want":["X-Cache: "]}
+{"give":[["Origin","http/s:///a"]],"want":["Origin: http/s:///a"]}
+{"give":[["Accept"," a/b0 "]],"want":["Accept: a/b0"]}
+{"give":[["Accept-Language","en_US"]],"want":["Accept-Language: en_US"]}
+{"give":[["Authorization","N?gotiate abc=="]],"want":null}
+{"give":[["TE","t#railers"]],"want":["TE: t#railers"]}
+{"give":[["user-agent","Mozilla/5.0 (X11; Linux x86_.4) AppleWebKit/537.36 (KHTML,like Gecko) Chrome/159.0.0.0 Safari/537.36"]],"want":["User-Agent: Mozilla/5.0 (X11; Linux x86_.4) AppleWebKit/537.36 (KHTML,like Gecko) Chrome/159.0.0.0 Safari/537.36"]}
+{"give":[["Authorization","MediaBrowser Cl=ient.\"x\", De]ice=\"y z\""]],"want":null}
+{"give":[["Referer","https://examp(le.om/ b"]],"want":null}
+{"give":[["If-Match","/a"]],"want":null}
+{"give":[["Date","Tue, 5 Nov 1994 08:12:3*1 GMT"]],"want":null}
+{"give":[["User-Agent","a)/b (x (y) z)  (q)"]],"want":null}
+{"give":[["User-Agent","]/b()d"]],"want":null}
+{"give":[["Referer","H\"(TTP:/h/<>\""]],"want":["Referer: H%22(TTP:/h/%3C%3E%22"]}
+{"give":[["Connection","close"],["Connection","]T?"]],"want":null}
+{"give":[["Cache-Control","\""]],"want":null}
+{"give":[["If-Match","a*"]],"want":null}
+{"give":[["Connection","Up:gra;e"]],"want":null}

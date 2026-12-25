@@ -1,0 +1,3 @@
+wiredin-dotnet 8474 conn0 step15 want=close:fin got=close:reset
+wiredin-dotnet6 8473 conn1 step15 want=close:fin got=close:reset
+wiredin-okhttp 8474 conn0 step15 want=c:w[goaway rst] got=c:w[goaway],c:w[rst]

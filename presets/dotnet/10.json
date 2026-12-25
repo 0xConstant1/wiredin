@@ -1,5 +1,5 @@
 {
-	"version": 2,
+	"version": 3,
 	"name": "dotnet",
 	"browser_versions": [
 		"10"
@@ -128,5 +128,6 @@
 			}
 		]
 	},
-	"stack": "dotnet"
+	"stack": "dotnet",
+	"http": "dotnet"
 }

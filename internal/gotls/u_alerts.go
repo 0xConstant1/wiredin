@@ -35,7 +35,7 @@ func (c *Conn) uHandshakeFailed(err error) {
 		return
 	}
 	kind := FailureHandshakeEOF
-	if c.u.peerClosed {
+	if c.u.peerClosed.Load() {
 		kind = FailureCloseNotifyInHandshake
 	}
 	if a, ok := c.u.stack.Alerts[kind]; ok {
@@ -46,7 +46,7 @@ func (c *Conn) uHandshakeFailed(err error) {
 // uPeerClosed is the error for the server's close_notify.
 func (c *Conn) uPeerClosed() error {
 	if c.u != nil {
-		c.u.peerClosed = true
+		c.u.peerClosed.Store(true)
 	}
 	return io.EOF
 }

@@ -1,0 +1,58 @@
+{
+	"client": "safari-more",
+	"port": 8497,
+	"conns": [
+		{
+			"port": 8497,
+			"sni": "http-safari-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.17.0.1:44254",
+			"accepted": "2026-12-25T10:16:50.055790923Z",
+			"requests": [
+				{
+					"at": 15.988,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-safari-more.lab:8497\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1\r\nAccept: */*\r\nReferer: https://http-safari-more.lab:8497/lab/page\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nAccept-Language: en-US,en;q=0.9\r\nPriority: u=3, i\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 1125.22,
+				"idle": 108.86500000000001
+			},
+			"records": [
+				457
+			]
+		},
+		{
+			"port": 8497,
+			"sni": "http-safari-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.17.0.1:43946",
+			"accepted": "2026-12-25T10:16:55.094986506Z",
+			"requests": [
+				{
+					"at": 17.316,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-safari-more.lab:8497\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1\r\nAccept: */*\r\nReferer: https://http-safari-more.lab:8497/lab/page\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nAccept-Language: en-US,en;q=0.9\r\nPriority: u=3, i\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 1055.309,
+				"idle": 36.77099999999996
+			},
+			"records": [
+				457
+			]
+		}
+	]
+}

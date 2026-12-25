@@ -243,7 +243,9 @@
 			"1": 40,
 			"2": 47,
 			"4": 51,
-			"5": 47
+			"5": 47,
+			"7": 48,
+			"8": 45
 		},
 		"Renegotiation": 1,
 		"HRRCookieAfter": 51,
@@ -263,6 +265,155 @@
 		"RenegAppData": false,
 		"RenegAppDataAbort": true,
 		"FalseStart": false,
-		"RejectBrainpoolChain": false
+		"RejectBrainpoolChain": false,
+		"LateVerify": 1,
+		"TLS13Padding": 0,
+		"CloseUserCanceled": false,
+		"FullRecords": true,
+		"Nagle": false,
+		"TicketLifetime": false
+	},
+	"HTTP": {
+		"h1": {
+			"headers": [
+				{
+					"name": "Host",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "Accept-Encoding",
+					"value": "gzip, br",
+					"kind": "default",
+					"on_caller": "append"
+				},
+				{
+					"name": "Content-Type",
+					"kind": "caller"
+				},
+				{
+					"name": "Content-Length",
+					"kind": "computed",
+					"pin": true
+				}
+			]
+		},
+		"h2": {
+			"settings": [
+				{
+					"id": "ENABLE_PUSH",
+					"value": 0
+				},
+				{
+					"id": "INITIAL_WINDOW_SIZE",
+					"value": 65535
+				}
+			],
+			"conn_window_increment": 67043329,
+			"first_stream_id": 1,
+			"pseudo_order": [
+				":method",
+				":scheme",
+				":authority",
+				":path"
+			],
+			"headers": [
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "accept-encoding",
+					"value": "gzip, br",
+					"kind": "default",
+					"on_caller": "append"
+				},
+				{
+					"name": "content-type",
+					"kind": "caller"
+				},
+				{
+					"name": "content-length",
+					"kind": "computed",
+					"pin": true
+				}
+			],
+			"hpack": {
+				"huffman": "never",
+				"index_static": [
+					[
+						2,
+						4
+					],
+					[
+						6,
+						7
+					]
+				],
+				"insert": "none",
+				"literal": "first"
+			},
+			"writes": {
+				"headers_with_body": true,
+				"data": "buffered"
+			},
+			"end_stream_alone": true,
+			"flow": {
+				"update_divisor": 8,
+				"growth": {
+					"max": 16777216
+				}
+			},
+			"ping": {
+				"burst": 4,
+				"interval_ms": 2000,
+				"payload": "count_down",
+				"carry_window_update": true
+			},
+			"goaway": {
+				"drain": "close",
+				"rules": [
+					{
+						"cause": "push_enabled",
+						"action": "ignore"
+					},
+					{
+						"cause": "push_setting",
+						"action": "ignore"
+					},
+					{
+						"cause": "stream_window",
+						"action": "fatal"
+					},
+					{
+						"cause": "stream_window_increment",
+						"action": "fatal"
+					}
+				]
+			},
+			"refused": "no_alpn"
+		},
+		"conn": {
+			"idle_timeout_ms": 75000,
+			"forget_after_ms": 30000,
+			"retry": {
+				"max_attempts": 4,
+				"h1_stale": {
+					"mode": "no_body",
+					"eof_only": true
+				},
+				"h1_new": {
+					"mode": "no_body",
+					"eof_only": true
+				}
+			}
+		},
+		"expect": {
+			"timeout_ms": 1000,
+			"body_on_success": true
+		},
+		"spelling": "dotnet"
 	}
 }

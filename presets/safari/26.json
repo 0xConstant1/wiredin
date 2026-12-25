@@ -1,8 +1,9 @@
 {
-	"version": 2,
+	"version": 3,
 	"name": "safari",
 	"browser_versions": [
-		"26"
+		"26",
+		"27"
 	],
 	"spec": {
 		"version": 1,
@@ -126,5 +127,6 @@
 			}
 		]
 	},
-	"stack": "boringssl"
+	"stack": "boringssl",
+	"http": "safari"
 }

@@ -1,0 +1,35 @@
+{
+	"client": "firefox-more",
+	"port": 8477,
+	"conns": [
+		{
+			"port": 8477,
+			"sni": "http-firefox-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.26:60432",
+			"accepted": "2026-12-25T01:00:17.475004832Z",
+			"requests": [
+				{
+					"at": 2.2,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox-more.lab:8477\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox-more.lab:8477/lab/page\r\nConnection: keep-alive\r\nCookie: a=1; session=0123456789abcdefghijklmnop\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 233.388,
+				"idle": 231.153
+			},
+			"records": [
+				450
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

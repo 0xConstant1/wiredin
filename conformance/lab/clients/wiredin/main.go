@@ -3,6 +3,12 @@
 // pooled across the URLs and share one session cache, except for oneShot
 // profiles; HTTP/2 when ALPN picks it, else HTTP/1.1. openssl makes its
 // reference client's HTTP/1.0 request.
+//
+// With LAB_HTTP set, one httpc.Client built from the profile sends every URL
+// with its reference client's caller headers, so the rest of the wire is the
+// profile's HTTP stack. script reads the words that ask for more than a GET,
+// and "hold:URL"s are sent at once, their bodies read 3 s later. LAB_HTTP=nav
+// sends the browser's navigations on its navigation stack.
 package main
 
 import (
@@ -23,8 +29,11 @@ import (
 	"time"
 
 	wiredin "github.com/0xConstant1/wiredin"
+	"github.com/0xConstant1/wiredin/httpc"
 	"golang.org/x/net/http2"
 )
+
+const _exitDelay = 100 * time.Millisecond
 
 // transport sends each request on a pooled HTTP/2 connection when the host
 // negotiated h2, else through an HTTP/1.1 transport that takes the
@@ -134,6 +143,26 @@ func main() {
 	pool := x509.NewCertPool()
 	pem, _ := os.ReadFile("/certs/ca.pem")
 	pool.AppendCertsFromPEM(pem)
+	if mode := os.Getenv("LAB_HTTP"); mode != "" {
+		if mode == "nav" {
+			name += _navSuffix
+		}
+		c, err := httpc.New(httpProfile(name), httpc.WithTLSConfig(&tls.Config{RootCAs: pool}))
+		if err != nil {
+			panic(err)
+		}
+		fetchHTTP(c, name, tag, os.Args[4:], os.Stdout)
+		time.Sleep(time.Duration(sleep) * time.Second)
+		if leaveOpen[name] {
+			// The reference runtimes take this long to exit, and what the
+			// client has yet to write (.NET's PING, OkHttp's GOAWAY after
+			// 8474's fault) leaves meanwhile.
+			time.Sleep(_exitDelay)
+			return
+		}
+		c.Close()
+		return
+	}
 	newClient := func() (*transport, *http.Client) {
 		t := newTransport(&tls.Config{RootCAs: pool, ClientSessionCache: tls.NewLRUClientSessionCache(8)}, p())
 		t.h1.DisableKeepAlives = name == "python"

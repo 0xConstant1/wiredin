@@ -13,13 +13,15 @@ import (
 
 type uRecordingConn struct {
 	net.Conn
-	mu  sync.Mutex
-	out []byte
+	mu     sync.Mutex
+	out    []byte
+	writes []int // the length of each write
 }
 
 func (c *uRecordingConn) Write(b []byte) (int, error) {
 	c.mu.Lock()
 	c.out = append(c.out, b...)
+	c.writes = append(c.writes, len(b))
 	c.mu.Unlock()
 	return c.Conn.Write(b)
 }

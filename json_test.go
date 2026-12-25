@@ -251,7 +251,8 @@ func TestProfileJSONVersion1(t *testing.T) {
 
 func TestProfileJSONNamedStack(t *testing.T) {
 	conscrypt := BoringSSL()
-	conscrypt.FalseStart, conscrypt.RejectBrainpoolChain = false, false
+	conscrypt.FalseStart, conscrypt.RejectBrainpoolChain, conscrypt.NoCloseNotify = false, false, false
+	conscrypt.Nagle, conscrypt.FullRecords = true, true
 	for name, stack := range map[string]Stack{"boringssl": BoringSSL(), "nss": NSS(), "conscrypt": conscrypt, "openssl3": OpenSSL3(), "sunjsse25": SunJSSE25(), "go": {}} {
 		b, err := MarshalProfileJSON(Profile{Name: "x", Version: "161", Spec: everyExtensionSpec, Stack: stack})
 		if err != nil {

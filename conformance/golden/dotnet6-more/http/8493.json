@@ -1,0 +1,35 @@
+{
+	"client": "dotnet6-more",
+	"port": 8493,
+	"conns": [
+		{
+			"port": 8493,
+			"sni": "http-dotnet6-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.21:35608",
+			"accepted": "2026-12-25T00:59:21.55273211Z",
+			"requests": [
+				{
+					"at": 1049.806,
+					"server_bytes": 0,
+					"head": "GET /api?t=slow HTTP/1.1\r\nHost: http-dotnet6-more.lab:8493\r\nUser-Agent: lab/dotnet/h1-slow\r\nAccept-Encoding: gzip, br\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 131225.06,
+				"idle": 174.22699999999895
+			},
+			"records": [
+				121
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

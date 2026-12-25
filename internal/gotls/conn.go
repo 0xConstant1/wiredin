@@ -184,6 +184,7 @@ type halfConn struct {
 	level         QUICEncryptionLevel // current QUIC encryption level
 	trafficSecret []byte              // current TLS 1.3 traffic secret
 	etm, nextETM  bool                // [wiredin]
+	uPad          int                 // [wiredin] Stack.TLS13Padding
 }
 
 type permanentError struct {
@@ -529,9 +530,10 @@ func (hc *halfConn) encrypt(record, payload []byte, rand io.Reader) ([]byte, err
 
 			// Encrypt the actual ContentType and replace the plaintext one.
 			record = append(record, record[0])
+			record = append(record, uZeros[:hc.uPad]...) // [wiredin]
 			record[0] = byte(recordTypeApplicationData)
 
-			n := len(payload) + 1 + c.Overhead()
+			n := len(record) - recordHeaderLen + c.Overhead() // [wiredin] with the padding
 			record[3] = byte(n >> 8)
 			record[4] = byte(n)
 
@@ -910,7 +912,7 @@ const (
 // In the interests of simplicity and determinism, this code does not attempt
 // to reset the record size once the connection is idle, however.
 func (c *Conn) maxPayloadSizeForWrite(typ recordType) int {
-	if c.config.DynamicRecordSizingDisabled || typ != recordTypeApplicationData {
+	if c.config.DynamicRecordSizingDisabled || typ != recordTypeApplicationData || c.uFullRecords() { // [wiredin]
 		return maxPlaintext
 	}
 
@@ -1316,9 +1318,11 @@ func (c *Conn) handleRenegotiation() error {
 	defer c.handshakeMutex.Unlock()
 
 	c.isHandshakeComplete.Store(false)
+	c.uHandshakeStarts() // [wiredin]
 	if c.handshakeErr = c.clientHandshake(context.Background()); c.handshakeErr == nil {
 		c.handshakes++
 	}
+	c.handshakeErr = c.uRenegotiationEnds(c.handshakeErr) // [wiredin]
 	return c.handshakeErr
 }
 
@@ -1467,14 +1471,18 @@ func (c *Conn) Close() error {
 		// being used to break the Write and/or clean up resources and
 		// avoid sending the alertCloseNotify, which may block
 		// waiting on handshakeMutex or the c.out mutex.
+		c.uAbortHandshake() // [wiredin]
 		return c.conn.Close()
 	}
 
+	c.uAbortHandshake() // [wiredin]
 	var alertErr error
 	if c.isHandshakeComplete.Load() && c.uCloseNotify() { // [wiredin]
-		if err := c.closeNotify(); err != nil {
+		if err := c.uSendClose(); err != nil { // [wiredin]
 			alertErr = fmt.Errorf("tls: failed to send closeNotify alert (but connection was closed anyway): %w", err)
 		}
+	} else if err := c.uCloseInHandshake(); err != nil { // [wiredin]
+		alertErr = fmt.Errorf("tls: failed to send closeNotify alert (but connection was closed anyway): %w", err) // [wiredin]
 	}
 
 	if err := c.conn.Close(); err != nil {
@@ -1564,6 +1572,7 @@ func (c *Conn) handshakeContext(ctx context.Context) (ret error) {
 	} else if ctx.Done() != nil {
 		// Close the connection if ctx is canceled before the function returns.
 		stop := context.AfterFunc(ctx, func() {
+			c.uContextDone(ctx) // [wiredin]
 			_ = c.conn.Close()
 		})
 		defer func() {
@@ -1587,6 +1596,7 @@ func (c *Conn) handshakeContext(ctx context.Context) (ret error) {
 	c.in.Lock()
 	defer c.in.Unlock()
 
+	c.uHandshakeStarts() // [wiredin]
 	c.handshakeErr = c.handshakeFn(handshakeCtx)
 	c.uHandshakeEnded(c.handshakeErr) // [wiredin]
 	if c.handshakeErr == nil {
@@ -1596,6 +1606,7 @@ func (c *Conn) handshakeContext(ctx context.Context) (ret error) {
 		// alert that might be left in the buffer.
 		c.flush()
 	}
+	c.handshakeErr = c.uFirstHandshakeEnds(c.handshakeErr) // [wiredin]
 
 	if c.handshakeErr == nil && !c.isHandshakeComplete.Load() {
 		c.handshakeErr = errors.New("tls: internal error: handshake should have had a result")

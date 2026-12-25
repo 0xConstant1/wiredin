@@ -262,6 +262,752 @@
 		"RenegAppData": false,
 		"RenegAppDataAbort": false,
 		"FalseStart": true,
-		"RejectBrainpoolChain": true
+		"RejectBrainpoolChain": true,
+		"LateVerify": 0,
+		"TLS13Padding": 0,
+		"CloseUserCanceled": false,
+		"FullRecords": false,
+		"Nagle": false,
+		"TicketLifetime": false
+	},
+	"HTTP": {
+		"h1": {
+			"headers": [
+				{
+					"name": "Host",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Authorization",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Cache-Control",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Content-Type",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "If-Match",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "If-Modified-Since",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "If-None-Match",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "If-Range",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "If-Unmodified-Since",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Last-Event-ID",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Pragma",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Range",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Accept",
+					"value": "*/*",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Origin",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Sec-Fetch-Dest",
+					"value": "empty",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Referer",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Sec-Fetch-Site",
+					"value": "same-origin",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Sec-Fetch-Mode",
+					"value": "cors",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "User-Agent",
+					"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Content-Length",
+					"kind": "computed",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Accept-Language",
+					"value": "en-US,en;q=0.9",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Priority",
+					"value": "u=3, i",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Accept-Encoding",
+					"value": "gzip, deflate, br, zstd",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Cookie",
+					"kind": "caller"
+				},
+				{
+					"name": "Connection",
+					"value": "keep-alive",
+					"kind": "default",
+					"pin": true
+				}
+			],
+			"case": "template",
+			"body_write": "apart",
+			"last_notifies": true,
+			"body_headers": [
+				{
+					"name": "Host",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Authorization",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Cache-Control",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Content-Type",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "If-Match",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "If-Modified-Since",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "If-None-Match",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "If-Range",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "If-Unmodified-Since",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Last-Event-ID",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Pragma",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Range",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Accept",
+					"value": "*/*",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Origin",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Sec-Fetch-Dest",
+					"value": "empty",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "User-Agent",
+					"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Referer",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Sec-Fetch-Site",
+					"value": "same-origin",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Sec-Fetch-Mode",
+					"value": "cors",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Content-Length",
+					"kind": "computed",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Accept-Language",
+					"value": "en-US,en;q=0.9",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Priority",
+					"value": "u=3, i",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Accept-Encoding",
+					"value": "gzip, deflate, br, zstd",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Cookie",
+					"kind": "caller"
+				},
+				{
+					"name": "Connection",
+					"value": "keep-alive",
+					"kind": "default",
+					"pin": true
+				}
+			]
+		},
+		"h2": {
+			"settings": [
+				{
+					"id": "ENABLE_PUSH",
+					"value": 0
+				},
+				{
+					"id": "MAX_CONCURRENT_STREAMS",
+					"value": 100
+				},
+				{
+					"id": "INITIAL_WINDOW_SIZE",
+					"value": 2097152
+				},
+				{
+					"id": "NO_RFC7540_PRIORITIES",
+					"value": 1
+				}
+			],
+			"conn_window_increment": 10420225,
+			"first_stream_id": 1,
+			"pseudo_order": [
+				":method",
+				":scheme",
+				":authority",
+				":path"
+			],
+			"headers": [
+				{
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "authorization",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "cache-control",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "content-type",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "if-match",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "if-modified-since",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "if-none-match",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "if-range",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "if-unmodified-since",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "last-event-id",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "pragma",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "range",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "accept",
+					"value": "*/*",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "origin",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "sec-fetch-dest",
+					"value": "empty",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "referer",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "sec-fetch-site",
+					"value": "same-origin",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "sec-fetch-mode",
+					"value": "cors",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "user-agent",
+					"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "content-length",
+					"kind": "computed",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "accept-language",
+					"value": "en-US,en;q=0.9",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "priority",
+					"value": "u=3, i",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "accept-encoding",
+					"value": "gzip, deflate, br, zstd",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "cookie",
+					"kind": "caller"
+				}
+			],
+			"body_headers": [
+				{
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "authorization",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "cache-control",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "content-type",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "if-match",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "if-modified-since",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "if-none-match",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "if-range",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "if-unmodified-since",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "last-event-id",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "pragma",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "range",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "accept",
+					"value": "*/*",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "origin",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "sec-fetch-dest",
+					"value": "empty",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "user-agent",
+					"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "referer",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "sec-fetch-site",
+					"value": "same-origin",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "sec-fetch-mode",
+					"value": "cors",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "content-length",
+					"kind": "computed",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "accept-language",
+					"value": "en-US,en;q=0.9",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "priority",
+					"value": "u=3, i",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "accept-encoding",
+					"value": "gzip, deflate, br, zstd",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "cookie",
+					"kind": "caller"
+				}
+			],
+			"hpack": {
+				"huffman": "shorter",
+				"index_static": [
+					[
+						1,
+						61
+					]
+				],
+				"insert": "all",
+				"never": [
+					"authorization"
+				],
+				"no_index": [
+					":path",
+					"age",
+					"content-length",
+					"etag",
+					"if-modified-since",
+					"if-none-match",
+					"location",
+					"set-cookie"
+				],
+				"literal": "first",
+				"announce_unchanged": true,
+				"never_short_cookies": true,
+				"max_entry_percent": 75
+			},
+			"writes": {
+				"request_with_preface": true,
+				"headers_with_body": true
+			},
+			"empty_body_in_headers": true,
+			"flow": {
+				"stream_update": 500000
+			},
+			"goaway": {
+				"drain": "close",
+				"on_error": "goaway",
+				"rules": [
+					{
+						"cause": "data_too_large",
+						"debug": "too large frame size"
+					},
+					{
+						"cause": "frame_too_large",
+						"debug": "too large frame size"
+					},
+					{
+						"cause": "data_stream_id",
+						"debug": "DATA: stream_id == 0"
+					},
+					{
+						"cause": "headers_stream_id",
+						"debug": "request HEADERS: stream_id == 0"
+					},
+					{
+						"cause": "settings_stream_id",
+						"action": "cancel"
+					},
+					{
+						"cause": "ping_stream_id",
+						"action": "cancel"
+					},
+					{
+						"cause": "window_increment",
+						"debug": "WINDOW_UPDATE: window_size_increment == 0"
+					},
+					{
+						"cause": "stream_window_increment",
+						"action": "cancel"
+					},
+					{
+						"cause": "padding",
+						"debug": "DATA: invalid padding"
+					},
+					{
+						"cause": "header_block",
+						"debug": "unexpected non-CONTINUATION frame or stream_id is invalid"
+					},
+					{
+						"cause": "continuation",
+						"debug": "CONTINUATION: unexpected"
+					},
+					{
+						"cause": "preface",
+						"debug": "SETTINGS expected"
+					},
+					{
+						"cause": "push_enabled",
+						"debug": "SETTINGS: server attempted to enable push"
+					},
+					{
+						"cause": "push_setting",
+						"debug": "SETTINGS: invalid SETTINGS_ENBLE_PUSH"
+					},
+					{
+						"cause": "window_setting",
+						"debug": "SETTINGS: too large SETTINGS_INITIAL_WINDOW_SIZE"
+					},
+					{
+						"cause": "frame_size_setting",
+						"debug": "SETTINGS: invalid SETTINGS_MAX_FRAME_SIZE"
+					},
+					{
+						"cause": "stream_window",
+						"action": "cancel"
+					},
+					{
+						"cause": "push",
+						"action": "cancel"
+					}
+				]
+			},
+			"h1_required": "request",
+			"split_cookies": true,
+			"idle": {
+				"timeout_ms": 240000,
+				"h1_required": {
+					"unused_ms": 2000,
+					"used_ms": 45000,
+					"max_unanswered": 6
+				}
+			}
+		},
+		"conn": {
+			"idle_timeout_ms": 29000,
+			"hangup": "at_once",
+			"close_resets": true,
+			"retry": {
+				"max_attempts": 4,
+				"h1_stale": {
+					"mode": "safe"
+				},
+				"h2_stale": {
+					"mode": "safe"
+				},
+				"h2_reset": {
+					"mode": "safe"
+				},
+				"conn_error": {
+					"mode": "safe"
+				},
+				"conn_error_causes": [
+					"preface",
+					"push"
+				]
+			}
+		}
 	}
 }

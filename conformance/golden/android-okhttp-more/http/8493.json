@@ -1,0 +1,35 @@
+{
+	"client": "android-okhttp-more",
+	"port": 8493,
+	"conns": [
+		{
+			"port": 8493,
+			"sni": "http-android-okhttp-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "127.0.0.1:38390",
+			"accepted": "2026-12-25T12:55:40.8875088Z",
+			"requests": [
+				{
+					"at": 97.613,
+					"server_bytes": 0,
+					"head": "GET /api?t=slow HTTP/1.1\r\nHost: http-android-okhttp-more.lab:8493\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\nUser-Agent: okhttp/5.5.1\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 130622.732,
+				"idle": 522.4049999999988
+			},
+			"records": [
+				142
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

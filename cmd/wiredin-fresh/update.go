@@ -18,7 +18,7 @@ import (
 	"github.com/0xConstant1/wiredin"
 )
 
-// presetFile is a file under presets/, in profile JSON version 2.
+// presetFile is a file under presets/, in profile JSON.
 type presetFile struct {
 	Version         int             `json:"version"`
 	Name            string          `json:"name"`
@@ -26,6 +26,7 @@ type presetFile struct {
 	Captured        []string        `json:"captured,omitempty"`
 	Spec            json.RawMessage `json:"spec"`
 	Stack           json.RawMessage `json:"stack"`
+	HTTP            json.RawMessage `json:"http,omitempty"`
 }
 
 // Result is what Update did.
@@ -115,7 +116,10 @@ func Update(repo, browser, dir string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	f := presetFile{Version: 2, Name: browser, BrowserVersions: []string{major}, Captured: []string{full}, Spec: specJSON, Stack: newest.file.Stack}
+	f := presetFile{
+		Version: newest.file.Version, Name: browser, BrowserVersions: []string{major}, Captured: []string{full},
+		Spec: specJSON, Stack: newest.file.Stack, HTTP: newest.file.HTTP,
+	}
 	path := filepath.Join(repo, "presets", browser, major+".json")
 	if err := writeJSON(path, f); err != nil {
 		return Result{}, err

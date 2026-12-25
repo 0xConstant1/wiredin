@@ -1,0 +1,64 @@
+{
+	"client": "okhttp-more",
+	"port": 8495,
+	"conns": [
+		{
+			"port": 8495,
+			"sni": "http-okhttp-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.22:50220",
+			"accepted": "2026-12-25T00:59:24.454321519Z",
+			"requests": [
+				{
+					"at": 187.106,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nUser-Agent: lab/okhttp/tls12-again\r\nHost: http-okhttp-more.lab:8495\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 187.255,
+				"idle": 0
+			},
+			"records": [
+				144
+			],
+			"writes": [
+				1
+			]
+		},
+		{
+			"port": 8495,
+			"sni": "http-okhttp-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.22:50230",
+			"accepted": "2026-12-25T00:59:24.645913085Z",
+			"requests": [
+				{
+					"at": 75.664,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nUser-Agent: lab/okhttp/tls12-again\r\nHost: http-okhttp-more.lab:8495\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 75.731,
+				"idle": 0
+			},
+			"records": [
+				144
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

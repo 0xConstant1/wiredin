@@ -1,0 +1,90 @@
+{
+	"client": "python",
+	"port": 8479,
+	"conns": [
+		{
+			"port": 8479,
+			"sni": "http-python.lab",
+			"offered": [
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:59564",
+			"accepted": "2026-12-11T23:55:25.152222341Z",
+			"requests": [
+				{
+					"at": 2.098,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nAccept-Encoding: identity\r\nHost: http-python.lab:8479\r\nUser-Agent: lab/python/h2-refused\r\nConnection: close\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 2.125,
+				"idle": 0.0009999999999998899
+			},
+			"records": [
+				137
+			],
+			"writes": [
+				1
+			]
+		},
+		{
+			"port": 8479,
+			"sni": "http-python.lab",
+			"offered": [
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:59570",
+			"accepted": "2026-12-11T23:55:25.155887998Z",
+			"requests": [
+				{
+					"at": 1.696,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nAccept-Encoding: identity\r\nHost: http-python.lab:8479\r\nUser-Agent: lab/python/h2-refused\r\nConnection: close\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 1.717,
+				"idle": 0
+			},
+			"records": [
+				137
+			],
+			"writes": [
+				1
+			]
+		},
+		{
+			"port": 8479,
+			"sni": "http-python.lab",
+			"offered": [
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.21.0.3:59584",
+			"accepted": "2026-12-11T23:55:25.15883797Z",
+			"requests": [
+				{
+					"at": 1.733,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nAccept-Encoding: identity\r\nHost: http-python.lab:8479\r\nUser-Agent: lab/python/h2-refused\r\nConnection: close\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 1.755,
+				"idle": 0
+			},
+			"records": [
+				137
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

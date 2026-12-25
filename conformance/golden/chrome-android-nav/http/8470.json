@@ -1,0 +1,735 @@
+{
+	"client": "chrome-android-nav",
+	"port": 8470,
+	"conns": [
+		{
+			"port": 8470,
+			"sni": "http-chrome-android-nav.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.17.0.1:33116",
+			"accepted": "2026-12-25T10:13:17.676035061Z",
+			"frames": [
+				{
+					"at": 25.354,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 25.357,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 25.448,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 493,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 255
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-chrome-android-nav.lab:8470",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/lab/tap/0",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 24,
+							"name": "cache-control",
+							"value": "max-age=0",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?1",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Android\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "upgrade-insecure-requests",
+							"value": "1",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "none",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "navigate",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-user",
+							"value": "?1",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "document",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=0, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 30.017,
+					"server_bytes": 6125,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1203.081,
+					"server_bytes": 6125,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 3,
+					"len": 69,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 255
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 76,
+							"name": ":authority",
+							"value": "http-chrome-android-nav.lab:8470"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/lab/tap/1",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\""
+						},
+						{
+							"rep": "indexed",
+							"index": 73,
+							"name": "sec-ch-ua-mobile",
+							"value": "?1"
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": "sec-ch-ua-platform",
+							"value": "\"Android\""
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "upgrade-insecure-requests",
+							"value": "1"
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "accept",
+							"value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+						},
+						{
+							"rep": "incremental",
+							"index": 68,
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "sec-fetch-mode",
+							"value": "navigate"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "sec-fetch-user",
+							"value": "?1"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "sec-fetch-dest",
+							"value": "document"
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome-android-nav.lab:8470/lab/tap/0",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "priority",
+							"value": "u=0, i"
+						}
+					]
+				},
+				{
+					"at": 1992.843,
+					"server_bytes": 12203,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 5,
+					"len": 89,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 255
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 78,
+							"name": ":authority",
+							"value": "http-chrome-android-nav.lab:8470"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/lab/tap/2",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 76,
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\""
+						},
+						{
+							"rep": "indexed",
+							"index": 75,
+							"name": "sec-ch-ua-mobile",
+							"value": "?1"
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": "sec-ch-ua-platform",
+							"value": "\"Android\""
+						},
+						{
+							"rep": "indexed",
+							"index": 73,
+							"name": "upgrade-insecure-requests",
+							"value": "1"
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "accept",
+							"value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "sec-fetch-mode",
+							"value": "navigate"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "sec-fetch-user",
+							"value": "?1"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "sec-fetch-dest",
+							"value": "document"
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome-android-nav.lab:8470/lab/tap/1",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "incremental",
+							"index": 32,
+							"name": "cookie",
+							"value": "a=1",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 32,
+							"name": "cookie",
+							"value": "session=0123456789abcdefghijklmnop",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "priority",
+							"value": "u=0, i"
+						}
+					]
+				},
+				{
+					"at": 2524.749,
+					"server_bytes": 18281,
+					"type": "HEADERS",
+					"flags": 36,
+					"stream": 7,
+					"len": 120,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 255
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 3,
+							"name": ":method",
+							"value": "POST"
+						},
+						{
+							"rep": "indexed",
+							"index": 81,
+							"name": ":authority",
+							"value": "http-chrome-android-nav.lab:8470"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/lab/tap/3",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 28,
+							"name": "content-length",
+							"value": "5"
+						},
+						{
+							"rep": "indexed",
+							"index": 81,
+							"name": "cache-control",
+							"value": "max-age=0"
+						},
+						{
+							"rep": "indexed",
+							"index": 80,
+							"name": "sec-ch-ua",
+							"value": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\""
+						},
+						{
+							"rep": "indexed",
+							"index": 79,
+							"name": "sec-ch-ua-mobile",
+							"value": "?1"
+						},
+						{
+							"rep": "indexed",
+							"index": 78,
+							"name": "sec-ch-ua-platform",
+							"value": "\"Android\""
+						},
+						{
+							"rep": "indexed",
+							"index": 77,
+							"name": "upgrade-insecure-requests",
+							"value": "1"
+						},
+						{
+							"rep": "incremental",
+							"index": 31,
+							"name": "content-type",
+							"value": "application/x-www-form-urlencoded",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 77,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36"
+						},
+						{
+							"rep": "incremental",
+							"name": "origin",
+							"value": "https://http-chrome-android-nav.lab:8470",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 77,
+							"name": "accept",
+							"value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 75,
+							"name": "sec-fetch-mode",
+							"value": "navigate"
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": "sec-fetch-user",
+							"value": "?1"
+						},
+						{
+							"rep": "indexed",
+							"index": 73,
+							"name": "sec-fetch-dest",
+							"value": "document"
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-chrome-android-nav.lab:8470/lab/tap/2",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 73,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "cookie",
+							"value": "a=1"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "cookie",
+							"value": "session=0123456789abcdefghijklmnop"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "priority",
+							"value": "u=0, i"
+						}
+					]
+				},
+				{
+					"at": 2524.804,
+					"server_bytes": 18281,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 7,
+					"len": 5
+				}
+			],
+			"server": [
+				{
+					"at": 25.304,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 25.383,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 25.69,
+					"end": 6125,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 26
+				},
+				{
+					"at": 25.69,
+					"end": 6125,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 6057
+				},
+				{
+					"at": 1203.243,
+					"end": 12203,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 1203.243,
+					"end": 12203,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 6057
+				},
+				{
+					"at": 1992.993,
+					"end": 18281,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 3
+				},
+				{
+					"at": 1992.993,
+					"end": 18281,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 5,
+					"len": 6057
+				},
+				{
+					"at": 2524.927,
+					"end": 24372,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 5
+				},
+				{
+					"at": 2524.927,
+					"end": 24372,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 7,
+					"len": 3
+				},
+				{
+					"at": 2524.927,
+					"end": 24372,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 7,
+					"len": 6057
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 54617.667,
+				"idle": 0
+			},
+			"records": [
+				70,
+				502,
+				9,
+				78,
+				98,
+				129,
+				14
+			]
+		}
+	]
+}

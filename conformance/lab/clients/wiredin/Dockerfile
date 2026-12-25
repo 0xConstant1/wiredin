@@ -1,5 +1,5 @@
 # The wiredin presets as the local checkout builds them.
-FROM golang:1.27.4-alpine AS build
+FROM golang:1.27.5-alpine AS build
 COPY --from=wiredinsrc . /wiredin
 WORKDIR /src
 COPY go.mod go.sum *.go ./
