@@ -8,7 +8,7 @@
 #
 # capture-http.sh [ref] [browser] [wiredin] [wiredin-browser] [nav]
 # [wiredin-nav] [idle] [wiredin-idle] [more] [wiredin-more]
-# [wiredin-device]: ref runs the ci reference clients,
+# [wiredin-device] [wiredin-android]: ref runs the ci reference clients,
 # browser Chrome and Firefox, wiredin the wiredin-<profile> clients on httpc
 # for the ci profiles, and wiredin-browser those for chrome and firefox; all
 # four by default. nav runs the browsers' navigations (chrome-nav,
@@ -23,6 +23,8 @@
 # sets after them, and LAB_MODES=more leaves out the runs that take minutes.
 # wiredin-device runs all of those for the profiles whose references are
 # devices (capture-device.sh), safari alone of them idle, at once.
+# wiredin-android runs all but the navigations for android-okhttp, whose
+# reference is an app (clients/android/capture.sh).
 set -e
 cd "$(dirname "$0")"
 P="--profile clients --profile browsers --profile http"
@@ -41,7 +43,7 @@ for s in $SETS; do
     browser|nav) BUILD="$BUILD $BROWSERS" ;;
     idle) BUILD="$BUILD $CI $BROWSERS" ;;
     more) BUILD="$BUILD $MORE python $BROWSERS" ;;
-    wiredin|wiredin-browser|wiredin-nav|wiredin-idle|wiredin-more|wiredin-device) BUILD="$BUILD wiredin" ;;
+    wiredin|wiredin-browser|wiredin-nav|wiredin-idle|wiredin-more|wiredin-device|wiredin-android) BUILD="$BUILD wiredin" ;;
     *) echo "unknown set $s" >&2; exit 2 ;;
   esac
 done
@@ -113,6 +115,15 @@ for s in $SETS; do
         done
       done
       docker compose $P run --rm -T -e LAB_HTTP=idle -e LAB_IDLE=$IDLE -e LAB_PROFILE=safari wiredin > results/clients/wiredin-safari.idle.log 2>&1 &
+      ;;
+    wiredin-android)
+      # In the app's order, as more and wait both open 8478.
+      for m in 1 more; do
+        docker compose $P run --rm -T -e LAB_HTTP=$m -e LAB_PROFILE=android-okhttp wiredin > results/clients/wiredin-android-okhttp.$m.http.log 2>&1
+      done
+      for m in wait idle; do
+        docker compose $P run --rm -T -e LAB_HTTP=$m -e LAB_IDLE=$IDLE -e LAB_PROFILE=android-okhttp wiredin > results/clients/wiredin-android-okhttp.$m.http.log 2>&1 &
+      done
       ;;
     wiredin-browser)
       for p in $BROWSERS; do

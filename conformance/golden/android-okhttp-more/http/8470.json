@@ -1,0 +1,226 @@
+{
+	"client": "android-okhttp-more",
+	"port": 8470,
+	"conns": [
+		{
+			"port": 8470,
+			"sni": "http-android-okhttp-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "127.0.0.1:59364",
+			"accepted": "2026-12-25T12:55:10.3835551Z",
+			"frames": [
+				{
+					"at": 35.063,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 35.16,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 35.485,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 84,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-android-okhttp-more.lab:8470",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 32,
+							"name": "cookie",
+							"value": "a=1; session=0123456789abcdefghijklmnop",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "okhttp/5.5.1",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 47.842,
+					"server_bytes": 58,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 108.626,
+					"server_bytes": 58,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 5,
+					"len": 16,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": ":authority",
+							"value": "http-android-okhttp-more.lab:8470"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "cookie",
+							"value": "a=1; session=0123456789abcdefghijklmnop"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "accept-encoding",
+							"value": "gzip"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "user-agent",
+							"value": "okhttp/5.5.1"
+						}
+					]
+				}
+			],
+			"server": [
+				{
+					"at": 22.843,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 35.259,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 35.585,
+					"end": 58,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 35.585,
+					"end": 58,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 108.802,
+					"end": 82,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 3
+				},
+				{
+					"at": 108.802,
+					"end": 82,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 5,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 628.459,
+				"idle": 519.6569999999999
+			},
+			"records": [
+				24,
+				15,
+				13,
+				93,
+				9,
+				25
+			],
+			"writes": [
+				4,
+				1,
+				1
+			]
+		}
+	]
+}

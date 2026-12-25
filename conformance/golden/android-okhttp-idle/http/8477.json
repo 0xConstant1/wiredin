@@ -1,0 +1,42 @@
+{
+	"client": "android-okhttp-idle",
+	"port": 8477,
+	"conns": [
+		{
+			"port": 8477,
+			"sni": "http-android-okhttp-idle.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "127.0.0.1:46868",
+			"accepted": "2026-12-25T12:55:41.1175431Z",
+			"requests": [
+				{
+					"at": 98.213,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-android-okhttp-idle.lab:8477\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\nUser-Agent: okhttp/5.5.1\r\n\r\n"
+				},
+				{
+					"at": 115.697,
+					"server_bytes": 67,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-android-okhttp-idle.lab:8477\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\nUser-Agent: okhttp/5.5.1\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 300130.216,
+				"idle": 300014.45
+			},
+			"records": [
+				142,
+				142
+			],
+			"writes": [
+				1,
+				1
+			]
+		}
+	]
+}

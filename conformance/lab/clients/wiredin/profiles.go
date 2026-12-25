@@ -65,6 +65,7 @@ var profiles = map[string]func() wiredin.Profile{
 	"safari":  wiredin.Safari,
 
 	"chrome-android": wiredin.ChromeAndroid,
+	"android-okhttp": wiredin.Android,
 
 	"dotnet":  preset("dotnet-10"),
 	"dotnet6": preset("dotnet-6"),
@@ -109,6 +110,6 @@ func httpProfile(name string) wiredin.Profile {
 // curl process per URL do.
 var oneShot = map[string]bool{"python": true, "curl": true, "openssl": true}
 
-// The .NET and JVM reference processes exit with their pooled connections
+// The .NET, JVM and Android reference processes exit with their pooled connections
 // still open.
-var leaveOpen = map[string]bool{"dotnet": true, "dotnet6": true, "okhttp": true}
+var leaveOpen = map[string]bool{"dotnet": true, "dotnet6": true, "okhttp": true, "android-okhttp": true}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="lab.okhttp">
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <application android:label="lab" android:networkSecurityConfig="@xml/network_security_config"/>
+  <instrumentation android:name="lab.okhttp.Client" android:targetPackage="lab.okhttp"/>
+</manifest>

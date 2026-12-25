@@ -29,5 +29,8 @@
   "safari": {"device": "safari"},
   "safari-more": {"device": "safari-more"},
   "safari-nav": {"device": "safari-nav"},
-  "safari-idle": {"device": "safari-idle"}
+  "safari-idle": {"device": "safari-idle"},
+  "android-okhttp": {"android": "android-okhttp"},
+  "android-okhttp-more": {"android": "android-okhttp-more"},
+  "android-okhttp-idle": {"android": "android-okhttp-idle"}
 }

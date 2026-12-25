@@ -1,0 +1,65 @@
+{
+	"client": "android-okhttp-more",
+	"port": 8495,
+	"conns": [
+		{
+			"port": 8495,
+			"sni": "http-android-okhttp-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "127.0.0.1:47730",
+			"accepted": "2026-12-25T12:55:09.4286267Z",
+			"requests": [
+				{
+					"at": 39.919,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-android-okhttp-more.lab:8495\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\nUser-Agent: okhttp/5.5.1\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 40.02,
+				"idle": 0.012000000000000455
+			},
+			"records": [
+				142
+			],
+			"writes": [
+				1
+			]
+		},
+		{
+			"port": 8495,
+			"sni": "http-android-okhttp-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"resumed": true,
+			"remote": "127.0.0.1:47736",
+			"accepted": "2026-12-25T12:55:09.4962989Z",
+			"requests": [
+				{
+					"at": 69.176,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-android-okhttp-more.lab:8495\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\nUser-Agent: okhttp/5.5.1\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 69.314,
+				"idle": 0.009999999999990905
+			},
+			"records": [
+				142
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

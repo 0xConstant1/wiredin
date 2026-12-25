@@ -16,7 +16,7 @@ import (
 
 // _labUA is the client name in the User-Agent each reference lab client sends,
 // lab/<name>/<tag>: the .NET 6 run builds the .NET 10 client's source, which
-// writes lab/dotnet.
+// writes lab/dotnet. The Android app leaves OkHttp's own.
 var _labUA = map[string]string{
 	"dotnet":  "dotnet",
 	"dotnet6": "dotnet",
@@ -104,8 +104,9 @@ func (s *script) request(word string) (*httpc.Request, error) {
 	case strings.HasSuffix(s.name, _navSuffix):
 		return s.navigate(word)
 	}
-	header := []httpc.Field{
-		{Name: "User-Agent", Value: fmt.Sprintf("lab/%s/%s", _labUA[s.name], s.tag)},
+	var header []httpc.Field
+	if ua, ok := _labUA[s.name]; ok {
+		header = append(header, httpc.Field{Name: "User-Agent", Value: fmt.Sprintf("lab/%s/%s", ua, s.tag)})
 	}
 	curl := s.name == "curl"
 	how, raw := cutWord(word)
@@ -353,7 +354,7 @@ func (s *script) timeout(word string) time.Duration {
 	switch {
 	case s.tag == "h1-slow":
 		return _slowTimeout
-	case s.name == "okhttp" && strings.HasPrefix(word, "expect:"):
+	case strings.HasSuffix(s.name, "okhttp") && strings.HasPrefix(word, "expect:"):
 		return _okHTTPReadTimeout
 	}
 	return _timeout

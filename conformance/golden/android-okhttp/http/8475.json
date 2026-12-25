@@ -1,0 +1,167 @@
+{
+	"client": "android-okhttp",
+	"port": 8475,
+	"conns": [
+		{
+			"port": 8475,
+			"sni": "http-android-okhttp.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "127.0.0.1:56794",
+			"accepted": "2026-12-25T12:54:42.2148125Z",
+			"frames": [
+				{
+					"at": 38.374,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 4,
+							"value": 16777216
+						}
+					]
+				},
+				{
+					"at": 38.525,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 16711681
+				},
+				{
+					"at": 38.72,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 51,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-android-okhttp.lab:8475",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "okhttp/5.5.1",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 52.095,
+					"server_bytes": 103,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 109.345,
+					"server_bytes": 103,
+					"type": "RST_STREAM",
+					"stream": 2,
+					"len": 4,
+					"error": "CANCEL"
+				}
+			],
+			"server": [
+				{
+					"at": 26.378,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 38.624,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 38.832,
+					"end": 103,
+					"type": "PUSH_PROMISE",
+					"flags": 4,
+					"stream": 3,
+					"len": 36,
+					"promised": 2
+				},
+				{
+					"at": 38.832,
+					"end": 103,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 13
+				},
+				{
+					"at": 38.832,
+					"end": 103,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 562.922,
+				"idle": 453.577
+			},
+			"records": [
+				24,
+				15,
+				13,
+				60,
+				9,
+				13
+			],
+			"writes": [
+				4,
+				1,
+				1
+			]
+		}
+	]
+}

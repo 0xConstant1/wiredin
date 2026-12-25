@@ -52,6 +52,9 @@ and compares them.
   client whose span holds the connection, else to one within a second of
   it.
 
+- `android-okhttp` (`lab/clients/android`): OkHttp 5.5 in an Android app, on the platform's
+  Conscrypt, whose reference for `Android()` is captured in an emulator (see Android).
+
 ## Probes
 
 | port | probe |
@@ -271,6 +274,26 @@ HTTP_1_1_REQUIRED and 330 s of silence. `transcript.ParseConns` reads its pcapng
 no goldens; `TestMergeSafariOrder`, `TestH1RequiredPing` and `TestCloseResets` hold what
 they showed.
 
+### Android
+
+`lab/clients/android` is an app that runs `tests.sh`'s HTTP runs on OkHttp 5.5, each in a process of
+its own, against an `httpprobe` on the device itself. It needs a device adb can root, so an
+emulator with a system image that has no Google Play:
+
+```sh
+export JAVA_HOME=<JDK 17>
+sh lab/clients/android/build.sh <sdk> "$PWD/lab/results/device/certs/ca.pem" "$PWD/lab/results/android"
+ADB=<sdk>/platform-tools/adb sh lab/clients/android/capture.sh emulator-5554   # about 8 minutes
+go run ./cmd/conformance record -layer http -lab lab
+go run ./cmd/conformance golden -layer http -lab lab -tier android
+```
+
+`sh lab/capture-http.sh wiredin-android`, `record` and `diff -layer http -lab lab -tier android
+-baseline baseline-http-android.txt` then compare wiredin with it. The goldens come from Android 17's image (Conscrypt 370399999). The
+app's hello equals `testdata/stacks/android-okhttp.hex`, a phone's, but for the server name,
+given the group list `Client.java` sets: the image's Conscrypt leaves X25519MLKEM768 out by
+default. It is an app of the lab's own, so its User-Agent is OkHttp's.
+
 A device's tap run begins with `warned:`, a page reloaded behind the
 certificate warning, or `hop:`, a link from another port.
 
@@ -385,6 +408,11 @@ None shows in every run. The `more`, `nav` and `idle` tiers need no baseline.
   resets them, as `capture-native.ps1` showed; the relay made that a FIN.
 - `wiredin-safari-more 8490`: Safari PINGs a connection whose stream was reset with
   HTTP_1_1_REQUIRED every 2 s. So does the stack, but the lab client closes sooner.
+
+`baseline-http-android.txt` holds writes Nagle's algorithm joins or not (8474, 8478) and which of
+two frames that cross is seen first (8485), on which the app's own runs differ as well.
+
+The lines of `baseline-http.txt` and `baseline-http-browser.txt`:
 
 - `wiredin-okhttp 8474`: GOAWAY and RST_STREAM are two writes in both, which
   Nagle's algorithm sometimes joins.

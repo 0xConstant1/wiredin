@@ -1,0 +1,39 @@
+{
+	"client": "android-okhttp-more",
+	"port": 8499,
+	"conns": [
+		{
+			"port": 8499,
+			"sni": "http-android-okhttp-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "127.0.0.1:43512",
+			"accepted": "2026-12-25T12:55:11.3332778Z",
+			"requests": [
+				{
+					"at": 77.438,
+					"server_bytes": 0,
+					"head": "POST /api?t=post HTTP/1.1\r\nExpect: 100-continue\r\nContent-Type: application/octet-stream\r\nContent-Length: 1024\r\nHost: http-android-okhttp-more.lab:8499\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\nUser-Agent: okhttp/5.5.1\r\n\r\n",
+					"body": "length",
+					"body_len": 1024
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 912.434,
+				"idle": 519.472
+			},
+			"records": [
+				227,
+				1024
+			],
+			"writes": [
+				1,
+				1
+			]
+		}
+	]
+}
