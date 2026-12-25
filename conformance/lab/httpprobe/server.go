@@ -193,11 +193,16 @@ func recordKey(rec *transcript.HTTPConn) string {
 	return fmt.Sprintf("%s-%d", name, rec.Port)
 }
 
+// save writes rec under its final name only once it is whole, so a reader never
+// sees part of one.
 func (s *server) save(rec transcript.HTTPConn, n int) {
 	file := filepath.Join(s.out, fmt.Sprintf("%s-%d.json", recordKey(&rec), n))
 	b, err := json.MarshalIndent(rec, "", "\t")
 	if err == nil {
-		err = os.WriteFile(file, append(b, '\n'), 0o644)
+		err = os.WriteFile(file+".tmp", append(b, '\n'), 0o644)
+	}
+	if err == nil {
+		err = os.Rename(file+".tmp", file)
 	}
 	if err != nil {
 		fmt.Fprintf(s.log, "%s: %v\n", file, err)
