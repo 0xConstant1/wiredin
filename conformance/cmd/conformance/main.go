@@ -49,7 +49,7 @@ var _layers = map[string]layer{
 	},
 }
 
-const _usage = "usage: conformance record|golden|diff [-layer tls|http] -lab <dir> ... | steps [-layer http] <transcript.json> | compare [-layer http] <transcripts A> <transcripts B>"
+const _usage = "usage: conformance record|golden|diff [-layer tls|http] -lab <dir> ... | steps [-layer http] <transcript.json> | compare [-layer http] <transcripts A> <transcripts B> | device -lab <dir> <capture> <client>"
 
 func run(args []string, stdout io.Writer) int {
 	if len(args) == 0 {
@@ -79,6 +79,8 @@ func run(args []string, stdout io.Writer) int {
 		err = steps(l, fs.Arg(0), stdout)
 	case args[0] == "compare" && fs.NArg() == 2:
 		code, err = compareRuns(l, fs.Arg(0), fs.Arg(1), stdout)
+	case args[0] == "device" && fs.NArg() == 2:
+		err = recordDevice(*lab, fs.Arg(0), fs.Arg(1), stdout)
 	case fs.NArg() > 0:
 		fmt.Fprintln(stdout, _usage)
 		return 2

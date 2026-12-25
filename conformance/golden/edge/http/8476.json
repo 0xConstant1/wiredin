@@ -1,0 +1,58 @@
+{
+	"client": "edge",
+	"port": 8476,
+	"conns": [
+		{
+			"port": 8476,
+			"sni": "http-edge.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.17.0.1:42128",
+			"accepted": "2026-12-25T10:11:58.458050127Z",
+			"requests": [
+				{
+					"at": 1.775,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-edge.lab:8476\r\nConnection: keep-alive\r\nsec-ch-ua-platform: \"Windows\"\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0\r\nsec-ch-ua: \"Microsoft Edge\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?0\r\nAccept: */*\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Dest: empty\r\nReferer: https://http-edge.lab:8476/lab/page\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 1.842,
+				"idle": 0
+			},
+			"records": [
+				550
+			]
+		},
+		{
+			"port": 8476,
+			"sni": "http-edge.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.17.0.1:42146",
+			"accepted": "2026-12-25T10:11:58.466049928Z",
+			"requests": [
+				{
+					"at": 1.961,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-edge.lab:8476\r\nConnection: keep-alive\r\nsec-ch-ua-platform: \"Windows\"\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0\r\nsec-ch-ua: \"Microsoft Edge\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?0\r\nAccept: */*\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Dest: empty\r\nReferer: https://http-edge.lab:8476/lab/page\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 2.008,
+				"idle": 0
+			},
+			"records": [
+				550
+			]
+		}
+	]
+}

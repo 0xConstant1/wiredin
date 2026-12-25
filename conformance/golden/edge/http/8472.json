@@ -1,0 +1,527 @@
+{
+	"client": "edge",
+	"port": 8472,
+	"conns": [
+		{
+			"port": 8472,
+			"sni": "http-edge.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.17.0.1:34408",
+			"accepted": "2026-12-25T10:11:56.970033301Z",
+			"frames": [
+				{
+					"at": 1.996,
+					"server_bytes": 21,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 6291456
+						},
+						{
+							"id": 6,
+							"value": 262144
+						}
+					]
+				},
+				{
+					"at": 2.019,
+					"server_bytes": 21,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 15663105
+				},
+				{
+					"at": 2.216,
+					"server_bytes": 30,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 1,
+					"len": 364,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-edge.lab:8472",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Windows\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Microsoft Edge\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-edge.lab:8472/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 2.609,
+					"server_bytes": 79,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 3.33,
+					"server_bytes": 79,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 4.567,
+					"server_bytes": 79,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 3,
+					"len": 368,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "size_update"
+						},
+						{
+							"rep": "size_update",
+							"size": 1024
+						},
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-edge.lab:8472",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-platform",
+							"value": "\"Windows\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua",
+							"value": "\"Microsoft Edge\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-ch-ua-mobile",
+							"value": "?0",
+							"huffman_name": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-edge.lab:8472/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=1, i",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 6.511,
+					"server_bytes": 103,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 5,
+					"len": 30,
+					"priority": {
+						"dep": 0,
+						"exclusive": true,
+						"weight": 219
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": ":authority",
+							"value": "http-edge.lab:8472"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 73,
+							"name": "sec-ch-ua-platform",
+							"value": "\"Windows\""
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "sec-ch-ua",
+							"value": "\"Microsoft Edge\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\""
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "sec-ch-ua-mobile",
+							"value": "?0"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "sec-fetch-mode",
+							"value": "cors"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "sec-fetch-dest",
+							"value": "empty"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "referer",
+							"value": "https://http-edge.lab:8472/lab/page"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "priority",
+							"value": "u=1, i"
+						}
+					]
+				}
+			],
+			"server": [
+				{
+					"at": 1.952,
+					"end": 21,
+					"type": "SETTINGS",
+					"len": 12,
+					"settings": [
+						{
+							"id": 1,
+							"value": 0
+						},
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 2.043,
+					"end": 30,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 2.317,
+					"end": 79,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 2.317,
+					"end": 79,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 1,
+							"value": 1024
+						}
+					]
+				},
+				{
+					"at": 2.317,
+					"end": 79,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 3
+				},
+				{
+					"at": 4.671,
+					"end": 103,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 4.671,
+					"end": 103,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 6.601,
+					"end": 127,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 3
+				},
+				{
+					"at": 6.601,
+					"end": 127,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 5,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 533589.857,
+				"idle": 0
+			},
+			"records": [
+				70,
+				373,
+				9,
+				9,
+				377,
+				39
+			]
+		}
+	]
+}

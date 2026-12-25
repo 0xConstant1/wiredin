@@ -323,7 +323,7 @@ func (c *h2conn) applySettings(settings []transcript.H2Setting) {
 
 func (c *h2conn) open(id uint32, method, path string) *h2stream {
 	st := &h2stream{id: id, window: c.peerWindow}
-	c.rec.Page = c.rec.Page || len(c.order) == 0 && path == _pagePath
+	c.rec.Page = c.rec.Page || len(c.order) == 0 && isPage(path)
 	c.streams[id] = st
 	c.order = append(c.order, id)
 	switch {

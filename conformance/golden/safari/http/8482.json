@@ -1,0 +1,38 @@
+{
+	"client": "safari",
+	"port": 8482,
+	"conns": [
+		{
+			"port": 8482,
+			"sni": "http-safari.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.17.0.1:51970",
+			"accepted": "2026-12-25T10:15:58.664131697Z",
+			"requests": [
+				{
+					"at": 17.402,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-safari.lab:8482\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1\r\nAccept: */*\r\nReferer: https://http-safari.lab:8482/lab/page\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nAccept-Language: en-US,en;q=0.9\r\nPriority: u=3, i\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\n\r\n"
+				},
+				{
+					"at": 29.116,
+					"server_bytes": 67,
+					"head": "POST /api?t=post HTTP/1.1\r\nHost: http-safari.lab:8482\r\nAccept: */*\r\nContent-Type: application/octet-stream\r\nOrigin: https://http-safari.lab:8482\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nUser-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1\r\nReferer: https://http-safari.lab:8482/lab/page\r\nSec-Fetch-Dest: empty\r\nContent-Length: 1024\r\nAccept-Language: en-US,en;q=0.9\r\nPriority: u=3, i\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 29.125,
+				"idle": 0.009000000000000341
+			},
+			"records": [
+				457,
+				557
+			]
+		}
+	]
+}

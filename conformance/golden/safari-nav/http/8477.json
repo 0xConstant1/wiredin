@@ -1,0 +1,53 @@
+{
+	"client": "safari-nav",
+	"port": 8477,
+	"conns": [
+		{
+			"port": 8477,
+			"sni": "http-safari-nav.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.17.0.1:37148",
+			"accepted": "2026-12-25T10:15:14.856773135Z",
+			"requests": [
+				{
+					"at": 15.558,
+					"server_bytes": 0,
+					"head": "GET /lab/tap/0 HTTP/1.1\r\nHost: http-safari-nav.lab:8477\r\nSec-Fetch-Dest: document\r\nUser-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\nReferer: \r\nSec-Fetch-Site: cross-site\r\nSec-Fetch-Mode: navigate\r\nAccept-Language: en-US,en;q=0.9\r\nPriority: u=0, i\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\n\r\n"
+				},
+				{
+					"at": 1354.989,
+					"server_bytes": 6138,
+					"head": "GET /lab/tap/1 HTTP/1.1\r\nHost: http-safari-nav.lab:8477\r\nSec-Fetch-Dest: document\r\nUser-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\nReferer: https://http-safari-nav.lab:8477/lab/tap/0\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: navigate\r\nAccept-Language: en-US,en;q=0.9\r\nPriority: u=0, i\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\n\r\n"
+				},
+				{
+					"at": 2104.952,
+					"server_bytes": 12276,
+					"head": "GET /lab/tap/2 HTTP/1.1\r\nHost: http-safari-nav.lab:8477\r\nSec-Fetch-Dest: document\r\nUser-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\nReferer: https://http-safari-nav.lab:8477/lab/tap/1\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: navigate\r\nAccept-Language: en-US,en;q=0.9\r\nPriority: u=0, i\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nCookie: a=1; session=0123456789abcdefghijklmnop\r\nConnection: keep-alive\r\n\r\n"
+				},
+				{
+					"at": 2870.936,
+					"server_bytes": 18414,
+					"head": "POST /lab/tap/3 HTTP/1.1\r\nHost: http-safari-nav.lab:8477\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\nContent-Type: application/x-www-form-urlencoded\r\nOrigin: https://http-safari-nav.lab:8477\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: navigate\r\nUser-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1\r\nReferer: https://http-safari-nav.lab:8477/lab/tap/2\r\nSec-Fetch-Dest: document\r\nContent-Length: 5\r\nAccept-Language: en-US,en;q=0.9\r\nPriority: u=0, i\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nCookie: a=1; session=0123456789abcdefghijklmnop\r\nConnection: keep-alive\r\n\r\n",
+					"body": "length",
+					"body_len": 5
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 31899.18,
+				"idle": 0
+			},
+			"records": [
+				484,
+				522,
+				571,
+				677,
+				5
+			]
+		}
+	]
+}

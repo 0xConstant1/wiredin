@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/tls"
+	_ "embed"
 	"strings"
 	"time"
 
@@ -146,10 +147,22 @@ const (
 	// connection of their own, and marks the record Page. Its icon link
 	// stops the browser from asking for /favicon.ico.
 	_pagePath = "/lab/page"
+	// _devicePath is the same for a device no driver steers: _devicePage,
+	// whose script does the fetching. _tapPrefix paths get it too, as
+	// navigations of the device's user.
+	_devicePath = "/lab/device"
+	_tapPrefix  = "/lab/tap/"
 	// _navHost ends the server names of the clients that navigate.
 	_navHost = "-nav.lab"
 	_page    = `<!doctype html><link rel="icon" href="data:,"><title>lab</title>`
 )
+
+//go:embed device.html
+var _devicePage []byte
+
+// isPage reports whether path, as a connection's first request, loads the
+// page a browser fetches from.
+func isPage(path string) bool { return path == _pagePath || path == _devicePath }
 
 // response is the content type and body the probe answers path with. A
 // browser that navigates to it (http-<client>-nav.lab) gets the page, padded
@@ -158,6 +171,8 @@ const (
 func response(sni, path string) (string, []byte) {
 	big := strings.HasPrefix(path, _bigPrefix)
 	switch {
+	case path == _devicePath, strings.HasPrefix(path, _tapPrefix):
+		return "text/html; charset=utf-8", _devicePage
 	case big && strings.HasSuffix(sni, _navHost):
 		return "text/html", append([]byte(_page), bytes.Repeat([]byte(" "), _bigSize-len(_page))...)
 	case big:

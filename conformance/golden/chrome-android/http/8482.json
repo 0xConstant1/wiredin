@@ -1,0 +1,67 @@
+{
+	"client": "chrome-android",
+	"port": 8482,
+	"conns": [
+		{
+			"port": 8482,
+			"sni": "http-chrome-android.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.17.0.1:41404",
+			"accepted": "2026-12-25T10:13:31.727425306Z",
+			"requests": [
+				{
+					"at": 12.427,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-chrome-android.lab:8482\r\nConnection: keep-alive\r\nsec-ch-ua-platform: \"Android\"\r\nUser-Agent: Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?1\r\nAccept: */*\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Dest: empty\r\nReferer: https://http-chrome-android.lab:8482/lab/page\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
+				},
+				{
+					"at": 30.617,
+					"server_bytes": 67,
+					"head": "POST /api?t=post HTTP/1.1\r\nHost: http-chrome-android.lab:8482\r\nConnection: keep-alive\r\nContent-Length: 1024\r\nsec-ch-ua-platform: \"Android\"\r\nUser-Agent: Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\ncontent-type: application/octet-stream\r\nsec-ch-ua-mobile: ?1\r\nAccept: */*\r\nOrigin: https://http-chrome-android.lab:8482\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Dest: empty\r\nReferer: https://http-chrome-android.lab:8482/lab/page\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 30.625,
+				"idle": 0.007999999999999119
+			},
+			"records": [
+				559,
+				660
+			]
+		},
+		{
+			"port": 8482,
+			"sni": "http-chrome-android.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.17.0.1:41414",
+			"accepted": "2026-12-25T10:13:31.788891274Z",
+			"requests": [
+				{
+					"at": 9.359,
+					"server_bytes": 0,
+					"head": "POST /api?t=post HTTP/1.1\r\nHost: http-chrome-android.lab:8482\r\nConnection: keep-alive\r\nContent-Length: 1024\r\nsec-ch-ua-platform: \"Android\"\r\nUser-Agent: Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\ncontent-type: application/octet-stream\r\nsec-ch-ua-mobile: ?1\r\nAccept: */*\r\nOrigin: https://http-chrome-android.lab:8482\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Dest: empty\r\nReferer: https://http-chrome-android.lab:8482/lab/page\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n",
+					"body": "length",
+					"body_len": 1024
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 40502.788,
+				"idle": 0
+			},
+			"records": [
+				660,
+				1024
+			]
+		}
+	]
+}

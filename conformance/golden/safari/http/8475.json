@@ -1,0 +1,886 @@
+{
+	"client": "safari",
+	"port": 8475,
+	"conns": [
+		{
+			"port": 8475,
+			"sni": "http-safari.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.17.0.1:45944",
+			"accepted": "2026-12-25T10:15:43.159441888Z",
+			"frames": [
+				{
+					"at": 17.638,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 3,
+							"value": 100
+						},
+						{
+							"id": 4,
+							"value": 2097152
+						},
+						{
+							"id": 9,
+							"value": 1
+						}
+					]
+				},
+				{
+					"at": 17.665,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 10420225
+				},
+				{
+					"at": 17.75,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 1,
+					"len": 268,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-safari.lab:8475",
+							"huffman_value": true
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-safari.lab:8475/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=3, i",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 20.938,
+					"server_bytes": 96,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 26.549,
+					"server_bytes": 96,
+					"type": "RST_STREAM",
+					"stream": 1,
+					"len": 4,
+					"error": "NO_ERROR"
+				},
+				{
+					"at": 26.577,
+					"server_bytes": 96,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "NO_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 15.384,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 17.725,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 17.835,
+					"end": 96,
+					"type": "PUSH_PROMISE",
+					"flags": 4,
+					"stream": 1,
+					"len": 29,
+					"promised": 2
+				},
+				{
+					"at": 17.835,
+					"end": 96,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 17.835,
+					"end": 96,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 27.024,
+				"idle": 0.4469999999999992
+			},
+			"records": [
+				347,
+				9,
+				30
+			]
+		},
+		{
+			"port": 8475,
+			"sni": "http-safari.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.17.0.1:45952",
+			"accepted": "2026-12-25T10:15:43.189146099Z",
+			"frames": [
+				{
+					"at": 8.677,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 3,
+							"value": 100
+						},
+						{
+							"id": 4,
+							"value": 2097152
+						},
+						{
+							"id": 9,
+							"value": 1
+						}
+					]
+				},
+				{
+					"at": 8.704,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 10420225
+				},
+				{
+					"at": 8.796,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 1,
+					"len": 268,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-safari.lab:8475",
+							"huffman_value": true
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-safari.lab:8475/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=3, i",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 12.679,
+					"server_bytes": 96,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 18.877,
+					"server_bytes": 96,
+					"type": "RST_STREAM",
+					"stream": 1,
+					"len": 4,
+					"error": "NO_ERROR"
+				},
+				{
+					"at": 18.905,
+					"server_bytes": 96,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "NO_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 7.002,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 8.764,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 8.887,
+					"end": 96,
+					"type": "PUSH_PROMISE",
+					"flags": 4,
+					"stream": 1,
+					"len": 29,
+					"promised": 2
+				},
+				{
+					"at": 8.887,
+					"end": 96,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 8.887,
+					"end": 96,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 20.135,
+				"idle": 1.2300000000000004
+			},
+			"records": [
+				347,
+				9,
+				30
+			]
+		},
+		{
+			"port": 8475,
+			"sni": "http-safari.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.17.0.1:45968",
+			"accepted": "2026-12-25T10:15:43.21420892Z",
+			"frames": [
+				{
+					"at": 7.763,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 3,
+							"value": 100
+						},
+						{
+							"id": 4,
+							"value": 2097152
+						},
+						{
+							"id": 9,
+							"value": 1
+						}
+					]
+				},
+				{
+					"at": 7.791,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 10420225
+				},
+				{
+					"at": 7.878,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 1,
+					"len": 268,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-safari.lab:8475",
+							"huffman_value": true
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-safari.lab:8475/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=3, i",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 10.693,
+					"server_bytes": 96,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 15.295,
+					"server_bytes": 96,
+					"type": "RST_STREAM",
+					"stream": 1,
+					"len": 4,
+					"error": "NO_ERROR"
+				},
+				{
+					"at": 15.325,
+					"server_bytes": 96,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "NO_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 6.596,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 7.848,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 7.999,
+					"end": 96,
+					"type": "PUSH_PROMISE",
+					"flags": 4,
+					"stream": 1,
+					"len": 29,
+					"promised": 2
+				},
+				{
+					"at": 7.999,
+					"end": 96,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 7.999,
+					"end": 96,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 16.132,
+				"idle": 0.8070000000000022
+			},
+			"records": [
+				347,
+				9,
+				30
+			]
+		},
+		{
+			"port": 8475,
+			"sni": "http-safari.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.17.0.1:45972",
+			"accepted": "2026-12-25T10:15:43.233588816Z",
+			"frames": [
+				{
+					"at": 7.882,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 3,
+							"value": 100
+						},
+						{
+							"id": 4,
+							"value": 2097152
+						},
+						{
+							"id": 9,
+							"value": 1
+						}
+					]
+				},
+				{
+					"at": 7.906,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 10420225
+				},
+				{
+					"at": 7.972,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 1,
+					"len": 268,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-safari.lab:8475",
+							"huffman_value": true
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-safari.lab:8475/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=3, i",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 11.1,
+					"server_bytes": 96,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 13.053,
+					"server_bytes": 96,
+					"type": "RST_STREAM",
+					"stream": 1,
+					"len": 4,
+					"error": "NO_ERROR"
+				},
+				{
+					"at": 13.081,
+					"server_bytes": 96,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "NO_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 7.825,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 7.948,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 8.064,
+					"end": 96,
+					"type": "PUSH_PROMISE",
+					"flags": 4,
+					"stream": 1,
+					"len": 29,
+					"promised": 2
+				},
+				{
+					"at": 8.064,
+					"end": 96,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 8.064,
+					"end": 96,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 14.101,
+				"idle": 1.0200000000000014
+			},
+			"records": [
+				347,
+				9,
+				30
+			]
+		}
+	]
+}

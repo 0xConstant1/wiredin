@@ -19,5 +19,15 @@
   "okhttp-more":  {"more": "okhttp-more"},
   "curl-more":    {"more": "curl-more"},
   "chrome-more":  {"more": "chrome-more"},
-  "firefox-more": {"more": "firefox-more"}
+  "firefox-more": {"more": "firefox-more"},
+  "edge": {"device": "edge"},
+  "edge-more": {"device": "edge-more"},
+  "edge-nav": {"device": "edge-nav"},
+  "chrome-android": {"device": "chrome-android"},
+  "chrome-android-more": {"device": "chrome-android-more"},
+  "chrome-android-nav": {"device": "chrome-android-nav"},
+  "safari": {"device": "safari"},
+  "safari-more": {"device": "safari-more"},
+  "safari-nav": {"device": "safari-nav"},
+  "safari-idle": {"device": "safari-idle"}
 }

@@ -1,0 +1,151 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width">
+<link rel="icon" href="data:,">
+<title>wiredin capture</title>
+<style>
+body { font: 18px/1.5 system-ui, sans-serif; margin: 2em auto; max-width: 32em; padding: 0 1em }
+a, button { display: block; width: 100%; box-sizing: border-box; padding: 1em; font: inherit; text-align: center;
+  background: #06c; color: #fff; border: 0; border-radius: 8px; text-decoration: none }
+</style>
+<h1>wiredin capture</h1>
+<p id="say">Loading</p>
+<div id="tap"></div>
+<script>
+// A device's walk through the probes (lab/capture-device.sh). A few taps make
+// its navigations; then /lab/device fetches each run's URLs, as drive.py does
+// in the lab's browsers, and moves on to the next run's port. The fragment,
+// which no request carries, holds the run's number and what came of the
+// fetches before it.
+const base = location.port - location.port % 1000 - 8000;
+const origin = port => `https://${location.hostname}:${base + port}`;
+const say = text => { document.getElementById("say").textContent = text; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const COOKIES = ["a=1", "session=0123456789abcdefghijklmnop"];
+const setCookies = () => COOKIES.forEach(c => { document.cookie = c + "; path=/"; });
+const dropCookies = () => COOKIES.forEach(c => { document.cookie = c.split("=")[0] + "=; path=/; max-age=0"; });
+
+const GET = "/api?t=caps", POST = "post:/api?t=post";
+const FAULTS = ["ping-size", "settings-ack-len", "data-too-large", "headers-too-large", "data-stream-0",
+  "headers-stream-0", "settings-on-stream", "ping-on-stream", "window-zero", "data-padding",
+  "continuation-alone", "headers-cut", "hpack-index", "hpack-size", "hpack-truncated", "settings-push-1",
+  "settings-push-2", "settings-window", "settings-max-frame", "window-overflow", "stream-window-overflow",
+  "stream-window-zero"];
+// Ports from 8500 up are capture-device.sh's second doors to a probe, so that
+// each run has an origin of its own.
+const RUNS = [
+  [8470, GET, GET, POST, "/big"],
+  [8471, GET, GET],
+  [8472, GET, GET, GET],
+  [8473, GET, GET],
+  [8474, GET],
+  [8475, GET],
+  [8476, GET, GET],
+  [8477, GET, POST, GET],
+  [8479, GET, GET, GET],
+  [8480, GET, GET],
+  [8481, GET, POST],
+  [8482, GET, POST],
+  [8483, ...FAULTS.map(f => "/err/" + f)],
+  [8484, GET],
+  [8485, GET, POST],
+  [8486, GET, GET],
+  [8489, "hold:/a", "hold:/b", "hold:/c", "hold:/d"],
+  [8490, GET, GET, POST],
+  [8491, GET, POST],
+  [8492, GET, GET],
+  [8495, GET, GET],
+  [8496, GET, "wait:5", GET],
+  [8497, GET, "wait:5", GET],
+  [8498, GET, GET, GET],
+  [8500, "len0:/a", "len5:/b", "len50:/c", "len500:/d"],
+  [8501, "cookies:", GET, GET],
+  [8502, "cookies:", GET],
+  [8478, GET, GET],
+];
+const RESULTS = 8506, IDLE_H1 = 8505, IDLE_MINUTES = 7, GIVE_UP = 45000;
+
+async function body(response) {
+  const r = await response;
+  return `${r.status}/${(await r.arrayBuffer()).byteLength}`;
+}
+
+async function outcome(promise) {
+  try {
+    return await Promise.race([promise, sleep(GIVE_UP).then(() => "timeout")]);
+  } catch (e) {
+    return String(e).slice(0, 40);
+  }
+}
+
+async function run(words) {
+  const out = [], held = [];
+  for (const w of words) {
+    const [, word, arg] = w.match(/^(?:([a-z0-9]+):)?(.*)$/);
+    if (word === "wait") {
+      await sleep(1000 * arg);
+    } else if (word === "cookies") {
+      setCookies();
+    } else if (word === "hold") {
+      held.push(fetch(arg));
+    } else if (word) {
+      const size = word === "post" ? 1024 : Number(word.slice(3));
+      out.push(await outcome(body(fetch(arg, {method: "POST",
+        headers: {"content-type": "application/octet-stream"}, body: new Uint8Array(size)}))));
+    } else {
+      out.push(await outcome(body(fetch(arg, {}))));
+    }
+  }
+  // A blocked thread takes no body octets, so they stay in the network stack.
+  for (const end = Date.now() + 3000; held.length && Date.now() < end;);
+  for (const h of held) out.push(await outcome(body(h)));
+  return out;
+}
+
+async function auto() {
+  // Kept only while the page shows; a browser may refuse it.
+  try { await navigator.wakeLock.request("screen"); } catch {}
+  const state = location.hash ? JSON.parse(decodeURIComponent(location.hash.slice(1))) : {i: 0, got: []};
+  const [port, ...words] = RUNS[state.i];
+  say(`Step ${state.i + 1} of ${RUNS.length}. Keep this page open and the screen on.`);
+  dropCookies();
+  await sleep(300);
+  state.got.push([port, ...await run(words)]);
+  dropCookies();
+  if (++state.i < RUNS.length) {
+    location.replace(origin(RUNS[state.i][0]) + "/lab/device#" + encodeURIComponent(JSON.stringify(state)));
+    return;
+  }
+  const results = encodeURIComponent(JSON.stringify({ua: navigator.userAgent, got: state.got}));
+  await outcome(fetch(`${origin(RESULTS)}/lab/results?${results}`, {mode: "no-cors"}));
+  await outcome(fetch(origin(IDLE_H1) + GET, {mode: "no-cors"}));
+  for (let left = IDLE_MINUTES * 60; left > 0; left -= 5) {
+    say(`The main capture is done. Keep this page open and the screen on for ${Math.ceil(left / 60)} more minutes, to see when idle connections close.`);
+    await sleep(5000);
+  }
+  say("All done. You can close this page.");
+}
+
+// The taps: a link, a link with cookies, a form, over HTTP/2 and then HTTP/1.1.
+function taps() {
+  const h1 = location.port - base === 8504;
+  const step = Number(location.pathname.split("/").pop()) || 0;
+  say(`Tap ${step + 1 + (h1 ? 4 : 0)} of 8.`);
+  const tap = document.getElementById("tap");
+  if (step === 2) {
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = "/lab/tap/3";
+    form.innerHTML = `<input type="hidden" name="q" value="lab"><button>Next</button>`;
+    tap.append(form);
+    return;
+  }
+  dropCookies();
+  const link = document.createElement("a");
+  link.textContent = "Next";
+  link.href = step < 2 ? `/lab/tap/${step + 1}` : h1 ? origin(RUNS[0][0]) + "/lab/device" : origin(8504) + "/lab/tap/0";
+  if (step === 1) setCookies();
+  tap.append(link);
+}
+
+if (location.pathname === "/lab/device") auto(); else taps();
+</script>

@@ -1,0 +1,584 @@
+{
+	"client": "safari-nav",
+	"port": 8470,
+	"conns": [
+		{
+			"port": 8470,
+			"sni": "http-safari-nav.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.17.0.1:59242",
+			"accepted": "2026-12-25T10:15:05.569064228Z",
+			"frames": [
+				{
+					"at": 10.973,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 3,
+							"value": 100
+						},
+						{
+							"id": 4,
+							"value": 2097152
+						},
+						{
+							"id": 9,
+							"value": 1
+						}
+					]
+				},
+				{
+					"at": 10.996,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 10420225
+				},
+				{
+					"at": 11.073,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 1,
+					"len": 287,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-safari-nav.lab:8470",
+							"huffman_value": true
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/lab/tap/0",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "document",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 51,
+							"name": "referer"
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "cross-site",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "navigate",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=0, i",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 15.094,
+					"server_bytes": 6125,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 1052.915,
+					"server_bytes": 6125,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 59,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": ":authority",
+							"value": "http-safari-nav.lab:8470"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/lab/tap/1",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "sec-fetch-dest",
+							"value": "document"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "accept",
+							"value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-safari-nav.lab:8470/lab/tap/0",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 67,
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "sec-fetch-mode",
+							"value": "navigate"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "priority",
+							"value": "u=0, i"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						}
+					]
+				},
+				{
+					"at": 1718.578,
+					"server_bytes": 12203,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 5,
+					"len": 80,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": ":authority",
+							"value": "http-safari-nav.lab:8470"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/lab/tap/2",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "sec-fetch-dest",
+							"value": "document"
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "accept",
+							"value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-safari-nav.lab:8470/lab/tap/1",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "sec-fetch-mode",
+							"value": "navigate"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "priority",
+							"value": "u=0, i"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "never",
+							"index": 32,
+							"name": "cookie",
+							"value": "a=1",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 32,
+							"name": "cookie",
+							"value": "session=0123456789abcdefghijklmnop",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 2173.497,
+					"server_bytes": 18281,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 7,
+					"len": 114,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 3,
+							"name": ":method",
+							"value": "POST"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": ":authority",
+							"value": "http-safari-nav.lab:8470"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/lab/tap/3",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "accept",
+							"value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+						},
+						{
+							"rep": "incremental",
+							"index": 31,
+							"name": "content-type",
+							"value": "application/x-www-form-urlencoded",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "origin",
+							"value": "https://http-safari-nav.lab:8470",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "sec-fetch-mode",
+							"value": "navigate"
+						},
+						{
+							"rep": "indexed",
+							"index": 74,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1"
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-safari-nav.lab:8470/lab/tap/2",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 76,
+							"name": "sec-fetch-dest",
+							"value": "document"
+						},
+						{
+							"rep": "without",
+							"index": 28,
+							"name": "content-length",
+							"value": "5"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "priority",
+							"value": "u=0, i"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "never",
+							"index": 32,
+							"name": "cookie",
+							"value": "a=1",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "cookie",
+							"value": "session=0123456789abcdefghijklmnop"
+						}
+					]
+				},
+				{
+					"at": 2173.558,
+					"server_bytes": 18281,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 7,
+					"len": 5
+				}
+			],
+			"server": [
+				{
+					"at": 9.796,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 11.044,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 11.258,
+					"end": 6125,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 26
+				},
+				{
+					"at": 11.258,
+					"end": 6125,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 6057
+				},
+				{
+					"at": 1053.234,
+					"end": 12203,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 3,
+					"len": 3
+				},
+				{
+					"at": 1053.234,
+					"end": 12203,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 3,
+					"len": 6057
+				},
+				{
+					"at": 1718.741,
+					"end": 18281,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 3
+				},
+				{
+					"at": 1718.741,
+					"end": 18281,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 5,
+					"len": 6057
+				},
+				{
+					"at": 2173.721,
+					"end": 24372,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 5
+				},
+				{
+					"at": 2173.721,
+					"end": 24372,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 7,
+					"len": 3
+				},
+				{
+					"at": 2173.721,
+					"end": 24372,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 7,
+					"len": 6057
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 242426.112,
+				"idle": 0
+			},
+			"records": [
+				366,
+				9,
+				68,
+				89,
+				137
+			]
+		}
+	]
+}

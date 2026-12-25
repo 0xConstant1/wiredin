@@ -1,0 +1,4177 @@
+{
+	"client": "safari-more",
+	"port": 8490,
+	"conns": [
+		{
+			"port": 8490,
+			"sni": "http-safari-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.17.0.1:58434",
+			"accepted": "2026-12-25T10:16:31.47832489Z",
+			"frames": [
+				{
+					"at": 19.388,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 3,
+							"value": 100
+						},
+						{
+							"id": 4,
+							"value": 2097152
+						},
+						{
+							"id": 9,
+							"value": 1
+						}
+					]
+				},
+				{
+					"at": 19.416,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 10420225
+				},
+				{
+					"at": 19.511,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 1,
+					"len": 268,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-safari-more.lab:8490",
+							"huffman_value": true
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-safari-more.lab:8490/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=3, i",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 22.455,
+					"server_bytes": 37,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 47.335,
+					"server_bytes": 37,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 3,
+					"len": 22,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": ":authority",
+							"value": "http-safari-more.lab:8490"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "sec-fetch-dest",
+							"value": "empty"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "referer",
+							"value": "https://http-safari-more.lab:8490/lab/page"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "sec-fetch-mode",
+							"value": "cors"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "priority",
+							"value": "u=3, i"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						}
+					]
+				},
+				{
+					"at": 58.842,
+					"server_bytes": 50,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 5,
+					"len": 74,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 3,
+							"name": ":method",
+							"value": "POST"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": ":authority",
+							"value": "http-safari-more.lab:8490"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/api?t=post",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "incremental",
+							"index": 31,
+							"name": "content-type",
+							"value": "application/octet-stream",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "origin",
+							"value": "https://http-safari-more.lab:8490",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "sec-fetch-mode",
+							"value": "cors"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "referer",
+							"value": "https://http-safari-more.lab:8490/lab/page"
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": "sec-fetch-dest",
+							"value": "empty"
+						},
+						{
+							"rep": "without",
+							"index": 28,
+							"name": "content-length",
+							"value": "1024",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "priority",
+							"value": "u=3, i"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						}
+					]
+				},
+				{
+					"at": 58.884,
+					"server_bytes": 50,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 5,
+					"len": 1024
+				},
+				{
+					"at": 2094.063,
+					"server_bytes": 76,
+					"type": "PING",
+					"len": 8,
+					"ping": "0000000000000000"
+				},
+				{
+					"at": 4103.734,
+					"server_bytes": 93,
+					"type": "PING",
+					"len": 8,
+					"ping": "0100000000000000"
+				},
+				{
+					"at": 6116.49,
+					"server_bytes": 110,
+					"type": "PING",
+					"len": 8,
+					"ping": "0200000000000000"
+				},
+				{
+					"at": 8123.858,
+					"server_bytes": 127,
+					"type": "PING",
+					"len": 8,
+					"ping": "0300000000000000"
+				},
+				{
+					"at": 10036.911,
+					"server_bytes": 144,
+					"type": "PING",
+					"len": 8,
+					"ping": "0400000000000000"
+				},
+				{
+					"at": 12053.314,
+					"server_bytes": 161,
+					"type": "PING",
+					"len": 8,
+					"ping": "0500000000000000"
+				},
+				{
+					"at": 14153.603,
+					"server_bytes": 178,
+					"type": "PING",
+					"len": 8,
+					"ping": "0600000000000000"
+				},
+				{
+					"at": 16111.24,
+					"server_bytes": 195,
+					"type": "PING",
+					"len": 8,
+					"ping": "0700000000000000"
+				},
+				{
+					"at": 18193.579,
+					"server_bytes": 212,
+					"type": "PING",
+					"len": 8,
+					"ping": "0800000000000000"
+				},
+				{
+					"at": 20446,
+					"server_bytes": 229,
+					"type": "PING",
+					"len": 8,
+					"ping": "0900000000000000"
+				},
+				{
+					"at": 22331.848,
+					"server_bytes": 246,
+					"type": "PING",
+					"len": 8,
+					"ping": "0a00000000000000"
+				},
+				{
+					"at": 24670.268,
+					"server_bytes": 263,
+					"type": "PING",
+					"len": 8,
+					"ping": "0b00000000000000"
+				},
+				{
+					"at": 26258.468,
+					"server_bytes": 280,
+					"type": "PING",
+					"len": 8,
+					"ping": "0c00000000000000"
+				},
+				{
+					"at": 28469.377,
+					"server_bytes": 297,
+					"type": "PING",
+					"len": 8,
+					"ping": "0d00000000000000"
+				},
+				{
+					"at": 30339.909,
+					"server_bytes": 314,
+					"type": "PING",
+					"len": 8,
+					"ping": "0e00000000000000"
+				},
+				{
+					"at": 32192.82,
+					"server_bytes": 331,
+					"type": "PING",
+					"len": 8,
+					"ping": "0f00000000000000"
+				},
+				{
+					"at": 34076.399,
+					"server_bytes": 348,
+					"type": "PING",
+					"len": 8,
+					"ping": "1000000000000000"
+				},
+				{
+					"at": 36252.994,
+					"server_bytes": 365,
+					"type": "PING",
+					"len": 8,
+					"ping": "1100000000000000"
+				},
+				{
+					"at": 38263.347,
+					"server_bytes": 382,
+					"type": "PING",
+					"len": 8,
+					"ping": "1200000000000000"
+				},
+				{
+					"at": 40094.27,
+					"server_bytes": 399,
+					"type": "PING",
+					"len": 8,
+					"ping": "1300000000000000"
+				},
+				{
+					"at": 42080.32,
+					"server_bytes": 416,
+					"type": "PING",
+					"len": 8,
+					"ping": "1400000000000000"
+				},
+				{
+					"at": 44079.602,
+					"server_bytes": 433,
+					"type": "PING",
+					"len": 8,
+					"ping": "1500000000000000"
+				},
+				{
+					"at": 46104.698,
+					"server_bytes": 450,
+					"type": "PING",
+					"len": 8,
+					"ping": "1600000000000000"
+				},
+				{
+					"at": 48128.601,
+					"server_bytes": 467,
+					"type": "PING",
+					"len": 8,
+					"ping": "1700000000000000"
+				},
+				{
+					"at": 50132.693,
+					"server_bytes": 484,
+					"type": "PING",
+					"len": 8,
+					"ping": "1800000000000000"
+				},
+				{
+					"at": 52104.153,
+					"server_bytes": 501,
+					"type": "PING",
+					"len": 8,
+					"ping": "1900000000000000"
+				},
+				{
+					"at": 54131.495,
+					"server_bytes": 518,
+					"type": "PING",
+					"len": 8,
+					"ping": "1a00000000000000"
+				},
+				{
+					"at": 56132.485,
+					"server_bytes": 535,
+					"type": "PING",
+					"len": 8,
+					"ping": "1b00000000000000"
+				},
+				{
+					"at": 58103.822,
+					"server_bytes": 552,
+					"type": "PING",
+					"len": 8,
+					"ping": "1c00000000000000"
+				},
+				{
+					"at": 60144.597,
+					"server_bytes": 569,
+					"type": "PING",
+					"len": 8,
+					"ping": "1d00000000000000"
+				},
+				{
+					"at": 62165.863,
+					"server_bytes": 586,
+					"type": "PING",
+					"len": 8,
+					"ping": "1e00000000000000"
+				},
+				{
+					"at": 64101.874,
+					"server_bytes": 603,
+					"type": "PING",
+					"len": 8,
+					"ping": "1f00000000000000"
+				},
+				{
+					"at": 66651.506,
+					"server_bytes": 620,
+					"type": "PING",
+					"len": 8,
+					"ping": "2000000000000000"
+				},
+				{
+					"at": 68675.398,
+					"server_bytes": 637,
+					"type": "PING",
+					"len": 8,
+					"ping": "2100000000000000"
+				},
+				{
+					"at": 70566.276,
+					"server_bytes": 654,
+					"type": "PING",
+					"len": 8,
+					"ping": "2200000000000000"
+				},
+				{
+					"at": 72960.175,
+					"server_bytes": 671,
+					"type": "PING",
+					"len": 8,
+					"ping": "2300000000000000"
+				},
+				{
+					"at": 74958.642,
+					"server_bytes": 688,
+					"type": "PING",
+					"len": 8,
+					"ping": "2400000000000000"
+				},
+				{
+					"at": 76887.719,
+					"server_bytes": 705,
+					"type": "PING",
+					"len": 8,
+					"ping": "2500000000000000"
+				},
+				{
+					"at": 78958.177,
+					"server_bytes": 722,
+					"type": "PING",
+					"len": 8,
+					"ping": "2600000000000000"
+				},
+				{
+					"at": 80956.62,
+					"server_bytes": 739,
+					"type": "PING",
+					"len": 8,
+					"ping": "2700000000000000"
+				},
+				{
+					"at": 82956.068,
+					"server_bytes": 756,
+					"type": "PING",
+					"len": 8,
+					"ping": "2800000000000000"
+				},
+				{
+					"at": 84956.278,
+					"server_bytes": 773,
+					"type": "PING",
+					"len": 8,
+					"ping": "2900000000000000"
+				},
+				{
+					"at": 86959.566,
+					"server_bytes": 790,
+					"type": "PING",
+					"len": 8,
+					"ping": "2a00000000000000"
+				},
+				{
+					"at": 88961.629,
+					"server_bytes": 807,
+					"type": "PING",
+					"len": 8,
+					"ping": "2b00000000000000"
+				},
+				{
+					"at": 90340.239,
+					"server_bytes": 824,
+					"type": "PING",
+					"len": 8,
+					"ping": "2c00000000000000"
+				},
+				{
+					"at": 92957.517,
+					"server_bytes": 841,
+					"type": "PING",
+					"len": 8,
+					"ping": "2d00000000000000"
+				},
+				{
+					"at": 94958.283,
+					"server_bytes": 858,
+					"type": "PING",
+					"len": 8,
+					"ping": "2e00000000000000"
+				},
+				{
+					"at": 96894.264,
+					"server_bytes": 875,
+					"type": "PING",
+					"len": 8,
+					"ping": "2f00000000000000"
+				},
+				{
+					"at": 98962.274,
+					"server_bytes": 892,
+					"type": "PING",
+					"len": 8,
+					"ping": "3000000000000000"
+				},
+				{
+					"at": 100105.973,
+					"server_bytes": 909,
+					"type": "PING",
+					"len": 8,
+					"ping": "3100000000000000"
+				},
+				{
+					"at": 102957.375,
+					"server_bytes": 926,
+					"type": "PING",
+					"len": 8,
+					"ping": "3200000000000000"
+				},
+				{
+					"at": 104960.605,
+					"server_bytes": 943,
+					"type": "PING",
+					"len": 8,
+					"ping": "3300000000000000"
+				},
+				{
+					"at": 106957.419,
+					"server_bytes": 960,
+					"type": "PING",
+					"len": 8,
+					"ping": "3400000000000000"
+				},
+				{
+					"at": 108955.32,
+					"server_bytes": 977,
+					"type": "PING",
+					"len": 8,
+					"ping": "3500000000000000"
+				},
+				{
+					"at": 110961.737,
+					"server_bytes": 994,
+					"type": "PING",
+					"len": 8,
+					"ping": "3600000000000000"
+				},
+				{
+					"at": 112107.178,
+					"server_bytes": 1011,
+					"type": "PING",
+					"len": 8,
+					"ping": "3700000000000000"
+				},
+				{
+					"at": 114962.208,
+					"server_bytes": 1028,
+					"type": "PING",
+					"len": 8,
+					"ping": "3800000000000000"
+				},
+				{
+					"at": 116904.678,
+					"server_bytes": 1045,
+					"type": "PING",
+					"len": 8,
+					"ping": "3900000000000000"
+				},
+				{
+					"at": 118104.831,
+					"server_bytes": 1062,
+					"type": "PING",
+					"len": 8,
+					"ping": "3a00000000000000"
+				},
+				{
+					"at": 120962.962,
+					"server_bytes": 1079,
+					"type": "PING",
+					"len": 8,
+					"ping": "3b00000000000000"
+				},
+				{
+					"at": 122961.457,
+					"server_bytes": 1096,
+					"type": "PING",
+					"len": 8,
+					"ping": "3c00000000000000"
+				},
+				{
+					"at": 124108.712,
+					"server_bytes": 1113,
+					"type": "PING",
+					"len": 8,
+					"ping": "3d00000000000000"
+				},
+				{
+					"at": 126962.967,
+					"server_bytes": 1130,
+					"type": "PING",
+					"len": 8,
+					"ping": "3e00000000000000"
+				},
+				{
+					"at": 128960.689,
+					"server_bytes": 1147,
+					"type": "PING",
+					"len": 8,
+					"ping": "3f00000000000000"
+				},
+				{
+					"at": 130965.645,
+					"server_bytes": 1164,
+					"type": "PING",
+					"len": 8,
+					"ping": "4000000000000000"
+				},
+				{
+					"at": 132962.433,
+					"server_bytes": 1181,
+					"type": "PING",
+					"len": 8,
+					"ping": "4100000000000000"
+				},
+				{
+					"at": 134954.032,
+					"server_bytes": 1198,
+					"type": "PING",
+					"len": 8,
+					"ping": "4200000000000000"
+				},
+				{
+					"at": 136910.988,
+					"server_bytes": 1215,
+					"type": "PING",
+					"len": 8,
+					"ping": "4300000000000000"
+				},
+				{
+					"at": 138965.987,
+					"server_bytes": 1232,
+					"type": "PING",
+					"len": 8,
+					"ping": "4400000000000000"
+				},
+				{
+					"at": 140962.749,
+					"server_bytes": 1249,
+					"type": "PING",
+					"len": 8,
+					"ping": "4500000000000000"
+				},
+				{
+					"at": 142961.891,
+					"server_bytes": 1266,
+					"type": "PING",
+					"len": 8,
+					"ping": "4600000000000000"
+				},
+				{
+					"at": 144963.969,
+					"server_bytes": 1283,
+					"type": "PING",
+					"len": 8,
+					"ping": "4700000000000000"
+				},
+				{
+					"at": 146962.976,
+					"server_bytes": 1300,
+					"type": "PING",
+					"len": 8,
+					"ping": "4800000000000000"
+				},
+				{
+					"at": 148965.85,
+					"server_bytes": 1317,
+					"type": "PING",
+					"len": 8,
+					"ping": "4900000000000000"
+				},
+				{
+					"at": 150346.049,
+					"server_bytes": 1334,
+					"type": "PING",
+					"len": 8,
+					"ping": "4a00000000000000"
+				},
+				{
+					"at": 152963.374,
+					"server_bytes": 1351,
+					"type": "PING",
+					"len": 8,
+					"ping": "4b00000000000000"
+				},
+				{
+					"at": 154104.77,
+					"server_bytes": 1368,
+					"type": "PING",
+					"len": 8,
+					"ping": "4c00000000000000"
+				},
+				{
+					"at": 156512.871,
+					"server_bytes": 1385,
+					"type": "PING",
+					"len": 8,
+					"ping": "4d00000000000000"
+				},
+				{
+					"at": 158963.644,
+					"server_bytes": 1402,
+					"type": "PING",
+					"len": 8,
+					"ping": "4e00000000000000"
+				},
+				{
+					"at": 160110.323,
+					"server_bytes": 1419,
+					"type": "PING",
+					"len": 8,
+					"ping": "4f00000000000000"
+				},
+				{
+					"at": 162961.851,
+					"server_bytes": 1436,
+					"type": "PING",
+					"len": 8,
+					"ping": "5000000000000000"
+				},
+				{
+					"at": 164963.005,
+					"server_bytes": 1453,
+					"type": "PING",
+					"len": 8,
+					"ping": "5100000000000000"
+				},
+				{
+					"at": 166102.298,
+					"server_bytes": 1470,
+					"type": "PING",
+					"len": 8,
+					"ping": "5200000000000000"
+				},
+				{
+					"at": 168966.515,
+					"server_bytes": 1487,
+					"type": "PING",
+					"len": 8,
+					"ping": "5300000000000000"
+				},
+				{
+					"at": 170964.333,
+					"server_bytes": 1504,
+					"type": "PING",
+					"len": 8,
+					"ping": "5400000000000000"
+				},
+				{
+					"at": 172110.376,
+					"server_bytes": 1521,
+					"type": "PING",
+					"len": 8,
+					"ping": "5500000000000000"
+				},
+				{
+					"at": 174197.577,
+					"server_bytes": 1538,
+					"type": "PING",
+					"len": 8,
+					"ping": "5600000000000000"
+				},
+				{
+					"at": 176924.239,
+					"server_bytes": 1555,
+					"type": "PING",
+					"len": 8,
+					"ping": "5700000000000000"
+				},
+				{
+					"at": 178757.799,
+					"server_bytes": 1572,
+					"type": "PING",
+					"len": 8,
+					"ping": "5800000000000000"
+				},
+				{
+					"at": 180347.805,
+					"server_bytes": 1589,
+					"type": "PING",
+					"len": 8,
+					"ping": "5900000000000000"
+				},
+				{
+					"at": 182143.309,
+					"server_bytes": 1606,
+					"type": "PING",
+					"len": 8,
+					"ping": "5a00000000000000"
+				},
+				{
+					"at": 184965.982,
+					"server_bytes": 1623,
+					"type": "PING",
+					"len": 8,
+					"ping": "5b00000000000000"
+				},
+				{
+					"at": 186966.691,
+					"server_bytes": 1640,
+					"type": "PING",
+					"len": 8,
+					"ping": "5c00000000000000"
+				},
+				{
+					"at": 188726.23,
+					"server_bytes": 1657,
+					"type": "PING",
+					"len": 8,
+					"ping": "5d00000000000000"
+				},
+				{
+					"at": 190107.138,
+					"server_bytes": 1674,
+					"type": "PING",
+					"len": 8,
+					"ping": "5e00000000000000"
+				},
+				{
+					"at": 192521.149,
+					"server_bytes": 1691,
+					"type": "PING",
+					"len": 8,
+					"ping": "5f00000000000000"
+				},
+				{
+					"at": 194961.551,
+					"server_bytes": 1708,
+					"type": "PING",
+					"len": 8,
+					"ping": "6000000000000000"
+				},
+				{
+					"at": 196113.62,
+					"server_bytes": 1725,
+					"type": "PING",
+					"len": 8,
+					"ping": "6100000000000000"
+				},
+				{
+					"at": 198967.454,
+					"server_bytes": 1742,
+					"type": "PING",
+					"len": 8,
+					"ping": "6200000000000000"
+				},
+				{
+					"at": 200965.993,
+					"server_bytes": 1759,
+					"type": "PING",
+					"len": 8,
+					"ping": "6300000000000000"
+				},
+				{
+					"at": 202966.822,
+					"server_bytes": 1776,
+					"type": "PING",
+					"len": 8,
+					"ping": "6400000000000000"
+				},
+				{
+					"at": 204967.061,
+					"server_bytes": 1793,
+					"type": "PING",
+					"len": 8,
+					"ping": "6500000000000000"
+				},
+				{
+					"at": 206965.573,
+					"server_bytes": 1810,
+					"type": "PING",
+					"len": 8,
+					"ping": "6600000000000000"
+				},
+				{
+					"at": 208964.693,
+					"server_bytes": 1827,
+					"type": "PING",
+					"len": 8,
+					"ping": "6700000000000000"
+				},
+				{
+					"at": 210349.089,
+					"server_bytes": 1844,
+					"type": "PING",
+					"len": 8,
+					"ping": "6800000000000000"
+				},
+				{
+					"at": 212972.513,
+					"server_bytes": 1861,
+					"type": "PING",
+					"len": 8,
+					"ping": "6900000000000000"
+				},
+				{
+					"at": 214967.631,
+					"server_bytes": 1878,
+					"type": "PING",
+					"len": 8,
+					"ping": "6a00000000000000"
+				},
+				{
+					"at": 216933.579,
+					"server_bytes": 1895,
+					"type": "PING",
+					"len": 8,
+					"ping": "6b00000000000000"
+				},
+				{
+					"at": 218966.776,
+					"server_bytes": 1912,
+					"type": "PING",
+					"len": 8,
+					"ping": "6c00000000000000"
+				},
+				{
+					"at": 220109.379,
+					"server_bytes": 1929,
+					"type": "PING",
+					"len": 8,
+					"ping": "6d00000000000000"
+				},
+				{
+					"at": 222968.355,
+					"server_bytes": 1946,
+					"type": "PING",
+					"len": 8,
+					"ping": "6e00000000000000"
+				},
+				{
+					"at": 224968.395,
+					"server_bytes": 1963,
+					"type": "PING",
+					"len": 8,
+					"ping": "6f00000000000000"
+				},
+				{
+					"at": 226114.023,
+					"server_bytes": 1980,
+					"type": "PING",
+					"len": 8,
+					"ping": "7000000000000000"
+				},
+				{
+					"at": 228605.407,
+					"server_bytes": 1997,
+					"type": "PING",
+					"len": 8,
+					"ping": "7100000000000000"
+				},
+				{
+					"at": 230968.167,
+					"server_bytes": 2014,
+					"type": "PING",
+					"len": 8,
+					"ping": "7200000000000000"
+				},
+				{
+					"at": 232113.462,
+					"server_bytes": 2031,
+					"type": "PING",
+					"len": 8,
+					"ping": "7300000000000000"
+				},
+				{
+					"at": 234967.276,
+					"server_bytes": 2048,
+					"type": "PING",
+					"len": 8,
+					"ping": "7400000000000000"
+				},
+				{
+					"at": 236939.903,
+					"server_bytes": 2065,
+					"type": "PING",
+					"len": 8,
+					"ping": "7500000000000000"
+				},
+				{
+					"at": 238113.927,
+					"server_bytes": 2082,
+					"type": "PING",
+					"len": 8,
+					"ping": "7600000000000000"
+				},
+				{
+					"at": 240350.795,
+					"server_bytes": 2099,
+					"type": "PING",
+					"len": 8,
+					"ping": "7700000000000000"
+				},
+				{
+					"at": 242967.647,
+					"server_bytes": 2116,
+					"type": "PING",
+					"len": 8,
+					"ping": "7800000000000000"
+				},
+				{
+					"at": 244051.716,
+					"server_bytes": 2133,
+					"type": "PING",
+					"len": 8,
+					"ping": "7900000000000000"
+				},
+				{
+					"at": 246388.479,
+					"server_bytes": 2150,
+					"type": "PING",
+					"len": 8,
+					"ping": "7a00000000000000"
+				},
+				{
+					"at": 248965.845,
+					"server_bytes": 2167,
+					"type": "PING",
+					"len": 8,
+					"ping": "7b00000000000000"
+				},
+				{
+					"at": 250110.408,
+					"server_bytes": 2184,
+					"type": "PING",
+					"len": 8,
+					"ping": "7c00000000000000"
+				},
+				{
+					"at": 252974.4,
+					"server_bytes": 2201,
+					"type": "PING",
+					"len": 8,
+					"ping": "7d00000000000000"
+				},
+				{
+					"at": 254968.057,
+					"server_bytes": 2218,
+					"type": "PING",
+					"len": 8,
+					"ping": "7e00000000000000"
+				},
+				{
+					"at": 256115.981,
+					"server_bytes": 2235,
+					"type": "PING",
+					"len": 8,
+					"ping": "7f00000000000000"
+				},
+				{
+					"at": 258970.604,
+					"server_bytes": 2252,
+					"type": "PING",
+					"len": 8,
+					"ping": "8000000000000000"
+				},
+				{
+					"at": 260969.02,
+					"server_bytes": 2269,
+					"type": "PING",
+					"len": 8,
+					"ping": "8100000000000000"
+				},
+				{
+					"at": 262115.348,
+					"server_bytes": 2286,
+					"type": "PING",
+					"len": 8,
+					"ping": "8200000000000000"
+				},
+				{
+					"at": 264968.781,
+					"server_bytes": 2303,
+					"type": "PING",
+					"len": 8,
+					"ping": "8300000000000000"
+				},
+				{
+					"at": 266969.173,
+					"server_bytes": 2320,
+					"type": "PING",
+					"len": 8,
+					"ping": "8400000000000000"
+				},
+				{
+					"at": 268971.548,
+					"server_bytes": 2337,
+					"type": "PING",
+					"len": 8,
+					"ping": "8500000000000000"
+				},
+				{
+					"at": 270352.269,
+					"server_bytes": 2354,
+					"type": "PING",
+					"len": 8,
+					"ping": "8600000000000000"
+				},
+				{
+					"at": 272907.11,
+					"server_bytes": 2371,
+					"type": "PING",
+					"len": 8,
+					"ping": "8700000000000000"
+				},
+				{
+					"at": 274115.754,
+					"server_bytes": 2388,
+					"type": "PING",
+					"len": 8,
+					"ping": "8800000000000000"
+				},
+				{
+					"at": 276951.934,
+					"server_bytes": 2405,
+					"type": "PING",
+					"len": 8,
+					"ping": "8900000000000000"
+				},
+				{
+					"at": 278965.612,
+					"server_bytes": 2422,
+					"type": "PING",
+					"len": 8,
+					"ping": "8a00000000000000"
+				},
+				{
+					"at": 280114.701,
+					"server_bytes": 2439,
+					"type": "PING",
+					"len": 8,
+					"ping": "8b00000000000000"
+				},
+				{
+					"at": 282971.553,
+					"server_bytes": 2456,
+					"type": "PING",
+					"len": 8,
+					"ping": "8c00000000000000"
+				},
+				{
+					"at": 284169.518,
+					"server_bytes": 2473,
+					"type": "PING",
+					"len": 8,
+					"ping": "8d00000000000000"
+				},
+				{
+					"at": 286115.506,
+					"server_bytes": 2490,
+					"type": "PING",
+					"len": 8,
+					"ping": "8e00000000000000"
+				},
+				{
+					"at": 288972.568,
+					"server_bytes": 2507,
+					"type": "PING",
+					"len": 8,
+					"ping": "8f00000000000000"
+				},
+				{
+					"at": 290967.423,
+					"server_bytes": 2524,
+					"type": "PING",
+					"len": 8,
+					"ping": "9000000000000000"
+				},
+				{
+					"at": 292116.65,
+					"server_bytes": 2541,
+					"type": "PING",
+					"len": 8,
+					"ping": "9100000000000000"
+				},
+				{
+					"at": 294202.16,
+					"server_bytes": 2558,
+					"type": "PING",
+					"len": 8,
+					"ping": "9200000000000000"
+				},
+				{
+					"at": 296956.9,
+					"server_bytes": 2575,
+					"type": "PING",
+					"len": 8,
+					"ping": "9300000000000000"
+				},
+				{
+					"at": 298117.441,
+					"server_bytes": 2592,
+					"type": "PING",
+					"len": 8,
+					"ping": "9400000000000000"
+				},
+				{
+					"at": 300353.629,
+					"server_bytes": 2609,
+					"type": "PING",
+					"len": 8,
+					"ping": "9500000000000000"
+				},
+				{
+					"at": 302971.545,
+					"server_bytes": 2626,
+					"type": "PING",
+					"len": 8,
+					"ping": "9600000000000000"
+				},
+				{
+					"at": 304117.409,
+					"server_bytes": 2643,
+					"type": "PING",
+					"len": 8,
+					"ping": "9700000000000000"
+				},
+				{
+					"at": 306972.271,
+					"server_bytes": 2660,
+					"type": "PING",
+					"len": 8,
+					"ping": "9800000000000000"
+				},
+				{
+					"at": 308971.131,
+					"server_bytes": 2677,
+					"type": "PING",
+					"len": 8,
+					"ping": "9900000000000000"
+				},
+				{
+					"at": 310113.539,
+					"server_bytes": 2694,
+					"type": "PING",
+					"len": 8,
+					"ping": "9a00000000000000"
+				},
+				{
+					"at": 312972.851,
+					"server_bytes": 2711,
+					"type": "PING",
+					"len": 8,
+					"ping": "9b00000000000000"
+				},
+				{
+					"at": 314970.409,
+					"server_bytes": 2728,
+					"type": "PING",
+					"len": 8,
+					"ping": "9c00000000000000"
+				},
+				{
+					"at": 316117.846,
+					"server_bytes": 2745,
+					"type": "PING",
+					"len": 8,
+					"ping": "9d00000000000000"
+				},
+				{
+					"at": 318973.605,
+					"server_bytes": 2762,
+					"type": "PING",
+					"len": 8,
+					"ping": "9e00000000000000"
+				},
+				{
+					"at": 320972.569,
+					"server_bytes": 2779,
+					"type": "PING",
+					"len": 8,
+					"ping": "9f00000000000000"
+				},
+				{
+					"at": 322117.836,
+					"server_bytes": 2796,
+					"type": "PING",
+					"len": 8,
+					"ping": "a000000000000000"
+				},
+				{
+					"at": 324968.938,
+					"server_bytes": 2813,
+					"type": "PING",
+					"len": 8,
+					"ping": "a100000000000000"
+				},
+				{
+					"at": 326970.526,
+					"server_bytes": 2830,
+					"type": "PING",
+					"len": 8,
+					"ping": "a200000000000000"
+				},
+				{
+					"at": 328974.788,
+					"server_bytes": 2847,
+					"type": "PING",
+					"len": 8,
+					"ping": "a300000000000000"
+				},
+				{
+					"at": 330360.544,
+					"server_bytes": 2864,
+					"type": "PING",
+					"len": 8,
+					"ping": "a400000000000000"
+				},
+				{
+					"at": 332978.923,
+					"server_bytes": 2881,
+					"type": "PING",
+					"len": 8,
+					"ping": "a500000000000000"
+				},
+				{
+					"at": 334973.621,
+					"server_bytes": 2898,
+					"type": "PING",
+					"len": 8,
+					"ping": "a600000000000000"
+				},
+				{
+					"at": 336970.561,
+					"server_bytes": 2915,
+					"type": "PING",
+					"len": 8,
+					"ping": "a700000000000000"
+				},
+				{
+					"at": 338971.808,
+					"server_bytes": 2932,
+					"type": "PING",
+					"len": 8,
+					"ping": "a800000000000000"
+				},
+				{
+					"at": 340974.198,
+					"server_bytes": 2949,
+					"type": "PING",
+					"len": 8,
+					"ping": "a900000000000000"
+				},
+				{
+					"at": 342974.401,
+					"server_bytes": 2966,
+					"type": "PING",
+					"len": 8,
+					"ping": "aa00000000000000"
+				},
+				{
+					"at": 344972.703,
+					"server_bytes": 2983,
+					"type": "PING",
+					"len": 8,
+					"ping": "ab00000000000000"
+				},
+				{
+					"at": 346119.602,
+					"server_bytes": 3000,
+					"type": "PING",
+					"len": 8,
+					"ping": "ac00000000000000"
+				},
+				{
+					"at": 348972.169,
+					"server_bytes": 3017,
+					"type": "PING",
+					"len": 8,
+					"ping": "ad00000000000000"
+				},
+				{
+					"at": 350973.28,
+					"server_bytes": 3034,
+					"type": "PING",
+					"len": 8,
+					"ping": "ae00000000000000"
+				},
+				{
+					"at": 352119.641,
+					"server_bytes": 3051,
+					"type": "PING",
+					"len": 8,
+					"ping": "af00000000000000"
+				},
+				{
+					"at": 354205.353,
+					"server_bytes": 3068,
+					"type": "PING",
+					"len": 8,
+					"ping": "b000000000000000"
+				},
+				{
+					"at": 356957.905,
+					"server_bytes": 3085,
+					"type": "PING",
+					"len": 8,
+					"ping": "b100000000000000"
+				},
+				{
+					"at": 358118.564,
+					"server_bytes": 3102,
+					"type": "PING",
+					"len": 8,
+					"ping": "b200000000000000"
+				},
+				{
+					"at": 360357.151,
+					"server_bytes": 3119,
+					"type": "PING",
+					"len": 8,
+					"ping": "b300000000000000"
+				},
+				{
+					"at": 362974.763,
+					"server_bytes": 3136,
+					"type": "PING",
+					"len": 8,
+					"ping": "b400000000000000"
+				},
+				{
+					"at": 364120.235,
+					"server_bytes": 3153,
+					"type": "PING",
+					"len": 8,
+					"ping": "b500000000000000"
+				},
+				{
+					"at": 367007.744,
+					"server_bytes": 3170,
+					"type": "PING",
+					"len": 8,
+					"ping": "b600000000000000"
+				},
+				{
+					"at": 368974.205,
+					"server_bytes": 3187,
+					"type": "PING",
+					"len": 8,
+					"ping": "b700000000000000"
+				},
+				{
+					"at": 370120.711,
+					"server_bytes": 3204,
+					"type": "PING",
+					"len": 8,
+					"ping": "b800000000000000"
+				},
+				{
+					"at": 372976.073,
+					"server_bytes": 3221,
+					"type": "PING",
+					"len": 8,
+					"ping": "b900000000000000"
+				},
+				{
+					"at": 374972.833,
+					"server_bytes": 3238,
+					"type": "PING",
+					"len": 8,
+					"ping": "ba00000000000000"
+				},
+				{
+					"at": 376121.324,
+					"server_bytes": 3255,
+					"type": "PING",
+					"len": 8,
+					"ping": "bb00000000000000"
+				},
+				{
+					"at": 378974.633,
+					"server_bytes": 3272,
+					"type": "PING",
+					"len": 8,
+					"ping": "bc00000000000000"
+				},
+				{
+					"at": 380974.756,
+					"server_bytes": 3289,
+					"type": "PING",
+					"len": 8,
+					"ping": "bd00000000000000"
+				},
+				{
+					"at": 382121.419,
+					"server_bytes": 3306,
+					"type": "PING",
+					"len": 8,
+					"ping": "be00000000000000"
+				},
+				{
+					"at": 384976.011,
+					"server_bytes": 3323,
+					"type": "PING",
+					"len": 8,
+					"ping": "bf00000000000000"
+				},
+				{
+					"at": 386975.082,
+					"server_bytes": 3340,
+					"type": "PING",
+					"len": 8,
+					"ping": "c000000000000000"
+				},
+				{
+					"at": 388973.302,
+					"server_bytes": 3357,
+					"type": "PING",
+					"len": 8,
+					"ping": "c100000000000000"
+				},
+				{
+					"at": 390358.453,
+					"server_bytes": 3374,
+					"type": "PING",
+					"len": 8,
+					"ping": "c200000000000000"
+				},
+				{
+					"at": 392974.516,
+					"server_bytes": 3391,
+					"type": "PING",
+					"len": 8,
+					"ping": "c300000000000000"
+				},
+				{
+					"at": 394977.59,
+					"server_bytes": 3408,
+					"type": "PING",
+					"len": 8,
+					"ping": "c400000000000000"
+				},
+				{
+					"at": 397167.846,
+					"server_bytes": 3425,
+					"type": "PING",
+					"len": 8,
+					"ping": "c500000000000000"
+				},
+				{
+					"at": 398973.787,
+					"server_bytes": 3442,
+					"type": "PING",
+					"len": 8,
+					"ping": "c600000000000000"
+				},
+				{
+					"at": 400983.022,
+					"server_bytes": 3459,
+					"type": "PING",
+					"len": 8,
+					"ping": "c700000000000000"
+				},
+				{
+					"at": 402977.419,
+					"server_bytes": 3476,
+					"type": "PING",
+					"len": 8,
+					"ping": "c800000000000000"
+				},
+				{
+					"at": 404976.186,
+					"server_bytes": 3493,
+					"type": "PING",
+					"len": 8,
+					"ping": "c900000000000000"
+				},
+				{
+					"at": 406119.493,
+					"server_bytes": 3510,
+					"type": "PING",
+					"len": 8,
+					"ping": "ca00000000000000"
+				},
+				{
+					"at": 408978.345,
+					"server_bytes": 3527,
+					"type": "PING",
+					"len": 8,
+					"ping": "cb00000000000000"
+				},
+				{
+					"at": 410976.626,
+					"server_bytes": 3544,
+					"type": "PING",
+					"len": 8,
+					"ping": "cc00000000000000"
+				},
+				{
+					"at": 412117.38,
+					"server_bytes": 3561,
+					"type": "PING",
+					"len": 8,
+					"ping": "cd00000000000000"
+				},
+				{
+					"at": 414209.233,
+					"server_bytes": 3578,
+					"type": "PING",
+					"len": 8,
+					"ping": "ce00000000000000"
+				},
+				{
+					"at": 416976.58,
+					"server_bytes": 3595,
+					"type": "PING",
+					"len": 8,
+					"ping": "cf00000000000000"
+				},
+				{
+					"at": 418979.849,
+					"server_bytes": 3612,
+					"type": "PING",
+					"len": 8,
+					"ping": "d000000000000000"
+				},
+				{
+					"at": 420359.848,
+					"server_bytes": 3629,
+					"type": "PING",
+					"len": 8,
+					"ping": "d100000000000000"
+				},
+				{
+					"at": 422971.733,
+					"server_bytes": 3646,
+					"type": "PING",
+					"len": 8,
+					"ping": "d200000000000000"
+				},
+				{
+					"at": 424125.072,
+					"server_bytes": 3663,
+					"type": "PING",
+					"len": 8,
+					"ping": "d300000000000000"
+				},
+				{
+					"at": 426978.568,
+					"server_bytes": 3680,
+					"type": "PING",
+					"len": 8,
+					"ping": "d400000000000000"
+				},
+				{
+					"at": 428977.148,
+					"server_bytes": 3697,
+					"type": "PING",
+					"len": 8,
+					"ping": "d500000000000000"
+				},
+				{
+					"at": 430976.48,
+					"server_bytes": 3714,
+					"type": "PING",
+					"len": 8,
+					"ping": "d600000000000000"
+				},
+				{
+					"at": 432979.222,
+					"server_bytes": 3731,
+					"type": "PING",
+					"len": 8,
+					"ping": "d700000000000000"
+				},
+				{
+					"at": 434972.007,
+					"server_bytes": 3748,
+					"type": "PING",
+					"len": 8,
+					"ping": "d800000000000000"
+				},
+				{
+					"at": 436980.673,
+					"server_bytes": 3765,
+					"type": "PING",
+					"len": 8,
+					"ping": "d900000000000000"
+				},
+				{
+					"at": 438979.485,
+					"server_bytes": 3782,
+					"type": "PING",
+					"len": 8,
+					"ping": "da00000000000000"
+				},
+				{
+					"at": 440977.749,
+					"server_bytes": 3799,
+					"type": "PING",
+					"len": 8,
+					"ping": "db00000000000000"
+				},
+				{
+					"at": 442979.246,
+					"server_bytes": 3816,
+					"type": "PING",
+					"len": 8,
+					"ping": "dc00000000000000"
+				},
+				{
+					"at": 444980.961,
+					"server_bytes": 3833,
+					"type": "PING",
+					"len": 8,
+					"ping": "dd00000000000000"
+				},
+				{
+					"at": 446978.976,
+					"server_bytes": 3850,
+					"type": "PING",
+					"len": 8,
+					"ping": "de00000000000000"
+				},
+				{
+					"at": 448979.649,
+					"server_bytes": 3867,
+					"type": "PING",
+					"len": 8,
+					"ping": "df00000000000000"
+				},
+				{
+					"at": 450976.283,
+					"server_bytes": 3884,
+					"type": "PING",
+					"len": 8,
+					"ping": "e000000000000000"
+				},
+				{
+					"at": 452974.376,
+					"server_bytes": 3901,
+					"type": "PING",
+					"len": 8,
+					"ping": "e100000000000000"
+				},
+				{
+					"at": 454975.634,
+					"server_bytes": 3918,
+					"type": "PING",
+					"len": 8,
+					"ping": "e200000000000000"
+				},
+				{
+					"at": 456980.17,
+					"server_bytes": 3935,
+					"type": "PING",
+					"len": 8,
+					"ping": "e300000000000000"
+				},
+				{
+					"at": 458872.468,
+					"server_bytes": 3952,
+					"type": "PING",
+					"len": 8,
+					"ping": "e400000000000000"
+				},
+				{
+					"at": 460124.947,
+					"server_bytes": 3969,
+					"type": "PING",
+					"len": 8,
+					"ping": "e500000000000000"
+				},
+				{
+					"at": 462088.92,
+					"server_bytes": 3986,
+					"type": "PING",
+					"len": 8,
+					"ping": "e600000000000000"
+				},
+				{
+					"at": 464979.747,
+					"server_bytes": 4003,
+					"type": "PING",
+					"len": 8,
+					"ping": "e700000000000000"
+				}
+			],
+			"server": [
+				{
+					"at": 18.622,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 19.476,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 19.636,
+					"end": 37,
+					"type": "RST_STREAM",
+					"stream": 1,
+					"len": 4,
+					"error": "HTTP_1_1_REQUIRED"
+				},
+				{
+					"at": 47.447,
+					"end": 50,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "HTTP_1_1_REQUIRED"
+				},
+				{
+					"at": 58.949,
+					"end": 63,
+					"type": "RST_STREAM",
+					"stream": 5,
+					"len": 4,
+					"error": "HTTP_1_1_REQUIRED"
+				},
+				{
+					"at": 58.993,
+					"end": 76,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 1024
+				},
+				{
+					"at": 2094.164,
+					"end": 93,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "0000000000000000"
+				},
+				{
+					"at": 4103.867,
+					"end": 110,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "0100000000000000"
+				},
+				{
+					"at": 6116.62,
+					"end": 127,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "0200000000000000"
+				},
+				{
+					"at": 8123.978,
+					"end": 144,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "0300000000000000"
+				},
+				{
+					"at": 10037.036,
+					"end": 161,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "0400000000000000"
+				},
+				{
+					"at": 12053.458,
+					"end": 178,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "0500000000000000"
+				},
+				{
+					"at": 14153.725,
+					"end": 195,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "0600000000000000"
+				},
+				{
+					"at": 16111.377,
+					"end": 212,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "0700000000000000"
+				},
+				{
+					"at": 18193.7,
+					"end": 229,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "0800000000000000"
+				},
+				{
+					"at": 20446.132,
+					"end": 246,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "0900000000000000"
+				},
+				{
+					"at": 22332.027,
+					"end": 263,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "0a00000000000000"
+				},
+				{
+					"at": 24670.439,
+					"end": 280,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "0b00000000000000"
+				},
+				{
+					"at": 26258.622,
+					"end": 297,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "0c00000000000000"
+				},
+				{
+					"at": 28469.587,
+					"end": 314,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "0d00000000000000"
+				},
+				{
+					"at": 30340.065,
+					"end": 331,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "0e00000000000000"
+				},
+				{
+					"at": 32192.943,
+					"end": 348,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "0f00000000000000"
+				},
+				{
+					"at": 34076.535,
+					"end": 365,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "1000000000000000"
+				},
+				{
+					"at": 36253.094,
+					"end": 382,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "1100000000000000"
+				},
+				{
+					"at": 38263.486,
+					"end": 399,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "1200000000000000"
+				},
+				{
+					"at": 40094.396,
+					"end": 416,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "1300000000000000"
+				},
+				{
+					"at": 42080.444,
+					"end": 433,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "1400000000000000"
+				},
+				{
+					"at": 44079.736,
+					"end": 450,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "1500000000000000"
+				},
+				{
+					"at": 46104.841,
+					"end": 467,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "1600000000000000"
+				},
+				{
+					"at": 48128.767,
+					"end": 484,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "1700000000000000"
+				},
+				{
+					"at": 50132.808,
+					"end": 501,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "1800000000000000"
+				},
+				{
+					"at": 52104.305,
+					"end": 518,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "1900000000000000"
+				},
+				{
+					"at": 54131.629,
+					"end": 535,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "1a00000000000000"
+				},
+				{
+					"at": 56132.616,
+					"end": 552,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "1b00000000000000"
+				},
+				{
+					"at": 58103.951,
+					"end": 569,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "1c00000000000000"
+				},
+				{
+					"at": 60144.736,
+					"end": 586,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "1d00000000000000"
+				},
+				{
+					"at": 62166.046,
+					"end": 603,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "1e00000000000000"
+				},
+				{
+					"at": 64101.995,
+					"end": 620,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "1f00000000000000"
+				},
+				{
+					"at": 66651.664,
+					"end": 637,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "2000000000000000"
+				},
+				{
+					"at": 68675.495,
+					"end": 654,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "2100000000000000"
+				},
+				{
+					"at": 70566.391,
+					"end": 671,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "2200000000000000"
+				},
+				{
+					"at": 72960.312,
+					"end": 688,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "2300000000000000"
+				},
+				{
+					"at": 74958.765,
+					"end": 705,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "2400000000000000"
+				},
+				{
+					"at": 76887.855,
+					"end": 722,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "2500000000000000"
+				},
+				{
+					"at": 78958.317,
+					"end": 739,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "2600000000000000"
+				},
+				{
+					"at": 80956.74,
+					"end": 756,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "2700000000000000"
+				},
+				{
+					"at": 82956.178,
+					"end": 773,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "2800000000000000"
+				},
+				{
+					"at": 84956.427,
+					"end": 790,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "2900000000000000"
+				},
+				{
+					"at": 86959.727,
+					"end": 807,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "2a00000000000000"
+				},
+				{
+					"at": 88961.757,
+					"end": 824,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "2b00000000000000"
+				},
+				{
+					"at": 90340.363,
+					"end": 841,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "2c00000000000000"
+				},
+				{
+					"at": 92957.639,
+					"end": 858,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "2d00000000000000"
+				},
+				{
+					"at": 94958.413,
+					"end": 875,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "2e00000000000000"
+				},
+				{
+					"at": 96894.404,
+					"end": 892,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "2f00000000000000"
+				},
+				{
+					"at": 98962.399,
+					"end": 909,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "3000000000000000"
+				},
+				{
+					"at": 100106.145,
+					"end": 926,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "3100000000000000"
+				},
+				{
+					"at": 102957.506,
+					"end": 943,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "3200000000000000"
+				},
+				{
+					"at": 104960.728,
+					"end": 960,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "3300000000000000"
+				},
+				{
+					"at": 106957.554,
+					"end": 977,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "3400000000000000"
+				},
+				{
+					"at": 108955.442,
+					"end": 994,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "3500000000000000"
+				},
+				{
+					"at": 110961.868,
+					"end": 1011,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "3600000000000000"
+				},
+				{
+					"at": 112107.312,
+					"end": 1028,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "3700000000000000"
+				},
+				{
+					"at": 114962.396,
+					"end": 1045,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "3800000000000000"
+				},
+				{
+					"at": 116904.791,
+					"end": 1062,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "3900000000000000"
+				},
+				{
+					"at": 118105.024,
+					"end": 1079,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "3a00000000000000"
+				},
+				{
+					"at": 120963.186,
+					"end": 1096,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "3b00000000000000"
+				},
+				{
+					"at": 122961.688,
+					"end": 1113,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "3c00000000000000"
+				},
+				{
+					"at": 124108.845,
+					"end": 1130,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "3d00000000000000"
+				},
+				{
+					"at": 126963.09,
+					"end": 1147,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "3e00000000000000"
+				},
+				{
+					"at": 128960.838,
+					"end": 1164,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "3f00000000000000"
+				},
+				{
+					"at": 130965.888,
+					"end": 1181,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "4000000000000000"
+				},
+				{
+					"at": 132962.556,
+					"end": 1198,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "4100000000000000"
+				},
+				{
+					"at": 134954.165,
+					"end": 1215,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "4200000000000000"
+				},
+				{
+					"at": 136911.135,
+					"end": 1232,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "4300000000000000"
+				},
+				{
+					"at": 138966.168,
+					"end": 1249,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "4400000000000000"
+				},
+				{
+					"at": 140962.876,
+					"end": 1266,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "4500000000000000"
+				},
+				{
+					"at": 142962.059,
+					"end": 1283,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "4600000000000000"
+				},
+				{
+					"at": 144964.102,
+					"end": 1300,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "4700000000000000"
+				},
+				{
+					"at": 146963.162,
+					"end": 1317,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "4800000000000000"
+				},
+				{
+					"at": 148965.952,
+					"end": 1334,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "4900000000000000"
+				},
+				{
+					"at": 150346.169,
+					"end": 1351,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "4a00000000000000"
+				},
+				{
+					"at": 152963.505,
+					"end": 1368,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "4b00000000000000"
+				},
+				{
+					"at": 154104.981,
+					"end": 1385,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "4c00000000000000"
+				},
+				{
+					"at": 156513.015,
+					"end": 1402,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "4d00000000000000"
+				},
+				{
+					"at": 158963.765,
+					"end": 1419,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "4e00000000000000"
+				},
+				{
+					"at": 160110.504,
+					"end": 1436,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "4f00000000000000"
+				},
+				{
+					"at": 162961.973,
+					"end": 1453,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "5000000000000000"
+				},
+				{
+					"at": 164963.111,
+					"end": 1470,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "5100000000000000"
+				},
+				{
+					"at": 166102.437,
+					"end": 1487,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "5200000000000000"
+				},
+				{
+					"at": 168966.656,
+					"end": 1504,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "5300000000000000"
+				},
+				{
+					"at": 170964.477,
+					"end": 1521,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "5400000000000000"
+				},
+				{
+					"at": 172110.5,
+					"end": 1538,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "5500000000000000"
+				},
+				{
+					"at": 174197.71,
+					"end": 1555,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "5600000000000000"
+				},
+				{
+					"at": 176924.37,
+					"end": 1572,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "5700000000000000"
+				},
+				{
+					"at": 178757.906,
+					"end": 1589,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "5800000000000000"
+				},
+				{
+					"at": 180347.935,
+					"end": 1606,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "5900000000000000"
+				},
+				{
+					"at": 182143.403,
+					"end": 1623,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "5a00000000000000"
+				},
+				{
+					"at": 184966.086,
+					"end": 1640,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "5b00000000000000"
+				},
+				{
+					"at": 186966.837,
+					"end": 1657,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "5c00000000000000"
+				},
+				{
+					"at": 188726.441,
+					"end": 1674,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "5d00000000000000"
+				},
+				{
+					"at": 190107.301,
+					"end": 1691,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "5e00000000000000"
+				},
+				{
+					"at": 192521.294,
+					"end": 1708,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "5f00000000000000"
+				},
+				{
+					"at": 194961.64,
+					"end": 1725,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "6000000000000000"
+				},
+				{
+					"at": 196113.742,
+					"end": 1742,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "6100000000000000"
+				},
+				{
+					"at": 198967.572,
+					"end": 1759,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "6200000000000000"
+				},
+				{
+					"at": 200966.111,
+					"end": 1776,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "6300000000000000"
+				},
+				{
+					"at": 202966.911,
+					"end": 1793,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "6400000000000000"
+				},
+				{
+					"at": 204967.174,
+					"end": 1810,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "6500000000000000"
+				},
+				{
+					"at": 206965.707,
+					"end": 1827,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "6600000000000000"
+				},
+				{
+					"at": 208964.818,
+					"end": 1844,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "6700000000000000"
+				},
+				{
+					"at": 210349.218,
+					"end": 1861,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "6800000000000000"
+				},
+				{
+					"at": 212972.632,
+					"end": 1878,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "6900000000000000"
+				},
+				{
+					"at": 214967.748,
+					"end": 1895,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "6a00000000000000"
+				},
+				{
+					"at": 216933.717,
+					"end": 1912,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "6b00000000000000"
+				},
+				{
+					"at": 218966.941,
+					"end": 1929,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "6c00000000000000"
+				},
+				{
+					"at": 220109.52,
+					"end": 1946,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "6d00000000000000"
+				},
+				{
+					"at": 222968.468,
+					"end": 1963,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "6e00000000000000"
+				},
+				{
+					"at": 224968.53,
+					"end": 1980,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "6f00000000000000"
+				},
+				{
+					"at": 226114.164,
+					"end": 1997,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "7000000000000000"
+				},
+				{
+					"at": 228605.571,
+					"end": 2014,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "7100000000000000"
+				},
+				{
+					"at": 230968.307,
+					"end": 2031,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "7200000000000000"
+				},
+				{
+					"at": 232113.571,
+					"end": 2048,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "7300000000000000"
+				},
+				{
+					"at": 234967.632,
+					"end": 2065,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "7400000000000000"
+				},
+				{
+					"at": 236940.024,
+					"end": 2082,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "7500000000000000"
+				},
+				{
+					"at": 238114.056,
+					"end": 2099,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "7600000000000000"
+				},
+				{
+					"at": 240350.943,
+					"end": 2116,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "7700000000000000"
+				},
+				{
+					"at": 242967.766,
+					"end": 2133,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "7800000000000000"
+				},
+				{
+					"at": 244051.852,
+					"end": 2150,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "7900000000000000"
+				},
+				{
+					"at": 246388.582,
+					"end": 2167,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "7a00000000000000"
+				},
+				{
+					"at": 248965.984,
+					"end": 2184,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "7b00000000000000"
+				},
+				{
+					"at": 250110.706,
+					"end": 2201,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "7c00000000000000"
+				},
+				{
+					"at": 252974.532,
+					"end": 2218,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "7d00000000000000"
+				},
+				{
+					"at": 254968.212,
+					"end": 2235,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "7e00000000000000"
+				},
+				{
+					"at": 256116.137,
+					"end": 2252,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "7f00000000000000"
+				},
+				{
+					"at": 258970.78,
+					"end": 2269,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "8000000000000000"
+				},
+				{
+					"at": 260969.169,
+					"end": 2286,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "8100000000000000"
+				},
+				{
+					"at": 262115.607,
+					"end": 2303,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "8200000000000000"
+				},
+				{
+					"at": 264968.934,
+					"end": 2320,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "8300000000000000"
+				},
+				{
+					"at": 266969.358,
+					"end": 2337,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "8400000000000000"
+				},
+				{
+					"at": 268971.683,
+					"end": 2354,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "8500000000000000"
+				},
+				{
+					"at": 270352.432,
+					"end": 2371,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "8600000000000000"
+				},
+				{
+					"at": 272907.222,
+					"end": 2388,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "8700000000000000"
+				},
+				{
+					"at": 274115.9,
+					"end": 2405,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "8800000000000000"
+				},
+				{
+					"at": 276952.113,
+					"end": 2422,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "8900000000000000"
+				},
+				{
+					"at": 278965.739,
+					"end": 2439,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "8a00000000000000"
+				},
+				{
+					"at": 280114.829,
+					"end": 2456,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "8b00000000000000"
+				},
+				{
+					"at": 282971.659,
+					"end": 2473,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "8c00000000000000"
+				},
+				{
+					"at": 284169.663,
+					"end": 2490,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "8d00000000000000"
+				},
+				{
+					"at": 286115.628,
+					"end": 2507,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "8e00000000000000"
+				},
+				{
+					"at": 288972.722,
+					"end": 2524,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "8f00000000000000"
+				},
+				{
+					"at": 290967.556,
+					"end": 2541,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "9000000000000000"
+				},
+				{
+					"at": 292116.78,
+					"end": 2558,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "9100000000000000"
+				},
+				{
+					"at": 294202.284,
+					"end": 2575,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "9200000000000000"
+				},
+				{
+					"at": 296957.042,
+					"end": 2592,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "9300000000000000"
+				},
+				{
+					"at": 298117.555,
+					"end": 2609,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "9400000000000000"
+				},
+				{
+					"at": 300353.755,
+					"end": 2626,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "9500000000000000"
+				},
+				{
+					"at": 302971.741,
+					"end": 2643,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "9600000000000000"
+				},
+				{
+					"at": 304117.543,
+					"end": 2660,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "9700000000000000"
+				},
+				{
+					"at": 306972.391,
+					"end": 2677,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "9800000000000000"
+				},
+				{
+					"at": 308971.288,
+					"end": 2694,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "9900000000000000"
+				},
+				{
+					"at": 310113.684,
+					"end": 2711,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "9a00000000000000"
+				},
+				{
+					"at": 312972.976,
+					"end": 2728,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "9b00000000000000"
+				},
+				{
+					"at": 314970.513,
+					"end": 2745,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "9c00000000000000"
+				},
+				{
+					"at": 316117.98,
+					"end": 2762,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "9d00000000000000"
+				},
+				{
+					"at": 318973.755,
+					"end": 2779,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "9e00000000000000"
+				},
+				{
+					"at": 320972.698,
+					"end": 2796,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "9f00000000000000"
+				},
+				{
+					"at": 322117.997,
+					"end": 2813,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "a000000000000000"
+				},
+				{
+					"at": 324969.087,
+					"end": 2830,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "a100000000000000"
+				},
+				{
+					"at": 326970.629,
+					"end": 2847,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "a200000000000000"
+				},
+				{
+					"at": 328974.909,
+					"end": 2864,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "a300000000000000"
+				},
+				{
+					"at": 330360.667,
+					"end": 2881,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "a400000000000000"
+				},
+				{
+					"at": 332979.067,
+					"end": 2898,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "a500000000000000"
+				},
+				{
+					"at": 334973.726,
+					"end": 2915,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "a600000000000000"
+				},
+				{
+					"at": 336970.676,
+					"end": 2932,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "a700000000000000"
+				},
+				{
+					"at": 338971.934,
+					"end": 2949,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "a800000000000000"
+				},
+				{
+					"at": 340974.317,
+					"end": 2966,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "a900000000000000"
+				},
+				{
+					"at": 342974.591,
+					"end": 2983,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "aa00000000000000"
+				},
+				{
+					"at": 344972.812,
+					"end": 3000,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "ab00000000000000"
+				},
+				{
+					"at": 346119.758,
+					"end": 3017,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "ac00000000000000"
+				},
+				{
+					"at": 348972.277,
+					"end": 3034,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "ad00000000000000"
+				},
+				{
+					"at": 350973.401,
+					"end": 3051,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "ae00000000000000"
+				},
+				{
+					"at": 352119.766,
+					"end": 3068,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "af00000000000000"
+				},
+				{
+					"at": 354205.579,
+					"end": 3085,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "b000000000000000"
+				},
+				{
+					"at": 356958.044,
+					"end": 3102,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "b100000000000000"
+				},
+				{
+					"at": 358118.7,
+					"end": 3119,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "b200000000000000"
+				},
+				{
+					"at": 360357.306,
+					"end": 3136,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "b300000000000000"
+				},
+				{
+					"at": 362974.919,
+					"end": 3153,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "b400000000000000"
+				},
+				{
+					"at": 364120.356,
+					"end": 3170,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "b500000000000000"
+				},
+				{
+					"at": 367007.853,
+					"end": 3187,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "b600000000000000"
+				},
+				{
+					"at": 368974.324,
+					"end": 3204,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "b700000000000000"
+				},
+				{
+					"at": 370120.859,
+					"end": 3221,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "b800000000000000"
+				},
+				{
+					"at": 372976.19,
+					"end": 3238,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "b900000000000000"
+				},
+				{
+					"at": 374972.986,
+					"end": 3255,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "ba00000000000000"
+				},
+				{
+					"at": 376121.447,
+					"end": 3272,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "bb00000000000000"
+				},
+				{
+					"at": 378974.784,
+					"end": 3289,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "bc00000000000000"
+				},
+				{
+					"at": 380974.876,
+					"end": 3306,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "bd00000000000000"
+				},
+				{
+					"at": 382121.559,
+					"end": 3323,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "be00000000000000"
+				},
+				{
+					"at": 384976.123,
+					"end": 3340,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "bf00000000000000"
+				},
+				{
+					"at": 386975.227,
+					"end": 3357,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "c000000000000000"
+				},
+				{
+					"at": 388973.426,
+					"end": 3374,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "c100000000000000"
+				},
+				{
+					"at": 390358.608,
+					"end": 3391,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "c200000000000000"
+				},
+				{
+					"at": 392974.65,
+					"end": 3408,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "c300000000000000"
+				},
+				{
+					"at": 394977.733,
+					"end": 3425,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "c400000000000000"
+				},
+				{
+					"at": 397167.966,
+					"end": 3442,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "c500000000000000"
+				},
+				{
+					"at": 398973.897,
+					"end": 3459,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "c600000000000000"
+				},
+				{
+					"at": 400983.17,
+					"end": 3476,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "c700000000000000"
+				},
+				{
+					"at": 402977.555,
+					"end": 3493,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "c800000000000000"
+				},
+				{
+					"at": 404976.311,
+					"end": 3510,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "c900000000000000"
+				},
+				{
+					"at": 406119.634,
+					"end": 3527,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "ca00000000000000"
+				},
+				{
+					"at": 408978.457,
+					"end": 3544,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "cb00000000000000"
+				},
+				{
+					"at": 410976.75,
+					"end": 3561,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "cc00000000000000"
+				},
+				{
+					"at": 412117.495,
+					"end": 3578,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "cd00000000000000"
+				},
+				{
+					"at": 414209.352,
+					"end": 3595,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "ce00000000000000"
+				},
+				{
+					"at": 416976.709,
+					"end": 3612,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "cf00000000000000"
+				},
+				{
+					"at": 418979.992,
+					"end": 3629,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "d000000000000000"
+				},
+				{
+					"at": 420359.983,
+					"end": 3646,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "d100000000000000"
+				},
+				{
+					"at": 422971.853,
+					"end": 3663,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "d200000000000000"
+				},
+				{
+					"at": 424125.229,
+					"end": 3680,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "d300000000000000"
+				},
+				{
+					"at": 426978.734,
+					"end": 3697,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "d400000000000000"
+				},
+				{
+					"at": 428977.268,
+					"end": 3714,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "d500000000000000"
+				},
+				{
+					"at": 430976.641,
+					"end": 3731,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "d600000000000000"
+				},
+				{
+					"at": 432979.345,
+					"end": 3748,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "d700000000000000"
+				},
+				{
+					"at": 434972.124,
+					"end": 3765,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "d800000000000000"
+				},
+				{
+					"at": 436980.767,
+					"end": 3782,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "d900000000000000"
+				},
+				{
+					"at": 438979.598,
+					"end": 3799,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "da00000000000000"
+				},
+				{
+					"at": 440977.884,
+					"end": 3816,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "db00000000000000"
+				},
+				{
+					"at": 442979.36,
+					"end": 3833,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "dc00000000000000"
+				},
+				{
+					"at": 444981.178,
+					"end": 3850,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "dd00000000000000"
+				},
+				{
+					"at": 446979.097,
+					"end": 3867,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "de00000000000000"
+				},
+				{
+					"at": 448979.79,
+					"end": 3884,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "df00000000000000"
+				},
+				{
+					"at": 450976.402,
+					"end": 3901,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "e000000000000000"
+				},
+				{
+					"at": 452974.487,
+					"end": 3918,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "e100000000000000"
+				},
+				{
+					"at": 454975.776,
+					"end": 3935,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "e200000000000000"
+				},
+				{
+					"at": 456980.291,
+					"end": 3952,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "e300000000000000"
+				},
+				{
+					"at": 458872.591,
+					"end": 3969,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "e400000000000000"
+				},
+				{
+					"at": 460125.129,
+					"end": 3986,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "e500000000000000"
+				},
+				{
+					"at": 462089.05,
+					"end": 4003,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "e600000000000000"
+				},
+				{
+					"at": 464979.885,
+					"end": 4020,
+					"type": "PING",
+					"flags": 1,
+					"len": 8,
+					"ping": "e700000000000000"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 466137.424,
+				"idle": 1157.5389999999898
+			},
+			"records": [
+				347,
+				9,
+				31,
+				1116,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17,
+				17
+			]
+		},
+		{
+			"port": 8490,
+			"sni": "http-safari-more.lab",
+			"offered": [
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.17.0.1:58450",
+			"accepted": "2026-12-25T10:16:31.510121763Z",
+			"requests": [
+				{
+					"at": 7.312,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-safari-more.lab:8490\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1\r\nAccept: */*\r\nReferer: https://http-safari-more.lab:8490/lab/page\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nAccept-Language: en-US,en;q=0.9\r\nPriority: u=3, i\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\n\r\n"
+				},
+				{
+					"at": 20.18,
+					"server_bytes": 67,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-safari-more.lab:8490\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1\r\nAccept: */*\r\nReferer: https://http-safari-more.lab:8490/lab/page\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nAccept-Language: en-US,en;q=0.9\r\nPriority: u=3, i\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\n\r\n"
+				},
+				{
+					"at": 32.318,
+					"server_bytes": 134,
+					"head": "POST /api?t=post HTTP/1.1\r\nHost: http-safari-more.lab:8490\r\nAccept: */*\r\nContent-Type: application/octet-stream\r\nOrigin: https://http-safari-more.lab:8490\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nUser-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1\r\nReferer: https://http-safari-more.lab:8490/lab/page\r\nSec-Fetch-Dest: empty\r\nContent-Length: 1024\r\nAccept-Language: en-US,en;q=0.9\r\nPriority: u=3, i\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\n\r\n",
+					"body": "length",
+					"body_len": 1024
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 29070.633,
+				"idle": 0
+			},
+			"records": [
+				457,
+				457,
+				557,
+				1024
+			]
+		}
+	]
+}

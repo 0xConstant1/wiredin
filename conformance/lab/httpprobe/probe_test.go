@@ -397,6 +397,8 @@ func TestResponse(t *testing.T) {
 	}{
 		{sni: "http-chrome.lab", path: "/api?t=caps", ctype: "text/plain", size: 3},
 		{sni: "http-chrome.lab", path: _pagePath, ctype: "text/html", size: len(_page)},
+		{path: _devicePath, ctype: "text/html; charset=utf-8", size: len(_devicePage)},
+		{path: _tapPrefix + "0", ctype: "text/html; charset=utf-8", size: len(_devicePage)},
 		{sni: "http-chrome-nav.lab", path: "/api?t=caps", ctype: "text/html", size: len(_page)},
 		{sni: "http-chrome-nav.lab", path: "/big", ctype: "text/html", size: _bigSize},
 	}

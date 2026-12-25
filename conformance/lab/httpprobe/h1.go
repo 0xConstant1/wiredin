@@ -55,7 +55,7 @@ func serveH1(s *session, p probe) {
 			s.end("error", err.Error())
 			return
 		}
-		s.rec.Page = s.rec.Page || len(s.rec.Requests) == 1 && h.path == _pagePath
+		s.rec.Page = s.rec.Page || len(s.rec.Requests) == 1 && isPage(h.path)
 		ctype, body := response(s.rec.SNI, h.path)
 		closing := p.closeEach || h.close || s.rec.Page
 		var resp bytes.Buffer

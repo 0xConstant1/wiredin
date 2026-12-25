@@ -1,0 +1,52 @@
+{
+	"client": "chrome-android-nav",
+	"port": 8477,
+	"conns": [
+		{
+			"port": 8477,
+			"sni": "http-chrome-android-nav.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.17.0.1:48810",
+			"accepted": "2026-12-25T10:13:20.806498012Z",
+			"requests": [
+				{
+					"at": 22.21,
+					"server_bytes": 0,
+					"head": "GET /lab/tap/0 HTTP/1.1\r\nHost: http-chrome-android-nav.lab:8477\r\nConnection: keep-alive\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?1\r\nsec-ch-ua-platform: \"Android\"\r\nUpgrade-Insecure-Requests: 1\r\nUser-Agent: Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7\r\nSec-Fetch-Site: same-site\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-User: ?1\r\nSec-Fetch-Dest: document\r\nReferer: https://http-chrome-android-nav.lab:8477/\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
+				},
+				{
+					"at": 552.661,
+					"server_bytes": 6138,
+					"head": "GET /lab/tap/1 HTTP/1.1\r\nHost: http-chrome-android-nav.lab:8477\r\nConnection: keep-alive\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?1\r\nsec-ch-ua-platform: \"Android\"\r\nUpgrade-Insecure-Requests: 1\r\nUser-Agent: Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-User: ?1\r\nSec-Fetch-Dest: document\r\nReferer: https://http-chrome-android-nav.lab:8477/lab/tap/0\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
+				},
+				{
+					"at": 1067.023,
+					"server_bytes": 12276,
+					"head": "GET /lab/tap/2 HTTP/1.1\r\nHost: http-chrome-android-nav.lab:8477\r\nConnection: keep-alive\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?1\r\nsec-ch-ua-platform: \"Android\"\r\nUpgrade-Insecure-Requests: 1\r\nUser-Agent: Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-User: ?1\r\nSec-Fetch-Dest: document\r\nReferer: https://http-chrome-android-nav.lab:8477/lab/tap/1\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\nCookie: a=1; session=0123456789abcdefghijklmnop\r\n\r\n"
+				},
+				{
+					"at": 1572.706,
+					"server_bytes": 18414,
+					"head": "POST /lab/tap/3 HTTP/1.1\r\nHost: http-chrome-android-nav.lab:8477\r\nConnection: keep-alive\r\nContent-Length: 5\r\nCache-Control: max-age=0\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?1\r\nsec-ch-ua-platform: \"Android\"\r\nUpgrade-Insecure-Requests: 1\r\nContent-Type: application/x-www-form-urlencoded\r\nUser-Agent: Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36\r\nOrigin: https://http-chrome-android-nav.lab:8477\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-User: ?1\r\nSec-Fetch-Dest: document\r\nReferer: https://http-chrome-android-nav.lab:8477/lab/tap/2\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\nCookie: a=1; session=0123456789abcdefghijklmnop\r\n\r\n",
+					"body": "length",
+					"body_len": 5
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 51487.416,
+				"idle": 0
+			},
+			"records": [
+				745,
+				756,
+				805,
+				943
+			]
+		}
+	]
+}

@@ -1,0 +1,32 @@
+{
+	"client": "edge-more",
+	"port": 8477,
+	"conns": [
+		{
+			"port": 8477,
+			"sni": "http-edge-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.17.0.1:60952",
+			"accepted": "2026-12-25T10:12:25.413956818Z",
+			"requests": [
+				{
+					"at": 1.926,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-edge-more.lab:8477\r\nConnection: keep-alive\r\nsec-ch-ua-platform: \"Windows\"\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0\r\nsec-ch-ua: \"Microsoft Edge\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?0\r\nAccept: */*\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Dest: empty\r\nReferer: https://http-edge-more.lab:8477/lab/page\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\nCookie: a=1; session=0123456789abcdefghijklmnop\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 505148.816,
+				"idle": 0
+			},
+			"records": [
+				599
+			]
+		}
+	]
+}
