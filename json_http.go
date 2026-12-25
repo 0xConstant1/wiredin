@@ -15,9 +15,17 @@ import (
 // durations are whole milliseconds under keys ending in _ms.
 type (
 	httpJSON struct {
-		H1   h1JSON   `json:"h1"`
-		H2   *h2JSON  `json:"h2,omitempty"`
-		Conn connJSON `json:"conn"`
+		H1     h1JSON      `json:"h1"`
+		H2     *h2JSON     `json:"h2,omitempty"`
+		Conn   connJSON    `json:"conn"`
+		Expect *expectJSON `json:"expect,omitempty"`
+	}
+
+	expectJSON struct {
+		TimeoutMS     int64 `json:"timeout_ms,omitempty"`
+		Above         int64 `json:"above,omitempty"`
+		BodyOnSuccess bool  `json:"body_on_success,omitempty"`
+		Retry417      bool  `json:"retry_417,omitempty"`
 	}
 
 	h1JSON struct {
@@ -25,7 +33,11 @@ type (
 		Headers   []fieldJSON `json:"headers,omitempty"`
 		Case      string      `json:"case,omitempty"`
 		BodyWrite string      `json:"body_write,omitempty"`
-		Connect   []fieldJSON `json:"connect,omitempty"`
+
+		MergeMax     int  `json:"merge_max,omitempty"`
+		FailNoNotify bool `json:"fail_no_notify,omitempty"`
+
+		Connect []fieldJSON `json:"connect,omitempty"`
 	}
 
 	fieldJSON struct {
@@ -37,10 +49,20 @@ type (
 	}
 
 	connJSON struct {
-		IdleTimeoutMS  int64      `json:"idle_timeout_ms,omitempty"`
-		IdleCheck      string     `json:"idle_check,omitempty"`
-		TCPKeepAliveMS int64      `json:"tcp_keep_alive_ms,omitempty"`
-		Retry          *retryJSON `json:"retry,omitempty"`
+		IdleTimeoutMS    int64              `json:"idle_timeout_ms,omitempty"`
+		IdleCheck        string             `json:"idle_check,omitempty"`
+		IdleCheckEveryMS int64              `json:"idle_check_every_ms,omitempty"`
+		Hangup           string             `json:"hangup,omitempty"`
+		MaxAgeMS         int64              `json:"max_age_ms,omitempty"`
+		ForgetAfterMS    int64              `json:"forget_after_ms,omitempty"`
+		TCPKeepAliveMS   int64              `json:"tcp_keep_alive_ms,omitempty"`
+		LongKeepAlive    *longKeepAliveJSON `json:"long_keep_alive,omitempty"`
+		Retry            *retryJSON         `json:"retry,omitempty"`
+	}
+
+	longKeepAliveJSON struct {
+		AfterMS int64 `json:"after_ms"`
+		IdleMS  int64 `json:"idle_ms"`
 	}
 
 	retryJSON struct {
@@ -57,9 +79,10 @@ type (
 	}
 
 	resendJSON struct {
-		Mode    string `json:"mode"`
-		Max     int    `json:"max,omitempty"`
-		EOFOnly bool   `json:"eof_only,omitempty"`
+		Mode       string `json:"mode"`
+		Max        int    `json:"max,omitempty"`
+		EOFOnly    bool   `json:"eof_only,omitempty"`
+		ReusedOnly bool   `json:"reused_only,omitempty"`
 	}
 
 	h2JSON struct {
@@ -76,11 +99,15 @@ type (
 		Start                 string              `json:"start,omitempty"`
 		Writes                *writesJSON         `json:"writes,omitempty"`
 		EndStreamAlone        bool                `json:"end_stream_alone,omitempty"`
+		EmptyBodyInHeaders    bool                `json:"empty_body_in_headers,omitempty"`
 		Flow                  *flowJSON           `json:"flow,omitempty"`
 		Ping                  *pingJSON           `json:"ping,omitempty"`
 		GoAway                *goAwayJSON         `json:"goaway,omitempty"`
 		Refused               string              `json:"refused,omitempty"`
 		NoSettings            string              `json:"no_settings,omitempty"`
+		H1Required            string              `json:"h1_required,omitempty"`
+		ResetRetires          bool                `json:"reset_retires,omitempty"`
+		SplitCookies          bool                `json:"split_cookies,omitempty"`
 		Idle                  *h2IdleJSON         `json:"idle,omitempty"`
 	}
 
@@ -89,6 +116,7 @@ type (
 		NoTimeout      bool  `json:"no_timeout,omitempty"`
 		TCPKeepAliveMS int64 `json:"tcp_keep_alive_ms,omitempty"`
 		PingMS         int64 `json:"ping_ms,omitempty"`
+		RequestPingMS  int64 `json:"request_ping_ms,omitempty"`
 		PingTimeoutMS  int64 `json:"ping_timeout_ms,omitempty"`
 	}
 
@@ -117,12 +145,15 @@ type (
 		MaxTableSize uint32   `json:"max_table_size,omitempty"`
 		Literal      string   `json:"literal,omitempty"`
 
-		AnnounceUnchanged bool `json:"announce_unchanged,omitempty"`
+		AnnounceUnchanged bool  `json:"announce_unchanged,omitempty"`
+		NeverShortCookies bool  `json:"never_short_cookies,omitempty"`
+		MaxEntryPercent   uint8 `json:"max_entry_percent,omitempty"`
 	}
 
 	writesJSON struct {
 		RequestWithPreface bool   `json:"request_with_preface,omitempty"`
 		HeadersWithBody    bool   `json:"headers_with_body,omitempty"`
+		BodyFirst          bool   `json:"body_first,omitempty"`
 		Data               string `json:"data,omitempty"`
 		ControlRecords     bool   `json:"control_records,omitempty"`
 	}
@@ -130,6 +161,7 @@ type (
 	flowJSON struct {
 		UpdateDivisor uint32      `json:"update_divisor,omitempty"`
 		Growth        *growthJSON `json:"growth,omitempty"`
+		SmallAfterMS  int64       `json:"small_after_ms,omitempty"`
 	}
 
 	growthJSON struct {
@@ -147,8 +179,10 @@ type (
 		Drain         string     `json:"drain,omitempty"`
 		OnError       string     `json:"on_error,omitempty"`
 		OnClose       string     `json:"on_close,omitempty"`
+		OnHangup      bool       `json:"on_hangup,omitempty"`
 		CloseDebug    string     `json:"close_debug,omitempty"`
 		ErrorNoNotify bool       `json:"error_no_notify,omitempty"`
+		ErrorLinger   bool       `json:"error_linger,omitempty"`
 		Rules         []ruleJSON `json:"rules,omitempty"`
 	}
 
@@ -192,6 +226,10 @@ var (
 		what: "idle check", first: IdleOnTimer,
 		names: []string{"timer", "socket_request", "request"},
 	}
+	_hangupNames = enumNames[Hangup]{
+		what: "hangup mode", first: HangupOnRequest,
+		names: []string{"on_request", "at_once", "reset", "unseen"},
+	}
 	_retryNames = enumNames[RetryMode]{
 		what: "retry mode", first: RetryNone,
 		names: []string{"none", "unanswered", "safe", "no_body"},
@@ -208,7 +246,7 @@ var (
 			"padding", "malformed_frame", "header_block", "continuation", "hpack_index",
 			"hpack_table_size", "hpack_truncated", "compression", "preface", "push_enabled",
 			"push_setting", "window_setting", "frame_size_setting", "conn_window",
-			"stream_window", "conn_data", "push",
+			"stream_window", "conn_data", "push", "ping_timeout",
 		},
 	}
 	_ruleActionNames = enumNames[RuleAction]{
@@ -221,7 +259,7 @@ var (
 	}
 	_startNames = enumNames[StartMode]{
 		what: "start mode", first: StartImmediately,
-		names: []string{"immediately", "after_settings"},
+		names: []string{"immediately", "after_settings", "soon"},
 	}
 	_huffmanNames = enumNames[Huffman]{
 		what: "huffman mode", first: HuffmanNever,
@@ -254,6 +292,10 @@ var (
 	_refusalNames = enumNames[RefusalMode]{
 		what: "refusal mode", first: RefusalKeepOffering,
 		names: []string{"keep_offering", "no_alpn", "h1_only"},
+	}
+	_fallbackNames = enumNames[H1Fallback]{
+		what: "HTTP/1.1 fallback", first: H1FallbackNone,
+		names: []string{"none", "request", "reused", "origin"},
 	}
 	_settingNames = map[H2SettingID]string{
 		SettingHeaderTableSize:       "HEADER_TABLE_SIZE",
@@ -370,7 +412,9 @@ func resendToJSON(r Resend) *resendJSON {
 	if r == (Resend{}) {
 		return nil
 	}
-	return &resendJSON{Mode: _retryNames.name(r.Mode), Max: r.Max, EOFOnly: r.EOFOnly}
+	return &resendJSON{
+		Mode: _retryNames.name(r.Mode), Max: r.Max, EOFOnly: r.EOFOnly, ReusedOnly: r.ReusedOnly,
+	}
 }
 
 func (r *resendJSON) resend() (Resend, error) {
@@ -378,7 +422,7 @@ func (r *resendJSON) resend() (Resend, error) {
 		return Resend{}, nil
 	}
 	mode, err := _retryNames.value(r.Mode)
-	return Resend{Mode: mode, Max: r.Max, EOFOnly: r.EOFOnly}, err
+	return Resend{Mode: mode, Max: r.Max, EOFOnly: r.EOFOnly, ReusedOnly: r.ReusedOnly}, err
 }
 
 func retryToJSON(p RetryPolicy) *retryJSON {
@@ -444,6 +488,35 @@ func millis(d time.Duration, what string) (int64, error) {
 	return d.Milliseconds(), nil
 }
 
+// durationField ties a stack's duration to its JSON field.
+type durationField struct {
+	what string
+	d    *time.Duration
+	ms   *int64
+}
+
+func durationsToJSON(fields []durationField) error {
+	for _, f := range fields {
+		ms, err := millis(*f.d, f.what)
+		if err != nil {
+			return err
+		}
+		*f.ms = ms
+	}
+	return nil
+}
+
+func durationsFromJSON(fields []durationField) error {
+	for _, f := range fields {
+		d, err := duration(*f.ms, f.what)
+		if err != nil {
+			return err
+		}
+		*f.d = d
+	}
+	return nil
+}
+
 func duration(ms int64, what string) (time.Duration, error) {
 	if ms > math.MaxInt64/int64(time.Millisecond) || ms < math.MinInt64/int64(time.Millisecond) {
 		return 0, fmt.Errorf("%s %d ms overflows a duration", what, ms)
@@ -471,14 +544,6 @@ func marshalHTTPObject(s HTTPStack) (json.RawMessage, error) {
 }
 
 func httpToJSON(s HTTPStack) (httpJSON, error) {
-	idle, err := millis(s.Conn.IdleTimeout, "idle timeout")
-	if err != nil {
-		return httpJSON{}, err
-	}
-	keepAlive, err := millis(s.Conn.TCPKeepAlive, "TCP keep-alive")
-	if err != nil {
-		return httpJSON{}, err
-	}
 	out := httpJSON{
 		H1: h1JSON{
 			Version:   _h1VersionNames.name(s.H1.Version),
@@ -486,13 +551,37 @@ func httpToJSON(s HTTPStack) (httpJSON, error) {
 			Case:      _headerCaseNames.name(s.H1.Case),
 			BodyWrite: _bodyWriteNames.name(s.H1.BodyWrite),
 			Connect:   templateToJSON(s.H1.Connect),
+
+			MergeMax:     s.H1.MergeMax,
+			FailNoNotify: s.H1.FailNoNotify,
 		},
 		Conn: connJSON{
-			IdleTimeoutMS:  idle,
-			IdleCheck:      _idleCheckNames.name(s.Conn.IdleCheck),
-			TCPKeepAliveMS: keepAlive,
-			Retry:          retryToJSON(s.Conn.Retry),
+			IdleCheck: _idleCheckNames.name(s.Conn.IdleCheck),
+			Hangup:    _hangupNames.name(s.Conn.Hangup),
+			Retry:     retryToJSON(s.Conn.Retry),
 		},
+	}
+	err := durationsToJSON(connDurations(&s.Conn, &out.Conn))
+	if err != nil {
+		return httpJSON{}, err
+	}
+	if k := s.Conn.LongKeepAlive; k != nil {
+		out.Conn.LongKeepAlive = &longKeepAliveJSON{}
+		if err := durationsToJSON(longDurations(k, out.Conn.LongKeepAlive)); err != nil {
+			return httpJSON{}, err
+		}
+	}
+	if e := s.Expect; e != nil {
+		timeout, err := millis(e.Timeout, "expect timeout")
+		if err != nil {
+			return httpJSON{}, err
+		}
+		out.Expect = &expectJSON{
+			TimeoutMS:     timeout,
+			Above:         e.Above,
+			BodyOnSuccess: e.BodyOnSuccess,
+			Retry417:      e.Retry417,
+		}
 	}
 	if s.H2 != nil {
 		if out.H2, err = h2ToJSON(s.H2); err != nil {
@@ -500,6 +589,33 @@ func httpToJSON(s HTTPStack) (httpJSON, error) {
 		}
 	}
 	return out, nil
+}
+
+func connDurations(c *ConnPolicy, j *connJSON) []durationField {
+	return []durationField{
+		{"idle timeout", &c.IdleTimeout, &j.IdleTimeoutMS},
+		{"idle check interval", &c.IdleCheckEvery, &j.IdleCheckEveryMS},
+		{"max age", &c.MaxAge, &j.MaxAgeMS},
+		{"refusal memory", &c.ForgetAfter, &j.ForgetAfterMS},
+		{"TCP keep-alive", &c.TCPKeepAlive, &j.TCPKeepAliveMS},
+	}
+}
+
+func longDurations(k *LongKeepAlive, j *longKeepAliveJSON) []durationField {
+	return []durationField{
+		{"long TCP keep-alive start", &k.After, &j.AfterMS},
+		{"long TCP keep-alive", &k.Idle, &j.IdleMS},
+	}
+}
+
+func idleDurations(i *H2Idle, j *h2IdleJSON) []durationField {
+	return []durationField{
+		{"h2 idle timeout", &i.Timeout, &j.TimeoutMS},
+		{"h2 TCP keep-alive", &i.TCPKeepAlive, &j.TCPKeepAliveMS},
+		{"h2 idle ping", &i.Ping, &j.PingMS},
+		{"h2 request ping", &i.RequestPing, &j.RequestPingMS},
+		{"h2 idle ping timeout", &i.PingTimeout, &j.PingTimeoutMS},
+	}
 }
 
 func templateToJSON(t HeaderTemplate) []fieldJSON {
@@ -534,11 +650,19 @@ func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 			Literal:      _literalNames.name(h.HPACK.Literal),
 
 			AnnounceUnchanged: h.HPACK.AnnounceUnchanged,
+			NeverShortCookies: h.HPACK.NeverShortCookies,
+			MaxEntryPercent:   h.HPACK.MaxEntryPercent,
 		},
 		Start:          _startNames.name(h.Start),
 		EndStreamAlone: h.EndStreamAlone,
-		Refused:        _refusalNames.name(h.Refused),
-		NoSettings:     _refusalNames.name(h.NoSettings),
+
+		EmptyBodyInHeaders: h.EmptyBodyInHeaders,
+
+		Refused:      _refusalNames.name(h.Refused),
+		NoSettings:   _refusalNames.name(h.NoSettings),
+		H1Required:   _fallbackNames.name(h.H1Required),
+		ResetRetires: h.ResetRetires,
+		SplitCookies: h.SplitCookies,
 	}
 	for _, s := range h.Settings {
 		out.Settings = append(out.Settings, settingJSON{ID: settingName(s.ID), Value: s.Value})
@@ -556,12 +680,17 @@ func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 		out.Writes = &writesJSON{
 			RequestWithPreface: w.RequestWithPreface,
 			HeadersWithBody:    w.HeadersWithBody,
+			BodyFirst:          w.BodyFirst,
 			Data:               _dataWriteNames.name(w.Data),
 			ControlRecords:     w.ControlRecords,
 		}
 	}
-	if h.Flow.UpdateDivisor != 0 || h.Flow.Growth != nil {
-		out.Flow = &flowJSON{UpdateDivisor: h.Flow.UpdateDivisor}
+	if h.Flow != (FlowPolicy{}) {
+		after, err := millis(h.Flow.SmallAfter, "small window update delay")
+		if err != nil {
+			return nil, err
+		}
+		out.Flow = &flowJSON{UpdateDivisor: h.Flow.UpdateDivisor, SmallAfterMS: after}
 		if g := h.Flow.Growth; g != nil {
 			out.Flow.Growth = &growthJSON{Max: g.Max}
 		}
@@ -580,21 +709,8 @@ func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 	}
 	if i := h.Idle; i != nil {
 		out.Idle = &h2IdleJSON{NoTimeout: i.NoTimeout}
-		for _, d := range []struct {
-			dst  *int64
-			d    time.Duration
-			what string
-		}{
-			{&out.Idle.TimeoutMS, i.Timeout, "h2 idle timeout"},
-			{&out.Idle.TCPKeepAliveMS, i.TCPKeepAlive, "h2 TCP keep-alive"},
-			{&out.Idle.PingMS, i.Ping, "h2 idle ping"},
-			{&out.Idle.PingTimeoutMS, i.PingTimeout, "h2 idle ping timeout"},
-		} {
-			ms, err := millis(d.d, d.what)
-			if err != nil {
-				return nil, err
-			}
-			*d.dst = ms
+		if err := durationsToJSON(idleDurations(i, out.Idle)); err != nil {
+			return nil, err
 		}
 	}
 	if g := h.GoAway; !reflect.DeepEqual(g, GoAwayPolicy{}) {
@@ -604,6 +720,8 @@ func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 			OnClose:       _closeActionNames.name(g.OnClose),
 			CloseDebug:    g.CloseDebug,
 			ErrorNoNotify: g.ErrorNoNotify,
+			ErrorLinger:   g.ErrorLinger,
+			OnHangup:      g.OnHangup,
 		}
 		for _, r := range g.Rules {
 			out.GoAway.Rules = append(out.GoAway.Rules, ruleJSON{
@@ -666,19 +784,34 @@ func (in httpJSON) stack() (HTTPStack, error) {
 	if s.H1.Case, err = _headerCaseNames.value(in.H1.Case); err != nil {
 		return s, err
 	}
+	s.H1.MergeMax, s.H1.FailNoNotify = in.H1.MergeMax, in.H1.FailNoNotify
 	if s.H1.BodyWrite, err = _bodyWriteNames.value(in.H1.BodyWrite); err != nil {
 		return s, err
 	}
 	if s.H1.Connect, err = templateFromJSON(in.H1.Connect); err != nil {
 		return s, err
 	}
-	if s.Conn.IdleTimeout, err = duration(in.Conn.IdleTimeoutMS, "idle timeout"); err != nil {
+	if err = durationsFromJSON(connDurations(&s.Conn, &in.Conn)); err != nil {
 		return s, err
+	}
+	if k := in.Conn.LongKeepAlive; k != nil {
+		s.Conn.LongKeepAlive = &LongKeepAlive{}
+		if err = durationsFromJSON(longDurations(s.Conn.LongKeepAlive, k)); err != nil {
+			return s, err
+		}
+	}
+	if e := in.Expect; e != nil {
+		s.Expect = &ExpectPolicy{
+			Above: e.Above, BodyOnSuccess: e.BodyOnSuccess, Retry417: e.Retry417,
+		}
+		if s.Expect.Timeout, err = duration(e.TimeoutMS, "expect timeout"); err != nil {
+			return s, err
+		}
 	}
 	if s.Conn.IdleCheck, err = _idleCheckNames.value(in.Conn.IdleCheck); err != nil {
 		return s, err
 	}
-	if s.Conn.TCPKeepAlive, err = duration(in.Conn.TCPKeepAliveMS, "TCP keep-alive"); err != nil {
+	if s.Conn.Hangup, err = _hangupNames.value(in.Conn.Hangup); err != nil {
 		return s, err
 	}
 	if s.Conn.Retry, err = in.Conn.Retry.policy(); err != nil {
@@ -722,8 +855,13 @@ func (in *h2JSON) stack() (*H2Stack, error) {
 			NoIndex:           in.HPACK.NoIndex,
 			MaxTableSize:      in.HPACK.MaxTableSize,
 			AnnounceUnchanged: in.HPACK.AnnounceUnchanged,
+			NeverShortCookies: in.HPACK.NeverShortCookies,
+			MaxEntryPercent:   in.HPACK.MaxEntryPercent,
 		},
-		EndStreamAlone: in.EndStreamAlone,
+		EndStreamAlone:     in.EndStreamAlone,
+		EmptyBodyInHeaders: in.EmptyBodyInHeaders,
+		ResetRetires:       in.ResetRetires,
+		SplitCookies:       in.SplitCookies,
 	}
 	var err error
 	for _, s := range in.Settings {
@@ -769,6 +907,7 @@ func (in *h2JSON) stack() (*H2Stack, error) {
 		h.Writes = H2Writes{
 			RequestWithPreface: w.RequestWithPreface,
 			HeadersWithBody:    w.HeadersWithBody,
+			BodyFirst:          w.BodyFirst,
 			ControlRecords:     w.ControlRecords,
 		}
 		if h.Writes.Data, err = _dataWriteNames.value(w.Data); err != nil {
@@ -777,23 +916,16 @@ func (in *h2JSON) stack() (*H2Stack, error) {
 	}
 	if i := in.Idle; i != nil {
 		h.Idle = &H2Idle{NoTimeout: i.NoTimeout}
-		for _, d := range []struct {
-			dst  *time.Duration
-			ms   int64
-			what string
-		}{
-			{&h.Idle.Timeout, i.TimeoutMS, "h2 idle timeout"},
-			{&h.Idle.TCPKeepAlive, i.TCPKeepAliveMS, "h2 TCP keep-alive"},
-			{&h.Idle.Ping, i.PingMS, "h2 idle ping"},
-			{&h.Idle.PingTimeout, i.PingTimeoutMS, "h2 idle ping timeout"},
-		} {
-			if *d.dst, err = duration(d.ms, d.what); err != nil {
-				return nil, err
-			}
+		if err = durationsFromJSON(idleDurations(h.Idle, i)); err != nil {
+			return nil, err
 		}
 	}
 	if in.Flow != nil {
 		h.Flow.UpdateDivisor = in.Flow.UpdateDivisor
+		h.Flow.SmallAfter, err = duration(in.Flow.SmallAfterMS, "small window update delay")
+		if err != nil {
+			return nil, err
+		}
 		if g := in.Flow.Growth; g != nil {
 			h.Flow.Growth = &WindowGrowth{Max: g.Max}
 		}
@@ -808,7 +940,9 @@ func (in *h2JSON) stack() (*H2Stack, error) {
 		}
 	}
 	if g := in.GoAway; g != nil {
-		h.GoAway.CloseDebug, h.GoAway.ErrorNoNotify = g.CloseDebug, g.ErrorNoNotify
+		h.GoAway.CloseDebug = g.CloseDebug
+		h.GoAway.OnHangup = g.OnHangup
+		h.GoAway.ErrorNoNotify, h.GoAway.ErrorLinger = g.ErrorNoNotify, g.ErrorLinger
 		if h.GoAway.Drain, err = _drainNames.value(g.Drain); err != nil {
 			return nil, err
 		}
@@ -836,6 +970,9 @@ func (in *h2JSON) stack() (*H2Stack, error) {
 		return nil, err
 	}
 	if h.NoSettings, err = _refusalNames.value(in.NoSettings); err != nil {
+		return nil, err
+	}
+	if h.H1Required, err = _fallbackNames.value(in.H1Required); err != nil {
 		return nil, err
 	}
 	return h, nil

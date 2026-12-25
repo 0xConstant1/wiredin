@@ -115,7 +115,12 @@ func (s *server) handle(ctx context.Context, raw net.Conn, port int, p probe) {
 	defer wg.Wait()
 	defer close(done)
 
+	if p.mute {
+		s.hear(sess)
+		return
+	}
 	cfg := &tls.Config{
+		MaxVersion:     p.maxTLS,
 		GetCertificate: s.certificate,
 		NextProtos:     p.protos,
 		GetConfigForClient: func(hi *tls.ClientHelloInfo) (*tls.Config, error) {
@@ -123,6 +128,11 @@ func (s *server) handle(ctx context.Context, raw net.Conn, port int, p probe) {
 			sess.rec.Offered = slices.Clone(hi.SupportedProtos)
 			return nil, nil
 		},
+	}
+	if p.maxTLS != 0 {
+		// Each connection's config makes ticket keys of its own; these are shared, so
+		// that a client that kept a ticket resumes.
+		cfg.SetSessionTicketKeys([][32]byte{{1}})
 	}
 	sess.tc = tls.Server(sess.raw, cfg)
 	hctx, hcancel := context.WithTimeout(ctx, 10*time.Second)
@@ -134,6 +144,7 @@ func (s *server) handle(ctx context.Context, raw net.Conn, port int, p probe) {
 		return
 	}
 	sess.rec.ALPN = sess.tc.ConnectionState().NegotiatedProtocol
+	sess.rec.Resumed = sess.tc.ConnectionState().DidResume
 	sess.in = &recordReader{r: sess.tc, buf: make([]byte, _maxRecord)}
 	if sess.rec.ALPN == "h2" {
 		serveH2(sess, p)
@@ -141,6 +152,22 @@ func (s *server) handle(ctx context.Context, raw net.Conn, port int, p probe) {
 		serveH1(sess, p)
 	}
 	sess.rec.Records = sess.in.sizes
+}
+
+// hear logs what a client that gets no answer sends, and when: the records it
+// writes as it gives up.
+func (s *server) hear(sess *session) {
+	buf := make([]byte, _maxRecord)
+	for {
+		n, err := sess.raw.Read(buf)
+		if n > 0 {
+			fmt.Fprintf(s.log, "mute %s at %.0f ms: %d octets, %x\n", sess.rec.Remote, sess.since(), n, buf[:min(n, 16)])
+			continue
+		}
+		fmt.Fprintf(s.log, "mute %s at %.0f ms: %v\n", sess.rec.Remote, sess.since(), err)
+		sess.end("error", "mute")
+		return
+	}
 }
 
 // number counts a connection among its server name's on its port, in
@@ -245,6 +272,15 @@ func (s *session) write(b []byte) (int64, error) {
 	end := s.sent.Add(int64(n))
 	s.last = s.since()
 	return end, err
+}
+
+// hangUp ends the server's half of the connection, close_notify and FIN.
+func (s *session) hangUp() {
+	_ = s.tc.CloseWrite()
+	if tcp, ok := s.raw.Conn.(*net.TCPConn); ok {
+		_ = tcp.CloseWrite()
+	}
+	s.last = s.since()
 }
 
 func (s *session) end(how, detail string) {

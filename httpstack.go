@@ -15,14 +15,56 @@ type HTTPStack struct {
 	H1   H1Stack
 	H2   *H2Stack // nil: never speaks h2, and the hello must not offer it
 	Conn ConnPolicy
+	// Expect is how the client waits for a 100 (Continue); nil sends every body at once, as
+	// urllib and the browsers do.
+	Expect *ExpectPolicy
+}
+
+// ExpectPolicy is how a request that carries Expect: 100-continue and a body waits, over
+// either protocol. Its head goes out alone, and the body after the server's 100. A final
+// response that comes first ends the request without the body: over HTTP/1 the connection
+// then closes after the response, and over HTTP/2 the stream ends in an empty DATA frame.
+type ExpectPolicy struct {
+	// Timeout sends the body after this long without an answer; 0 waits for one (OkHttp).
+	Timeout time.Duration
+	// Above adds Expect: 100-continue to an HTTP/1.1 request whose body is longer than this
+	// many octets or of unknown length, unless the caller sent an Expect of its own (curl);
+	// 0 adds none.
+	Above int64
+	// BodyOnSuccess sends the body after a final response below 300 too (.NET, curl).
+	BodyOnSuccess bool
+	// Retry417 sends a request to which Above added the header again without it, on a new
+	// connection, after a 417 (Expectation Failed) (curl).
+	Retry417 bool
 }
 
 // ConnPolicy is how the client keeps and reuses connections.
 type ConnPolicy struct {
-	IdleTimeout  time.Duration // 0 keeps none idle: every request dials, as urllib
-	IdleCheck    IdleCheck     // when a connection idle past IdleTimeout closes
+	IdleTimeout time.Duration // 0 keeps none idle: every request dials, as urllib
+	IdleCheck   IdleCheck     // when a connection idle past IdleTimeout closes
+	// IdleCheckEvery has IdleOnRequest check at most once in this long (curl); 0 checks at
+	// every request.
+	IdleCheckEvery time.Duration
+	// Hangup is what happens to an idle HTTP/1 connection the server closed.
+	Hangup Hangup
+	// MaxAge closes a connection this old in place of using it again, at the same checks as
+	// IdleTimeout and once no request is on it (curl); 0 has no limit.
+	MaxAge time.Duration
+	// ForgetAfter forgets that an origin refused h2 once no request went to it for this long
+	// and no connection to it is left (.NET); 0 never does.
+	ForgetAfter  time.Duration
 	TCPKeepAlive time.Duration // 0 sends no probes, as .NET, the JDK and Python
-	Retry        RetryPolicy
+	// LongKeepAlive slows the probes of an HTTP/1 connection whose request takes long
+	// (Firefox); nil keeps TCPKeepAlive.
+	LongKeepAlive *LongKeepAlive
+	Retry         RetryPolicy
+}
+
+// LongKeepAlive has an HTTP/1 connection send its TCP keep-alive probes every Idle in place
+// of ConnPolicy.TCPKeepAlive once a request has been on it for After, until the next one.
+type LongKeepAlive struct {
+	After time.Duration
+	Idle  time.Duration
 }
 
 // IdleCheck is when the client closes the connections idle past their timeout.
@@ -36,6 +78,21 @@ const (
 	IdleOnSocketRequest
 	// IdleOnRequest closes every idle one when any request starts (curl).
 	IdleOnRequest
+)
+
+// Hangup is what the client does about an idle HTTP/1 connection the server closed.
+type Hangup int
+
+const (
+	// HangupOnRequest closes it when the next request looks at it, which then goes elsewhere.
+	HangupOnRequest Hangup = iota
+	HangupAtOnce           // closes it as the server does (Firefox)
+	// HangupReset resets it, as a close with the server's last octets unread does, at the
+	// checks of IdleOnSocketRequest (Chrome).
+	HangupReset
+	// HangupUnseen sends the next request on it, whose failure is then RetryPolicy.H1Stale's
+	// matter. Only a request other than GET looks first, once it was idle for 10 s (OkHttp).
+	HangupUnseen
 )
 
 // RetryPolicy is which requests that failed before any response byte are sent again on
@@ -79,6 +136,9 @@ type Resend struct {
 	// EOFOnly resends only after the server closed the connection cleanly, and not after a
 	// reset or any other failure (.NET). It applies to HTTP/1 alone.
 	EOFOnly bool
+	// ReusedOnly resends only a request whose connection had carried another (OkHttp). It
+	// applies to H2Reset alone, since every other cause tells the two apart.
+	ReusedOnly bool
 }
 
 // RetryMode is which failed requests are sent again.
@@ -102,6 +162,12 @@ type H1Stack struct {
 	// already in wire case.
 	Case      HeaderCase
 	BodyWrite BodyWrite
+	// MergeMax has BodyApart send a body of known length in one write with the head all the
+	// same, when the two are at most this many octets (Chrome); 0 never does.
+	MergeMax int
+	// FailNoNotify closes the socket without close_notify when a request fails before its
+	// response head (OkHttp).
+	FailNoNotify bool
 	// Connect is the CONNECT request to an HTTP proxy, which clients also spell their own
 	// way. The zero template writes Host and then Proxy-Authorization.
 	Connect HeaderTemplate
@@ -215,19 +281,32 @@ type H2Stack struct {
 	PseudoOrder   [4]PseudoHeader
 	Priority      *H2Priority    // the HEADERS PRIORITY flag; nil: unset
 	Headers       HeaderTemplate // lowercase; e.g. Chrome's "priority: u=0, i"
-	HPACK         HPACKPolicy
-	Start         StartMode
-	Writes        H2Writes
+	// SplitCookies sends the caller's Cookie as a field per pair, split at each "; "
+	// (RFC 9113 8.2.3), as browsers do.
+	SplitCookies bool
+	HPACK        HPACKPolicy
+	Start        StartMode
+	Writes       H2Writes
 	// EndStreamAlone ends a request body with an empty DATA frame that carries END_STREAM
 	// (.NET). False sets END_STREAM on the body's last DATA frame.
 	EndStreamAlone bool
-	Flow           FlowPolicy
-	Ping           *RTTProbe // nil: sends no PING of its own
-	GoAway         GoAwayPolicy
-	Refused        RefusalMode // what the hello offers after an origin refused h2
+	// EmptyBodyInHeaders ends a request whose body is known to be empty with its HEADERS
+	// (Chrome). False ends it with an empty DATA frame.
+	EmptyBodyInHeaders bool
+	Flow               FlowPolicy
+	Ping               *RTTProbe // nil: sends no PING of its own
+	GoAway             GoAwayPolicy
+	Refused            RefusalMode // what the hello offers after an origin refused h2
 	// NoSettings is what the hello offers after an origin's connection failed with
-	// CausePreface.
+	// CausePreface. The first connection after that carries no request but its first, as
+	// Firefox's did (port 8484).
 	NoSettings RefusalMode
+	// H1Required is what happens to a request the server reset with HTTP_1_1_REQUIRED.
+	H1Required H1Fallback
+	// ResetRetires has a connection take no more requests, and close once its last stream
+	// ends, after any stream error other than REFUSED_STREAM, and after a request given up
+	// while its body waited for the server's 100 (Continue) (OkHttp).
+	ResetRetires bool
 	// Idle is how an idle h2 connection differs from Conn's; nil keeps Conn's IdleTimeout
 	// and TCPKeepAlive, and sends no idle PING.
 	Idle *H2Idle
@@ -243,9 +322,12 @@ type H2Idle struct {
 	// long after the next frame arrives; 0 sends none. The idle timeout still counts from
 	// the last stream.
 	Ping time.Duration
-	// PingTimeout ends the connection when nothing arrives for this long after that PING,
-	// streams open or not, with GOAWAY(INTERNAL_ERROR) unless OnError is ErrorClose; 0
-	// waits forever.
+	// RequestPing sends a PING right after a request's HEADERS when the connection has read
+	// nothing for this long and no PING is unanswered; its payload counts up from 1 (Chrome).
+	// 0 sends none.
+	RequestPing time.Duration
+	// PingTimeout ends the connection when nothing arrives for this long after either PING,
+	// streams open or not, as CausePingTimeout; 0 waits forever.
 	PingTimeout time.Duration
 }
 
@@ -280,6 +362,9 @@ type (
 		// frames, and with EndStreamAlone the empty END_STREAM frame, in one record. Any
 		// other write on the connection takes them along sooner (.NET, OkHttp).
 		HeadersWithBody bool
+		// BodyFirst starts a request with a body only once the body yields its first octets
+		// or ends, since one thread reads it and writes the socket (curl).
+		BodyFirst bool
 		// Data is how much of a body waits before it goes out.
 		Data DataWrite
 		// ControlRecords ends a record after the preface and after each frame other than
@@ -328,6 +413,9 @@ type StartMode int
 const (
 	StartImmediately   StartMode = iota // right after the preface
 	StartAfterSettings                  // once the server's SETTINGS arrive
+	// StartSoon is once the server's SETTINGS arrive or a millisecond passed, whichever is
+	// first (Chrome, whose first request took 0.7 ms to follow the preface).
+	StartSoon
 )
 
 // HPACKPolicy is how the client's encoder represents fields.
@@ -344,6 +432,12 @@ type HPACKPolicy struct {
 	// even one that leaves it as it was (nghttp2).
 	AnnounceUnchanged bool
 	Literal           LiteralName
+	// NeverShortCookies sends a cookie value under 20 bytes never-indexed (nghttp2, Firefox).
+	NeverShortCookies bool
+	// MaxEntryPercent keeps a field whose entry (RFC 7541 4.1) is above this share of the
+	// table's size out of it, sent as a literal without indexing (75 in nghttp2, 50 in
+	// Firefox). 0 has no limit: a field larger than the table empties it.
+	MaxEntryPercent uint8
 }
 
 // LiteralName is which table entry names a literal whose name a table holds.
@@ -424,6 +518,9 @@ type FlowPolicy struct {
 	// Growth doubles a stream's window, up to Max, while the window and not the round
 	// trip limits it (.NET). nil keeps windows fixed. It needs Ping for the RTT.
 	Growth *WindowGrowth
+	// SmallAfter returns whatever was consumed, however little, once a window's last
+	// WINDOW_UPDATE is this old (Chrome); 0 always waits for UpdateDivisor's share.
+	SmallAfter time.Duration
 }
 
 // WindowGrowth caps how far FlowPolicy.Growth may grow a stream's window.
@@ -453,10 +550,20 @@ type GoAwayPolicy struct {
 	Drain   DrainMode
 	OnError ErrorAction
 	OnClose CloseAction
+	// OnHangup writes GOAWAY(NO_ERROR) when the server closes the connection, in place of only
+	// closing it too. As with CloseGoAway, a GOAWAY of the server's own stops it, except under
+	// CloseGoAwayAlways (Firefox, OkHttp).
+	OnHangup bool
 	// CloseDebug is the debug data of OnClose's GOAWAY.
 	CloseDebug string
 	// ErrorNoNotify closes the socket after a connection error without close_notify (curl).
 	ErrorNoNotify bool
+	// ErrorLinger leaves the socket open after a connection error until the server closes it, or
+	// sends more, which goes unread and so resets the connection, for at most a minute (curl).
+	// The requests on it fail at once. A frame on an open stream that is at fault as a whole
+	// (CauseSettingsStreamID, CausePingStreamID, CauseWindowIncrement, CauseStreamWindow and
+	// CausePush) still closes the socket at once.
+	ErrorLinger bool
 	// Rules is what the client does over the causes it lists. Any other cause ends the
 	// connection as OnError says, with the broken rule's code and no debug data.
 	Rules []ErrorRule
@@ -556,6 +663,9 @@ const (
 	// CausePush is a PUSH_PROMISE after the client's SETTINGS_ENABLE_PUSH=0
 	// (PROTOCOL_ERROR).
 	CausePush
+	// CausePingTimeout is no frame for H2Idle.PingTimeout after a PING of ours
+	// (INTERNAL_ERROR). Its requests fail as those of a lost connection do.
+	CausePingTimeout
 )
 
 // _ignorable is the causes a client can let pass and keep its state in step with the
@@ -653,6 +763,23 @@ const (
 	CloseGoAwayAlways
 )
 
+// H1Fallback is what the client does with a request the server reset with HTTP_1_1_REQUIRED.
+// A resend goes out over HTTP/1.1, at once and outside RetryPolicy's budgets, on a connection
+// whose hello offers http/1.1 alone.
+type H1Fallback int
+
+const (
+	H1FallbackNone H1Fallback = iota // the request fails (.NET, OkHttp)
+	// H1FallbackRequest resends that request; the next one tries the h2 connection again.
+	H1FallbackRequest
+	// H1FallbackReused is H1FallbackRequest, and closes an h2 connection the request was not
+	// the first on (curl).
+	H1FallbackReused
+	// H1FallbackOrigin resends it, closes the h2 connection once its streams end, and
+	// speaks HTTP/1.1 to the origin from then on (Chrome).
+	H1FallbackOrigin
+)
+
 const (
 	RefusalKeepOffering RefusalMode = iota // the same hello every time
 	RefusalNoALPN                          // no ALPN at all, WithALPN() (.NET)
@@ -673,7 +800,7 @@ const (
 )
 
 var (
-	_computedFields = []string{"host", "content-length", "transfer-encoding"}
+	_computedFields = []string{"host", "content-length", "transfer-encoding", "expect"}
 	// _connectionFields are the connection-specific fields RFC 9113 8.2.2 bans from h2.
 	_connectionFields = []string{
 		"connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade",
@@ -696,11 +823,28 @@ func (s HTTPStack) validate() error {
 	if err := s.Conn.validate(); err != nil {
 		return fmt.Errorf("conn: %w", err)
 	}
+	if err := s.Expect.validate(); err != nil {
+		return fmt.Errorf("expect: %w", err)
+	}
 	if s.H2 == nil {
 		return nil
 	}
 	if err := s.H2.validate(); err != nil {
 		return fmt.Errorf("h2: %w", err)
+	}
+	return nil
+}
+
+func (e *ExpectPolicy) validate() error {
+	switch {
+	case e == nil:
+		return nil
+	case e.Timeout < 0:
+		return fmt.Errorf("negative timeout %v", e.Timeout)
+	case e.Above < 0:
+		return fmt.Errorf("negative body length %d", e.Above)
+	case e.Retry417 && e.Above == 0:
+		return errors.New("a resend after 417 of a header the client never adds")
 	}
 	return nil
 }
@@ -713,8 +857,24 @@ func (c ConnPolicy) validate() error {
 		return fmt.Errorf("unknown idle check %d", c.IdleCheck)
 	case c.IdleCheck != IdleOnTimer && c.IdleTimeout == 0:
 		return errors.New("idle check without an idle timeout, which keeps none idle")
+	case c.IdleCheckEvery < 0:
+		return fmt.Errorf("negative idle check interval %v", c.IdleCheckEvery)
+	case c.IdleCheckEvery > 0 && c.IdleCheck != IdleOnRequest:
+		return errors.New("an idle check interval without IdleOnRequest")
+	case c.Hangup < HangupOnRequest || c.Hangup > HangupUnseen:
+		return fmt.Errorf("unknown hangup mode %d", c.Hangup)
+	case c.Hangup == HangupReset && c.IdleCheck != IdleOnSocketRequest:
+		return errors.New("HangupReset without IdleOnSocketRequest, whose checks reset")
+	case c.ForgetAfter < 0:
+		return fmt.Errorf("negative refusal memory %v", c.ForgetAfter)
+	case c.MaxAge < 0:
+		return fmt.Errorf("negative max age %v", c.MaxAge)
+	case c.MaxAge > 0 && c.IdleCheck == IdleOnTimer:
+		return errors.New("a max age under IdleOnTimer, which checks no connection's age")
 	case c.TCPKeepAlive < 0:
 		return fmt.Errorf("negative TCP keep-alive %v", c.TCPKeepAlive)
+	case c.LongKeepAlive != nil && (c.LongKeepAlive.After <= 0 || c.LongKeepAlive.Idle <= 0):
+		return fmt.Errorf("long TCP keep-alive %+v is not positive", *c.LongKeepAlive)
 	}
 	if err := c.Retry.validate(); err != nil {
 		return fmt.Errorf("retry %w", err)
@@ -745,6 +905,8 @@ func (p RetryPolicy) validate() error {
 			err = fmt.Errorf("max %d under max attempts %d", r.r.Max, p.MaxAttempts)
 		case r.r.EOFOnly && !r.h1:
 			err = errors.New("EOF only applies to HTTP/1")
+		case r.r.ReusedOnly && r.what != "h2 reset":
+			err = errors.New("reused only applies to h2 reset")
 		}
 		if err != nil {
 			return fmt.Errorf("%s: %w", r.what, err)
@@ -784,6 +946,8 @@ func (r Resend) validate() error {
 		return fmt.Errorf("max %d with no mode", r.Max)
 	case r.Mode == RetryNone && r.EOFOnly:
 		return errors.New("EOF only with no mode")
+	case r.Mode == RetryNone && r.ReusedOnly:
+		return errors.New("reused only with no mode")
 	}
 	return nil
 }
@@ -796,6 +960,10 @@ func (h H1Stack) validate() error {
 		return fmt.Errorf("unknown header case %d", h.Case)
 	case h.BodyWrite < BodyWithHead || h.BodyWrite > BodyRecordApart:
 		return fmt.Errorf("unknown body write %d", h.BodyWrite)
+	case h.MergeMax < 0:
+		return fmt.Errorf("negative merged body limit %d", h.MergeMax)
+	case h.MergeMax > 0 && h.BodyWrite != BodyApart:
+		return errors.New("a merged body limit without BodyApart")
 	}
 	if err := h.Headers.validate(false); err != nil {
 		return fmt.Errorf("headers: %w", err)
@@ -927,12 +1095,18 @@ func (h *H2Stack) validate() error {
 		return fmt.Errorf("hpack: %w", err)
 	}
 	switch {
-	case h.Start < StartImmediately || h.Start > StartAfterSettings:
+	case h.Start < StartImmediately || h.Start > StartSoon:
 		return fmt.Errorf("unknown start mode %d", h.Start)
-	case h.Writes.RequestWithPreface && h.Start == StartAfterSettings:
+	case h.Writes.BodyFirst && !h.Writes.HeadersWithBody:
+		return errors.New("a request that waits for its body without HeadersWithBody")
+	case h.GoAway.ErrorLinger && h.GoAway.OnError == ErrorClose:
+		return errors.New("a socket left open after an error under ErrorClose")
+	case h.Writes.RequestWithPreface && h.Start != StartImmediately:
 		return errors.New("a request cannot share the preface's write and wait for SETTINGS")
 	case h.Writes.Data < DataAtOnce || h.Writes.Data > DataFilled:
 		return fmt.Errorf("unknown data write %d", h.Writes.Data)
+	case h.Flow.SmallAfter < 0:
+		return fmt.Errorf("negative small window update delay %v", h.Flow.SmallAfter)
 	case h.Flow.Growth != nil && h.Ping == nil:
 		return errors.New("window growth needs Ping to measure the round trip")
 	case h.Flow.Growth != nil && (h.Flow.Growth.Max == 0 || h.Flow.Growth.Max > _maxWindow):
@@ -947,6 +1121,8 @@ func (h *H2Stack) validate() error {
 		return fmt.Errorf("unknown refusal mode %d", h.Refused)
 	case h.NoSettings < RefusalKeepOffering || h.NoSettings > RefusalH1Only:
 		return fmt.Errorf("unknown refusal mode %d after no SETTINGS", h.NoSettings)
+	case h.H1Required < H1FallbackNone || h.H1Required > H1FallbackOrigin:
+		return fmt.Errorf("unknown HTTP/1.1 fallback %d", h.H1Required)
 	}
 	if err := h.GoAway.validateDebug(); err != nil {
 		return err
@@ -971,6 +1147,7 @@ func (i *H2Idle) validate() error {
 		{"idle timeout", i.Timeout},
 		{"idle TCP keep-alive", i.TCPKeepAlive},
 		{"idle ping", i.Ping},
+		{"request ping", i.RequestPing},
 		{"idle ping timeout", i.PingTimeout},
 	} {
 		if d.d < 0 {
@@ -980,7 +1157,7 @@ func (i *H2Idle) validate() error {
 	switch {
 	case i.NoTimeout && i.Timeout != 0:
 		return fmt.Errorf("idle timeout %v under NoTimeout", i.Timeout)
-	case i.PingTimeout > 0 && i.Ping == 0:
+	case i.PingTimeout > 0 && i.Ping == 0 && i.RequestPing == 0:
 		return errors.New("idle ping timeout without an idle ping")
 	}
 	return nil
@@ -1030,7 +1207,7 @@ func (g GoAwayPolicy) validateDebug() error {
 func (r ErrorRule) validate(onError ErrorAction) error {
 	writes := r.Code != 0 || r.Debug != ""
 	switch {
-	case r.Cause < CauseFrameSize || r.Cause > CausePush:
+	case r.Cause < CauseFrameSize || r.Cause > CausePingTimeout:
 		return errors.New("unknown cause")
 	case r.Action < RuleDefault || r.Action > RuleFatal:
 		return fmt.Errorf("unknown action %d", r.Action)
@@ -1108,6 +1285,8 @@ func (p HPACKPolicy) validate() error {
 		return fmt.Errorf("unknown insert mode %d", p.Insert)
 	case p.Literal < NameMatching || p.Literal > NameLast:
 		return fmt.Errorf("unknown literal name %d", p.Literal)
+	case p.MaxEntryPercent > 100:
+		return fmt.Errorf("max entry of %d percent of the table", p.MaxEntryPercent)
 	case p.IndexStatic&^_staticIndexes != 0:
 		return fmt.Errorf("static set %#x holds an index outside 1..61", uint64(p.IndexStatic))
 	}
@@ -1141,6 +1320,8 @@ func (s HTTPStack) Clone() HTTPStack {
 	s.H1.Headers = slices.Clone(s.H1.Headers)
 	s.H1.Connect = slices.Clone(s.H1.Connect)
 	s.Conn.Retry.ConnErrorCauses = slices.Clone(s.Conn.Retry.ConnErrorCauses)
+	s.Conn.LongKeepAlive = clonePtr(s.Conn.LongKeepAlive)
+	s.Expect = clonePtr(s.Expect)
 	if s.H2 != nil {
 		h2 := *s.H2
 		h2.Settings = slices.Clone(h2.Settings)

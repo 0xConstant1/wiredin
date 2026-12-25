@@ -1,0 +1,345 @@
+{
+	"client": "dotnet-more",
+	"port": 8484,
+	"conns": [
+		{
+			"port": 8484,
+			"sni": "http-dotnet-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.20:34572",
+			"accepted": "2026-12-25T00:59:20.107507884Z",
+			"frames": [
+				{
+					"at": 600.446,
+					"server_bytes": 0,
+					"type": "SETTINGS",
+					"len": 12,
+					"settings": [
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 65535
+						}
+					]
+				},
+				{
+					"at": 600.471,
+					"server_bytes": 0,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 67043329
+				},
+				{
+					"at": 623.151,
+					"server_bytes": 0,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 1,
+					"len": 75,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-dotnet-more.lab:8484"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/a"
+						},
+						{
+							"rep": "without",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/dotnet/no-settings-latch"
+						},
+						{
+							"rep": "without",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, br"
+						}
+					]
+				}
+			],
+			"server": [
+				{
+					"at": 623.261,
+					"end": 34,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 623.261,
+					"end": 34,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 638.102,
+				"idle": 14.841000000000008
+			},
+			"records": [
+				58,
+				84
+			],
+			"writes": [
+				1,
+				1
+			]
+		},
+		{
+			"port": 8484,
+			"sni": "http-dotnet-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.20:34580",
+			"accepted": "2026-12-25T00:59:26.089897602Z",
+			"frames": [
+				{
+					"at": 76.892,
+					"server_bytes": 0,
+					"type": "SETTINGS",
+					"len": 12,
+					"settings": [
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 65535
+						}
+					]
+				},
+				{
+					"at": 76.912,
+					"server_bytes": 0,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 67043329
+				},
+				{
+					"at": 85.841,
+					"server_bytes": 0,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 1,
+					"len": 75,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-dotnet-more.lab:8484"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/b"
+						},
+						{
+							"rep": "without",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/dotnet/no-settings-latch"
+						},
+						{
+							"rep": "without",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, br"
+						}
+					]
+				}
+			],
+			"server": [
+				{
+					"at": 86.077,
+					"end": 34,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 86.077,
+					"end": 34,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 91.89,
+				"idle": 5.813000000000002
+			},
+			"records": [
+				58,
+				84
+			],
+			"writes": [
+				1,
+				1
+			]
+		},
+		{
+			"port": 8484,
+			"sni": "http-dotnet-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.20:58978",
+			"accepted": "2026-12-25T01:02:26.204832451Z",
+			"frames": [
+				{
+					"at": 12.448,
+					"server_bytes": 0,
+					"type": "SETTINGS",
+					"len": 12,
+					"settings": [
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 65535
+						}
+					]
+				},
+				{
+					"at": 12.481,
+					"server_bytes": 0,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 67043329
+				},
+				{
+					"at": 12.883,
+					"server_bytes": 0,
+					"type": "HEADERS",
+					"flags": 5,
+					"stream": 1,
+					"len": 75,
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "without",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-dotnet-more.lab:8484"
+						},
+						{
+							"rep": "without",
+							"index": 4,
+							"name": ":path",
+							"value": "/c"
+						},
+						{
+							"rep": "without",
+							"index": 58,
+							"name": "user-agent",
+							"value": "lab/dotnet/no-settings-latch"
+						},
+						{
+							"rep": "without",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, br"
+						}
+					]
+				}
+			],
+			"server": [
+				{
+					"at": 12.994,
+					"end": 34,
+					"type": "HEADERS",
+					"flags": 4,
+					"stream": 1,
+					"len": 13
+				},
+				{
+					"at": 12.994,
+					"end": 34,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 1,
+					"len": 3
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 13.907,
+				"idle": 0.9130000000000003
+			},
+			"records": [
+				58,
+				84
+			],
+			"writes": [
+				1,
+				1
+			]
+		}
+	]
+}

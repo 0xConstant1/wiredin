@@ -1,0 +1,35 @@
+{
+	"client": "okhttp-more",
+	"port": 8493,
+	"conns": [
+		{
+			"port": 8493,
+			"sni": "http-okhttp-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.23:38440",
+			"accepted": "2026-12-25T00:59:22.638936319Z",
+			"requests": [
+				{
+					"at": 73.16,
+					"server_bytes": 0,
+					"head": "GET /api?t=slow HTTP/1.1\r\nUser-Agent: lab/okhttp/h1-slow\r\nHost: http-okhttp-more.lab:8493\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 130081.267,
+				"idle": 7.399000000004889
+			},
+			"records": [
+				140
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

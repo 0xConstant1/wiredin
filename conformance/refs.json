@@ -13,5 +13,11 @@
   "dotnet6-idle": {"idle": "dotnet6-idle"},
   "okhttp-idle":  {"idle": "okhttp-idle"},
   "chrome-idle":  {"idle": "chrome-idle"},
-  "firefox-idle": {"idle": "firefox-idle"}
+  "firefox-idle": {"idle": "firefox-idle"},
+  "dotnet-more":  {"more": "dotnet-more"},
+  "dotnet6-more": {"more": "dotnet6-more"},
+  "okhttp-more":  {"more": "okhttp-more"},
+  "curl-more":    {"more": "curl-more"},
+  "chrome-more":  {"more": "chrome-more"},
+  "firefox-more": {"more": "firefox-more"}
 }

@@ -288,7 +288,9 @@
 		"LateVerify": 0,
 		"TLS13Padding": 0,
 		"CloseUserCanceled": false,
-		"FullRecords": true
+		"FullRecords": true,
+		"Nagle": false,
+		"TicketLifetime": false
 	},
 	"HTTP": {
 		"h1": {

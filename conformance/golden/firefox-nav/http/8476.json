@@ -10,18 +10,18 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.21.0.18:56436",
-			"accepted": "2026-12-24T18:47:13.587589986Z",
+			"remote": "172.22.0.3:41892",
+			"accepted": "2026-12-25T02:17:21.736070339Z",
 			"requests": [
 				{
-					"at": 3.262,
+					"at": 3.385,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox-nav.lab:8476\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\nUpgrade-Insecure-Requests: 1\r\nSec-Fetch-Dest: document\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-Site: none\r\nSec-Fetch-User: ?1\r\nPriority: u=0, i\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "server",
-				"at": 3.303,
+				"at": 3.436,
 				"idle": 0
 			},
 			"records": [
@@ -39,18 +39,18 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.21.0.18:56438",
-			"accepted": "2026-12-24T18:47:13.699687014Z",
+			"remote": "172.22.0.3:41902",
+			"accepted": "2026-12-25T02:17:21.813080041Z",
 			"requests": [
 				{
-					"at": 2.635,
+					"at": 2.325,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox-nav.lab:8476\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\nUpgrade-Insecure-Requests: 1\r\nSec-Fetch-Dest: document\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-Site: none\r\nSec-Fetch-User: ?1\r\nPriority: u=0, i\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "server",
-				"at": 2.672,
+				"at": 2.373,
 				"idle": 0
 			},
 			"records": [

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/0xConstant1/wiredin"
+	"github.com/0xConstant1/wiredin/httpc/internal/layout"
 	"github.com/0xConstant1/wiredin/httpc/internal/wire"
 )
 
@@ -34,6 +35,13 @@ type Conn struct {
 	stack  wiredin.H1Stack
 	buf    []byte                // request head and body writes, reused
 	fields []wiredin.HeaderField // the merged request head, reused
+	watch  *watch                // set while Watch runs
+}
+
+// watch is a read that waits for the server while the connection is idle.
+type watch struct {
+	done  chan struct{} // closed once the read ended
+	alive bool          // it ended for Alive and not for the server; written before done closes
 }
 
 // New returns a connection that writes requests over nc as s says.
@@ -44,9 +52,33 @@ func New(nc net.Conn, s wiredin.H1Stack) *Conn {
 // Close closes the connection.
 func (c *Conn) Close() error { return c.nc.Close() }
 
+// Watch waits, in a goroutine, for the server to close an idle connection or to send something
+// unasked, and then calls dead. The holder must call Alive before a request, which ends it, or
+// Close.
+func (c *Conn) Watch(dead func()) {
+	w := &watch{done: make(chan struct{})}
+	c.watch = w
+	go func() {
+		_, err := c.br.Peek(1)
+		w.alive = errors.Is(err, os.ErrDeadlineExceeded)
+		close(w.done)
+		if !w.alive {
+			dead()
+		}
+	}()
+}
+
 // Alive reports whether the server has neither closed the connection nor sent anything
 // unasked while it sat idle.
 func (c *Conn) Alive() bool {
+	if w := c.watch; w != nil {
+		c.watch = nil
+		if c.nc.SetReadDeadline(time.Unix(1, 0)) != nil {
+			return false
+		}
+		<-w.done
+		return w.alive && c.nc.SetReadDeadline(time.Time{}) == nil
+	}
 	if c.nc.SetReadDeadline(time.Now().Add(_alivePeek)) != nil {
 		return false
 	}
@@ -60,7 +92,8 @@ func (c *Conn) Alive() bool {
 // RoundTrip sends req and reads the response head. The caller must read the body to EOF
 // or close it. A body that reaches EOF on a response that leaves the connection reusable
 // calls release, which may be nil; every other ending closes the connection, as does an
-// error. Cancelling ctx closes the connection, and the error is then ctx.Err(). A failure
+// error. Under req.Expect a request that carries Expect: 100-continue holds its body back as
+// that says. Cancelling ctx closes the connection, and the error is then ctx.Err(). A failure
 // before any response byte arrived wraps wire.ErrConnClosed.
 func (c *Conn) RoundTrip(
 	ctx context.Context, req *wire.Request, release func(*Conn),
@@ -73,17 +106,25 @@ func (c *Conn) RoundTrip(
 		c.nc.Close()
 		return nil, err
 	}
-	stop := context.AfterFunc(ctx, func() { c.nc.Close() })
+	stop := context.AfterFunc(ctx, c.fail)
 	resp, err := c.roundTrip(ctx, req, stop, release)
 	if err != nil {
 		stop()
-		c.nc.Close()
+		c.fail()
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, ctxErr
 		}
 		return nil, err
 	}
 	return resp, nil
+}
+
+// fail closes the connection of a request without a response.
+func (c *Conn) fail() {
+	if c.stack.FailNoNotify {
+		wire.CloseSocket(c.nc)
+	}
+	c.nc.Close()
 }
 
 func (c *Conn) roundTrip(
@@ -101,11 +142,32 @@ func (c *Conn) roundTrip(
 		}
 	}
 
-	var computed [2]wiredin.HeaderField
+	var computed [3]wiredin.HeaderField
 	head := c.appendHead(c.buf[:0], req, computed[:0])
+	waits := src != nil && req.Expect != nil && layout.ExpectsContinue(c.fields)
+	if waits {
+		if _, err := c.nc.Write(head); err != nil {
+			return nil, fmt.Errorf("%w: %w", wire.ErrConnClosed, &wire.UnsentError{Err: err})
+		}
+		resp, err := c.awaitContinue(req.Expect)
+		if err != nil {
+			return nil, err
+		}
+		if resp != nil {
+			sent := resp.StatusCode < 300 && req.Expect.BodyOnSuccess &&
+				c.sendBody(c.buf[:0], 0, src) == nil
+			return c.newBody(ctx, resp, req.Method, sent, stop, release)
+		}
+	}
 	sent := true
 	var sendErr error // a broken body write, which a response may still answer
-	if err := c.send(head, src); err != nil {
+	var err error
+	if waits {
+		err = c.sendBody(c.buf[:0], 0, src)
+	} else {
+		err = c.send(head, src)
+	}
+	if err != nil {
 		var we *writeError
 		switch {
 		case !errors.As(err, &we):
@@ -116,7 +178,10 @@ func (c *Conn) roundTrip(
 		// Servers answer early and close, so read on.
 		sent, sendErr = false, we.err
 	}
-	resp, err := c.readResponse(ctx, req.Method, sent, stop, release)
+	resp, err := c.readFinal(false)
+	if err == nil {
+		resp, err = c.newBody(ctx, resp, req.Method, sent, stop, release)
+	}
 	if err != nil && sendErr != nil {
 		return nil, fmt.Errorf("%w: %w", wire.ErrConnClosed, sendErr)
 	}

@@ -315,7 +315,9 @@
 		"LateVerify": 0,
 		"TLS13Padding": 0,
 		"CloseUserCanceled": false,
-		"FullRecords": false
+		"FullRecords": false,
+		"Nagle": false,
+		"TicketLifetime": false
 	},
 	"HTTP": {
 		"h1": {
@@ -410,9 +412,14 @@
 					"value": "en-US,en;q=0.9",
 					"kind": "default",
 					"pin": true
+				},
+				{
+					"name": "Cookie",
+					"kind": "caller"
 				}
 			],
-			"body_write": "apart"
+			"body_write": "apart",
+			"merge_max": 1400
 		},
 		"h2": {
 			"settings": [
@@ -527,6 +534,10 @@
 					"pin": true
 				},
 				{
+					"name": "cookie",
+					"kind": "caller"
+				},
+				{
 					"name": "priority",
 					"value": "u=1, i",
 					"kind": "default",
@@ -542,7 +553,12 @@
 					]
 				],
 				"insert": "regular",
-				"max_table_size": 1048576
+				"max_table_size": 4294967295
+			},
+			"start": "soon",
+			"empty_body_in_headers": true,
+			"flow": {
+				"small_after_ms": 5000
 			},
 			"goaway": {
 				"drain": "close",
@@ -640,17 +656,27 @@
 					{
 						"cause": "push",
 						"debug": "PUSH_PROMISE received"
+					},
+					{
+						"cause": "ping_timeout",
+						"code": "PROTOCOL_ERROR",
+						"debug": "Failed ping."
 					}
 				]
 			},
+			"h1_required": "origin",
+			"split_cookies": true,
 			"idle": {
 				"no_timeout": true,
-				"tcp_keep_alive_ms": 45000
+				"tcp_keep_alive_ms": 45000,
+				"request_ping_ms": 10000,
+				"ping_timeout_ms": 10000
 			}
 		},
 		"conn": {
 			"idle_timeout_ms": 300000,
 			"idle_check": "socket_request",
+			"hangup": "reset",
 			"tcp_keep_alive_ms": 45000,
 			"retry": {
 				"h1_stale": {

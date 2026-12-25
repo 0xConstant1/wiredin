@@ -7,7 +7,7 @@
 # Then: go run ./cmd/conformance record -layer http -lab lab
 #
 # capture-http.sh [ref] [browser] [wiredin] [wiredin-browser] [nav]
-# [wiredin-nav] [idle] [wiredin-idle]: ref runs the ci reference clients,
+# [wiredin-nav] [idle] [wiredin-idle] [more] [wiredin-more]: ref runs the ci reference clients,
 # browser Chrome and Firefox, wiredin the wiredin-<profile> clients on httpc
 # for the ci profiles, and wiredin-browser those for chrome and firefox; all
 # four by default. nav runs the browsers' navigations (chrome-nav,
@@ -16,6 +16,10 @@
 # and 8477, keeping its connections idle for LAB_IDLE seconds (400 by
 # default), as <client>-idle, alongside the sets after it; wiredin-idle does
 # the same for every wiredin-<profile> but curl, as wiredin-<profile>-idle.
+# more runs the reference clients that speak h2 at once against 8490 to 8499
+# and what takes minutes elsewhere, as <client>-more, and wiredin-more the
+# wiredin-<profile> clients, as wiredin-<profile>-more; both run alongside the
+# sets after them.
 set -e
 cd "$(dirname "$0")"
 P="--profile clients --profile browsers --profile http"
@@ -24,18 +28,20 @@ IDLE=${LAB_IDLE:-400}
 # The ci clients other than curl, and the profiles standing in for them.
 CI="dotnet dotnet6 okhttp python openssl"
 BROWSERS="chrome firefox"
+MORE="dotnet dotnet6 okhttp"
 BUILD=""
 for s in $SETS; do
   case $s in
     ref) BUILD="$BUILD $CI" ;;
     browser|nav) BUILD="$BUILD $BROWSERS" ;;
     idle) BUILD="$BUILD $CI $BROWSERS" ;;
-    wiredin|wiredin-browser|wiredin-nav|wiredin-idle) BUILD="$BUILD wiredin" ;;
+    more) BUILD="$BUILD $MORE python $BROWSERS" ;;
+    wiredin|wiredin-browser|wiredin-nav|wiredin-idle|wiredin-more) BUILD="$BUILD wiredin" ;;
     *) echo "unknown set $s" >&2; exit 2 ;;
   esac
 done
 docker compose $P down -v --remove-orphans >/dev/null 2>&1 || true
-rm -rf results/http results/pcap/http.pcap results/clients/*.http.log results/clients/*.idle.log
+rm -rf results/http results/pcap/http.pcap results/clients/*.http.log results/clients/*.idle.log results/clients/*.more.log
 mkdir -p results/http results/clients results/ip results/pcap
 docker compose $P build httpprobe capture-http $BUILD
 docker compose $P up -d httpprobe capture-http
@@ -78,6 +84,22 @@ for s in $SETS; do
       for p in $CI $BROWSERS; do
         docker compose $P run --rm -T -e LAB_HTTP=idle -e LAB_IDLE=$IDLE -e LAB_PROFILE=$p wiredin > results/clients/wiredin-$p.idle.log 2>&1 &
       done
+      ;;
+    more)
+      for c in $MORE $BROWSERS; do
+        for m in more wait; do
+          docker compose $P run --rm -T -e LAB_HTTP=$m $c > results/clients/$c.$m.more.log 2>&1 &
+        done
+      done
+      docker compose $P run --rm -T -e LAB_HTTP=more -e LAB_CLIENT=curl python > results/clients/curl.more.log 2>&1 &
+      ;;
+    wiredin-more)
+      for p in $MORE $BROWSERS; do
+        for m in more wait; do
+          docker compose $P run --rm -T -e LAB_HTTP=$m -e LAB_PROFILE=$p wiredin > results/clients/wiredin-$p.$m.more.log 2>&1 &
+        done
+      done
+      docker compose $P run --rm -T -e LAB_HTTP=more -e LAB_PROFILE=curl wiredin > results/clients/wiredin-curl.more.log 2>&1 &
       ;;
     wiredin-browser)
       for p in $BROWSERS; do

@@ -1,0 +1,23 @@
+wiredin-curl-more 8470 conn0 step12 want=c:wu s1 +10420225,c:wu s1 +10420225 got=c:wu s1 +10420224,c:wu s1 +10420224
+wiredin-curl-more 8470 conn0 step32 want= got=c:wu s5 +10420224,c:wu s5 +10420224
+wiredin-curl-more 8470 conn0 step38 want= got=c:w[wu+wu]
+wiredin-curl-more 8470 conn1 step12 want= got=c:wu s1 +10420224,c:wu s1 +10420224
+wiredin-curl-more 8470 conn1 step12 want= got=c:wu s1 +10420225,c:wu s1 +10420225
+wiredin-curl-more 8470 conn1 step14 want= got=c:w[wu+wu]
+wiredin-curl-more 8478 conn0 step17 want=c:w[pre+settings+wu+headers],c:w[wu+wu] got=c:w[pre+settings+wu+headers wu+wu]
+wiredin-curl-more 8487 conn0 step12 want=c:wu s1 +10420225,c:wu s1 +10420225 got=c:wu s1 +10420224,c:wu s1 +10420224
+wiredin-curl-more 8491 conn0 step11 want= got=c:wu s1 +10420225,c:wu s1 +10420225
+wiredin-curl-more 8491 conn0 step26 want= got=c:w[wu+wu]
+wiredin-curl-more 8498 conn0 step11 want= got=c:wu s1 +10420225,c:wu s1 +10420225
+wiredin-curl-more 8498 conn0 step26 want= got=c:wu s5 +10420224,c:wu s5 +10420224
+wiredin-curl-more 8498 conn0 step28 want= got=c:w[wu+wu]
+wiredin-curl-more 8498 conn0 step30 want= got=c:w[wu+wu]
+wiredin-dotnet-more 8491 conn0 step28 want=c:w[headers+data+data] got=c:w[headers],c:w[data+data]
+wiredin-dotnet-more 8496 conn1 step14 want=close:reset got=close:fin
+wiredin-dotnet6-more 8491 conn0 step27 want=c:w[headers+data+data] got=c:w[headers],c:w[data+data]
+wiredin-firefox-more 8490 conn0 step55 want=c:data s7 len=1024 end_stream got=
+wiredin-firefox-more 8490 conn0 step61 want=c:w[data] got=
+wiredin-okhttp-more 8478 conn1 step14 want= got=c:rst s3 CANCEL
+wiredin-okhttp-more 8478 conn1 step15 want=close:close_notify idle=10s got=c:w[rst],close:close_notify
+wiredin-okhttp-more 8492 conn0 step12 want= got=c:hf size=16384
+wiredin-okhttp-more 8496 conn0 step11 want=c:goaway last=0 NO_ERROR got=c:goaway last=0 NO_ERROR idle=1s

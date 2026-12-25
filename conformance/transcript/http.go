@@ -20,6 +20,7 @@ type HTTPConn struct {
 	SNI      string        `json:"sni,omitempty"`
 	Offered  []string      `json:"offered,omitempty"` // ALPN, as the hello listed it
 	ALPN     string        `json:"alpn,omitempty"`    // agreed
+	Resumed  bool          `json:"resumed,omitempty"` // the TLS session
 	Remote   string        `json:"remote"`            // the client's address
 	Accepted time.Time     `json:"accepted"`
 	Frames   []ClientFrame `json:"frames,omitempty"`
@@ -215,6 +216,34 @@ type h2Normalizer struct {
 	pingIdle float64      // how long nothing was sent before the first of pings
 	frame    int          // the index in c.Frames of the frame at hand
 	grants   map[int]bool // the WINDOW_UPDATEs that were grants, by index
+	long     map[uint32]*longBody
+}
+
+// longBody is a request body past _longBody. How it splits into frames, records and writes
+// follows how fast the server and the socket take it, so it becomes one step.
+type longBody struct {
+	len     int64
+	flags   uint8 // of all its DATA frames
+	emitted bool
+}
+
+// longBodies returns the streams in frames whose request body is long.
+func longBodies(frames []ClientFrame) map[uint32]*longBody {
+	long := map[uint32]*longBody{}
+	for _, f := range frames {
+		if f.Type != "DATA" {
+			continue
+		}
+		b := long[f.Stream]
+		if b == nil {
+			b = &longBody{}
+			long[f.Stream] = b
+		}
+		b.len += int64(f.Len)
+		b.flags |= f.Flags
+	}
+	maps.DeleteFunc(long, func(_ uint32, b *longBody) bool { return b.len <= _longBody })
+	return long
 }
 
 // refillRun is a run of WINDOW_UPDATEs on one stream: the smallest, as a
@@ -235,6 +264,9 @@ const (
 	// _lateBody is how long after its HEADERS a body's first DATA counts as
 	// late, in milliseconds.
 	_lateBody = 250.0
+	// _longBody is the longest request body whose frames and writes are steps of their own:
+	// HTTP/2's default window.
+	_longBody = _defaultWindow
 )
 
 func newH2Normalizer(c HTTPConn) *h2Normalizer {
@@ -242,6 +274,7 @@ func newH2Normalizer(c HTTPConn) *h2Normalizer {
 		c: c, initial: _defaultWindow, conn: _defaultWindow,
 		granted: map[uint32]int64{}, reset: map[uint32]bool{}, waiting: map[uint32]float64{}, refilled: map[uint32]bool{},
 		refills: map[uint32]*refillRun{}, grants: map[int]bool{},
+		long: longBodies(c.Frames),
 	}
 	for _, f := range c.Server {
 		switch f.Type {
@@ -335,7 +368,15 @@ func (n *h2Normalizer) handle(f ClientFrame) {
 			late = " late"
 		}
 		delete(n.waiting, f.Stream)
-		n.emit(fmt.Sprintf("c:data s%d len=%d%s%s", f.Stream, f.Len, flagWords(f.Flags, _flagEndStream|_flagPadded), late))
+		size, flags := int64(f.Len), f.Flags
+		if b := n.long[f.Stream]; b != nil {
+			if b.emitted {
+				return
+			}
+			b.emitted = true
+			size, flags = b.len, b.flags
+		}
+		n.emit(fmt.Sprintf("c:data s%d len=%d%s%s", f.Stream, size, flagWords(flags, _flagEndStream|_flagPadded), late))
 	case "PRIORITY":
 		n.emit(fmt.Sprintf("c:priority s%d%s", f.Stream, priorityWords(f.Priority)))
 	case "RST_STREAM":

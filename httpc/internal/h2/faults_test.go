@@ -126,6 +126,9 @@ func faultReaction(t *testing.T, stack wiredin.H2Stack, frames []rawFrame) []str
 			return got
 		case f.typ == http2.FrameGoAway:
 			got = append(got, fmt.Sprintf("GOAWAY %v %q", f.code, f.debug))
+			if stack.GoAway.ErrorLinger { // the client leaves the close to the server
+				return append(got, "closed")
+			}
 		case f.typ == http2.FrameRSTStream:
 			got = append(got, fmt.Sprintf("RST_STREAM %v", f.code))
 		}

@@ -8,11 +8,15 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/0xConstant1/wiredin/conformance/transcript"
 )
 
-const _maxHead = 64 << 10
+const (
+	_maxHead       = 64 << 10
+	_continueAfter = 300 * time.Millisecond
+)
 
 var _errBadRequest = errors.New("bad request")
 
@@ -39,6 +43,10 @@ func serveH1(s *session, p probe) {
 			s.end("server", "")
 			return
 		}
+		if err == nil && p.continues && h.expect {
+			time.Sleep(_continueAfter)
+			_, err = s.write([]byte("HTTP/1.1 100 Continue\r\n\r\n"))
+		}
 		if err == nil {
 			err = readBody(br, h, &req)
 		}
@@ -57,7 +65,23 @@ func serveH1(s *session, p probe) {
 		}
 		resp.WriteString("\r\n")
 		resp.Write(body)
+		if p.slow > 0 && !s.rec.Page {
+			select {
+			case <-time.After(p.slow):
+			case <-s.ctx.Done():
+			}
+		}
 		if _, err := s.write(resp.Bytes()); err != nil {
+			s.endRead(err)
+			return
+		}
+		if p.twist == twistDrop && !closing {
+			time.Sleep(time.Second)
+			s.hangUp()
+			_, err := io.Copy(io.Discard, br)
+			if err == nil {
+				err = io.EOF
+			}
 			s.endRead(err)
 			return
 		}
@@ -122,6 +146,7 @@ type h1Head struct {
 	length  int64 // -1: none given
 	chunked bool
 	close   bool
+	expect  bool // Expect: 100-continue
 }
 
 func parseHead(head []byte) (h1Head, error) {
@@ -144,6 +169,8 @@ func parseHead(head []byte) (h1Head, error) {
 				return h, fmt.Errorf("%w: content-length %q", _errBadRequest, value)
 			}
 			h.length = n
+		case "expect":
+			h.expect = strings.EqualFold(value, "100-continue")
 		case "transfer-encoding":
 			h.chunked = strings.HasSuffix(strings.ToLower(value), "chunked")
 		case "connection":

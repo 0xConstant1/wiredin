@@ -613,8 +613,7 @@ func TestConnRequestBodyError(t *testing.T) {
 		pw.Write([]byte("part"))
 		pw.CloseWithError(errDisk)
 	}()
-	// The chunk in hand waits on the read ahead, which fails, so only the reset goes out.
-	tc.s.expect("RST_STREAM 1 CANCEL")
+	tc.s.expect("DATA 1 4", "RST_STREAM 1 CANCEL")
 	if r := await(t, rt); !errors.Is(r.err, errDisk) {
 		t.Fatalf("err = %v, want the body's error", r.err)
 	}
@@ -909,16 +908,16 @@ func TestLoopOpensWithFirstChunk(t *testing.T) {
 }
 
 func TestAwaitFirst(t *testing.T) {
-	cl := newCall()
-	if o := cl.awaitFirst(); o != nil {
+	cl, c, ctx := newCall(), &Conn{looped: make(chan struct{})}, context.Background()
+	if o := c.awaitFirst(ctx, cl); o != nil {
 		t.Errorf("awaitFirst() = %+v for a body that is not ready, want nil", o)
 	}
 	cl.first <- opSend{end: true}
-	if o := cl.awaitFirst(); o == nil || !o.end {
+	if o := c.awaitFirst(ctx, cl); o == nil || !o.end {
 		t.Errorf("awaitFirst() = %+v, want the first chunk", o)
 	}
 	close(cl.first)
-	if o := cl.awaitFirst(); o != nil {
+	if o := c.awaitFirst(ctx, cl); o != nil {
 		t.Errorf("awaitFirst() = %+v for a body that failed, want nil", o)
 	}
 }

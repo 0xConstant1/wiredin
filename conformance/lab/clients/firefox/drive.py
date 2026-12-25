@@ -5,9 +5,12 @@ Prints one JSON line per URL.
 With LAB_HTTP=1 it loads /lab/page from the first URL's origin instead, which
 httpprobe answers on a connection of its own, and fetch()es each URL from
 that page in turn, reading each body to its end, as a page calling its own
-API does. post: URLs POST 1 KiB as application/octet-stream; hold: URLs are
+API does. post: URLs POST 1 KiB as application/octet-stream, lenN: URLs N
+octets; hold: URLs are
 fetched at once with the page's thread blocked for 3 s. LAB_HTTP=nav
 navigates to each GET URL instead, as typing it in the address bar does.
+wait:N pauses N seconds, cookie:a=1;b=2 sets the page's cookies, and in a
+navigation run link: clicks a link and form: submits a form.
 LAB_HTTP=idle fetches as LAB_HTTP=1 does, then keeps the session open for
 LAB_SLEEP seconds, so its connections sit idle."""
 import json
@@ -23,15 +26,24 @@ const urls = arguments[0], done = arguments[arguments.length - 1];
 (async () => {
   const out = [], held = [];
   for (const u of urls) {
+    if (u.startsWith("wait:")) {
+      await new Promise(r => setTimeout(r, 1000 * u.slice(5)));
+      continue;
+    }
+    if (u.startsWith("cookie:")) {
+      for (const c of u.slice(7).split(";")) document.cookie = c + "; path=/";
+      continue;
+    }
     if (u.startsWith("hold:")) {
       held.push([u, fetch(u.slice(5))]);
       continue;
     }
-    const post = u.startsWith("post:");
+    const [, size] = u.match(/^len([0-9]+):/) || [];
+    const post = size || u.startsWith("post:");
     const init = post ? {method: "POST", headers: {"content-type": "application/octet-stream"},
-                         body: new Uint8Array(1024)} : {};
+                         body: new Uint8Array(size || 1024)} : {};
     try {
-      const r = await fetch(post ? u.slice(5) : u, init);
+      const r = await fetch(post ? u.slice(u.indexOf(":") + 1) : u, init);
       const n = (await r.arrayBuffer()).byteLength;
       out.push({url: u, ok: true, status: r.status, len: n});
     } catch (e) {
@@ -78,7 +90,7 @@ else:
         o.add_argument(a)
     d = webdriver.Chrome(options=o, service=Service("/opt/chromedriver/chromedriver"))
 d.set_page_load_timeout(20)
-d.set_script_timeout(60)
+d.set_script_timeout(900)
 
 
 def visit(u):
@@ -94,8 +106,9 @@ def visit(u):
 
 
 try:
-    if mode in ("1", "idle"):
-        first = urls[0].removeprefix("post:").removeprefix("hold:")
+    if mode in ("1", "idle", "more", "wait"):
+        first = next(u for u in urls if "https://" in u)
+        first = first[first.index("https://"):]
         origin = first[:first.index("/", len("https://"))]
         # Chrome now and then shows an error page for the first load.
         for _ in range(3):
@@ -114,6 +127,24 @@ try:
         for u in urls:
             if mode == "nav" and u.startswith("post:"):
                 continue
-            visit(u)
+            if u.startswith("cookie:"):
+                for c in u[7:].split(";"):
+                    d.execute_script("document.cookie = arguments[0] + '; path=/'", c)
+            elif u.startswith("link:"):
+                # A driver's click is the user's own to the browser, a script's is not.
+                d.execute_script("const a = document.createElement('a'); a.href = arguments[0];"
+                                 "a.id = 'lab'; a.textContent = 'link'; document.body.append(a)", u[5:])
+                d.find_element("id", "lab").click()
+                time.sleep(2)
+            elif u.startswith("form:"):
+                d.execute_script("const f = document.createElement('form'); f.method = 'POST';"
+                                 "f.action = arguments[0]; const i = document.createElement('input');"
+                                 "i.name = 'q'; i.value = 'lab'; const s = document.createElement('button');"
+                                 "s.id = 'lab'; s.textContent = 'send'; f.append(i, s);"
+                                 "document.body.append(f)", u[5:])
+                d.find_element("id", "lab").click()
+                time.sleep(2)
+            else:
+                visit(u)
 finally:
     d.quit()

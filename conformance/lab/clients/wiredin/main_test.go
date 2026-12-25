@@ -117,8 +117,8 @@ func TestFetchModes(t *testing.T) {
 	}
 }
 
-func TestBrowserRequestOrigin(t *testing.T) {
-	req, err := browserRequest("https://http-wiredin-chrome-idle.lab:8478/api")
+func TestFetchOrigin(t *testing.T) {
+	req, err := (&script{name: "chrome"}).request("https://http-wiredin-chrome-idle.lab:8478/api")
 	if err != nil {
 		t.Fatal(err)
 	}

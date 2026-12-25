@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -30,39 +32,120 @@ const (
 	// _holdTime is how long drive.py's page leaves hold: bodies unread.
 	_holdTime = 3 * time.Second
 	_timeout  = 20 * time.Second
+	// _slowTimeout is for h1-slow, whose response takes minutes.
+	_slowTimeout       = 300 * time.Second
+	_okHTTPReadTimeout = 10 * time.Second
+	// _clickWait is how long drive.py rests after it clicks a link or a form's button.
+	_clickWait = 2 * time.Second
+	// _curlErrorWait outlasts httpprobe's wait to end a connection the client found at fault.
+	_curlErrorWait = 1200 * time.Millisecond
 )
 
-// _postBody is what every reference client POSTs for a post: URL.
-var _postBody = make([]byte, 1024)
+// _postBody is what every reference client POSTs for a post: URL, and _curlExpectBody what
+// curl does for an expect: one, enough for it to ask with Expect: 100-continue.
+var (
+	_postBody       = make([]byte, 1024)
+	_curlExpectBody = make([]byte, 2<<20)
+)
+
+// The cookies the reference clients send for cookie: and cookies: URLs.
+const (
+	_shortCookie = "a=1"
+	_bothCookies = "a=1; session=0123456789abcdefghijklmnop"
+)
 
 // _browsers are the profiles whose reference is a browser's fetch() from
 // drive.py's page.
 var _browsers = map[string]bool{"chrome": true, "firefox": true}
 
-// labRequest builds the request the reference client of profile name sends for
-// raw, with the caller headers it sets: User-Agent, and Content-Type on a POST.
-// Everything else on the wire is the profile's HTTP stack.
-func labRequest(name, tag, raw string) (*httpc.Request, error) {
-	if _browsers[name] {
-		return browserRequest(raw)
+// script sends a run's words as the reference client of profile name does. A
+// word is a URL, with prefixes that say how to ask for it, or a step of its own.
+type script struct {
+	name, tag string
+	cookie    string // what a cookie:NAME=VALUE;... word gave the browser's page
+	page      string // the page a navigation run is on, for its next Referer
+}
+
+// step does what a word that sends no request asks for, and reports whether it was one.
+func (s *script) step(word string) bool {
+	if n, ok := strings.CutPrefix(word, "wait:"); ok {
+		seconds, _ := strconv.Atoi(n)
+		time.Sleep(time.Duration(seconds) * time.Second)
+		return true
 	}
-	if strings.HasSuffix(name, _navSuffix) {
-		return httpc.NewRequest("GET", raw, nil, nil)
+	if jar, ok := strings.CutPrefix(word, "cookie:"); ok && !strings.Contains(word, "https://") {
+		s.cookie = strings.ReplaceAll(jar, ";", "; ")
+		return true
 	}
-	header := []httpc.Field{{Name: "User-Agent", Value: fmt.Sprintf("lab/%s/%s", _labUA[name], tag)}}
-	u, late := strings.CutPrefix(raw, "late:")
-	u, post := strings.CutPrefix(u, "post:")
-	if late || post {
-		header = append(header, httpc.Field{Name: "Content-Type", Value: "application/octet-stream"})
-		req, err := httpc.NewRequest("POST", u, header, _postBody)
-		if err == nil && late {
-			req.Body = func() (io.ReadCloser, error) {
-				return io.NopCloser(&lateReader{r: bytes.NewReader(_postBody)}), nil
-			}
+	return false
+}
+
+// request builds the request the reference client sends for word, with the
+// caller headers it sets. Everything else on the wire is the profile's HTTP
+// stack.
+func (s *script) request(word string) (*httpc.Request, error) {
+	switch {
+	case _browsers[s.name]:
+		return s.fetch(word)
+	case strings.HasSuffix(s.name, _navSuffix):
+		return s.navigate(word)
+	}
+	header := []httpc.Field{
+		{Name: "User-Agent", Value: fmt.Sprintf("lab/%s/%s", _labUA[s.name], s.tag)},
+	}
+	curl := s.name == "curl"
+	how, raw := cutWord(word)
+	var body []byte
+	switch how {
+	case "":
+	case "cookie":
+		value := _bothCookies
+		if curl {
+			value = _shortCookie
+		}
+		header = append(header, httpc.Field{Name: "Cookie", Value: value})
+	case "cookies":
+		header = append(header, httpc.Field{Name: "Cookie", Value: _bothCookies})
+	case "field":
+		header = append(header, httpc.Field{Name: "X-Big", Value: strings.Repeat("x", 3100)})
+	case "expect":
+		if body = _curlExpectBody; !curl {
+			body = _postBody
+			header = append(header, httpc.Field{Name: "Expect", Value: "100-continue"})
+		}
+	case "post", "late":
+		body = _postBody
+	default:
+		return nil, fmt.Errorf("unknown word %q", word)
+	}
+	if curl && how == "late" { // -T from a pipe: no type and no length
+		req, err := httpc.NewRequest("POST", raw, header, nil)
+		if err == nil {
+			req.ContentLength = -1
+			req.Body = func() (io.ReadCloser, error) { return io.NopCloser(&pipeReader{}), nil }
 		}
 		return req, err
 	}
-	return httpc.NewRequest("GET", raw, header, nil)
+	if body == nil {
+		return httpc.NewRequest("GET", raw, header, nil)
+	}
+	header = append(header, httpc.Field{Name: "Content-Type", Value: "application/octet-stream"})
+	req, err := httpc.NewRequest("POST", raw, header, body)
+	if err == nil && how == "late" {
+		req.Body = func() (io.ReadCloser, error) {
+			return io.NopCloser(&lateReader{r: bytes.NewReader(body)}), nil
+		}
+	}
+	return req, err
+}
+
+// cutWord splits a word into its prefix, "" for none, and its URL.
+func cutWord(word string) (how, raw string) {
+	i := strings.Index(word, "https://")
+	if i <= 0 {
+		return "", word
+	}
+	return word[:i-1], word[i:]
 }
 
 // lateReader gives its first octet _lateBody after it is asked for one, as
@@ -80,25 +163,101 @@ func (l *lateReader) Read(p []byte) (int, error) {
 	return l.r.Read(p)
 }
 
-// browserRequest builds what the browser's page script asks for: the page's
-// Referer, and on a POST its Origin and the script's content-type. They name
-// the browser's own lab host, http-<name>.lab for http-wiredin-<name>.lab, so
-// they compare equal with its.
-func browserRequest(raw string) (*httpc.Request, error) {
-	u, post := strings.CutPrefix(raw, "post:")
-	parsed, err := url.Parse(u)
+// pipeReader is what run.sh writes into the pipe curl uploads from: 1 KiB
+// after a second and 1 KiB half a second later.
+type pipeReader struct{ reads int }
+
+func (r *pipeReader) Read(p []byte) (int, error) {
+	r.reads++
+	switch r.reads {
+	case 1:
+		time.Sleep(time.Second)
+	case 2:
+		time.Sleep(500 * time.Millisecond)
+	default:
+		return 0, io.EOF
+	}
+	return copy(p, _postBody), nil
+}
+
+// fetch builds what the browser's page script asks for: the page's
+// Referer, and on a POST its Origin and the script's content-type.
+func (s *script) fetch(word string) (*httpc.Request, error) {
+	how, raw := cutWord(word)
+	origin, err := labOrigin(raw)
 	if err != nil {
 		return nil, err
 	}
-	origin := "https://" + strings.Replace(parsed.Host, "http-wiredin-", "http-", 1)
 	header := []httpc.Field{{Name: "Referer", Value: origin + "/lab/page"}}
-	if !post {
-		return httpc.NewRequest("GET", u, header, nil)
+	if s.cookie != "" {
+		header = append(header, httpc.Field{Name: "Cookie", Value: s.cookie})
+	}
+	var body []byte
+	size, sized := strings.CutPrefix(how, "len")
+	switch {
+	case how == "":
+		return httpc.NewRequest("GET", raw, header, nil)
+	case how == "post":
+		body = _postBody
+	case sized:
+		n, err := strconv.Atoi(size)
+		if err != nil {
+			return nil, err
+		}
+		body = make([]byte, n)
+	default:
+		return nil, fmt.Errorf("unknown word %q", word)
 	}
 	header = append(header,
 		httpc.Field{Name: "Origin", Value: origin},
 		httpc.Field{Name: "content-type", Value: "application/octet-stream"})
-	return httpc.NewRequest("POST", u, header, _postBody)
+	return httpc.NewRequest("POST", raw, header, body)
+}
+
+// navigate builds what the browser sends for a URL from its address bar, for
+// a click on a link (link:) and for a form's POST (form:).
+func (s *script) navigate(word string) (*httpc.Request, error) {
+	how, raw := cutWord(word)
+	origin, err := labOrigin(raw)
+	if err != nil {
+		return nil, err
+	}
+	var header []httpc.Field
+	if s.cookie != "" {
+		header = append(header, httpc.Field{Name: "Cookie", Value: s.cookie})
+	}
+	from := s.page
+	u, _ := url.Parse(raw) // labOrigin parsed it
+	s.page = origin + u.RequestURI()
+	if how == "" {
+		return httpc.NewRequest("GET", raw, header, nil)
+	}
+	header = append(header,
+		httpc.Field{Name: "Referer", Value: from},
+		httpc.Field{Name: "Sec-Fetch-Site", Value: "same-origin"})
+	switch how {
+	case "link":
+		return httpc.NewRequest("GET", raw, header, nil)
+	case "form":
+		header = append(header,
+			httpc.Field{Name: "Origin", Value: origin},
+			httpc.Field{Name: "Content-Type", Value: "application/x-www-form-urlencoded"})
+		if strings.HasPrefix(s.name, "chrome") {
+			header = append(header, httpc.Field{Name: "Cache-Control", Value: "max-age=0"})
+		}
+		return httpc.NewRequest("POST", raw, header, []byte("q=lab"))
+	}
+	return nil, fmt.Errorf("unknown word %q", word)
+}
+
+// labOrigin returns raw's origin at the browser's own lab host, http-<name>.lab
+// for http-wiredin-<name>.lab, so that what names it compares equal.
+func labOrigin(raw string) (string, error) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", err
+	}
+	return "https://" + strings.Replace(u.Host, "http-wiredin-", "http-", 1), nil
 }
 
 // fetchHTTP sends each URL in turn on c, as the reference client's run does,
@@ -121,13 +280,17 @@ func fetchHTTP(c *httpc.Client, name, tag string, urls []string, out io.Writer) 
 		cancel context.CancelFunc
 	}
 	var holds []held
+	s := script{name: name, tag: tag}
 	for _, raw := range urls {
+		if s.step(raw) {
+			continue
+		}
 		if strings.HasSuffix(name, _navSuffix) && strings.HasPrefix(raw, "post:") {
 			continue
 		}
 		u, hold := strings.CutPrefix(raw, "hold:")
-		ctx, cancel := context.WithTimeout(context.Background(), _timeout)
-		resp, err := send(ctx, c, name, tag, u)
+		ctx, cancel := context.WithTimeout(context.Background(), s.timeout(u))
+		resp, err := s.send(ctx, c, u)
 		if err == nil && hold {
 			holds = append(holds, held{raw: raw, resp: resp, cancel: cancel})
 			continue
@@ -137,6 +300,14 @@ func fetchHTTP(c *httpc.Client, name, tag string, urls []string, out io.Writer) 
 		}
 		cancel()
 		report(raw, resp, err)
+		if strings.HasPrefix(raw, "link:") || strings.HasPrefix(raw, "form:") {
+			time.Sleep(_clickWait)
+		}
+		if _, ok := errors.AsType[*httpc.ConnError](err); ok && name == "curl" {
+			// curl's request fails only once the server sent more or closed, where httpc's
+			// fails at once. The process must not end before that.
+			time.Sleep(_curlErrorWait)
+		}
 	}
 	if len(holds) > 0 {
 		time.Sleep(_holdTime)
@@ -148,8 +319,20 @@ func fetchHTTP(c *httpc.Client, name, tag string, urls []string, out io.Writer) 
 	}
 }
 
-func send(ctx context.Context, c *httpc.Client, name, tag, raw string) (*httpc.Response, error) {
-	req, err := labRequest(name, tag, raw)
+// timeout is how long the reference client gives word: OkHttp's read timeout
+// ends its wait for a 100 (Continue).
+func (s *script) timeout(word string) time.Duration {
+	switch {
+	case s.tag == "h1-slow":
+		return _slowTimeout
+	case s.name == "okhttp" && strings.HasPrefix(word, "expect:"):
+		return _okHTTPReadTimeout
+	}
+	return _timeout
+}
+
+func (s *script) send(ctx context.Context, c *httpc.Client, word string) (*httpc.Response, error) {
+	req, err := s.request(word)
 	if err != nil {
 		return nil, err
 	}

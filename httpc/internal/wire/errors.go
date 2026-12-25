@@ -98,3 +98,10 @@ type ProxyError struct {
 func (e *ProxyError) Error() string {
 	return "httpc: proxy refused the tunnel: " + strconv.Itoa(e.StatusCode) + " " + e.Status
 }
+
+// HeldBodyError is the end of a request's context while its body still waited for the server's
+// 100 (Continue). Err is the context's error.
+type HeldBodyError struct{ Err error }
+
+func (e *HeldBodyError) Error() string { return e.Err.Error() }
+func (e *HeldBodyError) Unwrap() error { return e.Err }

@@ -29,7 +29,8 @@ type field = wiredin.HeaderField
 // An entry whose OnCaller rewrites the caller's value merges the caller's fields of its
 // name into one, where the first of them goes: CallerOverride writes the entry's value
 // (pinned, under the template's name), CallerAppend the caller's values as .NET rewrites
-// them, joined, and then the entry's items they lack. With no computed value, CallerOverride leaves them be.
+// them, joined, and then the entry's items they lack. With no computed value, CallerOverride
+// leaves them be.
 //
 // With no caller slot the caller's fields go last. A computed value the template does not
 // name and the caller did not send goes first for Host and last for the others, so an
@@ -273,3 +274,21 @@ func entry(t wiredin.HeaderTemplate, name string) wiredin.TemplateField {
 	}
 	return wiredin.TemplateField{}
 }
+
+// HasToken reports whether a field named name lists token in its comma-separated value.
+func HasToken(h []field, name, token string) bool {
+	for _, f := range h {
+		if !strings.EqualFold(f.Name, name) {
+			continue
+		}
+		for t := range strings.SplitSeq(f.Value, ",") {
+			if strings.EqualFold(strings.Trim(t, " \t"), token) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// ExpectsContinue reports whether h carries Expect: 100-continue.
+func ExpectsContinue(h []field) bool { return HasToken(h, "Expect", "100-continue") }

@@ -10,30 +10,75 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.21.0.18:42054",
-			"accepted": "2026-12-24T18:47:16.446239905Z",
+			"remote": "172.22.0.3:33972",
+			"accepted": "2026-12-25T02:17:24.458592896Z",
 			"requests": [
 				{
-					"at": 4.187,
+					"at": 2.975,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox-nav.lab:8477\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\nUpgrade-Insecure-Requests: 1\r\nSec-Fetch-Dest: document\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-Site: none\r\nSec-Fetch-User: ?1\r\nPriority: u=0, i\r\n\r\n"
 				},
 				{
-					"at": 93.401,
+					"at": 56.207,
 					"server_bytes": 128,
 					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox-nav.lab:8477\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\nUpgrade-Insecure-Requests: 1\r\nSec-Fetch-Dest: document\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-Site: none\r\nSec-Fetch-User: ?1\r\nPriority: u=0, i\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "close_notify",
-				"at": 358.649,
-				"idle": 265.135
+				"at": 304.244,
+				"idle": 247.86900000000003
 			},
 			"records": [
 				459,
 				459
 			],
 			"writes": [
+				1,
+				1
+			]
+		},
+		{
+			"port": 8477,
+			"sni": "http-firefox-nav.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.3:40882",
+			"accepted": "2026-12-25T02:17:41.638786966Z",
+			"requests": [
+				{
+					"at": 3.959,
+					"server_bytes": 0,
+					"head": "GET /a HTTP/1.1\r\nHost: http-firefox-nav.lab:8477\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\nUpgrade-Insecure-Requests: 1\r\nSec-Fetch-Dest: document\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-Site: none\r\nSec-Fetch-User: ?1\r\nPriority: u=0, i\r\n\r\n"
+				},
+				{
+					"at": 156.967,
+					"server_bytes": 128,
+					"head": "GET /c HTTP/1.1\r\nHost: http-firefox-nav.lab:8477\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nConnection: keep-alive\r\nReferer: https://http-firefox-nav.lab:8477/a\r\nCookie: a=1; session=0123456789abcdefghijklmnop\r\nUpgrade-Insecure-Requests: 1\r\nSec-Fetch-Dest: document\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-User: ?1\r\nPriority: u=0, i\r\n\r\n"
+				},
+				{
+					"at": 2208.057,
+					"server_bytes": 256,
+					"head": "POST /d HTTP/1.1\r\nHost: http-firefox-nav.lab:8477\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 5\r\nOrigin: https://http-firefox-nav.lab:8477\r\nConnection: keep-alive\r\nReferer: https://http-firefox-nav.lab:8477/c\r\nCookie: a=1; session=0123456789abcdefghijklmnop\r\nUpgrade-Insecure-Requests: 1\r\nSec-Fetch-Dest: document\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-User: ?1\r\nPriority: u=0, i\r\n\r\n",
+					"body": "length",
+					"body_len": 5
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 4465.459,
+				"idle": 2257.292
+			},
+			"records": [
+				450,
+				552,
+				669
+			],
+			"writes": [
+				1,
 				1,
 				1
 			]

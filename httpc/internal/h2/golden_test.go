@@ -207,7 +207,7 @@ func TestLabFirstFlight(t *testing.T) {
 			req := get("/api?t=caps")
 			req.Authority = tt.authority
 			req.Header = tt.caller
-			h.run(openReq(req))
+			h.run(openReq(req), wait(_startGrace), tickNow())
 			assertLines(t, "first flight", machineFlight(t, h.raw),
 				goldenFlight(t, filepath.Join("..", "..", "..", "conformance", "golden",
 					tt.client, "http", "8470.json")))

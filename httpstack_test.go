@@ -21,8 +21,10 @@ func fullHTTPStack() HTTPStack {
 				{Name: "Content-Length", Kind: FieldComputed, Pin: true, OnCaller: CallerOverride},
 				{Name: "Connection", Value: "close", Kind: FieldDefault, OnCaller: CallerOverride},
 			},
-			Case:      CaseTitle,
-			BodyWrite: BodyApart,
+			Case:         CaseTitle,
+			BodyWrite:    BodyApart,
+			MergeMax:     1400,
+			FailNoNotify: true,
 			Connect: HeaderTemplate{
 				{Name: "Host", Kind: FieldComputed},
 				{Kind: FieldCaller},
@@ -60,13 +62,21 @@ func fullHTTPStack() HTTPStack {
 				Literal:     NameLast,
 
 				AnnounceUnchanged: true,
+				NeverShortCookies: true,
+				MaxEntryPercent:   75,
 			},
 			Writes: H2Writes{
 				RequestWithPreface: true, HeadersWithBody: true, Data: DataBuffered,
-				ControlRecords: true,
+				ControlRecords: true, BodyFirst: true,
 			},
-			EndStreamAlone: true,
-			Flow:           FlowPolicy{UpdateDivisor: 8, Growth: &WindowGrowth{Max: 16 << 20}},
+			EndStreamAlone:     true,
+			EmptyBodyInHeaders: true,
+			SplitCookies:       true,
+			H1Required:         H1FallbackReused,
+			ResetRetires:       true,
+			Flow: FlowPolicy{
+				UpdateDivisor: 8, Growth: &WindowGrowth{Max: 16 << 20}, SmallAfter: 5 * time.Second,
+			},
 			Ping: &RTTProbe{
 				Burst:             4,
 				Interval:          2 * time.Second,
@@ -77,6 +87,7 @@ func fullHTTPStack() HTTPStack {
 				Drain:   DrainClose,
 				OnError: ErrorGoAwayAndResets,
 				OnClose: CloseGoAway, CloseDebug: "bye\x00", ErrorNoNotify: true,
+				ErrorLinger: true, OnHangup: true,
 				Rules: []ErrorRule{
 					{Cause: CauseFrameSize, Debug: "Framer error: 9 (INVALID_CONTROL_FRAME_SIZE)."},
 					{Cause: CausePush, Code: H2InternalError},
@@ -88,18 +99,26 @@ func fullHTTPStack() HTTPStack {
 			NoSettings: RefusalH1Only,
 			Idle: &H2Idle{
 				Timeout: 170 * time.Second, TCPKeepAlive: 10 * time.Minute, Ping: 58 * time.Second,
-				PingTimeout: 8 * time.Second,
+				PingTimeout: 8 * time.Second, RequestPing: 10 * time.Second,
 			},
 		},
+		Expect: &ExpectPolicy{
+			Timeout: time.Second, Above: 1 << 20, BodyOnSuccess: true, Retry417: true,
+		},
 		Conn: ConnPolicy{
-			IdleTimeout: time.Minute,
-			IdleCheck:   IdleOnSocketRequest,
+			IdleTimeout:    time.Minute,
+			IdleCheck:      IdleOnRequest,
+			IdleCheckEvery: time.Second,
+			MaxAge:         24 * time.Hour,
+			Hangup:         HangupAtOnce,
+			ForgetAfter:    30 * time.Second,
+			LongKeepAlive:  &LongKeepAlive{After: 66 * time.Second, Idle: 10 * time.Minute},
 			Retry: RetryPolicy{
 				H1Stale:         Resend{Mode: RetryNoBody, Max: 3, EOFOnly: true},
 				H2Stale:         Resend{Mode: RetryUnanswered},
 				H1New:           Resend{Mode: RetrySafe},
 				H2New:           Resend{Mode: RetryUnanswered, Max: 2},
-				H2Reset:         Resend{Mode: RetryNoBody, Max: 4},
+				H2Reset:         Resend{Mode: RetryNoBody, Max: 4, ReusedOnly: true},
 				ConnError:       Resend{Mode: RetrySafe, Max: 9},
 				ConnErrorCauses: []ConnErrorCause{CausePush, CauseFrameSize},
 				RefusedMax:      2,
@@ -197,6 +216,91 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 				s.H2.Start = StartAfterSettings
 			},
 			want: "h2: a request cannot share the preface's write and wait for SETTINGS",
+		},
+		{
+			name: "request with preface after a grace",
+			give: func(s *HTTPStack) { s.H2.Start = StartSoon },
+			want: "h2: a request cannot share the preface's write and wait for SETTINGS",
+		},
+		{
+			name: "body first without headers with body",
+			give: func(s *HTTPStack) { s.H2.Writes.HeadersWithBody = false },
+			want: "h2: ",
+		},
+		{
+			name: "unknown h1 fallback",
+			give: func(s *HTTPStack) { s.H2.H1Required = H1FallbackOrigin + 100 },
+			want: "h2: ",
+		},
+		{
+			name: "entry percent above 100",
+			give: func(s *HTTPStack) { s.H2.HPACK.MaxEntryPercent = 101 },
+			want: "h2: ",
+		},
+		{
+			name: "negative request ping",
+			give: func(s *HTTPStack) { s.H2.Idle.RequestPing = -1 },
+			want: "h2: ",
+		},
+		{
+			name: "negative expect timeout",
+			give: func(s *HTTPStack) { s.Expect.Timeout = -1 },
+			want: "expect: ",
+		},
+		{
+			name: "negative expect threshold",
+			give: func(s *HTTPStack) { s.Expect.Above = -1 },
+			want: "expect: ",
+		},
+		{
+			name: "negative idle check interval",
+			give: func(s *HTTPStack) { s.Conn.IdleCheckEvery = -1 },
+			want: "conn: ",
+		},
+		{
+			name: "negative max age",
+			give: func(s *HTTPStack) { s.Conn.MaxAge = -1 },
+			want: "conn: ",
+		},
+		{
+			name: "merged body limit without BodyApart",
+			give: func(s *HTTPStack) { s.H1.BodyWrite = BodyWithHead },
+			want: "h1: a merged body limit without BodyApart",
+		},
+		{
+			name: "negative merged body limit",
+			give: func(s *HTTPStack) { s.H1.MergeMax = -1 },
+			want: "h1: negative merged body limit -1",
+		},
+		{
+			name: "unknown hangup mode",
+			give: func(s *HTTPStack) { s.Conn.Hangup = HangupUnseen + 1 },
+			want: "conn: unknown hangup mode 4",
+		},
+		{
+			name: "hangup reset without its checks",
+			give: func(s *HTTPStack) { s.Conn.Hangup = HangupReset },
+			want: "conn: HangupReset without IdleOnSocketRequest",
+		},
+		{
+			name: "negative small window update delay",
+			give: func(s *HTTPStack) { s.H2.Flow.SmallAfter = -1 },
+			want: "h2: negative small window update delay -1ns",
+		},
+		{
+			name: "negative refusal memory",
+			give: func(s *HTTPStack) { s.Conn.ForgetAfter = -1 },
+			want: "conn: negative refusal memory -1ns",
+		},
+		{
+			name: "long keep-alive without a start",
+			give: func(s *HTTPStack) { s.Conn.LongKeepAlive.After = 0 },
+			want: "conn: ",
+		},
+		{
+			name: "reused only outside h2 reset",
+			give: func(s *HTTPStack) { s.Conn.Retry.H1New.ReusedOnly = true },
+			want: "conn: retry h1 new: reused only applies to h2 reset",
 		},
 		{
 			name: "even first stream id",
@@ -441,8 +545,8 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		},
 		{
 			name: "unknown start mode",
-			give: func(s *HTTPStack) { s.H2.Start = StartAfterSettings + 1 },
-			want: "h2: unknown start mode 2",
+			give: func(s *HTTPStack) { s.H2.Start = StartSoon + 1 },
+			want: "h2: unknown start mode 3",
 		},
 		{
 			name: "unknown drain mode",
@@ -526,7 +630,7 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		},
 		{
 			name: "h2 idle ping timeout without a ping",
-			give: func(s *HTTPStack) { s.H2.Idle.Ping = 0 },
+			give: func(s *HTTPStack) { s.H2.Idle.Ping, s.H2.Idle.RequestPing = 0, 0 },
 			want: "h2: idle ping timeout without an idle ping",
 		},
 		{
@@ -620,7 +724,7 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		},
 		{
 			name: "error rule's goaway under ErrorClose",
-			give: func(s *HTTPStack) { s.H2.GoAway.OnError = ErrorClose },
+			give: func(s *HTTPStack) { s.H2.GoAway.OnError, s.H2.GoAway.ErrorLinger = ErrorClose, false },
 			want: "h2: error rule for cause 1: a GOAWAY under ErrorClose",
 		},
 		{
@@ -669,8 +773,8 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		},
 		{
 			name: "error rule for unknown cause",
-			give: func(s *HTTPStack) { s.H2.GoAway.Rules[0].Cause = CausePush + 1 },
-			want: "h2: error rule for cause 27: unknown cause",
+			give: func(s *HTTPStack) { s.H2.GoAway.Rules[0].Cause = CausePingTimeout + 1 },
+			want: "h2: error rule for cause 28: unknown cause",
 		},
 		{
 			name: "error rule twice",
@@ -743,7 +847,7 @@ func assertDisjoint(t *testing.T, path string, a, b reflect.Value) {
 }
 
 // TestNavigationStacks checks that a navigation differs from the same browser's fetch() only
-// in its header templates and stream weight.
+// in its header templates and stream weight, and that Chrome's waits for no SETTINGS.
 func TestNavigationStacks(t *testing.T) {
 	for _, browser := range []string{"chrome", "firefox"} {
 		t.Run(browser, func(t *testing.T) {
@@ -759,6 +863,10 @@ func TestNavigationStacks(t *testing.T) {
 				t.Errorf("weight = %d, want above fetch's %d", nav.H2.Priority.Weight,
 					fetch.H2.Priority.Weight)
 			}
+			if nav.H2.Start != StartImmediately {
+				t.Errorf("start = %v, want StartImmediately", nav.H2.Start)
+			}
+			nav.H2.Start = fetch.H2.Start
 			nav.H1.Headers, nav.H2.Headers = fetch.H1.Headers, fetch.H2.Headers
 			nav.H2.Priority.Weight = fetch.H2.Priority.Weight
 			if !reflect.DeepEqual(nav, fetch) {

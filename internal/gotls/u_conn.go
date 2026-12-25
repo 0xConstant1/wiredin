@@ -29,6 +29,7 @@ type uState struct {
 	peerClosed                   atomic.Bool      // the server sent close_notify
 	lateSecret                   []byte           // the client handshake secret, held for the second flight
 	falseStart                   uFalseStart
+	nagle                        bool // Stack.Nagle is in effect on the socket
 	sessionID                    USessionIDFunc
 	clientHello, serverHello     []byte // the handshake's, while it runs
 	serverSchemes                []SignatureScheme

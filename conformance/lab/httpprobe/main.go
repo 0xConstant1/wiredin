@@ -1,4 +1,4 @@
-// Command httpprobe terminates TLS under the lab CA on ports 8470 to 8489
+// Command httpprobe terminates TLS under the lab CA on ports 8470 to 8499
 // and records every HTTP/1 and HTTP/2 connection, one JSON file each
 // (transcript.HTTPConn). Each port behaves as the conformance README
 // lists under HTTP probes.

@@ -1066,6 +1066,9 @@ func (hs *clientHandshakeState) readSessionTicket() error {
 		return unexpectedMessageError(sessionTicketMsg, msg)
 	}
 
+	if c.uDropsTicket(sessionTicketMsg.uLifetime) { // [wiredin]
+		return nil // [wiredin]
+	} // [wiredin]
 	hs.ticket = sessionTicketMsg.ticket
 	return nil
 }
@@ -1096,7 +1099,7 @@ func (hs *clientHandshakeState) sendFinished(out []byte) error {
 	if err := c.writeChangeCipherRecord(); err != nil {
 		return err
 	}
-	if c.didResume { // [wiredin]
+	if c.didResume || c.uNagle() { // [wiredin]
 		if err := c.uCCSApart(); err != nil { // [wiredin]
 			return err // [wiredin]
 		} // [wiredin]

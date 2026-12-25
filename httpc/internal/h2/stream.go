@@ -33,6 +33,11 @@ type call struct {
 	leave  context.CancelFunc
 	pumped chan struct{} // closed when the request body pump returns
 
+	expect *wiredin.ExpectPolicy // set when the body waits for the server's 100 (Continue)
+	waits  bool                  // the loop's: no body was sent yet under expect
+	answer chan bool             // size 1: whether the body goes out, once the server answered
+	held   bool                  // the stream ended before an answer; set before pumped closes
+
 	mu      sync.Mutex
 	buf     [][]byte // response body bytes not yet read
 	ended   bool     // END_STREAM arrived
@@ -66,22 +71,59 @@ func newCall() *call {
 		gone:   gone,
 		leave:  leave,
 		pumped: make(chan struct{}),
+		answer: make(chan bool, 1),
 	}
 }
 
 // awaitFirst returns the start of the request body, or nil when it is not ready within
-// _bodyGrace, for then the HEADERS go to the loop without it.
-func (cl *call) awaitFirst() *opSend {
-	t := time.NewTimer(_bodyGrace)
-	defer t.Stop()
+// _bodyGrace, for then the HEADERS go to the loop without it. Under BodyFirst it waits as long
+// as the body, ctx and the connection last.
+func (c *Conn) awaitFirst(ctx context.Context, cl *call) *opSend {
+	var late <-chan time.Time
+	if !c.bodyFirst {
+		t := time.NewTimer(_bodyGrace)
+		defer t.Stop()
+		late = t.C
+	}
 	select {
 	case o, ok := <-cl.first:
 		if ok {
 			return &o
 		}
-	case <-t.C:
+	case <-late:
+	case <-ctx.Done():
+	case <-c.looped:
 	}
 	return nil
+}
+
+// decide tells a body that waits for the server's 100 (Continue) whether to go out. Only the
+// first answer counts.
+func (cl *call) decide(send bool) {
+	select {
+	case cl.answer <- send:
+	default:
+	}
+}
+
+// awaitContinue waits for the server's answer to Expect: 100-continue, for as long as the
+// policy says, and reports whether the body goes out.
+func (cl *call) awaitContinue() bool {
+	var late <-chan time.Time
+	if cl.expect.Timeout > 0 {
+		t := time.NewTimer(cl.expect.Timeout)
+		defer t.Stop()
+		late = t.C
+	}
+	select {
+	case send := <-cl.answer:
+		return send
+	case <-late:
+		return true
+	case <-cl.gone.Done():
+		cl.held = true
+		return false
+	}
 }
 
 // push adds response body bytes, which the call now owns, and the end of the response.
@@ -234,26 +276,34 @@ func (c *Conn) pump(cl *call, rc io.ReadCloser, length int64) {
 	}
 }
 
-// sendBody reads one chunk ahead, so that END_STREAM rides on the last DATA frame rather
-// than on an empty one of its own, unless the stack says EndStreamAlone. It offers the first
-// chunk to the RoundTrip that opens the stream, and hands the loop nothing before that.
+// sendBody reads the body into the loop chunk by chunk. END_STREAM rides on the last chunk
+// when its end is known by then, which a body of unknown length tells only with a further
+// read. It offers the first chunk to the RoundTrip that opens the stream, and hands the loop
+// nothing before that.
 func (c *Conn) sendBody(cl *call, r io.Reader, length int64) error {
-	src := bodySource{r: r, rest: length, fill: c.dataFilled}
-	cur, next := make([]byte, _bodyChunk), make([]byte, _bodyChunk)
-	n, eof, err := src.read(cur)
-	for started := false; ; started = true {
-		var m int
-		var nextEOF bool
-		if err == nil && !eof {
-			m, nextEOF, err = src.read(next)
-			eof = m == 0
+	started := false
+	if cl.expect != nil {
+		select {
+		case <-cl.opened:
+		case <-cl.gone.Done():
+			return nil
 		}
+		if !cl.awaitContinue() {
+			c.sendAll(cl, nil, true, false)
+			return nil
+		}
+		started = true
+	}
+	src := bodySource{r: r, rest: length, fill: c.dataFilled}
+	buf := make([]byte, _bodyChunk)
+	for ; ; started = true {
+		n, eof, err := src.read(buf)
 		sent := false
 		if !started {
 			if err != nil {
 				close(cl.first)
 			} else {
-				cl.first <- opSend{cl: cl, p: cur[:n], end: eof}
+				cl.first <- opSend{cl: cl, p: buf[:n], end: eof}
 			}
 			select {
 			case sent = <-cl.opened:
@@ -264,10 +314,9 @@ func (c *Conn) sendBody(cl *call, r io.Reader, length int64) error {
 		if err != nil {
 			return err
 		}
-		if !c.sendAll(cl, cur[:n], eof, sent) || eof {
+		if !c.sendAll(cl, buf[:n], eof, sent) || eof {
 			return nil
 		}
-		cur, next, n, eof = next, cur, m, nextEOF
 	}
 }
 
@@ -309,7 +358,10 @@ func (c *Conn) sendAll(cl *call, p []byte, end, sent bool) bool {
 type bodySource struct {
 	r    io.Reader
 	rest int64
-	fill bool // read fills p unless the body ends first (DataFilled)
+	// fill has read fill p unless the body ends first, and report the end after a full p only
+	// with the next read, as OkHttp's sink writes full frames before it learns of the end
+	// (DataFilled).
+	fill bool
 }
 
 // read reads at least one byte unless the body ended, and reports whether it did.
@@ -317,6 +369,7 @@ func (s *bodySource) read(p []byte) (int, bool, error) {
 	if s.rest == 0 {
 		return 0, true, nil
 	}
+	size := len(p)
 	if s.rest > 0 && s.rest < int64(len(p)) {
 		p = p[:s.rest]
 	}
@@ -336,5 +389,5 @@ func (s *bodySource) read(p []byte) (int, bool, error) {
 		}
 		eof = s.rest == 0
 	}
-	return n, eof, nil
+	return n, eof && !(s.fill && n == size && s.rest == 0), nil
 }

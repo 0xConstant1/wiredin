@@ -111,6 +111,16 @@ connections' TCP segments and TLS records into `results/pcap/http.pcap`.
 | 8487 | h2: a POST whose body's first octet comes 500 ms late, on a new connection and on a used one |
 | 8488 | h2, PINGs never answered, then idle as 8478 |
 | 8489 | h2, 16 MiB a response, sent as fast as the streams' windows allow whatever the connection's |
+| 8490 | h2, RST_STREAM(HTTP_1_1_REQUIRED) on every stream |
+| 8491 | h2, `INITIAL_WINDOW_SIZE` 0, raised to 65535 a second after the first response |
+| 8492 | h2, `HEADER_TABLE_SIZE` 4294967295 |
+| 8493 | ALPN `http/1.1` only, each response held back for 130 s |
+| 8494 | the ClientHello gets no answer |
+| 8495 | ALPN `http/1.1` only, TLS 1.2, `Connection: close` on each response, its session tickets without a lifetime (as crypto/tls's are) |
+| 8496 | h2, close_notify and FIN a second after the first response, then a wait for the client's |
+| 8497 | the same over HTTP/1.1 |
+| 8498 | h2, RST_STREAM(INTERNAL_ERROR) on a connection's second stream |
+| 8499 | ALPN `http/1.1` only, a 100 (Continue) 300 ms after a head with `Expect: 100-continue` |
 
 Every port answers HTTP/1.1 to a client that agrees on it, any method on any
 path, with `ok\n`, or 4 MiB for paths starting `/big`. `/lab/page`, as a
@@ -164,7 +174,8 @@ the fetch's connection, however early it was accepted. `wiredin-chrome` and
 as `Referer`, and on a POST its `Origin` and `content-type`, naming the
 browser's own lab host so the values compare equal.
 With `LAB_HTTP=nav` drive.py navigates to each GET URL instead, recorded as
-`chrome-nav` and `firefox-nav`, to compare a navigation with a fetch. The
+`chrome-nav` and `firefox-nav`, to compare a navigation with a fetch; it
+clicks a link for a `link:` URL and submits a form for a `form:` one. The
 probe answers those hosts with a page whose icon is a `data:` URL, so the
 browser does not ask for `/favicon.ico` as well, and `/big` with one of 4 MiB,
 which it would otherwise download.
@@ -172,7 +183,7 @@ which it would otherwise download.
 `sh lab/capture-http.sh ref` runs only the ci reference clients, `browser`
 only the browsers, `wiredin` the ci profiles' wiredin clients and
 `wiredin-browser` those of chrome and firefox; any mix of the four, all by
-default. Four more sets run only when named:
+default. Six more sets run only when named:
 
 - `nav`: the browsers with `LAB_HTTP=nav`, as `chrome-nav` and
   `firefox-nav`. Their goldens are a tier of their own, `nav`
@@ -183,6 +194,9 @@ default. Four more sets run only when named:
   verifier and drops every connection it has (its net log says "Cert verifier
   changed"), which used to land before, in or after the first navigation, or
   close an idle connection.
+  Firefox's profile has `network.http.happy_eyeballs_enabled` on: Mozilla's
+  rollout turns it on a second or two after a fresh profile's start, and
+  Firefox then shares no connection it opened before.
 - `wiredin-nav`: the same URLs from the chrome and firefox profiles on the
   `chrome-nav` and `firefox-nav` stacks (`HTTPStackByName`), as
   `wiredin-chrome-nav` and `wiredin-firefox-nav`, which `diff -tier nav`
@@ -206,6 +220,17 @@ default. Four more sets run only when named:
   `wiredin-<profile>-idle`, which `diff -tier idle` compares with its
   reference's. They agree. Chrome closed nothing within 400 s, since it only
   drops a connection idle past 300 s when the next request comes.
+- `more`: the reference clients that speak h2, as `<client>-more`, at once
+  against 8490 to 8499 and with requests the other sets do not make, on 8470,
+  8476 to 8478, 8484 and 8487. A word may say how to ask for its URL:
+  `cookie:` and `cookies:` send cookies, `field:` a 3 KiB header, `expect:`
+  asks for a 100 (Continue), and `lenN:` POSTs N octets. `wait:N` pauses for N
+  seconds, and `cookie:a=1;b=2` gives a browser's page those cookies. Its runs
+  that take minutes (`LAB_HTTP=wait`, up to six) go side by side with the quick
+  ones. The goldens are a tier of their own, `more`.
+- `wiredin-more`: the same for the `wiredin-<profile>` clients, as
+  `wiredin-<profile>-more`, which `diff -tier more -baseline
+  baseline-http-more.txt` compares with its reference's.
 
 ```sh
 sh lab/capture-http.sh idle wiredin-idle ref browser wiredin wiredin-browser nav wiredin-nav   # about 12 minutes
@@ -252,6 +277,7 @@ frame order, priorities and HPACK representations are exact; the values of
 | `c:hf idx:2 :method=GET` | one HPACK representation: `idx`, `inc` (incremental indexing), `noidx`, `never`, with the table index of the field or its name; `h=n`, `h=v`, `h=nv` mark Huffman names and values; `c:hf size=0` a table size update |
 | `c:continuation s1 end_headers` | CONTINUATION; the block's fields follow the frame that ends it |
 | `c:data s5 len=1024 end_stream` | DATA; ` late` when it is its stream's first and came over 250 ms after the HEADERS |
+| `c:data s1 len=2097152 end_stream` | a request body over 65535 octets, whole: its frames, and the records and writes they fall in, follow the server's window updates, so they are left out |
 | `c:priority s3 dep=0 w=200` | PRIORITY |
 | `c:rst s3 CANCEL`, `c:goaway last=0 NO_ERROR debug="shutdown\x00"` | RST_STREAM, GOAWAY with its debug data, and `idle=52s` after a silence, as for a PING |
 | `c:h1 GET /a HTTP/1.1`, `c:h1h Accept: */*`, `c:h1body chunked=1000,24` | an HTTP/1 request line, each header line as sent (` (lf)` without its CR), and the body's framing |
@@ -276,33 +302,39 @@ three.
 
 ## What the HTTP baseline holds
 
-`baseline-http.txt` holds:
+A baseline keeps only what a run can show between two that agree:
 
-- `wiredin-curl 8483` and `8484`: after its GOAWAY curl leaves the socket open
-  until the server closes, 1 s later here, for 17 of the 21 faults and for the
-  missing SETTINGS. httpc fails the request and closes at once, so that
-  a broken server cannot hold it up.
-- `wiredin-dotnet 8483`: whether a close after a frame too large is a FIN or a
-  reset, by what is still unread then. Two runs of httpc gave one of each.
 - `wiredin-okhttp 8474`: GOAWAY and RST_STREAM are two writes in both, which
   Nagle's algorithm sometimes joins.
+- `wiredin-curl 8474`: curl waits after a connection error for the server's
+  close or next octet, unless the bad frame came with response octets it had
+  yet to hand on, as here. httpc waits all the same.
+- `wiredin-dotnet 8483` and `wiredin-chrome 8483`: whether the close after a
+  frame too large is a FIN or a reset turns on what is unread by then. The
+  clients' own runs give one of each.
 
-The .NET and OkHttp lab clients exit with their pools open, as the reference processes do, but
-100 ms after their last response: Go exits sooner than those runtimes, and
-cut off what was still to be written, or met an answer in flight with a
-reset.
+The .NET and OkHttp lab clients exit with their pools open, as the reference
+processes do, but 100 ms after their last response: Go exits sooner than those
+runtimes, and cut off what was still to be written, or met an answer in flight
+with a reset. The curl one waits 1.2 s after a connection error: curl's request
+fails only once the server sends more or closes, httpc's at once.
 
-`baseline-http-browser.txt` holds what `wiredin-chrome` and `wiredin-firefox`
-do not match:
+`baseline-http-more.txt` holds the `more` tier's, which the reference clients
+show against their own goldens too:
 
-- `wiredin-chrome 8483`: the close after a frame too large, as for .NET.
-- `wiredin-chrome 8472`, `8480` and `8486`: Chrome wrote its first request
-  after it had read the server's SETTINGS (0.7 ms after its preface, in every
-  run), so its first block carries the table size update (to 0 on 8472, to
-  65536 on 8480, to 1 MiB on 8486); httpc writes the request at once and
-  announces the size in the second block. Both are correct (RFC 7541 4.2); which one a client sends
-  turns on its dispatch latency against the round trip, which `Start` has no
-  value for: on 8471, whose SETTINGS come 500 ms late, Chrome does not wait.
+- curl's two raises of a stream's window, for a response that a WINDOW_UPDATE
+  races, and whether they share a write with what came before (8470, 8478,
+  8486, 8487, 8491, 8492, 8498).
+- .NET's grouping of HEADERS and DATA into writes when a window opens (8491),
+  and its FIN or reset once the server hung up (8496).
+- OkHttp's `RST_STREAM(CANCEL)` for a request given up as the connection goes
+  (8478).
+- Firefox's DATA for a request whose stream the server resets meanwhile (8490).
+
+One line is a difference httpc keeps. On 8492 OkHttp takes a table size of
+2^32-1 for a setting that was never sent, since it keeps the value as an `int`
+in which that is -1, and so announces no size. httpc announces 16384. No server
+we know of sends the value.
 
 ## Tiers
 

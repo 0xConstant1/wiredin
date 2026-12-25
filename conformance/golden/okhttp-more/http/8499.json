@@ -1,0 +1,39 @@
+{
+	"client": "okhttp-more",
+	"port": 8499,
+	"conns": [
+		{
+			"port": 8499,
+			"sni": "http-okhttp-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.22:39734",
+			"accepted": "2026-12-25T00:59:25.203982245Z",
+			"requests": [
+				{
+					"at": 123.273,
+					"server_bytes": 0,
+					"head": "POST /api?t=post HTTP/1.1\r\nUser-Agent: lab/okhttp/h1-continue\r\nExpect: 100-continue\r\nContent-Type: application/octet-stream\r\nContent-Length: 1024\r\nHost: http-okhttp-more.lab:8499\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\n\r\n",
+					"body": "length",
+					"body_len": 1024
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 431.009,
+				"idle": 5.48599999999999
+			},
+			"records": [
+				229,
+				1024
+			],
+			"writes": [
+				1,
+				1
+			]
+		}
+	]
+}

@@ -10,19 +10,19 @@
 				"http/1.1"
 			],
 			"alpn": "http/1.1",
-			"remote": "172.21.0.18:54594",
-			"accepted": "2026-12-24T18:46:11.335618837Z",
+			"remote": "172.22.0.3:50520",
+			"accepted": "2026-12-25T02:16:21.220590991Z",
 			"requests": [
 				{
-					"at": 8.728,
+					"at": 9.796,
 					"server_bytes": 0,
 					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-chrome-nav.lab:8482\r\nConnection: keep-alive\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?0\r\nsec-ch-ua-platform: \"Linux\"\r\nUpgrade-Insecure-Requests: 1\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36\r\nAccept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-User: ?1\r\nSec-Fetch-Dest: document\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
 				}
 			],
 			"close": {
 				"how": "fin",
-				"at": 51.36,
-				"idle": 42.584
+				"at": 56.519,
+				"idle": 46.655
 			},
 			"records": [
 				689

@@ -1,0 +1,117 @@
+{
+	"client": "dotnet-more",
+	"port": 8476,
+	"conns": [
+		{
+			"port": 8476,
+			"sni": "http-dotnet-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.20:44480",
+			"accepted": "2026-12-25T00:59:20.149256936Z",
+			"requests": [
+				{
+					"at": 581.458,
+					"server_bytes": 0,
+					"head": "GET /a HTTP/1.1\r\nHost: http-dotnet-more.lab:8476\r\nUser-Agent: lab/dotnet/h2-refusal-latch\r\nAccept-Encoding: gzip, br\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 581.515,
+				"idle": 0
+			},
+			"records": [
+				120
+			],
+			"writes": [
+				1
+			]
+		},
+		{
+			"port": 8476,
+			"sni": "http-dotnet-more.lab",
+			"remote": "172.22.0.20:53872",
+			"accepted": "2026-12-25T00:59:41.027310544Z",
+			"requests": [
+				{
+					"at": 47.066,
+					"server_bytes": 0,
+					"head": "GET /b HTTP/1.1\r\nHost: http-dotnet-more.lab:8476\r\nUser-Agent: lab/dotnet/h2-refusal-latch\r\nAccept-Encoding: gzip, br\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 47.165,
+				"idle": 0.0009999999999976694
+			},
+			"records": [
+				120
+			],
+			"writes": [
+				1
+			]
+		},
+		{
+			"port": 8476,
+			"sni": "http-dotnet-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.20:57210",
+			"accepted": "2026-12-25T01:01:21.104759Z",
+			"requests": [
+				{
+					"at": 10.346,
+					"server_bytes": 0,
+					"head": "GET /c HTTP/1.1\r\nHost: http-dotnet-more.lab:8476\r\nUser-Agent: lab/dotnet/h2-refusal-latch\r\nAccept-Encoding: gzip, br\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 10.403,
+				"idle": 0
+			},
+			"records": [
+				120
+			],
+			"writes": [
+				1
+			]
+		},
+		{
+			"port": 8476,
+			"sni": "http-dotnet-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.20:46386",
+			"accepted": "2026-12-25T01:04:41.110799875Z",
+			"requests": [
+				{
+					"at": 95.52,
+					"server_bytes": 0,
+					"head": "GET /d HTTP/1.1\r\nHost: http-dotnet-more.lab:8476\r\nUser-Agent: lab/dotnet/h2-refusal-latch\r\nAccept-Encoding: gzip, br\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "server",
+				"at": 95.603,
+				"idle": 0
+			},
+			"records": [
+				120
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

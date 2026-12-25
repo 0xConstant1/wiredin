@@ -6,9 +6,9 @@
 //
 // With LAB_HTTP set, one httpc.Client built from the profile sends every URL
 // with its reference client's caller headers, so the rest of the wire is the
-// profile's HTTP stack. "post:URL" POSTs 1 KiB, "late:URL" does with its
-// first octet 500 ms late, and "hold:URL"s are sent at once, their bodies
-// read 3 s later. LAB_HTTP=nav GETs with the browser's navigation stack.
+// profile's HTTP stack. script reads the words that ask for more than a GET,
+// and "hold:URL"s are sent at once, their bodies read 3 s later. LAB_HTTP=nav
+// sends the browser's navigations on its navigation stack.
 package main
 
 import (

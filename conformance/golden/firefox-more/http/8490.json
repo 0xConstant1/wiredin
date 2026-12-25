@@ -1,0 +1,544 @@
+{
+	"client": "firefox-more",
+	"port": 8490,
+	"conns": [
+		{
+			"port": 8490,
+			"sni": "http-firefox-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "h2",
+			"remote": "172.22.0.26:55470",
+			"accepted": "2026-12-25T00:59:42.273759032Z",
+			"frames": [
+				{
+					"at": 11.297,
+					"server_bytes": 15,
+					"type": "SETTINGS",
+					"len": 24,
+					"settings": [
+						{
+							"id": 1,
+							"value": 65536
+						},
+						{
+							"id": 2,
+							"value": 0
+						},
+						{
+							"id": 4,
+							"value": 131072
+						},
+						{
+							"id": 5,
+							"value": 16384
+						}
+					]
+				},
+				{
+					"at": 11.307,
+					"server_bytes": 15,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 12517377
+				},
+				{
+					"at": 11.527,
+					"server_bytes": 24,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 3,
+					"len": 241,
+					"priority": {
+						"dep": 0,
+						"weight": 21
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 5,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 1,
+							"name": ":authority",
+							"value": "http-firefox-more.lab:8490",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "incremental",
+							"index": 58,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 19,
+							"name": "accept",
+							"value": "*/*",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 17,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 16,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 51,
+							"name": "referer",
+							"value": "https://http-firefox-more.lab:8490/lab/page",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-dest",
+							"value": "empty",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-mode",
+							"value": "cors",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "sec-fetch-site",
+							"value": "same-origin",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "priority",
+							"value": "u=4",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "te",
+							"value": "trailers",
+							"huffman_name": true,
+							"huffman_value": true
+						}
+					]
+				},
+				{
+					"at": 11.639,
+					"server_bytes": 24,
+					"type": "WINDOW_UPDATE",
+					"stream": 3,
+					"len": 4,
+					"increment": 12451840
+				},
+				{
+					"at": 11.771,
+					"server_bytes": 37,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 712.89,
+					"server_bytes": 37,
+					"type": "HEADERS",
+					"flags": 37,
+					"stream": 5,
+					"len": 28,
+					"priority": {
+						"dep": 0,
+						"weight": 21
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 2,
+							"name": ":method",
+							"value": "GET"
+						},
+						{
+							"rep": "without",
+							"index": 5,
+							"name": ":path",
+							"value": "/api?t=caps",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": ":authority",
+							"value": "http-firefox-more.lab:8490"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0"
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "referer",
+							"value": "https://http-firefox-more.lab:8490/lab/page"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "sec-fetch-dest",
+							"value": "empty"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "sec-fetch-mode",
+							"value": "cors"
+						},
+						{
+							"rep": "indexed",
+							"index": 64,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 63,
+							"name": "priority",
+							"value": "u=4"
+						},
+						{
+							"rep": "indexed",
+							"index": 62,
+							"name": "te",
+							"value": "trailers"
+						}
+					]
+				},
+				{
+					"at": 712.926,
+					"server_bytes": 37,
+					"type": "WINDOW_UPDATE",
+					"stream": 5,
+					"len": 4,
+					"increment": 12451840
+				},
+				{
+					"at": 780.078,
+					"server_bytes": 50,
+					"type": "HEADERS",
+					"flags": 36,
+					"stream": 7,
+					"len": 84,
+					"priority": {
+						"dep": 0,
+						"weight": 21
+					},
+					"fields": [
+						{
+							"rep": "indexed",
+							"index": 3,
+							"name": ":method",
+							"value": "POST"
+						},
+						{
+							"rep": "without",
+							"index": 5,
+							"name": ":path",
+							"value": "/api?t=post",
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 72,
+							"name": ":authority",
+							"value": "http-firefox-more.lab:8490"
+						},
+						{
+							"rep": "indexed",
+							"index": 7,
+							"name": ":scheme",
+							"value": "https"
+						},
+						{
+							"rep": "indexed",
+							"index": 71,
+							"name": "user-agent",
+							"value": "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0"
+						},
+						{
+							"rep": "indexed",
+							"index": 70,
+							"name": "accept",
+							"value": "*/*"
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "accept-language",
+							"value": "en-US,en;q=0.9"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "accept-encoding",
+							"value": "gzip, deflate, br, zstd"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "referer",
+							"value": "https://http-firefox-more.lab:8490/lab/page"
+						},
+						{
+							"rep": "incremental",
+							"index": 31,
+							"name": "content-type",
+							"value": "application/octet-stream",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"index": 28,
+							"name": "content-length",
+							"value": "1024",
+							"huffman_value": true
+						},
+						{
+							"rep": "incremental",
+							"name": "origin",
+							"value": "https://http-firefox-more.lab:8490",
+							"huffman_name": true,
+							"huffman_value": true
+						},
+						{
+							"rep": "indexed",
+							"index": 69,
+							"name": "sec-fetch-dest",
+							"value": "empty"
+						},
+						{
+							"rep": "indexed",
+							"index": 68,
+							"name": "sec-fetch-mode",
+							"value": "cors"
+						},
+						{
+							"rep": "indexed",
+							"index": 67,
+							"name": "sec-fetch-site",
+							"value": "same-origin"
+						},
+						{
+							"rep": "indexed",
+							"index": 66,
+							"name": "priority",
+							"value": "u=4"
+						},
+						{
+							"rep": "indexed",
+							"index": 65,
+							"name": "te",
+							"value": "trailers"
+						}
+					]
+				},
+				{
+					"at": 780.209,
+					"server_bytes": 50,
+					"type": "WINDOW_UPDATE",
+					"stream": 7,
+					"len": 4,
+					"increment": 12451840
+				},
+				{
+					"at": 780.384,
+					"server_bytes": 63,
+					"type": "DATA",
+					"flags": 1,
+					"stream": 7,
+					"len": 1024
+				},
+				{
+					"at": 1586.603,
+					"server_bytes": 76,
+					"type": "GOAWAY",
+					"len": 8,
+					"error": "NO_ERROR"
+				}
+			],
+			"server": [
+				{
+					"at": 10.773,
+					"end": 15,
+					"type": "SETTINGS",
+					"len": 6,
+					"settings": [
+						{
+							"id": 3,
+							"value": 100
+						}
+					]
+				},
+				{
+					"at": 11.425,
+					"end": 24,
+					"type": "SETTINGS",
+					"flags": 1,
+					"len": 0
+				},
+				{
+					"at": 11.754,
+					"end": 37,
+					"type": "RST_STREAM",
+					"stream": 3,
+					"len": 4,
+					"error": "HTTP_1_1_REQUIRED"
+				},
+				{
+					"at": 713.084,
+					"end": 50,
+					"type": "RST_STREAM",
+					"stream": 5,
+					"len": 4,
+					"error": "HTTP_1_1_REQUIRED"
+				},
+				{
+					"at": 780.318,
+					"end": 63,
+					"type": "RST_STREAM",
+					"stream": 7,
+					"len": 4,
+					"error": "HTTP_1_1_REQUIRED"
+				},
+				{
+					"at": 780.475,
+					"end": 76,
+					"type": "WINDOW_UPDATE",
+					"len": 4,
+					"increment": 1024
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 1587.871,
+				"idle": 1.268000000000029
+			},
+			"records": [
+				70,
+				263,
+				9,
+				50,
+				106,
+				1033,
+				17
+			],
+			"writes": [
+				1,
+				1,
+				1,
+				1,
+				1,
+				1,
+				1
+			]
+		},
+		{
+			"port": 8490,
+			"sni": "http-firefox-more.lab",
+			"offered": [
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.26:55474",
+			"accepted": "2026-12-25T00:59:42.286752025Z",
+			"requests": [
+				{
+					"at": 27.977,
+					"server_bytes": 0,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox-more.lab:8490\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox-more.lab:8490/lab/page\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n"
+				},
+				{
+					"at": 701.154,
+					"server_bytes": 67,
+					"head": "GET /api?t=caps HTTP/1.1\r\nHost: http-firefox-more.lab:8490\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox-more.lab:8490/lab/page\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n"
+				},
+				{
+					"at": 768.088,
+					"server_bytes": 134,
+					"head": "POST /api?t=post HTTP/1.1\r\nHost: http-firefox-more.lab:8490\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0\r\nAccept: */*\r\nAccept-Language: en-US,en;q=0.9\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nReferer: https://http-firefox-more.lab:8490/lab/page\r\ncontent-type: application/octet-stream\r\nContent-Length: 1024\r\nOrigin: https://http-firefox-more.lab:8490\r\nConnection: keep-alive\r\nSec-Fetch-Dest: empty\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Site: same-origin\r\nPriority: u=4\r\n\r\n",
+					"body": "length",
+					"body_len": 1024
+				}
+			],
+			"close": {
+				"how": "close_notify",
+				"at": 1574.187,
+				"idle": 806.0169999999999
+			},
+			"records": [
+				401,
+				401,
+				1532
+			],
+			"writes": [
+				1,
+				1,
+				1
+			]
+		}
+	]
+}

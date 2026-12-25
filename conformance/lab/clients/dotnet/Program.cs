@@ -10,10 +10,14 @@ var client = new HttpClient(handler)
 {
     DefaultRequestVersion = HttpVersion.Version20,
     DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower,
-    Timeout = TimeSpan.FromSeconds(20),
+    Timeout = TimeSpan.FromSeconds(tag == "h1-slow" ? 300 : 20),
 };
-foreach (var arg in args[2..])
+foreach (var word in args[2..])
 {
+    if (word.StartsWith("wait:")) { await Task.Delay(1000 * int.Parse(word[5..])); continue; }
+    var cookie = word.StartsWith("cookie:");
+    var expect = word.StartsWith("expect:");
+    var arg = cookie ? word[7..] : expect ? "post:" + word[7..] : word;
     var o = new Dictionary<string, object> { ["client"] = Environment.GetEnvironmentVariable("LAB_NAME") ?? "dotnet", ["test"] = tag, ["url"] = arg };
     try
     {
@@ -24,6 +28,8 @@ foreach (var arg in args[2..])
         var url = post ? arg[5..] : arg;
         var req = new HttpRequestMessage(post ? HttpMethod.Post : HttpMethod.Get, url) { Version = HttpVersion.Version20, VersionPolicy = HttpVersionPolicy.RequestVersionOrLower };
         req.Headers.TryAddWithoutValidation("User-Agent", $"lab/dotnet/{tag}");
+        if (cookie) req.Headers.TryAddWithoutValidation("Cookie", "a=1; session=0123456789abcdefghijklmnop");
+        if (expect) req.Headers.ExpectContinue = true;
         if (post)
         {
             req.Content = late ? new LateContent() : new ByteArrayContent(new byte[1024]);

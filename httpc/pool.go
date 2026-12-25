@@ -6,14 +6,21 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/0xConstant1/wiredin"
 	"github.com/0xConstant1/wiredin/httpc/internal/dial"
 	"github.com/0xConstant1/wiredin/httpc/internal/h1"
 	"github.com/0xConstant1/wiredin/httpc/internal/h2"
+	"github.com/0xConstant1/wiredin/httpc/internal/wire"
 )
+
+// _unseenIdle is how long HangupUnseen trusts a parked connection for any method; OkHttp's
+// IDLE_CONNECTION_HEALTHY_NS.
+const _unseenIdle = 10 * time.Second
 
 // pool is one route's connections. Client.mu guards it, and is never held across a dial,
 // I/O, or a connection method other than h2's Reserve and Retire.
@@ -21,14 +28,21 @@ type pool struct {
 	h2      []*conn2
 	idle    []*conn1  // parked, oldest first
 	dialing *dialCall // a burst shares one dial, and so one h2 connection
-	refused bool      // the origin picked http/1.1 over h2, or its h2 connection was no use
-	// offer is what the hello offers once refused; see H2Stack.Refused and NoSettings.
+	refused bool      // the origin picked http/1.1 over h2, or h2 failed with it
+	// offer is what the hello offers once refused; see H2Stack.Refused, NoSettings and
+	// H1Required.
 	offer wiredin.RefusalMode
+	// fence is the last connection its later requests leave alone, and fenced has the next
+	// new one become it; see H2Stack.NoSettings.
+	fence  uint64
+	fenced bool
+	usedAt time.Time // when a request last asked for a connection
 }
 
 // conn1 is an HTTP/1 connection. Its single holder is the pool's idle list or one request.
 type conn1 struct {
 	c   *h1.Conn
+	nc  net.Conn // c's, for its TCP keep-alive
 	tls *tls.ConnectionState
 	seq uint64
 	// timer closes it at the profile's IdleTimeout while parked; nil unless IdleCheck is
@@ -37,6 +51,11 @@ type conn1 struct {
 	timer    *time.Timer
 	gen      uint64
 	parkedAt time.Time
+	openedAt time.Time
+	dead     bool // the server closed it while parked, and ConnPolicy.Hangup resets it later
+	// slow gives it LongKeepAlive's probes, and slowed is set once it did.
+	slow   *time.Timer
+	slowed atomic.Bool
 }
 
 // unpark stops the timer of a connection taken from the idle list.
@@ -57,6 +76,7 @@ type conn2 struct {
 	active  int // streams whose response has not ended
 	// idleSince is when active last fell to 0.
 	idleSince time.Time
+	openedAt  time.Time
 	// refused is how many streams the server refused; at RetryPolicy.RefusedLimit it is
 	// retired.
 	refused int
@@ -84,12 +104,15 @@ type lease struct {
 // acquire returns a connection for one attempt, numbered above after: a stream on a
 // pooled h2 connection, a parked h1 connection that is still alive, or a new one. A
 // request that could share an h2 connection waits on a dial already running for its route.
+// With only1 it takes HTTP/1.1 connections alone, and a new one offers nothing else.
 //
 // Under a ConnPolicy.IdleCheck other than IdleOnTimer it first closes the connections idle
 // for too long.
-func (c *Client) acquire(ctx context.Context, rt route, after uint64) (lease, *RequestError) {
+func (c *Client) acquire(
+	ctx context.Context, rt route, method string, after uint64, only1 bool,
+) (lease, *RequestError) {
 	check := c.profile.HTTP.Conn.IdleCheck
-	if check == wiredin.IdleOnRequest {
+	if check == wiredin.IdleOnRequest && c.sweepDue() {
 		c.sweep(func(poolKey) bool { return true })
 	}
 	swept := check != wiredin.IdleOnSocketRequest
@@ -100,8 +123,15 @@ func (c *Client) acquire(ctx context.Context, rt route, after uint64) (lease, *R
 			return lease{}, &RequestError{Err: ErrClosed}
 		}
 		p := c.pool(rt.key)
-		cn, drained := p.reserveH2(after, c.profile.HTTP.H2 != nil &&
-			c.profile.HTTP.H2.GoAway.Drain == wiredin.DrainUntilNextRequest)
+		c.forget(p)
+		var (
+			cn      *conn2
+			drained []*conn2
+		)
+		if !only1 {
+			cn, drained = p.reserveH2(after, c.profile.HTTP.H2 != nil &&
+				c.profile.HTTP.H2.GoAway.Drain == wiredin.DrainUntilNextRequest)
+		}
 		if cn != nil {
 			l := lease{h2: cn, reused: cn.streams > 0}
 			cn.streams++
@@ -123,16 +153,19 @@ func (c *Client) acquire(ctx context.Context, rt route, after uint64) (lease, *R
 			c.sweep(func(k poolKey) bool { return k.proxy == rt.key.proxy })
 			continue
 		}
-		if cn := p.takeNewest(after); cn != nil {
+		if cn := p.takeNewest(max(after, p.fence)); cn != nil {
 			c.tidy(rt.key, p)
 			c.mu.Unlock()
-			if cn.c.Alive() {
+			if c.unseen(cn, method) || cn.c.Alive() {
 				return lease{h1: cn, reused: true}, nil
+			}
+			if c.profile.HTTP.Conn.Hangup == wiredin.HangupReset {
+				wire.ResetOnClose(cn.nc)
 			}
 			cn.c.Close()
 			continue
 		}
-		if dc := p.dialing; dc != nil {
+		if dc := p.dialing; dc != nil && !only1 {
 			c.mu.Unlock()
 			select {
 			case <-dc.done:
@@ -146,11 +179,14 @@ func (c *Client) acquire(ctx context.Context, rt route, after uint64) (lease, *R
 			continue
 		}
 		var dc *dialCall
-		if rt.scheme == "https" && c.offersH2 && !p.refused {
+		if rt.scheme == "https" && c.offersH2 && !p.refused && !only1 {
 			dc = &dialCall{done: make(chan struct{})}
 			p.dialing = dc
 		}
 		offer := p.offer
+		if only1 {
+			offer = wiredin.RefusalH1Only
+		}
 		c.mu.Unlock()
 		return c.dialNew(ctx, rt, offer, dc)
 	}
@@ -191,9 +227,9 @@ func (c *Client) dialNew(
 			return lease{}, &RequestError{Phase: PhaseTLS, Err: errors.New(
 				"server chose h2, which the profile cannot speak")}
 		}
-		cn := &conn2{key: rt.key, tls: st, seq: c.seq}
-		if tc, ok := nc.(*tlsConn); ok && c.profile.HTTP.H2.Idle != nil {
-			tc.setKeepAlive(c.profile.HTTP.H2.Idle.TCPKeepAlive)
+		cn := &conn2{key: rt.key, tls: st, seq: c.seq, openedAt: time.Now()}
+		if c.profile.HTTP.H2.Idle != nil {
+			setKeepAlive(nc, c.profile.HTTP.H2.Idle.TCPKeepAlive)
 		}
 		idle, _ := c.h2Idle()
 		if c.profile.HTTP.Conn.IdleCheck != wiredin.IdleOnTimer {
@@ -212,16 +248,56 @@ func (c *Client) dialNew(
 		return lease{h2: cn}, nil
 	}
 	if st != nil && c.offersH2 && offer == wiredin.RefusalKeepOffering {
-		p.refused, p.offer = true, c.profile.HTTP.H2.Refused
+		p.refused, p.offer, p.usedAt = true, c.profile.HTTP.H2.Refused, time.Now()
+	}
+	if p.fenced {
+		p.fence, p.fenced = c.seq, false
 	}
 	c.tidy(rt.key, p)
+	cn := &conn1{
+		c: h1.New(nc, c.profile.HTTP.H1), nc: nc, tls: st, seq: c.seq, openedAt: time.Now(),
+	}
 	c.mu.Unlock()
-	return lease{h1: &conn1{c: h1.New(nc, c.profile.HTTP.H1), tls: st, seq: c.seq}}, nil
+	return lease{h1: cn}, nil
 }
 
-// noSettings has the hellos to k's origin offer what H2Stack.NoSettings says from now on.
-func (c *Client) noSettings(k poolKey) {
-	mode := c.profile.HTTP.H2.NoSettings
+// forget drops what the client learned of p's origin once ConnPolicy.ForgetAfter says so.
+func (c *Client) forget(p *pool) {
+	now := time.Now()
+	after := c.profile.HTTP.Conn.ForgetAfter
+	if after > 0 && p.refused && len(p.idle) == 0 && len(p.h2) == 0 &&
+		now.Sub(p.usedAt) >= after {
+		p.refused, p.offer = false, wiredin.RefusalKeepOffering
+	}
+	p.usedAt = now
+}
+
+// startRequest has cn send its short TCP keep-alive probes, and the long ones of
+// ConnPolicy.LongKeepAlive should its request take that long.
+func (c *Client) startRequest(cn *conn1) {
+	long := c.profile.HTTP.Conn.LongKeepAlive
+	if long == nil {
+		return
+	}
+	if cn.slowed.Swap(false) {
+		setKeepAlive(cn.nc, c.profile.HTTP.Conn.TCPKeepAlive)
+	}
+	cn.slow = time.AfterFunc(long.After, func() {
+		cn.slowed.Store(true)
+		setKeepAlive(cn.nc, long.Idle)
+	})
+}
+
+// endRequest stops what startRequest left running.
+func (cn *conn1) endRequest() {
+	if cn.slow != nil {
+		cn.slow.Stop()
+	}
+}
+
+// refuse has the hellos to k's origin offer what mode says from now on. fenced keeps the
+// next connection to it from later requests.
+func (c *Client) refuse(k poolKey, mode wiredin.RefusalMode, fenced bool) {
 	if mode == wiredin.RefusalKeepOffering {
 		return
 	}
@@ -229,7 +305,7 @@ func (c *Client) noSettings(k poolKey) {
 	defer c.mu.Unlock()
 	if !c.closed {
 		p := c.pool(k)
-		p.refused, p.offer = true, mode
+		p.refused, p.offer, p.fenced, p.usedAt = true, mode, fenced, time.Now()
 	}
 }
 
@@ -283,6 +359,7 @@ func (c *Client) connect(
 // profile's IdleTimeout passes and, unless IdleCheck is IdleOnTimer, a request sweeps it;
 // under 0, or once the client closed, it closes it.
 func (c *Client) park(k poolKey, cn *conn1) {
+	cn.endRequest()
 	idle := c.profile.HTTP.Conn.IdleTimeout
 	c.mu.Lock()
 	if c.closed || idle == 0 {
@@ -297,8 +374,32 @@ func (c *Client) park(k poolKey, cn *conn1) {
 		gen := cn.gen
 		cn.timer = time.AfterFunc(idle, func() { c.expire(k, cn, gen) })
 	}
+	c.watch(k, cn)
 	p.idle = append(p.idle, cn)
 	c.mu.Unlock()
+}
+
+// unseen reports whether a method request goes out on the parked cn without a look at whether
+// the server closed it (HangupUnseen).
+func (c *Client) unseen(cn *conn1, method string) bool {
+	return c.profile.HTTP.Conn.Hangup == wiredin.HangupUnseen &&
+		(method == http.MethodGet || time.Since(cn.parkedAt) < _unseenIdle)
+}
+
+// watch has the parked cn end as ConnPolicy.Hangup says once the server closes it. The
+// client's lock is held.
+func (c *Client) watch(k poolKey, cn *conn1) {
+	gen := cn.gen
+	switch c.profile.HTTP.Conn.Hangup {
+	case wiredin.HangupAtOnce:
+		cn.c.Watch(func() { c.expire(k, cn, gen) })
+	case wiredin.HangupReset:
+		cn.c.Watch(func() {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			cn.dead = cn.dead || cn.gen == gen
+		})
+	}
 }
 
 // expire closes a parked h1 connection whose idle timeout passed, unless it left the
@@ -320,7 +421,21 @@ func (c *Client) expire(k poolKey, cn *conn1, gen uint64) {
 	}
 }
 
-// sweep closes the connections idle past their timeout in the pools in reports true for.
+// sweepDue reports whether ConnPolicy.IdleCheckEvery passed since the last check, and starts
+// a new one when it did.
+func (c *Client) sweepDue() bool {
+	now := time.Now()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if now.Sub(c.sweptAt) < c.profile.HTTP.Conn.IdleCheckEvery {
+		return false
+	}
+	c.sweptAt = now
+	return true
+}
+
+// sweep closes the connections without requests that are past their idle timeout or
+// ConnPolicy.MaxAge, and resets those HangupReset found dead, in the pools in reports true for.
 func (c *Client) sweep(in func(poolKey) bool) {
 	var (
 		h1s []*conn1
@@ -328,14 +443,21 @@ func (c *Client) sweep(in func(poolKey) bool) {
 	)
 	now := time.Now()
 	h1Limit := c.profile.HTTP.Conn.IdleTimeout
+	aged := func(opened time.Time) bool {
+		limit := c.profile.HTTP.Conn.MaxAge
+		return limit > 0 && now.Sub(opened) >= limit
+	}
 	c.mu.Lock()
 	for k, p := range c.pools {
 		if !in(k) {
 			continue
 		}
 		p.idle = slices.DeleteFunc(p.idle, func(cn *conn1) bool {
-			if now.Sub(cn.parkedAt) < h1Limit {
+			if now.Sub(cn.parkedAt) < h1Limit && !aged(cn.openedAt) && !cn.dead {
 				return false
+			}
+			if cn.dead {
+				wire.ResetOnClose(cn.nc)
 			}
 			cn.unpark()
 			h1s = append(h1s, cn)
@@ -343,7 +465,8 @@ func (c *Client) sweep(in func(poolKey) bool) {
 		})
 		p.h2 = slices.DeleteFunc(p.h2, func(cn *conn2) bool {
 			limit, limited := c.h2Idle()
-			if !limited || cn.active > 0 || now.Sub(cn.idleSince) < limit {
+			idle := limited && now.Sub(cn.idleSince) >= limit
+			if cn.active > 0 || !idle && !aged(cn.openedAt) {
 				return false
 			}
 			h2s = append(h2s, cn)
@@ -392,6 +515,15 @@ func (c *Client) refusedStream(cn *conn2, abort bool) bool {
 		c.mu.Unlock()
 		return false
 	}
+	c.mu.Unlock()
+	c.retire(cn, abort)
+	return true
+}
+
+// retire gives cn no more streams and closes it once it carries none; an abort then sends
+// neither GOAWAY nor close_notify.
+func (c *Client) retire(cn *conn2, abort bool) {
+	c.mu.Lock()
 	cn.c.Retire()
 	cn.retired = true
 	last := cn.active == 0 && c.removeH2(cn)
@@ -402,7 +534,21 @@ func (c *Client) refusedStream(cn *conn2, abort bool) bool {
 	case last:
 		cn.c.Close()
 	}
-	return true
+}
+
+// streamFailed retires cn when H2Stack.ResetRetires says that err, which ended one of its
+// streams, does.
+func (c *Client) streamFailed(cn *conn2, err error) {
+	if !c.profile.HTTP.H2.ResetRetires {
+		return
+	}
+	if _, ok := errors.AsType[*wire.HeldBodyError](err); ok {
+		c.retire(cn, false)
+		return
+	}
+	if se, ok := errors.AsType[*StreamError](err); ok && se.Code != ErrCodeRefusedStream {
+		c.retire(cn, false)
+	}
 }
 
 // gone drops an h2 connection that ended on its own. The connection calls it from its own

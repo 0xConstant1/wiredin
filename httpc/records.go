@@ -49,6 +49,15 @@ func (c *corkConn) uncork() error {
 	return err
 }
 
+// SetNoDelay turns Nagle's algorithm off or on, as the TLS layer does for the profiles that
+// leave it on (Stack.Nagle). A socket that is not TCP is left alone.
+func (c *corkConn) SetNoDelay(noDelay bool) error {
+	if tc, ok := c.Conn.(interface{ SetNoDelay(bool) error }); ok {
+		return tc.SetNoDelay(noDelay)
+	}
+	return nil
+}
+
 // tlsConn is a profile's TLS connection over a corkConn, so HTTP can group its records
 // into socket writes as the profile's client does.
 type tlsConn struct {
@@ -60,6 +69,14 @@ var (
 	_ wire.RecordWriter = (*tlsConn)(nil)
 	_ wire.SocketCloser = (*tlsConn)(nil)
 )
+
+// SetLinger has the close of the socket reset the connection (0), as net.TCPConn's does.
+func (c *tlsConn) SetLinger(sec int) error {
+	if tc, ok := c.raw.Conn.(interface{ SetLinger(int) error }); ok {
+		return tc.SetLinger(sec)
+	}
+	return nil
+}
 
 func (c *tlsConn) CloseSocket() { c.raw.Conn.Close() }
 
@@ -74,10 +91,14 @@ func (c *tlsConn) WriteRecords(records ...[]byte) error {
 	return c.raw.uncork()
 }
 
-// setKeepAlive sets the socket's TCP keep-alive as a dialer's KeepAlive does, with 0 for
-// none. A socket that is not TCP, such as a caller's dialer may return, is left alone.
-func (c *tlsConn) setKeepAlive(d time.Duration) {
-	ka, ok := c.raw.Conn.(interface {
+// setKeepAlive sets the TCP keep-alive of the socket under nc as a dialer's KeepAlive does,
+// with 0 for none. A socket that is not TCP, such as a caller's dialer may return, is left
+// alone.
+func setKeepAlive(nc net.Conn, d time.Duration) {
+	if tc, ok := nc.(*tlsConn); ok {
+		nc = tc.raw.Conn
+	}
+	ka, ok := nc.(interface {
 		SetKeepAliveConfig(net.KeepAliveConfig) error
 	})
 	if !ok {

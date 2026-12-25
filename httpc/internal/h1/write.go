@@ -40,6 +40,10 @@ func (c *Conn) appendHead(
 	case expectsBody(req.Method):
 		computed = append(computed, wiredin.HeaderField{Name: "Content-Length", Value: "0"})
 	}
+	if e := req.Expect; e != nil && e.Above > 0 && c.stack.Version == wiredin.H1Version11 &&
+		req.Body != nil && (req.ContentLength < 0 || req.ContentLength > e.Above) {
+		computed = append(computed, wiredin.HeaderField{Name: "Expect", Value: "100-continue"})
+	}
 	caller := req.Header
 	if c.stack.Case == wiredin.CaseTitle {
 		caller = titled(caller)
@@ -139,7 +143,8 @@ func expectsBody(method string) bool {
 }
 
 // send writes head and the body per the stack's BodyWrite: each write carries at most
-// _maxBodyWrite body bytes, the first one the head too unless BodyApart flushes it alone;
+// _maxBodyWrite body bytes, the first one the head too unless BodyApart flushes it alone, which
+// it does not when MergeMax holds both;
 // under BodyRecordApart the head and those bytes are records of their own. A socket
 // failure is a *writeError; any other error is the body's.
 func (c *Conn) send(head []byte, src *bodySource) error {
@@ -149,13 +154,38 @@ func (c *Conn) send(head []byte, src *bodySource) error {
 		}
 		return nil
 	}
-	b, headSent := head, false
 	if c.stack.BodyWrite == wiredin.BodyApart {
-		if _, err := c.nc.Write(b); err != nil {
+		if !src.chunked && int64(len(head))+src.rest <= int64(c.stack.MergeMax) {
+			return c.sendMerged(head, src)
+		}
+		if _, err := c.nc.Write(head); err != nil {
 			return &writeError{err: err}
 		}
-		b, headSent = c.buf[:0], true
+		return c.sendBody(c.buf[:0], 0, src)
 	}
+	return c.sendBody(head, len(head), src)
+}
+
+// sendMerged writes head and the whole body, of known length, at once.
+func (c *Conn) sendMerged(head []byte, src *bodySource) error {
+	b := slices.Grow(head, int(src.rest))[:len(head)+int(src.rest)]
+	_, err := io.ReadFull(src.r, b[len(head):])
+	switch {
+	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+		return errShortBody
+	case err != nil:
+		return err
+	}
+	if _, err := c.nc.Write(b); err != nil {
+		return &writeError{err: err}
+	}
+	return nil
+}
+
+// sendBody writes the body after b, which holds the head's headLen bytes unless the head went
+// out already.
+func (c *Conn) sendBody(b []byte, headLen int, src *bodySource) error {
+	headSent := headLen == 0
 	for {
 		var done bool
 		var err error
@@ -163,7 +193,7 @@ func (c *Conn) send(head []byte, src *bodySource) error {
 		if err != nil {
 			return err
 		}
-		if err := c.write(b, len(head), headSent); err != nil {
+		if err := c.write(b, headLen, headSent); err != nil {
 			return &writeError{err: err, afterHead: headSent}
 		}
 		if done {

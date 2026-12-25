@@ -35,6 +35,8 @@ type reader struct {
 	rules   []wiredin.ErrorRule
 	dec     *hpack.Decoder
 	maxList int64
+	// rejected is how many payload octets of a frame too large are still on the wire.
+	rejected int
 
 	// The header block being read, which CONTINUATIONs may still extend.
 	blockID uint32 // 0 when no block is open
@@ -73,10 +75,20 @@ func newReader(c *Conn, s wiredin.H2Stack) *reader {
 
 func (r *reader) run() {
 	for {
+		early := r.br.Buffered() > 0
 		in, err := r.next()
 		if err != nil {
 			r.c.ioErr <- fmt.Errorf("%w: read: %w", errConnLost, err)
 			return
+		}
+		select {
+		case <-r.c.looped:
+			if early {
+				continue // it came along with what ended the connection
+			}
+			r.c.unread = true
+			return
+		default:
 		}
 		if in == nil {
 			continue
@@ -84,15 +96,34 @@ func (r *reader) run() {
 		select {
 		case r.c.frames <- in:
 		case <-r.c.looped:
+			r.linger()
 			return
 		}
 		if _, ok := in.(inConnError); ok {
 			// Octets left unread would turn the close into a reset, which can cost the server
 			// our GOAWAY. The loop closes the socket, which ends this.
-			_, _ = io.Copy(io.Discard, r.br)
+			if r.c.errorLinger {
+				r.linger()
+			} else {
+				_, _ = io.Copy(io.Discard, r.br)
+			}
 			return
 		}
 	}
+}
+
+// linger waits, under ErrorLinger, for what the server does after a connection error, and has
+// the close reset the connection when it sent more.
+func (r *reader) linger() {
+	if !r.c.errorLinger {
+		return
+	}
+	if _, err := r.br.Discard(r.rejected); err != nil {
+		return
+	}
+	_, _ = r.br.Discard(r.br.Buffered())
+	_, err := r.br.ReadByte()
+	r.c.unread = err == nil
 }
 
 // next reads one frame. It returns nil for frames the machine never sees, and an error
@@ -101,6 +132,7 @@ func (r *reader) next() (inbound, error) {
 	fh, err := r.fr.ReadFrameHeader()
 	switch {
 	case errors.Is(err, http2.ErrFrameTooLarge):
+		r.rejected = int(fh.Length)
 		cause := wiredin.CauseFrameTooLarge
 		if fh.Type == http2.FrameData {
 			cause = wiredin.CauseDataTooLarge
@@ -180,7 +212,21 @@ func (r *reader) frameErr(fh http2.FrameHeader, err error) (inbound, error) {
 	if d := r.fr.ErrorDetail(); d != nil {
 		reason = d.Error()
 	}
-	return r.broken(frameCause(fh, ce), wire.ErrCode(ce), reason)
+	in, err := r.broken(frameCause(fh, ce), wire.ErrCode(ce), reason)
+	return onStream(in, fh.StreamID), err
+}
+
+// onStream names the stream of in's frame when in is an error over the frame as a whole.
+func onStream(in inbound, id uint32) inbound {
+	e, ok := in.(inConnError)
+	if !ok {
+		return in
+	}
+	switch e.cause {
+	case wiredin.CauseSettingsStreamID, wiredin.CausePingStreamID, wiredin.CauseWindowIncrement:
+		e.stream = id
+	}
+	return e
 }
 
 // frameCause is the cause of a frame the Framer rejected.
@@ -227,7 +273,9 @@ func (r *reader) settings(fh http2.FrameHeader) (inbound, error) {
 	case in.ack && len(p) > 0:
 		return r.broken(wiredin.CauseFrameSize, wire.ErrCodeFrameSize, "a SETTINGS ACK with a payload")
 	case fh.StreamID != 0:
-		return r.broken(wiredin.CauseSettingsStreamID, wire.ErrCodeProtocol, "SETTINGS on a stream")
+		in, err := r.broken(wiredin.CauseSettingsStreamID, wire.ErrCodeProtocol,
+			"SETTINGS on a stream")
+		return onStream(in, fh.StreamID), err
 	case len(p)%_settingLen != 0:
 		return r.broken(wiredin.CauseFrameSize, wire.ErrCodeFrameSize,
 			"a SETTINGS payload that is not a multiple of 6")
@@ -267,7 +315,7 @@ func (r *reader) decode(id uint32, fragment []byte, last bool) (inbound, error) 
 	case id == 0:
 		return nil, nil
 	case r.push:
-		return inPushPromise{promised: r.promise}, nil
+		return inPushPromise{id: id, promised: r.promise}, nil
 	case r.tooBig || r.invalid:
 		return inStreamError{id: id, code: wire.ErrCodeProtocol}, nil
 	}

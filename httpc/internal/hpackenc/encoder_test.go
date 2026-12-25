@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 
 	"golang.org/x/net/http2/hpack"
@@ -124,6 +125,26 @@ func TestAppend(t *testing.T) {
 			},
 			give: fields(":method", "GET"),
 			want: "82",
+		},
+		{
+			name: "NeverShortCookies spares a cookie of 20 bytes",
+			policy: wiredin.HPACKPolicy{
+				Huffman: wiredin.HuffmanNever, IndexStatic: all, Insert: wiredin.InsertAll,
+				NeverShortCookies: true,
+			},
+			give: fields("cookie", "a=1", "cookie", "a=345678901234567890"),
+			want: "1f1103613d31" + "6014" + "613d333435363738393031323334353637383930",
+		},
+		{
+			name: "MaxEntryPercent keeps a large field out of the table",
+			policy: wiredin.HPACKPolicy{
+				Huffman: wiredin.HuffmanNever, IndexStatic: all, Insert: wiredin.InsertAll,
+				MaxTableSize: 100, MaxEntryPercent: 50,
+			},
+			// 32 + 3 + 15 is half of the table, and one byte more is above it.
+			give: fields("x-a", strings.Repeat("a", 15), "x-b", strings.Repeat("b", 16)),
+			want: "3f45" + "4003782d61" + "0f" + strings.Repeat("61", 15) +
+				"0003782d62" + "10" + strings.Repeat("62", 16),
 		},
 		{
 			name:   "static match outside the set keeps its name index",

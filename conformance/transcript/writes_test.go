@@ -107,6 +107,30 @@ func TestWriteSteps(t *testing.T) {
 			},
 			want: []string{"c:w[head]", "c:w[head+body]", "c:w[head body]"},
 		},
+		{
+			name: "h1 long body",
+			give: HTTPConn{
+				Requests: []H1Request{
+					{Head: "POST / HTTP/1.1\r\n\r\n", Body: "length", BodyLen: 70000},
+					{Head: "GET / HTTP/1.1\r\n\r\n"},
+				},
+				Records: []int{19, 16384, 16384, 16384, 16384, 4464, 18},
+				Writes:  []int{1, 3, 2, 1},
+			},
+			want: []string{"c:w[head]", "c:w[head]"},
+		},
+		{
+			name: "h2 long body",
+			give: HTTPConn{
+				Frames: []ClientFrame{
+					frame("SETTINGS", 0, 12), frame("HEADERS", 0x4, 50), frame("DATA", 0, 60000),
+					frame("DATA", 0, 6000), frame("DATA", 0x1, 1), frame("RST_STREAM", 0, 4),
+				},
+				Records: []int{24 + 21 + 59, 16384, 60009 - 16384, 6009, 10, 13},
+				Writes:  []int{1, 2, 1, 1, 1},
+			},
+			want: []string{"c:w[pre+settings+headers]", "c:w[rst]"},
+		},
 		{name: "no capture", give: HTTPConn{Requests: []H1Request{{Head: "GET / HTTP/1.1\r\n\r\n"}}, Records: []int{18}}},
 	}
 	for _, tt := range tests {

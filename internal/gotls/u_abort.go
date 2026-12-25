@@ -13,9 +13,9 @@ import (
 const uAbortWait = 250 * time.Millisecond
 
 // uFirstHandshake lets Close, or a context's deadline, end the first handshake
-// of a stack with CloseUserCanceled. The version and the keys the alerts go
-// out under belong to the goroutine that runs the handshake, so that one
-// sends them.
+// of a stack with CloseUserCanceled, and Close a renegotiation. The version and
+// the keys the alerts go out under belong to the goroutine that runs the
+// handshake, so that one sends them.
 type uFirstHandshake struct {
 	mu       sync.Mutex
 	running  chan struct{} // closed when the handshake ends, nil when none runs
@@ -32,7 +32,7 @@ func uIsTimeout(err error) bool {
 	return ok && ne.Timeout()
 }
 
-func (c *Conn) uFirstHandshakeStarts() {
+func (c *Conn) uHandshakeStarts() {
 	if !c.uAlertsInHandshake() {
 		return
 	}
@@ -58,6 +58,31 @@ func (c *Conn) uFirstHandshakeEnds(err error) error {
 		c.uSendHandshakeClose()
 		err = uClosedError(err)
 	}
+	c.uHandshakeStops(err)
+	return err
+}
+
+// uRenegotiationEnds sends close_notify for a renegotiation Close aborted: the
+// JDK warns of user_canceled only before the first handshake ends.
+func (c *Conn) uRenegotiationEnds(err error) error {
+	if !c.uAlertsInHandshake() {
+		return err
+	}
+	h := &c.u.first
+	h.mu.Lock()
+	aborted := h.aborted
+	h.mu.Unlock()
+	if aborted && uIsTimeout(err) {
+		c.flush()
+		c.closeNotify()
+		err = uClosedError(err)
+	}
+	c.uHandshakeStops(err)
+	return err
+}
+
+func (c *Conn) uHandshakeStops(err error) {
+	h := &c.u.first
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.aborted && err == nil {
@@ -66,7 +91,6 @@ func (c *Conn) uFirstHandshakeEnds(err error) error {
 	}
 	close(h.running)
 	h.running = nil
-	return err
 }
 
 func uClosedError(err error) error {
@@ -79,7 +103,7 @@ func uClosedError(err error) error {
 	return &closed
 }
 
-// uAbortHandshake fails the read of a first handshake that runs in another
+// uAbortHandshake fails the read of a handshake that runs in another
 // goroutine and waits until it ends, at most uAbortWait. Its writes go on, so
 // the alerts follow whole records.
 func (c *Conn) uAbortHandshake() {

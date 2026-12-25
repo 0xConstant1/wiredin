@@ -50,13 +50,20 @@ type Stack struct {
 	// close_notify under TLS 1.3, unless the server sent close_notify, and
 	// at any version in a first handshake that timed out or still runs, as
 	// the JDK does. A HandshakeContext whose deadline passes sends both
-	// too; one that is cancelled sends nothing. CloseWrite sends
-	// close_notify alone.
+	// too; one that is cancelled sends nothing. In a renegotiation Close
+	// sends close_notify alone, as CloseWrite does.
 	CloseUserCanceled bool
 	// FullRecords fills application data records up to the most a record
 	// holds from the first write on, as OpenSSL, .NET and the JDK do, in
 	// place of Go's small records for the first 128 KiB.
 	FullRecords bool
+	// Nagle leaves Nagle's algorithm on for a socket that lets the client
+	// choose (a SetNoDelay method, as *net.TCPConn's), as the JDK does and Go
+	// does not: a write waits for the server to acknowledge the one before.
+	Nagle bool
+	// TicketLifetime drops a TLS 1.2 session ticket whose lifetime hint is 0
+	// or above seven days, as the JDK does. Go's servers send 0.
+	TicketLifetime bool
 }
 
 // LateVerifyMode is which certificate checks wait for the end of the
@@ -133,9 +140,10 @@ type WriteShaping struct {
 	// a TLS 1.2 resumption, in a write of its own.
 	CCSApart bool
 	// KeyExchangeApart puts the TLS 1.2 ClientKeyExchange flight in a write
-	// before ChangeCipherSpec and Finished. The JDK writes those two apart as
-	// well, but leaves Nagle's algorithm on, which joins them on the wire
-	// while the key exchange is not acknowledged.
+	// before ChangeCipherSpec and Finished. With CCSApart and Stack.Nagle in
+	// effect those two are written apart as well, as the JDK does: Nagle's
+	// algorithm joins them while the key exchange is not acknowledged. On a
+	// socket without it they share a write, for the same segments.
 	KeyExchangeApart bool
 	// LateCCS holds the TLS 1.3 compatibility ChangeCipherSpec until the
 	// client's second flight, as BoringSSL and NSS do.
@@ -188,6 +196,8 @@ func SunJSSE25() Stack {
 		TLS13Padding:       16,
 		CloseUserCanceled:  true,
 		FullRecords:        true,
+		Nagle:              true,
+		TicketLifetime:     true,
 	}
 }
 
@@ -242,6 +252,11 @@ func UClientWithStack(conn net.Conn, config *Config, spec *ClientHelloSpec, stac
 	stack.Alerts = maps.Clone(stack.Alerts)
 	c.u.stack = stack
 	c.out.uPad = stack.TLS13Padding
+	if stack.Nagle {
+		if s, ok := conn.(interface{ SetNoDelay(bool) error }); ok {
+			c.u.nagle = s.SetNoDelay(false) == nil
+		}
+	}
 	return c
 }
 

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/0xConstant1/wiredin"
+	"github.com/0xConstant1/wiredin/httpc/internal/layout"
 	"github.com/0xConstant1/wiredin/httpc/internal/wire"
 )
 
@@ -21,6 +22,8 @@ const (
 	_writeHighWater = 64 << 10
 	// _closeFlush bounds the last socket writes, such as our GOAWAY, once a connection ends.
 	_closeFlush = 250 * time.Millisecond
+	// _lingerMax bounds how long GoAwayPolicy.ErrorLinger waits for the server's close.
+	_lingerMax = time.Minute
 	// _bodyChunk is the most request body bytes one send hands the loop.
 	_bodyChunk = 16 << 10
 )
@@ -43,8 +46,12 @@ type Conn struct {
 	// controlRecords cuts each write into records as H2Writes.ControlRecords says.
 	controlRecords  bool
 	headersWithBody bool // H2Writes.HeadersWithBody
+	bodyFirst       bool // H2Writes.BodyFirst
 	dataFilled      bool // H2Writes.Data is DataFilled
+	emptyInHeaders  bool // EmptyBodyInHeaders
 	errorNoNotify   bool // GoAwayPolicy.ErrorNoNotify
+	errorLinger     bool // GoAwayPolicy.ErrorLinger
+	unread          bool // the server sent more after the end; the reader's until it returns
 
 	ops     chan op       // unbuffered: callers → loop
 	frames  chan inbound  // unbuffered: reader → loop, frames in memory the loop may keep
@@ -83,8 +90,11 @@ func New(
 		onGone:          onGone,
 		controlRecords:  s.Writes.ControlRecords,
 		headersWithBody: s.Writes.HeadersWithBody,
+		bodyFirst:       s.Writes.BodyFirst,
 		dataFilled:      s.Writes.Data == wiredin.DataFilled,
+		emptyInHeaders:  s.EmptyBodyInHeaders,
 		errorNoNotify:   s.GoAway.ErrorNoNotify,
+		errorLinger:     s.GoAway.ErrorLinger,
 		ops:             make(chan op),
 		frames:          make(chan inbound),
 		ioErr:           make(chan error, 2),
@@ -124,7 +134,8 @@ func (c *Conn) Reserve() bool { return c.gate.reserve() }
 func (c *Conn) Retire() { c.gate.shut() }
 
 // RoundTrip sends req on the stream Reserve took and returns the response head. The
-// request body goes out from a goroutine of its own, in chunks as the windows allow.
+// request body goes out from a goroutine of its own, in chunks as the windows allow. Under
+// req.Expect, a request that carries Expect: 100-continue holds its body back as that says.
 //
 // Cancelling ctx resets the stream with CANCEL: before the head RoundTrip returns ctx's
 // error, and after it the body's Read does. A failure caused by the connection ending
@@ -142,15 +153,29 @@ func (c *Conn) RoundTrip(ctx context.Context, req *wire.Request) (*wire.Response
 			c.do(opRelease{})
 			return nil, fmt.Errorf("open request body: %w", err)
 		}
+		if c.emptyInHeaders && req.ContentLength == 0 {
+			rc.Close()
+			rc = nil
+		}
 	}
 	cl := newCall()
 	open := opOpen{cl: cl, req: req}
-	if rc == nil {
+	switch {
+	case rc == nil:
 		close(cl.pumped)
-	} else {
+	case req.Expect != nil && layout.ExpectsContinue(req.Header):
+		cl.expect = req.Expect
+		go c.pump(cl, rc, req.ContentLength)
+	default:
 		go c.pump(cl, rc, req.ContentLength)
 		if c.headersWithBody {
-			open.first = cl.awaitFirst()
+			open.first = c.awaitFirst(ctx, cl)
+		}
+		if err := ctx.Err(); err != nil {
+			c.do(opRelease{})
+			cl.leave()
+			<-cl.pumped
+			return nil, err
 		}
 	}
 	select {
@@ -172,6 +197,9 @@ func (c *Conn) RoundTrip(ctx context.Context, req *wire.Request) (*wire.Response
 	if h.err != nil {
 		stop()
 		<-cl.pumped
+		if cl.held && ctx.Err() != nil {
+			return nil, &wire.HeldBodyError{Err: h.err}
+		}
 		return nil, headErr(h.err)
 	}
 	resp := &wire.Response{StatusCode: h.status, Proto: wire.ProtoH2, Header: h.header}
@@ -376,7 +404,11 @@ func (l *loop) run() {
 			l.apply(now, o)
 		case err := <-c.ioErr:
 			now = time.Now()
-			l.m.abort(now, err)
+			if errors.Is(err, io.EOF) {
+				l.m.hangup(now, err)
+			} else {
+				l.m.abort(now, err)
+			}
 		case <-c.drained:
 			now = time.Now()
 			if l.starved && c.backlog() < _writeHighWater {
@@ -399,9 +431,13 @@ func (l *loop) run() {
 	l.end()
 }
 
-// settle hands out what the last input produced: stream events, socket writes, whether
-// new streams are still taken, and the idle timer.
+// settle hands out what the last input produced: whether new streams are still taken, stream
+// events, socket writes, and the idle timer. The gate shuts before a stream learns that the
+// server's GOAWAY left it out, so that its resend goes to another connection.
 func (l *loop) settle(now time.Time) {
+	if !l.m.accepting() {
+		l.c.gate.shut()
+	}
 	l.deliver(now)
 	if writes := l.m.flush(); len(writes) > 0 {
 		n := 0
@@ -416,9 +452,6 @@ func (l *loop) settle(now time.Time) {
 		case l.c.kick <- struct{}{}:
 		default:
 		}
-	}
-	if !l.m.accepting() {
-		l.c.gate.shut()
 	}
 	if d := l.m.deadline(); d.IsZero() || l.idleHeld {
 		l.timer.Stop()
@@ -443,7 +476,10 @@ func (l *loop) apply(now time.Time, o op) {
 	case opOpen:
 		l.c.gate.release()
 		open := l.m.open
-		if l.c.dataFilled && o.req.Body != nil && o.first == nil {
+		switch {
+		case o.cl.expect != nil:
+			open, o.cl.waits = l.m.openAlone, true
+		case l.c.dataFilled && o.req.Body != nil && o.first == nil:
 			open = l.m.openSlow
 		}
 		id, err := open(now, o.req)
@@ -477,6 +513,7 @@ func (l *loop) apply(now time.Time, o op) {
 }
 
 func (l *loop) send(now time.Time, o opSend) sendResult {
+	o.cl.waits = false
 	if !l.live(o.cl) {
 		return sendResult{err: errStreamClosed}
 	}
@@ -489,7 +526,8 @@ func (l *loop) send(now time.Time, o opSend) sendResult {
 }
 
 // deliver routes the machine's stream events to the calls. A response that ended while
-// its request body was still going out is reset with NO_ERROR, as x/net does.
+// its request body was still going out is reset with NO_ERROR, as x/net does; one that
+// waits for the server's 100 (Continue) ends itself.
 func (l *loop) deliver(now time.Time) {
 	for ds := l.m.deliveries(); len(ds) > 0; ds = l.m.deliveries() {
 		var ended []*call
@@ -510,6 +548,11 @@ func (l *loop) deliver(now time.Time) {
 				}
 				cl.headSent = true
 				cl.head <- headResult{status: d.status, header: d.header}
+				if cl.waits {
+					cl.decide(d.status < 300 && cl.expect.BodyOnSuccess)
+				}
+			case gotContinue:
+				cl.decide(true)
 			case gotData:
 				cl.push(d.data, d.end, nil)
 				if d.end {
@@ -525,7 +568,7 @@ func (l *loop) deliver(now time.Time) {
 			}
 		}
 		for _, cl := range ended {
-			if l.live(cl) {
+			if l.live(cl) && !cl.waits {
 				l.m.reset(now, cl.id, wire.ErrCodeNo)
 			}
 		}
@@ -535,6 +578,8 @@ func (l *loop) deliver(now time.Time) {
 func deliveryID(d delivery) uint32 {
 	switch d := d.(type) {
 	case gotHead:
+		return d.id
+	case gotContinue:
 		return d.id
 	case gotData:
 		return d.id
@@ -593,6 +638,9 @@ func (l *loop) end() {
 	close(c.looped)
 	<-l.writeDone
 	_, broken := errors.AsType[*wire.ConnError](err)
+	if l.m.lingers && l.linger() && c.unread {
+		wire.ResetOnClose(c.nc)
+	}
 	if c.aborted.Load() || broken && c.errorNoNotify {
 		wire.CloseSocket(c.nc)
 	}
@@ -602,6 +650,20 @@ func (l *loop) end() {
 		c.onGone(c, err)
 	}
 	close(c.done)
+}
+
+// linger waits for the server to close the socket or to send more, which ends the reader, but no
+// longer than _lingerMax or the client's Close. It reports whether the reader ended.
+func (l *loop) linger() bool {
+	t := time.NewTimer(_lingerMax)
+	defer t.Stop()
+	select {
+	case <-l.readDone:
+		return true
+	case <-t.C:
+	case <-l.c.quit:
+	}
+	return false
 }
 
 // gate lets a pool reserve streams without racing the loop's decision to stop taking

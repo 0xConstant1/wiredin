@@ -15,6 +15,7 @@ import (
 const (
 	_defaultTableSize = 4096 // RFC 9113 6.5.2
 	_entryOverhead    = 32   // RFC 7541 4.1
+	_shortCookie      = 20   // HPACKPolicy.NeverShortCookies
 )
 
 // Encoder writes the header blocks of one connection. It is not safe for concurrent use.
@@ -79,7 +80,8 @@ func (e *Encoder) Append(dst []byte, fields []wiredin.HeaderField) []byte {
 }
 
 func (e *Encoder) appendField(dst []byte, name, value string) []byte {
-	never := slices.Contains(e.policy.Never, name)
+	never := slices.Contains(e.policy.Never, name) ||
+		e.policy.NeverShortCookies && name == "cookie" && len(value) < _shortCookie
 	static, staticName := staticLookup(name, value)
 	if !never && e.policy.IndexStatic.Has(static) {
 		return appendInt(dst, 7, 0x80, uint64(static))
@@ -100,7 +102,7 @@ func (e *Encoder) appendField(dst []byte, name, value string) []byte {
 	switch {
 	case never:
 		dst = appendInt(dst, 4, 0x10, uint64(nameIndex))
-	case e.inserts(name):
+	case e.inserts(name) && e.fits(name, value):
 		dst = appendInt(dst, 6, 0x40, uint64(nameIndex))
 		e.table.add(name, value)
 	default:
@@ -140,6 +142,13 @@ func (e *Encoder) inserts(name string) bool {
 		return name == ":authority" || !strings.HasPrefix(name, ":")
 	}
 	return false
+}
+
+// fits reports whether the policy's MaxEntryPercent lets a field into the table.
+func (e *Encoder) fits(name, value string) bool {
+	percent := uint64(e.policy.MaxEntryPercent)
+	size := entry{name: name, value: value}.size()
+	return percent == 0 || uint64(size) <= uint64(e.table.max)*percent/100
 }
 
 func (e *Encoder) appendString(dst []byte, s string) []byte {

@@ -308,7 +308,9 @@
 		"LateVerify": 2,
 		"TLS13Padding": 16,
 		"CloseUserCanceled": true,
-		"FullRecords": true
+		"FullRecords": true,
+		"Nagle": true,
+		"TicketLifetime": true
 	},
 	"HTTP": {
 		"h1": {
@@ -351,7 +353,8 @@
 					"value": "okhttp/4.11.0",
 					"kind": "default"
 				}
-			]
+			],
+			"fail_no_notify": true
 		},
 		"h2": {
 			"settings": [
@@ -413,6 +416,7 @@
 			"goaway": {
 				"drain": "until_next_request",
 				"on_error": "goaway_and_resets",
+				"on_hangup": true,
 				"rules": [
 					{
 						"cause": "continuation",
@@ -431,10 +435,12 @@
 						"action": "ignore"
 					}
 				]
-			}
+			},
+			"reset_retires": true
 		},
 		"conn": {
 			"idle_timeout_ms": 300000,
+			"hangup": "unseen",
 			"retry": {
 				"h1_stale": {
 					"mode": "unanswered"
@@ -442,9 +448,14 @@
 				"h2_stale": {
 					"mode": "unanswered"
 				},
+				"h2_reset": {
+					"mode": "unanswered",
+					"reused_only": true
+				},
 				"refused_max": 1,
 				"refused_limit": 2
 			}
-		}
+		},
+		"expect": {}
 	}
 }

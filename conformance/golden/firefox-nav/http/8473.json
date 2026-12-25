@@ -10,11 +10,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.18:43702",
-			"accepted": "2026-12-24T18:46:24.767896685Z",
+			"remote": "172.22.0.3:35562",
+			"accepted": "2026-12-25T02:16:34.006623085Z",
 			"frames": [
 				{
-					"at": 5.574,
+					"at": 2.569,
 					"server_bytes": 15,
 					"type": "SETTINGS",
 					"len": 24,
@@ -38,14 +38,14 @@
 					]
 				},
 				{
-					"at": 5.609,
+					"at": 2.605,
 					"server_bytes": 15,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 12517377
 				},
 				{
-					"at": 5.755,
+					"at": 2.734,
 					"server_bytes": 24,
 					"type": "HEADERS",
 					"flags": 37,
@@ -162,7 +162,7 @@
 					]
 				},
 				{
-					"at": 5.819,
+					"at": 2.785,
 					"server_bytes": 24,
 					"type": "WINDOW_UPDATE",
 					"stream": 3,
@@ -170,14 +170,14 @@
 					"increment": 12451840
 				},
 				{
-					"at": 5.941,
+					"at": 3.145,
 					"server_bytes": 137,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 6.25,
+					"at": 3.277,
 					"server_bytes": 137,
 					"type": "GOAWAY",
 					"len": 8,
@@ -186,7 +186,7 @@
 			],
 			"server": [
 				{
-					"at": 4.558,
+					"at": 2.277,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -198,14 +198,14 @@
 					]
 				},
 				{
-					"at": 5.676,
+					"at": 2.662,
 					"end": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 5.903,
+					"at": 2.83,
 					"end": 137,
 					"type": "HEADERS",
 					"flags": 4,
@@ -213,7 +213,7 @@
 					"len": 14
 				},
 				{
-					"at": 5.903,
+					"at": 2.83,
 					"end": 137,
 					"type": "GOAWAY",
 					"len": 8,
@@ -221,7 +221,7 @@
 					"last_stream": 3
 				},
 				{
-					"at": 5.903,
+					"at": 2.83,
 					"end": 137,
 					"type": "DATA",
 					"flags": 1,
@@ -231,8 +231,8 @@
 			],
 			"close": {
 				"how": "close_notify",
-				"at": 6.667,
-				"idle": 0.4169999999999998
+				"at": 3.434,
+				"idle": 0.15700000000000003
 			},
 			"records": [
 				70,
@@ -255,11 +255,11 @@
 				"http/1.1"
 			],
 			"alpn": "h2",
-			"remote": "172.21.0.18:43704",
-			"accepted": "2026-12-24T18:46:24.864829138Z",
+			"remote": "172.22.0.3:35570",
+			"accepted": "2026-12-25T02:16:34.094990178Z",
 			"frames": [
 				{
-					"at": 3.79,
+					"at": 2.457,
 					"server_bytes": 15,
 					"type": "SETTINGS",
 					"len": 24,
@@ -283,14 +283,14 @@
 					]
 				},
 				{
-					"at": 3.827,
+					"at": 2.482,
 					"server_bytes": 15,
 					"type": "WINDOW_UPDATE",
 					"len": 4,
 					"increment": 12517377
 				},
 				{
-					"at": 4.107,
+					"at": 2.59,
 					"server_bytes": 24,
 					"type": "HEADERS",
 					"flags": 37,
@@ -407,7 +407,7 @@
 					]
 				},
 				{
-					"at": 4.172,
+					"at": 2.61,
 					"server_bytes": 24,
 					"type": "WINDOW_UPDATE",
 					"stream": 3,
@@ -415,14 +415,14 @@
 					"increment": 12451840
 				},
 				{
-					"at": 4.36,
+					"at": 3.048,
 					"server_bytes": 137,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 4.653,
+					"at": 3.277,
 					"server_bytes": 137,
 					"type": "GOAWAY",
 					"len": 8,
@@ -431,7 +431,7 @@
 			],
 			"server": [
 				{
-					"at": 2.89,
+					"at": 2.25,
 					"end": 15,
 					"type": "SETTINGS",
 					"len": 6,
@@ -443,14 +443,14 @@
 					]
 				},
 				{
-					"at": 3.985,
+					"at": 2.539,
 					"end": 24,
 					"type": "SETTINGS",
 					"flags": 1,
 					"len": 0
 				},
 				{
-					"at": 4.313,
+					"at": 2.655,
 					"end": 137,
 					"type": "HEADERS",
 					"flags": 4,
@@ -458,7 +458,7 @@
 					"len": 14
 				},
 				{
-					"at": 4.313,
+					"at": 2.655,
 					"end": 137,
 					"type": "GOAWAY",
 					"len": 8,
@@ -466,7 +466,7 @@
 					"last_stream": 3
 				},
 				{
-					"at": 4.313,
+					"at": 2.655,
 					"end": 137,
 					"type": "DATA",
 					"flags": 1,
@@ -476,8 +476,8 @@
 			],
 			"close": {
 				"how": "close_notify",
-				"at": 5.325,
-				"idle": 0.6720000000000006
+				"at": 3.522,
+				"idle": 0.24499999999999966
 			},
 			"records": [
 				70,

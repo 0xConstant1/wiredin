@@ -3,6 +3,7 @@ package transcript
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 )
@@ -347,5 +348,24 @@ func TestHTTPConnJSONRoundTrip(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, give) {
 		t.Errorf("round trip:\n got %+v\nwant %+v", got, give)
+	}
+}
+
+// TestNormalizeLongBody checks that a long request body is one step, wherever its frames split.
+func TestNormalizeLongBody(t *testing.T) {
+	steps := func(sizes ...int) []string {
+		c := HTTPConn{Frames: []ClientFrame{{H2Frame: H2Frame{Type: "HEADERS", Stream: 1, Flags: 0x4}}}}
+		for i, n := range sizes {
+			f := H2Frame{Type: "DATA", Stream: 1, Len: n}
+			if i == len(sizes)-1 {
+				f.Flags = 0x1
+			}
+			c.Frames = append(c.Frames, ClientFrame{H2Frame: f})
+		}
+		return NormalizeHTTP(c)
+	}
+	a, b := steps(16384, 16384, 16384, 16384, 4464), steps(16384, 16383, 16385, 16384, 4464)
+	if !slices.Equal(a, b) || !slices.Contains(a, "c:data s1 len=70000 end_stream") {
+		t.Errorf("steps %q and %q, want one DATA step of 70000 octets in both", a, b)
 	}
 }

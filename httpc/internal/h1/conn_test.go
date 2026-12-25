@@ -192,6 +192,30 @@ func TestRoundTripWritesHead(t *testing.T) {
 			},
 		},
 		{
+			name: "small body merges with the head",
+			giveStack: wiredin.H1Stack{
+				Headers: _dotnet.Headers, BodyWrite: wiredin.BodyApart, MergeMax: 52,
+			},
+			giveReq: &wire.Request{
+				Method: "POST", Authority: "h", Path: "/", Body: bodyOf("hello"), ContentLength: 5,
+			},
+			wantWrites: []string{
+				"POST / HTTP/1.1\r\nHost: h\r\nContent-Length: 5\r\n\r\nhello",
+			},
+		},
+		{
+			name: "body past the limit does not merge",
+			giveStack: wiredin.H1Stack{
+				Headers: _dotnet.Headers, BodyWrite: wiredin.BodyApart, MergeMax: 51,
+			},
+			giveReq: &wire.Request{
+				Method: "POST", Authority: "h", Path: "/", Body: bodyOf("hello"), ContentLength: 5,
+			},
+			wantWrites: []string{
+				"POST / HTTP/1.1\r\nHost: h\r\nContent-Length: 5\r\n\r\n", "hello",
+			},
+		},
+		{
 			name:      "body record apart writes head and body as records of one write",
 			giveStack: wiredin.H1Stack{Headers: _dotnet.Headers, BodyWrite: wiredin.BodyRecordApart},
 			giveReq: &wire.Request{

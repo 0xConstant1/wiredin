@@ -32,3 +32,11 @@ func CloseSocket(nc net.Conn) {
 
 // SocketCloser is a TLS connection that can close its socket without a close_notify.
 type SocketCloser interface{ CloseSocket() }
+
+// ResetOnClose has the close of the socket under nc reset the TCP connection. A connection that
+// has no linger setting is left alone.
+func ResetOnClose(nc net.Conn) {
+	if tc, ok := nc.(interface{ SetLinger(int) error }); ok {
+		_ = tc.SetLinger(0)
+	}
+}

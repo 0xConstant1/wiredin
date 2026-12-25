@@ -269,7 +269,9 @@
 		"LateVerify": 1,
 		"TLS13Padding": 0,
 		"CloseUserCanceled": false,
-		"FullRecords": true
+		"FullRecords": true,
+		"Nagle": false,
+		"TicketLifetime": false
 	},
 	"HTTP": {
 		"h1": {
@@ -391,6 +393,7 @@
 		},
 		"conn": {
 			"idle_timeout_ms": 75000,
+			"forget_after_ms": 30000,
 			"retry": {
 				"max_attempts": 4,
 				"h1_stale": {
@@ -402,6 +405,10 @@
 					"eof_only": true
 				}
 			}
+		},
+		"expect": {
+			"timeout_ms": 1000,
+			"body_on_success": true
 		}
 	}
 }

@@ -32,6 +32,8 @@ type Request struct {
 	Body   BodyFunc // nil sends none
 	// ContentLength is the body's length; -1 is unknown, which HTTP/1.1 sends chunked.
 	ContentLength int64
+	// Expect is how a request with Expect: 100-continue and a body waits; nil never does.
+	Expect *wiredin.ExpectPolicy
 }
 
 // Response is one response as it arrived.

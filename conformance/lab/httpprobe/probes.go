@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/tls"
 	"strings"
 	"time"
 
@@ -16,8 +17,12 @@ type probe struct {
 	settings      []http2.Setting
 	settingsDelay time.Duration
 	twist         twist
-	closeEach     bool // HTTP/1.1: Connection: close on every response
-	mutePings     bool // HTTP/2: PINGs get no ACK
+	closeEach     bool          // HTTP/1.1: Connection: close on every response
+	mutePings     bool          // HTTP/2: PINGs get no ACK
+	maxTLS        uint16        // the newest TLS version; 0 is crypto/tls's
+	slow          time.Duration // how long each response is held back
+	mute          bool          // the ClientHello gets no answer
+	continues     bool          // HTTP/1.1: 100 Continue 300 ms after an Expect
 }
 
 // twist is what an HTTP/2 probe does to the first response, or around it.
@@ -58,6 +63,17 @@ const (
 	// twistFlood answers with _floodSize octets a stream, as fast as the
 	// streams' windows allow, whatever the connection's.
 	twistFlood
+	// twistH1Required resets every stream with HTTP_1_1_REQUIRED.
+	twistH1Required
+	// twistShutWindow raises SETTINGS_INITIAL_WINDOW_SIZE from 0 to 65535 a
+	// second after the first response.
+	twistShutWindow
+	// twistDrop ends the connection, close_notify and FIN, a second after its
+	// first response, then waits for the client's own close.
+	twistDrop
+	// twistResetSecond resets the connection's second stream with
+	// INTERNAL_ERROR.
+	twistResetSecond
 )
 
 var (
@@ -99,6 +115,23 @@ var _probes = map[int]probe{
 	8487: {protos: _h2AndH1, settings: _settings},
 	8488: {protos: _h2AndH1, settings: _settings, mutePings: true},
 	8489: {protos: _h2AndH1, settings: _settings, twist: twistFlood},
+	8490: {protos: _h2AndH1, settings: _settings, twist: twistH1Required},
+	8491: {
+		protos:   _h2AndH1,
+		settings: []http2.Setting{{ID: http2.SettingInitialWindowSize, Val: 0}, {ID: http2.SettingMaxConcurrentStreams, Val: 100}},
+		twist:    twistShutWindow,
+	},
+	8492: {
+		protos:   _h2AndH1,
+		settings: []http2.Setting{{ID: http2.SettingHeaderTableSize, Val: 1<<32 - 1}, {ID: http2.SettingMaxConcurrentStreams, Val: 100}},
+	},
+	8493: {protos: _h1Only, slow: 130 * time.Second},
+	8494: {mute: true},
+	8495: {protos: _h1Only, closeEach: true, maxTLS: tls.VersionTLS12},
+	8496: {protos: _h2AndH1, settings: _settings, twist: twistDrop},
+	8497: {protos: _h1Only, twist: twistDrop},
+	8498: {protos: _h2AndH1, settings: _settings, twist: twistResetSecond},
+	8499: {protos: _h1Only, continues: true},
 }
 
 const (

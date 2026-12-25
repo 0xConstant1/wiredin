@@ -7,10 +7,13 @@ import (
 	"fmt"
 	"io"
 	"net/http/httputil"
+	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/0xConstant1/wiredin"
+	"github.com/0xConstant1/wiredin/httpc/internal/layout"
 	"github.com/0xConstant1/wiredin/httpc/internal/wire"
 )
 
@@ -29,22 +32,55 @@ const (
 	framedClose
 )
 
-// readResponse reads the final response head and wraps the body. sent reports that the
-// whole request went out; a response to a partial one leaves the connection unusable.
-func (c *Conn) readResponse(
-	ctx context.Context, method string, sent bool, stop func() bool, release func(*Conn),
-) (*wire.Response, error) {
+// readFinal reads response heads up to the final one, or up to a 100 (Continue) when that is
+// what the caller waits for.
+func (c *Conn) readFinal(continues bool) (*wire.Response, error) {
 	if _, err := c.br.Peek(1); err != nil {
 		return nil, fmt.Errorf("%w: %w", wire.ErrConnClosed, err)
 	}
 	lr := lineReader{br: c.br, left: _maxHeadBytes}
-	resp, err := readHead(&lr)
-	for err == nil && resp.StatusCode < 200 && resp.StatusCode != 101 {
-		resp, err = readHead(&lr) // an interim response; the final one follows
+	for {
+		resp, err := readHead(&lr)
+		switch {
+		case err != nil:
+			return nil, fmt.Errorf("read response head: %w", err)
+		case resp.StatusCode >= 200, resp.StatusCode == 101,
+			resp.StatusCode == 100 && continues:
+			return resp, nil
+		}
 	}
-	if err != nil {
-		return nil, fmt.Errorf("read response head: %w", err)
+}
+
+// awaitContinue waits, for as long as e says, for the server's answer to a head that carries
+// Expect: 100-continue. It returns the final response when that is the answer, and nil for a
+// 100 (Continue) or none.
+func (c *Conn) awaitContinue(e *wiredin.ExpectPolicy) (*wire.Response, error) {
+	if e.Timeout > 0 {
+		if err := c.nc.SetReadDeadline(time.Now().Add(e.Timeout)); err != nil {
+			return nil, fmt.Errorf("%w: %w", wire.ErrConnClosed, err)
+		}
+		_, err := c.br.Peek(1)
+		// The deadline bounds the wait for the answer to begin, not its reading.
+		if err := c.nc.SetReadDeadline(time.Time{}); err != nil {
+			return nil, fmt.Errorf("%w: %w", wire.ErrConnClosed, err)
+		}
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			return nil, nil
+		}
 	}
+	resp, err := c.readFinal(true)
+	if err != nil || resp.StatusCode == 100 {
+		return nil, err
+	}
+	return resp, nil
+}
+
+// newBody wraps the body of resp, whose head was read. sent reports that the whole request
+// went out; a response to a partial one leaves the connection unusable.
+func (c *Conn) newBody(
+	ctx context.Context, resp *wire.Response, method string, sent bool, stop func() bool,
+	release func(*Conn),
+) (*wire.Response, error) {
 	kind, length, framedOK, err := frame(method, resp)
 	if err != nil {
 		return nil, err
@@ -57,8 +93,8 @@ func (c *Conn) readResponse(
 		resp:    resp,
 		reusable: sent && framedOK && c.stack.Version == wiredin.H1Version11 &&
 			resp.Proto == wire.ProtoHTTP11 &&
-			!hasToken(c.fields, "Connection", "close") &&
-			!hasToken(resp.Header, "Connection", "close"),
+			!layout.HasToken(c.fields, "Connection", "close") &&
+			!layout.HasToken(resp.Header, "Connection", "close"),
 	}
 	resp.Body = b
 	switch kind {
@@ -141,20 +177,6 @@ func joined(h []wiredin.HeaderField, name string) (string, bool) {
 		s, found = s+f.Value, true
 	}
 	return s, found
-}
-
-func hasToken(h []wiredin.HeaderField, name, token string) bool {
-	for _, f := range h {
-		if !strings.EqualFold(f.Name, name) {
-			continue
-		}
-		for t := range strings.SplitSeq(f.Value, ",") {
-			if strings.EqualFold(strings.Trim(t, " \t"), token) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func isDigits(s string) bool {

@@ -21,6 +21,47 @@ if [ "$LAB_HTTP" = idle ]; then
   wait
   return 0
 fi
+# capture-http.sh more: the probes that ask what the others leave open, at
+# http-$C-more.lab; wait is those that take minutes.
+if [ "$LAB_HTTP" = more ]; then
+  H=https://http-$C-more.lab
+  case $C in python|*-python|openssl|*-openssl) return 0 ;; esac
+  run h1-required  0 $H:8490/api?t=caps $H:8490/api?t=caps post:$H:8490/api?t=post
+  run h2-reset     0 $H:8498/api?t=caps $H:8498/api?t=caps $H:8498/api?t=caps
+  run h2-shut      0 $H:8491/api?t=caps post:$H:8491/api?t=post
+  run h2-table-max 0 $H:8492/api?t=caps $H:8492/api?t=caps
+  run tls12-again  0 $H:8495/api?t=caps $H:8495/api?t=caps
+  case $C in
+    *chrome|*firefox) run h2-cookies 0 cookie:a=1\;session=0123456789abcdefghijklmnop $H:8470/api?t=caps $H:8470/api?t=caps
+      run h1-cookies 0 cookie:a=1\;session=0123456789abcdefghijklmnop $H:8477/api?t=caps
+      run h2-lengths 0 len0:$H:8470/a len5:$H:8470/b len50:$H:8470/c len500:$H:8470/d ;;
+    *curl) run h2-cookies 0 cookie:$H:8470/a cookies:$H:8470/b cookies:$H:8470/c
+      run h2-field 0 field:$H:8470/api?t=big
+      run h2-slow-body 0 late:$H:8487/api?t=post
+      run h1-expect 0 expect:$H:8477/api?t=post
+      run h1-continue 0 expect:$H:8499/api?t=post
+      run h2-expect 0 expect:$H:8478/api?t=post ;;
+    *) run h2-cookies 0 cookie:$H:8470/api?t=caps cookie:$H:8470/api?t=caps
+      run h1-continue 0 expect:$H:8499/api?t=post
+      run h1-expect 0 expect:$H:8477/api?t=post
+      run h2-expect 0 expect:$H:8478/api?t=post ;;
+  esac
+  case $C in *curl) return 0 ;; esac
+  run h2-drop 0 $H:8496/api?t=caps wait:5 $H:8496/api?t=caps &
+  run h1-drop 0 $H:8497/api?t=caps wait:5 $H:8497/api?t=caps &
+  wait
+  return 0
+fi
+if [ "$LAB_HTTP" = wait ]; then
+  H=https://http-$C-more.lab
+  case $C in python|*-python|openssl|*-openssl|*curl) return 0 ;; esac
+  run h2-quiet 0 $H:8478/api?t=caps wait:12 $H:8478/api?t=caps wait:8 $H:8478/api?t=caps &
+  run h1-slow 0 $H:8493/api?t=slow &
+  run h2-refusal-latch 0 $H:8476/a wait:20 $H:8476/b wait:100 $H:8476/c wait:200 $H:8476/d &
+  run no-settings-latch 0 $H:8484/a wait:5 $H:8484/b wait:180 $H:8484/c &
+  wait
+  return 0
+fi
 # capture-http.sh: a run per HTTP probe, each sharing one client's
 # connections, at http-$C.lab so the records name the client. 8478 idles
 # for minutes and is left out.
@@ -36,6 +77,10 @@ if [ -n "$LAB_HTTP" ]; then
   run h1             0 $H:8477/api?t=caps post:$H:8477/api?t=post $H:8477/api?t=caps
   run h2-refused     0 $H:8479/api?t=caps $H:8479/api?t=caps $H:8479/api?t=caps
   run h2-table-64k   0 $H:8480/api?t=caps $H:8480/api?t=caps
+  case $C in *-nav)
+    run nav-from-page 0 $H:8470/a link:$H:8470/b cookie:a=1\;session=0123456789abcdefghijklmnop link:$H:8470/c form:$H:8470/d
+    run nav-from-page-h1 0 $H:8477/a cookie:a=1\;session=0123456789abcdefghijklmnop link:$H:8477/c form:$H:8477/d ;;
+  esac
   run h2-stale-post  0 $H:8481/api?t=caps post:$H:8481/api?t=post
   run h1-stale-post  0 $H:8482/api?t=caps post:$H:8482/api?t=post
   # The rest need h2 (python and openssl have none) and are not navigations.

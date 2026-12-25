@@ -29,6 +29,8 @@ const (
 	// _raiseDelay is how soon after a request StreamWindowSize's WINDOW_UPDATEs go out when
 	// the server sends nothing. curl took 0.15 ms.
 	_raiseDelay = 500 * time.Microsecond
+	// _startGrace is how long StartSoon waits for the server's SETTINGS. Chrome took 0.7 ms.
+	_startGrace = time.Millisecond
 	// _dataBuffer is the write buffer DataBuffered fills, .NET's.
 	_dataBuffer = 32 << 10
 )
@@ -125,6 +127,7 @@ type machine struct {
 
 	phase   phase
 	reason  error             // why the connection ended
+	lingers bool              // GoAwayPolicy.ErrorLinger applies to that error
 	goAway  *wire.GoAwayError // the server's last GOAWAY
 	streams map[uint32]*stream
 	held    []heldHeaders // in open order
@@ -132,11 +135,14 @@ type machine struct {
 	// idleSince is when the last stream left; the connection ends idleTimeout later, or
 	// never under 0.
 	idleSince time.Time
-	// lastRead is when the last frame arrived; idlePinged is set once H2Idle.Ping's PING
-	// went out since.
-	lastRead   time.Time
-	idlePinged bool
-	pingedAt   time.Time // when that PING went out
+	// startAt is when the first request goes out without the server's SETTINGS (StartSoon).
+	startAt time.Time
+	// lastRead is when the last frame arrived; idlePinged is set once a PING of H2Idle's went
+	// out since.
+	lastRead     time.Time
+	idlePinged   bool
+	pingedAt     time.Time // when that PING went out
+	requestPings uint64    // the last RequestPing's payload
 
 	peerWindow     int64 // the server's SETTINGS_INITIAL_WINDOW_SIZE
 	peerMaxFrame   uint32
@@ -145,6 +151,7 @@ type machine struct {
 	sendWindow    int64 // the connection's
 	recvAvail     int64 // what the server may still send on the connection
 	recvUnacked   int64
+	recvUpdated   time.Time // when the last WINDOW_UPDATE for the connection went out
 	recvThreshold int64
 	ownWindow     int64 // our SETTINGS_INITIAL_WINDOW_SIZE
 	divisor       int64
@@ -182,6 +189,7 @@ func newMachine(s wiredin.H2Stack, idleTimeout time.Duration, now time.Time) *ma
 		peerMaxStreams: _defaultMaxStreams,
 		sendWindow:     _defaultWindow,
 		recvAvail:      connWindow,
+		recvUpdated:    now,
 		ownWindow:      _defaultWindow,
 		divisor:        2,
 	}
@@ -199,6 +207,9 @@ func newMachine(s wiredin.H2Stack, idleTimeout time.Duration, now time.Time) *ma
 	}
 	if s.Ping != nil {
 		m.ping.burst = s.Ping.Burst
+	}
+	if s.Start == wiredin.StartSoon {
+		m.startAt = now.Add(_startGrace)
 	}
 
 	m.out = append(m.out, _clientPreface...)
@@ -253,12 +264,23 @@ func (m *machine) maxStreams() uint32 { return m.peerMaxStreams }
 // deadline returns when tick next has something to do, or the zero time for never.
 func (m *machine) deadline() time.Time {
 	var first time.Time
-	for _, d := range []time.Time{m.raiseAt, m.closeAt(), m.pingAt(), m.pingTimeoutAt()} {
+	for _, d := range []time.Time{
+		m.raiseAt, m.heldUntil(), m.closeAt(), m.pingAt(), m.pingTimeoutAt(),
+	} {
 		if first.IsZero() || !d.IsZero() && d.Before(first) {
 			first = d
 		}
 	}
 	return first
+}
+
+// heldUntil returns when tick sends the requests that wait under StartSoon, or the zero time
+// for never.
+func (m *machine) heldUntil() time.Time {
+	if m.phase != phasePreface || len(m.held) == 0 {
+		return time.Time{}
+	}
+	return m.startAt
 }
 
 // closeAt returns when tick ends an idle connection, or the zero time while a stream is
@@ -279,7 +301,7 @@ func (m *machine) pingAt() time.Time {
 	return m.lastRead.Add(idle.Ping)
 }
 
-// pingTimeoutAt returns when tick gives up on H2Idle.Ping's PING, or the zero time for
+// pingTimeoutAt returns when tick gives up on H2Idle's PING, or the zero time for
 // never.
 func (m *machine) pingTimeoutAt() time.Time {
 	if !m.idlePinged || m.stack.Idle.PingTimeout == 0 || m.phase == phaseClosed {
@@ -288,18 +310,19 @@ func (m *machine) pingTimeoutAt() time.Time {
 	return m.pingedAt.Add(m.stack.Idle.PingTimeout)
 }
 
-// tick raises new streams' windows, sends the idle PING once it is due, and ends the connection once that PING went
-// unanswered for its timeout, or once it has been idle for the idle timeout, with a GOAWAY
-// when the stack's OnClose says so. The caller makes sure no stream is about to open when
-// closeAt passed.
+// tick raises new streams' windows, sends the requests StartSoon held and the idle PING once
+// they are due, and ends the connection once a PING went unanswered for its timeout, or once
+// it has been idle for the idle timeout, with a GOAWAY when the stack's OnClose says so. The
+// caller makes sure no stream is about to open when closeAt passed.
 func (m *machine) tick(now time.Time) {
 	if !m.raiseAt.IsZero() && !now.Before(m.raiseAt) {
 		m.raiseWindows()
 	}
+	if d := m.heldUntil(); !d.IsZero() && !now.Before(d) {
+		m.startAt = time.Time{}
+	}
 	if d := m.pingTimeoutAt(); !d.IsZero() && !now.Before(d) {
-		if m.stack.GoAway.OnError != wiredin.ErrorClose {
-			m.out = appendGoAway(m.out, wire.ErrCodeInternal, "")
-		}
+		m.breakOff(inConnError{cause: wiredin.CausePingTimeout, code: wire.ErrCodeInternal})
 		m.finish(errPingTimeout)
 	}
 	if d := m.pingAt(); !d.IsZero() && !now.Before(d) {
@@ -332,6 +355,23 @@ func (m *machine) abort(now time.Time, err error) {
 	m.after(now)
 }
 
+// hangup ends the connection after the server closed its side, with a GOAWAY when the stack's
+// OnHangup says so. Every stream left fails with err.
+func (m *machine) hangup(now time.Time, err error) {
+	if m.phase == phaseClosed {
+		return
+	}
+	switch g := m.stack.GoAway; {
+	case !g.OnHangup:
+	case g.OnClose == wiredin.CloseGoAwayAlways:
+		m.out = appendGoAway(m.out, wire.ErrCodeNo, g.CloseDebug)
+	default:
+		m.goAwayOnce(wire.ErrCodeNo, g.CloseDebug)
+	}
+	m.finish(err)
+	m.after(now)
+}
+
 // open starts a stream for req, whose HEADERS go out now, or once the server's SETTINGS
 // arrive (StartAfterSettings) or a slot under its stream limit frees. Ids follow the order
 // of open calls. A request with a body leaves the stream open for send.
@@ -348,7 +388,7 @@ func (m *machine) open(now time.Time, req *wire.Request) (uint32, error) {
 	}
 	id := m.nextID
 	m.nextID += 2
-	end := req.Body == nil
+	end := req.Body == nil || m.stack.EmptyBodyInHeaders && req.ContentLength == 0
 	m.fields = m.appendFields(m.fields[:0], req)
 	start := len(m.held) == 0 && m.canStart()
 	s := &stream{
@@ -365,7 +405,33 @@ func (m *machine) open(now time.Time, req *wire.Request) (uint32, error) {
 		m.held = append(m.held, heldHeaders{id: id, fields: slices.Clone(m.fields), end: end})
 	}
 	m.after(now)
+	m.requestPing(now)
 	return id, nil
+}
+
+// requestPing sends H2Idle.RequestPing's PING when the connection has read nothing for that
+// long. Chrome's followed the request's HEADERS (port 8478).
+func (m *machine) requestPing(now time.Time) {
+	idle := m.stack.Idle
+	if idle == nil || idle.RequestPing == 0 || m.idlePinged ||
+		now.Sub(m.lastRead) <= idle.RequestPing {
+		return
+	}
+	m.requestPings++
+	var payload [8]byte
+	binary.BigEndian.PutUint64(payload[:], m.requestPings)
+	m.out = appendPing(m.out, false, payload)
+	m.idlePinged, m.pingedAt = true, now
+	m.cut()
+}
+
+// openAlone is open for a request whose body waits for the server's 100 (Continue), so its
+// HEADERS wait for nothing.
+func (m *machine) openAlone(now time.Time, req *wire.Request) (uint32, error) {
+	id, err := m.open(now, req)
+	m.lazyEnd = 0
+	m.cut()
+	return id, err
 }
 
 // openSlow is open for a request whose body is not ready, under DataFilled. Its HEADERS wait
@@ -391,9 +457,9 @@ func (m *machine) openSlow(now time.Time, req *wire.Request) (uint32, error) {
 // END_STREAM goes on the last frame, or with EndStreamAlone on an empty DATA frame after
 // it. An empty p with end is that empty frame either way. 0 without done or an error
 // means waiting for a sendCredit, which a stream whose HEADERS are held also gets once
-// they go out. Under DataBuffered the frames of a send that ends nothing wait for more. A
-// send that the windows refuse lets waiting HEADERS go, since a server may open a stream's
-// window only once it sees the stream.
+// they go out. Under DataBuffered the frames of a send that ends nothing wait for more, and
+// so do HEADERS whose first send the windows refuse, as .NET's do (port 8491). Otherwise such
+// HEADERS go, since a server may open a stream's window only once it sees the stream.
 func (m *machine) send(now time.Time, id uint32, p []byte, end bool) (n int, done bool, err error) {
 	if m.phase == phaseClosed {
 		return 0, false, m.reason
@@ -406,8 +472,11 @@ func (m *machine) send(now time.Time, id uint32, p []byte, end bool) (n int, don
 		return 0, false, nil
 	}
 	n = int(max(0, min(int64(len(p)), m.sendWindow, s.sendWindow)))
+	buffered := m.stack.Writes.Data == wiredin.DataBuffered
 	if n == 0 && (len(p) > 0 || !end) {
-		m.lazyEnd = 0
+		if !buffered {
+			m.lazyEnd = 0
+		}
 		m.after(now)
 		return 0, false, nil
 	}
@@ -415,7 +484,6 @@ func (m *machine) send(now time.Time, id uint32, p []byte, end bool) (n int, don
 	s.sendWindow -= int64(n)
 	last := end && n == len(p)
 	alone := last && n > 0 && m.stack.EndStreamAlone
-	buffered := m.stack.Writes.Data == wiredin.DataBuffered
 	for rest := p[:n]; ; {
 		k := min(len(rest), int(m.peerMaxFrame))
 		if buffered && m.waiting()+_frameHeaderLen+k >= _dataBuffer {
@@ -515,6 +583,7 @@ func (m *machine) onFrame(now time.Time, in inbound) {
 				cause:  wiredin.CausePush,
 				code:   wire.ErrCodeProtocol,
 				reason: "PUSH_PROMISE after SETTINGS_ENABLE_PUSH=0",
+				stream: in.id,
 			})
 			break
 		}
@@ -653,6 +722,9 @@ func (m *machine) onHeaders(now time.Time, in inHeaders) {
 			m.streamError(now, in.id, wire.ErrCodeProtocol)
 			return
 		case status < 200: // informational: the final head is still to come
+			if status == 100 {
+				m.emit(gotContinue{id: in.id})
+			}
 			return
 		}
 		s.recv = recvBody
@@ -742,16 +814,14 @@ func (m *machine) consume(now time.Time, id uint32, n int64) {
 	if n <= 0 {
 		return
 	}
-	if m.recvUnacked += n; m.recvUnacked >= m.recvThreshold {
-		m.out = appendWindowUpdate(m.out, 0, uint32(m.recvUnacked))
-		m.recvAvail += m.recvUnacked
-		m.recvUnacked = 0
+	if m.recvUnacked += n; m.recvUnacked >= m.recvThreshold || m.smallDue(now, m.recvUpdated) {
+		m.updateConn(now)
 	}
 	s := m.live(id)
 	if s == nil || s.recv == recvDone {
 		return
 	}
-	if s.unacked += n; s.unacked < s.recvWindow/m.divisor {
+	if s.unacked += n; s.unacked < s.recvWindow/m.divisor && !m.smallDue(now, s.lastUpdate) {
 		return
 	}
 	increment := s.unacked
@@ -764,6 +834,20 @@ func (m *machine) consume(now time.Time, id uint32, n int64) {
 	s.recvAvail += increment
 	s.unacked = 0
 	s.lastUpdate = now
+}
+
+// updateConn returns what was consumed of the connection window to the server.
+func (m *machine) updateConn(now time.Time) {
+	m.out = appendWindowUpdate(m.out, 0, uint32(m.recvUnacked))
+	m.recvAvail += m.recvUnacked
+	m.recvUnacked, m.recvUpdated = 0, now
+}
+
+// smallDue reports whether FlowPolicy.SmallAfter returns any amount, for a window whose last
+// WINDOW_UPDATE went out at updated.
+func (m *machine) smallDue(now, updated time.Time) bool {
+	after := m.stack.Flow.SmallAfter
+	return after > 0 && now.Sub(updated) >= after
 }
 
 // windowBound reports whether the stream's window rather than the round trip limits it:
@@ -803,6 +887,7 @@ func (m *machine) onWindowUpdate(now time.Time, in inWindowUpdate) {
 				cause:  wiredin.CauseStreamWindow,
 				code:   wire.ErrCodeFlowControl,
 				reason: "WINDOW_UPDATE grows a stream past 2^31-1",
+				stream: in.id,
 				delta:  delta,
 				window: s.sendWindow - delta,
 			})
@@ -846,9 +931,7 @@ func (m *machine) probe(now time.Time) {
 		return
 	}
 	if cfg.CarryWindowUpdate && m.recvUnacked > 0 {
-		m.out = appendWindowUpdate(m.out, 0, uint32(m.recvUnacked))
-		m.recvAvail += m.recvUnacked
-		m.recvUnacked = 0
+		m.updateConn(now)
 	}
 	p.payload = [8]byte{}
 	if cfg.Payload == wiredin.PayloadCountDown {
@@ -894,6 +977,13 @@ func (m *machine) ignores(cause wiredin.ConnErrorCause) bool {
 // ErrorRule for the cause changes the GOAWAY's code and debug data; the streams' error keeps
 // the rule's code.
 func (m *machine) connError(e inConnError) {
+	m.breakOff(e)
+	m.lingers = m.stack.GoAway.ErrorLinger && m.streams[e.stream] == nil
+	m.finish(&wire.ConnError{Cause: e.cause, Code: e.code, Reason: e.reason})
+}
+
+// breakOff writes connError's frames.
+func (m *machine) breakOff(e inConnError) {
 	goAway := e.code
 	if m.stack.GoAway.OnError == wiredin.ErrorGoAwayAndResets {
 		goAway = wire.ErrCodeProtocol
@@ -918,7 +1008,6 @@ func (m *machine) connError(e inConnError) {
 	case wiredin.ErrorGoAway:
 		m.out = appendGoAway(m.out, goAway, debug)
 	}
-	m.finish(&wire.ConnError{Cause: e.cause, Code: e.code, Reason: e.reason})
 }
 
 // closeWith ends the connection on the client's side.
@@ -980,7 +1069,8 @@ func (m *machine) after(now time.Time) {
 // canStart reports whether a stream's HEADERS may go out now.
 func (m *machine) canStart() bool {
 	switch {
-	case m.phase == phasePreface && m.stack.Start == wiredin.StartAfterSettings:
+	case m.phase == phasePreface &&
+		(m.stack.Start == wiredin.StartAfterSettings || !m.startAt.IsZero()):
 		return false
 	case m.phase != phasePreface && m.phase != phaseReady:
 		return false
@@ -1072,7 +1162,26 @@ func (m *machine) appendFields(
 	case req.Body == nil && expectsBody(req.Method):
 		computed = append(computed, wiredin.HeaderField{Name: "content-length", Value: "0"})
 	}
-	return layout.MergeH2(dst, m.stack.Headers, req.Header, computed)
+	dst = layout.MergeH2(dst, m.stack.Headers, req.Header, computed)
+	if m.stack.SplitCookies {
+		return splitCookies(dst)
+	}
+	return dst
+}
+
+// splitCookies puts each pair of a cookie field in a field of its own.
+func splitCookies(fields []wiredin.HeaderField) []wiredin.HeaderField {
+	for i := 0; i < len(fields); i++ {
+		if fields[i].Name != "cookie" {
+			continue
+		}
+		pair, rest, more := strings.Cut(fields[i].Value, "; ")
+		fields[i].Value = pair
+		if more {
+			fields = slices.Insert(fields, i+1, wiredin.HeaderField{Name: "cookie", Value: rest})
+		}
+	}
+	return fields
 }
 
 // expectsBody reports whether a request with no body still states its length as 0, as

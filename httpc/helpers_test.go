@@ -248,6 +248,22 @@ func selfSigned(t *testing.T) (tls.Certificate, Option) {
 		WithTLSConfig(&tls.Config{RootCAs: pool})
 }
 
+// serveOK answers every HTTP/1.1 request on conn with 200 and "h1".
+func serveOK(conn net.Conn) {
+	br := bufio.NewReader(conn)
+	for {
+		req, err := http.ReadRequest(br)
+		if err != nil {
+			return
+		}
+		_, _ = io.Copy(io.Discard, req.Body)
+		if _, err := io.WriteString(conn,
+			"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nh1"); err != nil {
+			return
+		}
+	}
+}
+
 // h2Stream is a request stream an h2Server is answering.
 type h2Stream struct {
 	conn int // the connection's index, from 0
@@ -280,13 +296,14 @@ func (w sliceWriter) Write(p []byte) (int, error) {
 }
 
 // h2Server is an HTTP/2 server over TLS that hands each request's HEADERS to onHeaders,
-// which answers from the read loop. It acks SETTINGS and PING. It returns the URL and the
-// number of connections accepted.
+// which answers from the read loop. It acks SETTINGS and PING, and answers a connection that
+// negotiates http/1.1 as an HTTP/1.1 server. It returns the URL and the number of connections
+// accepted.
 func h2Server(t *testing.T, onHeaders func(h2Stream)) (string, Option, *atomic.Int32) {
 	t.Helper()
 	cert, trust := selfSigned(t)
 	ln := listen(t)
-	cfg := &tls.Config{Certificates: []tls.Certificate{cert}, NextProtos: []string{"h2"}}
+	cfg := &tls.Config{Certificates: []tls.Certificate{cert}, NextProtos: []string{"h2", "http/1.1"}}
 	var conns atomic.Int32
 	serveConns(t, ln, func(n int, raw net.Conn) {
 		conns.Add(1)
@@ -294,6 +311,10 @@ func h2Server(t *testing.T, onHeaders func(h2Stream)) (string, Option, *atomic.I
 		defer close(done)
 		conn := tls.Server(raw, cfg)
 		defer conn.Close()
+		if conn.Handshake() == nil && conn.ConnectionState().NegotiatedProtocol == "http/1.1" {
+			serveOK(conn)
+			return
+		}
 		if _, err := io.ReadFull(conn, make([]byte, len(http2.ClientPreface))); err != nil {
 			return
 		}

@@ -1,0 +1,39 @@
+{
+	"client": "dotnet-more",
+	"port": 8477,
+	"conns": [
+		{
+			"port": 8477,
+			"sni": "http-dotnet-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.19:41978",
+			"accepted": "2026-12-25T00:59:34.566324761Z",
+			"requests": [
+				{
+					"at": 664.871,
+					"server_bytes": 0,
+					"head": "POST /api?t=post HTTP/1.1\r\nHost: http-dotnet-more.lab:8477\r\nUser-Agent: lab/dotnet/h1-expect\r\nExpect: 100-continue\r\nAccept-Encoding: gzip, br\r\nContent-Type: application/octet-stream\r\nContent-Length: 1024\r\n\r\n",
+					"body": "length",
+					"body_len": 1024
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 1897.758,
+				"idle": 223.24
+			},
+			"records": [
+				207,
+				1024
+			],
+			"writes": [
+				1,
+				1
+			]
+		}
+	]
+}

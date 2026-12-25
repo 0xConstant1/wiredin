@@ -306,7 +306,9 @@
 		"LateVerify": 0,
 		"TLS13Padding": 0,
 		"CloseUserCanceled": false,
-		"FullRecords": true
+		"FullRecords": true,
+		"Nagle": false,
+		"TicketLifetime": false
 	},
 	"HTTP": {
 		"h1": {
@@ -361,6 +363,10 @@
 					"value": "keep-alive",
 					"kind": "default",
 					"pin": true
+				},
+				{
+					"name": "Cookie",
+					"kind": "caller"
 				},
 				{
 					"name": "Sec-Fetch-Dest",
@@ -461,6 +467,10 @@
 					"kind": "caller"
 				},
 				{
+					"name": "cookie",
+					"kind": "caller"
+				},
+				{
 					"name": "sec-fetch-dest",
 					"value": "empty",
 					"kind": "default",
@@ -503,8 +513,10 @@
 				"never": [
 					"authorization"
 				],
-				"max_table_size": 1048576,
-				"literal": "last"
+				"max_table_size": 4294967295,
+				"literal": "last",
+				"never_short_cookies": true,
+				"max_entry_percent": 50
 			},
 			"flow": {
 				"update_divisor": 3
@@ -513,6 +525,7 @@
 				"drain": "close",
 				"on_error": "goaway",
 				"on_close": "goaway_always",
+				"on_hangup": true,
 				"rules": [
 					{
 						"cause": "frame_size",
@@ -557,6 +570,8 @@
 				]
 			},
 			"no_settings": "h1_only",
+			"h1_required": "request",
+			"split_cookies": true,
 			"idle": {
 				"timeout_ms": 170000,
 				"ping_ms": 58000,
@@ -565,7 +580,12 @@
 		},
 		"conn": {
 			"idle_timeout_ms": 115000,
+			"hangup": "at_once",
 			"tcp_keep_alive_ms": 10000,
+			"long_keep_alive": {
+				"after_ms": 66000,
+				"idle_ms": 600000
+			},
 			"retry": {
 				"max_attempts": 10,
 				"h1_stale": {

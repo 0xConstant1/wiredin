@@ -1,0 +1,38 @@
+{
+	"client": "okhttp-more",
+	"port": 8477,
+	"conns": [
+		{
+			"port": 8477,
+			"sni": "http-okhttp-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.22:52212",
+			"accepted": "2026-12-25T00:59:25.788667647Z",
+			"requests": [
+				{
+					"at": 151.292,
+					"server_bytes": 0,
+					"head": "POST /api?t=post HTTP/1.1\r\nUser-Agent: lab/okhttp/h1-expect\r\nExpect: 100-continue\r\nContent-Type: application/octet-stream\r\nContent-Length: 1024\r\nHost: http-okhttp-more.lab:8477\r\nConnection: Keep-Alive\r\nAccept-Encoding: gzip\r\n\r\n",
+					"body": "length",
+					"body_len": 1024
+				}
+			],
+			"close": {
+				"how": "error",
+				"err": "body: EOF",
+				"at": 10111.551,
+				"idle": 9960.259
+			},
+			"records": [
+				227
+			],
+			"writes": [
+				1
+			]
+		}
+	]
+}

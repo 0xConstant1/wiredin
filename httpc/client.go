@@ -11,7 +11,9 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/0xConstant1/wiredin"
 	"github.com/0xConstant1/wiredin/httpc/internal/dial"
@@ -41,6 +43,8 @@ type Client struct {
 	pools  map[poolKey]*pool
 	closed bool
 	seq    uint64 // connections opened; each connection takes the next number
+	// sweptAt is when a request last checked the pools (ConnPolicy.IdleCheckEvery).
+	sweptAt time.Time
 }
 
 // New returns a client that speaks as p does. It checks p.HTTP, and refuses a profile
@@ -112,8 +116,9 @@ func offersH2(p wiredin.Profile) bool {
 // (REFUSED_STREAM) or left it unprocessed under GOAWAY, up to the profile's
 // Conn.Retry.RefusedMax times. It is also resent, as the profile's Conn.Retry says per
 // cause, when it failed before any response byte. Under Conn.Retry.MaxAttempts every resend
-// shares that one budget. A resend needs ctx live and Body, if any, to open again; when Body does not, Do returns the
-// first attempt's error.
+// shares that one budget. H2Stack.H1Required and ExpectPolicy.Retry417 resend outside any
+// budget. A resend needs ctx live and Body, if any, to open again; when Body does not, Do
+// returns what the first attempt did.
 func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 	rt, wreq, err := c.prepare(req)
 	if err != nil {
@@ -123,24 +128,46 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 		first *RequestError
 		after uint64 // a resend takes only connections numbered above this
 		sent  [_resendCauses]int
+		only1 bool // over HTTP/1.1, after HTTP_1_1_REQUIRED
 		retry = c.profile.HTTP.Conn.Retry
+
+		unexpected *Response // the 417 that a resend answers
 	)
-	for attempts := 1; ; attempts++ {
+	wreq.Expect = c.profile.HTTP.Expect
+	for attempts := 1; ; {
 		b, err := openBody(req.Body)
 		if err != nil {
+			if unexpected != nil {
+				return unexpected, nil
+			}
 			if first != nil {
 				return nil, first
 			}
 			return nil, &RequestError{Err: fmt.Errorf("open request body: %w", err)}
 		}
+		if unexpected != nil {
+			unexpected.Body.Close()
+			unexpected = nil
+		}
 		w := wreq
 		if b != nil {
 			w.Body = b.open
 		}
-		resp, used, rerr := c.attempt(ctx, rt, &w, after)
+		resp, used, rerr := c.attempt(ctx, rt, &w, after, only1)
 		b.closeUnopened()
 		if rerr == nil {
-			return resp, nil
+			if !c.unexpected(req, wreq.Expect, resp) || ctx.Err() != nil {
+				return resp, nil
+			}
+			unexpected, after = resp, used.seq
+			once := *wreq.Expect
+			once.Above, once.Retry417 = 0, false
+			wreq.Expect = &once
+			continue
+		}
+		if !only1 && c.fallsBack(rt.key, used, rerr) && ctx.Err() == nil {
+			only1, first = true, rerr
+			continue
 		}
 		cause, limit := c.resend(req, rerr)
 		if cause == _resendNone {
@@ -166,7 +193,48 @@ func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 		if first == nil {
 			first = rerr
 		}
+		attempts++
 	}
+}
+
+// unexpected reports whether resp is a 417 (Expectation Failed) to an Expect header e had the
+// client add to req, and e sends such a request again.
+func (c *Client) unexpected(req *Request, e *wiredin.ExpectPolicy, resp *Response) bool {
+	return e != nil && e.Retry417 && resp.StatusCode == http.StatusExpectationFailed &&
+		resp.Proto == ProtoHTTP11 && req.Body != nil &&
+		(req.ContentLength < 0 || req.ContentLength > e.Above) &&
+		!slices.ContainsFunc(req.Header, func(f wiredin.HeaderField) bool {
+			return strings.EqualFold(f.Name, "Expect")
+		})
+}
+
+// fallsBack reports whether H2Stack.H1Required sends the request that failed with rerr again
+// over HTTP/1.1, and does what it says to the connection and the origin.
+func (c *Client) fallsBack(k poolKey, used usedConn, rerr *RequestError) bool {
+	if used.h2 == nil || !needsH1(rerr.Err) {
+		return false
+	}
+	switch c.profile.HTTP.H2.H1Required {
+	case wiredin.H1FallbackNone:
+		return false
+	case wiredin.H1FallbackReused:
+		if rerr.Reused {
+			c.retire(used.h2, false)
+		}
+	case wiredin.H1FallbackOrigin:
+		c.refuse(k, wiredin.RefusalH1Only, false)
+		c.retire(used.h2, false)
+	}
+	return true
+}
+
+// needsH1 reports whether the server failed a stream with HTTP_1_1_REQUIRED.
+func needsH1(err error) bool {
+	if se, ok := errors.AsType[*StreamError](err); ok {
+		return se.Remote && se.Code == ErrCodeHTTP11Required
+	}
+	ge, ok := errors.AsType[*GoAwayError](err)
+	return ok && ge.Code == ErrCodeHTTP11Required
 }
 
 // resendCause is why a failed attempt may be sent again; each counts its own resends.
@@ -205,6 +273,8 @@ func (c *Client) resend(req *Request, rerr *RequestError) (resendCause, int) {
 	switch {
 	case cause == _resendRefused:
 		return cause, refused
+	case r.ReusedOnly && !rerr.Reused:
+		return _resendNone, 0
 	case !allows(r.Mode, req, err), r.EOFOnly && !errors.Is(err, io.EOF):
 		return _resendNone, 0
 	}
@@ -274,12 +344,12 @@ type usedConn struct {
 	h2  *conn2
 }
 
-// attempt sends req once over a connection numbered above after, and returns the
-// connection it used.
+// attempt sends req once over a connection numbered above after, an HTTP/1.1 one when only1
+// is set, and returns the connection it used.
 func (c *Client) attempt(
-	ctx context.Context, rt route, req *wire.Request, after uint64,
+	ctx context.Context, rt route, req *wire.Request, after uint64, only1 bool,
 ) (*Response, usedConn, *RequestError) {
-	l, rerr := c.acquire(ctx, rt, after)
+	l, rerr := c.acquire(ctx, rt, req.Method, after, only1)
 	if rerr != nil {
 		return nil, usedConn{}, rerr
 	}
@@ -287,19 +357,25 @@ func (c *Client) attempt(
 		resp, err := cn.c.RoundTrip(ctx, req)
 		if err != nil {
 			if ce, ok := errors.AsType[*ConnError](err); ok && ce.Cause == wiredin.CausePreface {
-				c.noSettings(rt.key)
+				c.refuse(rt.key, c.profile.HTTP.H2.NoSettings, true)
 			}
+			c.streamFailed(cn, err)
 			c.streamDone(cn)
 			return nil, usedConn{seq: cn.seq, h2: cn}, &RequestError{
 				Phase: roundTripPhase(err), Proto: ProtoH2, Reused: l.reused, Err: err,
 			}
 		}
-		return newResponse(resp, cn.tls, l.reused, func() { c.streamDone(cn) }),
+		return newResponse(resp, cn.tls, l.reused, func(err error) {
+				c.streamFailed(cn, err)
+				c.streamDone(cn)
+			}),
 			usedConn{seq: cn.seq, h2: cn}, nil
 	}
 	cn := l.h1
+	c.startRequest(cn)
 	resp, err := cn.c.RoundTrip(ctx, req, func(*h1.Conn) { c.park(rt.key, cn) })
 	if err != nil {
+		cn.endRequest()
 		return nil, usedConn{seq: cn.seq}, &RequestError{
 			Phase: roundTripPhase(err), Proto: c.h1Proto(), Reused: l.reused, Err: err,
 		}
@@ -423,12 +499,16 @@ type body struct {
 	resp   *Response
 	reused bool
 	once   sync.Once
-	done   func() // nil over HTTP/1, whose connection tells the pool itself
+	// done takes what ended the stream, nil when nothing failed. It is nil over HTTP/1,
+	// whose connection tells the pool itself.
+	done func(error)
 }
 
 var _ io.ReadCloser = (*body)(nil)
 
-func newResponse(wr *wire.Response, st *tls.ConnectionState, reused bool, done func()) *Response {
+func newResponse(
+	wr *wire.Response, st *tls.ConnectionState, reused bool, done func(error),
+) *Response {
 	r := &Response{
 		StatusCode: wr.StatusCode,
 		Reason:     wr.Reason,
@@ -445,9 +525,9 @@ func (b *body) Read(p []byte) (int, error) {
 	switch {
 	case errors.Is(err, io.EOF):
 		b.resp.Trailer = b.wr.Trailer
-		b.end()
+		b.end(nil)
 	case err != nil:
-		b.end()
+		b.end(err)
 		err = &RequestError{Phase: PhaseRead, Proto: b.resp.Proto, Reused: b.reused, Err: err}
 	}
 	return n, err
@@ -457,12 +537,12 @@ func (b *body) Read(p []byte) (int, error) {
 // stream.
 func (b *body) Close() error {
 	err := b.rc.Close()
-	b.end()
+	b.end(nil)
 	return err
 }
 
-func (b *body) end() {
+func (b *body) end(err error) {
 	if b.done != nil {
-		b.once.Do(b.done)
+		b.once.Do(func() { b.done(err) })
 	}
 }

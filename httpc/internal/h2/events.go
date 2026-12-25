@@ -46,7 +46,7 @@ type (
 	}
 	// inPushPromise is a PUSH_PROMISE for stream promised. The reader still decodes its
 	// header block, so that the HPACK decoder keeps the server's table.
-	inPushPromise struct{ promised uint32 }
+	inPushPromise struct{ id, promised uint32 }
 	// inStreamError is a frame the reader rejected for one stream, such as a malformed
 	// header block.
 	inStreamError struct {
@@ -59,6 +59,9 @@ type (
 		cause  wiredin.ConnErrorCause
 		code   wire.ErrCode
 		reason string
+		// stream is the stream of a frame that is at fault as a whole, as ErrorLinger tells
+		// them apart; 0 for any other error.
+		stream uint32
 		// inHeaders is set when a HEADERS frame came before the reader found it.
 		inHeaders bool
 		// delta and window are what ErrorRule.Debug's placeholders stand for.
@@ -98,6 +101,8 @@ type (
 		header []wiredin.HeaderField // regular fields in wire order
 		end    bool
 	}
+	// gotContinue is the server's 100 (Continue).
+	gotContinue struct{ id uint32 }
 	// gotData is response body bytes; end means the body is complete.
 	gotData struct {
 		id   uint32
@@ -124,6 +129,7 @@ type (
 )
 
 func (gotHead) isDelivery()      {}
+func (gotContinue) isDelivery()  {}
 func (gotData) isDelivery()      {}
 func (gotTrailer) isDelivery()   {}
 func (sendCredit) isDelivery()   {}

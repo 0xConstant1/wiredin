@@ -1318,9 +1318,11 @@ func (c *Conn) handleRenegotiation() error {
 	defer c.handshakeMutex.Unlock()
 
 	c.isHandshakeComplete.Store(false)
+	c.uHandshakeStarts() // [wiredin]
 	if c.handshakeErr = c.clientHandshake(context.Background()); c.handshakeErr == nil {
 		c.handshakes++
 	}
+	c.handshakeErr = c.uRenegotiationEnds(c.handshakeErr) // [wiredin]
 	return c.handshakeErr
 }
 
@@ -1469,6 +1471,7 @@ func (c *Conn) Close() error {
 		// being used to break the Write and/or clean up resources and
 		// avoid sending the alertCloseNotify, which may block
 		// waiting on handshakeMutex or the c.out mutex.
+		c.uAbortHandshake() // [wiredin]
 		return c.conn.Close()
 	}
 
@@ -1593,7 +1596,7 @@ func (c *Conn) handshakeContext(ctx context.Context) (ret error) {
 	c.in.Lock()
 	defer c.in.Unlock()
 
-	c.uFirstHandshakeStarts() // [wiredin]
+	c.uHandshakeStarts() // [wiredin]
 	c.handshakeErr = c.handshakeFn(handshakeCtx)
 	c.uHandshakeEnded(c.handshakeErr) // [wiredin]
 	if c.handshakeErr == nil {

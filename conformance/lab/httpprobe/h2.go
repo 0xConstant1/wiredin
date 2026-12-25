@@ -42,6 +42,9 @@ type h2conn struct {
 	pingAcks    [][8]byte
 	refills     []refill
 	resets      []uint32 // streams to refuse
+	resetCode   http2.ErrCode
+	later       func()           // what twistShutWindow and twistDrop do
+	laterAt     <-chan time.Time // when
 
 	peerWindow   int64 // the client's SETTINGS_INITIAL_WINDOW_SIZE
 	peerMaxFrame int64
@@ -134,6 +137,11 @@ func serveH2(s *session, p probe) {
 			c.faultStep, c.faultNext = nil, nil
 			if !c.dead {
 				step(c.faulted)
+			}
+		case <-c.laterAt:
+			c.laterAt = nil
+			if !c.dead {
+				c.later()
 			}
 		case ev := <-events:
 			if ev.err != nil {
@@ -328,8 +336,16 @@ func (c *h2conn) open(id uint32, method, path string) *h2stream {
 	case c.p.twist == twistNoSettings:
 		c.prefaceSent = true // and its SETTINGS never come
 		c.acks = 0           // a SETTINGS ACK would come first
-	case c.p.twist == twistRefuse && len(c.order) == 1, c.p.twist == twistRefuseAll:
+	case c.p.twist == twistRefuse && len(c.order) == 1, c.p.twist == twistRefuseAll,
+		c.p.twist == twistH1Required, c.p.twist == twistResetSecond && len(c.order) == 2:
 		st.ignored = true
+		c.resetCode = http2.ErrCodeRefusedStream
+		switch c.p.twist {
+		case twistH1Required:
+			c.resetCode = http2.ErrCodeHTTP11Required
+		case twistResetSecond:
+			c.resetCode = http2.ErrCodeInternal
+		}
 		c.resets = append(c.resets, id)
 	case c.p.twist == twistRefuse && len(c.order) == 3,
 		c.p.twist == twistStalePost && method == "POST" && len(c.order) > 1:
@@ -394,8 +410,8 @@ func (c *h2conn) act() {
 	}
 	c.refills = nil
 	for _, id := range c.resets {
-		c.check(c.w.WriteRSTStream(id, http2.ErrCodeRefusedStream))
-		c.note(transcript.H2Frame{Type: "RST_STREAM", Stream: id, Len: 4, Error: http2.ErrCodeRefusedStream.String()})
+		c.check(c.w.WriteRSTStream(id, c.resetCode))
+		c.note(transcript.H2Frame{Type: "RST_STREAM", Stream: id, Len: 4, Error: c.resetCode.String()})
 	}
 	c.resets = nil
 	for _, id := range c.order {
@@ -489,8 +505,32 @@ func (c *h2conn) pump() {
 			st.done = last
 			c.flush()
 			progress = true
+			if last && st.id == c.first && !c.rec.Page {
+				c.schedule()
+			}
 		}
 	}
+}
+
+// schedule sets what follows the first response a second later.
+func (c *h2conn) schedule() {
+	switch c.p.twist {
+	case twistShutWindow:
+		c.later = func() {
+			s := http2.Setting{ID: http2.SettingInitialWindowSize, Val: _defaultWindow}
+			c.check(c.w.WriteSettings(s))
+			c.note(transcript.H2Frame{Type: "SETTINGS", Len: 6, Settings: []transcript.H2Setting{{ID: uint16(s.ID), Value: s.Val}}})
+			c.flush()
+		}
+	case twistDrop:
+		c.later = func() {
+			c.hangUp()
+			c.dead = true
+		}
+	default:
+		return
+	}
+	c.laterAt = time.After(time.Second)
 }
 
 // twistLast writes what the probe puts ahead of the first response's last

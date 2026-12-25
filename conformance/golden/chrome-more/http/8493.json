@@ -1,0 +1,39 @@
+{
+	"client": "chrome-more",
+	"port": 8493,
+	"conns": [
+		{
+			"port": 8493,
+			"sni": "http-chrome-more.lab",
+			"offered": [
+				"h2",
+				"http/1.1"
+			],
+			"alpn": "http/1.1",
+			"remote": "172.22.0.25:56336",
+			"accepted": "2026-12-25T00:59:32.300233565Z",
+			"requests": [
+				{
+					"at": 228.885,
+					"server_bytes": 0,
+					"head": "GET /api?t=slow HTTP/1.1\r\nHost: http-chrome-more.lab:8493\r\nConnection: keep-alive\r\nsec-ch-ua-platform: \"Linux\"\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36\r\nsec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"\r\nsec-ch-ua-mobile: ?0\r\nAccept: */*\r\nSec-Fetch-Site: same-origin\r\nSec-Fetch-Mode: cors\r\nSec-Fetch-Dest: empty\r\nReferer: https://http-chrome-more.lab:8493/lab/page\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n\r\n"
+				}
+			],
+			"close": {
+				"how": "fin",
+				"at": 130260.014,
+				"idle": 30.74099999999453
+			},
+			"records": [
+				551
+			],
+			"writes": [
+				1
+			],
+			"keepalives": [
+				45730.932,
+				91809.371
+			]
+		}
+	]
+}

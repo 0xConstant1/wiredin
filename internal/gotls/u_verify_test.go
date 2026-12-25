@@ -601,6 +601,12 @@ func TestCloseInHandshake(t *testing.T) {
 			err := c.Handshake()
 			return errors.Join(err, <-closed)
 		}, func(err error) bool { return errors.Is(err, net.ErrClosed) && !uIsTimeout(err) }},
+		{"Close during a Write", true, func(c *Conn) error {
+			closed := make(chan error, 1)
+			time.AfterFunc(wait, func() { closed <- c.Close() })
+			_, err := c.Write([]byte("x"))
+			return errors.Join(err, <-closed)
+		}, func(err error) bool { return errors.Is(err, net.ErrClosed) && !uIsTimeout(err) }},
 		{"context deadline", true, func(c *Conn) error {
 			ctx, cancel := context.WithTimeout(context.Background(), wait)
 			defer cancel()
@@ -668,6 +674,79 @@ func TestCloseInHandshake(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+// TestCloseInRenegotiation: Close while the server leaves a renegotiation
+// unanswered sends close_notify alone, as the JDK does.
+func TestCloseInRenegotiation(t *testing.T) {
+	pki := newTestPKI(t)
+	cert := pki.leaf(t, "peer.test", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	hello := make(chan struct{})
+	after := make(chan []byte, 1) // the client's records after its second ClientHello
+	go func() {
+		defer close(after)
+		raw, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer raw.Close()
+		srv := Server(raw, &Config{
+			Certificates: []Certificate{cert}, MaxVersion: VersionTLS12,
+		})
+		if err := srv.Handshake(); err != nil {
+			t.Error(err)
+			return
+		}
+		if _, err := srv.writeHandshakeRecord(&helloRequestMsg{}, nil); err != nil {
+			t.Error(err)
+			return
+		}
+		head := make([]byte, recordHeaderLen)
+		if _, err := io.ReadFull(raw, head); err != nil {
+			t.Error(err)
+			return
+		}
+		_, _ = io.CopyN(io.Discard, raw, int64(head[3])<<8|int64(head[4]))
+		close(hello)
+		rest, _ := io.ReadAll(raw)
+		after <- rest
+	}()
+	nc, err := net.Dial("tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := UClientWithStack(nc, &Config{ServerName: "peer.test", RootCAs: pki.roots},
+		handshakeSpec(t, VersionTLS12), SunJSSE25())
+	if err := c.Handshake(); err != nil {
+		nc.Close()
+		t.Fatal(err)
+	}
+	read := make(chan error, 1)
+	go func() {
+		_, err := c.Read(make([]byte, 1))
+		read <- err
+	}()
+	select {
+	case <-hello:
+	case <-time.After(5 * time.Second):
+		nc.Close()
+		t.Fatal("no second ClientHello")
+	}
+	if err := c.Close(); err != nil {
+		t.Errorf("Close = %v", err)
+	}
+	if err := <-read; !errors.Is(err, net.ErrClosed) || uIsTimeout(err) {
+		t.Errorf("Read = %v, want a closed connection", err)
+	}
+	if got := <-after; len(got) < recordHeaderLen || recordType(got[0]) != recordTypeAlert ||
+		len(got) != recordHeaderLen+(int(got[3])<<8|int(got[4])) {
+		t.Errorf("client wrote %x after its ClientHello, want one alert", got)
 	}
 }
 

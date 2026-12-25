@@ -19,6 +19,8 @@ func (hs *clientHandshakeStateTLS13) uHRRChangeCipherSpec() error {
 	return hs.sendDummyChangeCipherSpec()
 }
 
+func (c *Conn) uNagle() bool { return c.u != nil && c.u.nagle }
+
 func (c *Conn) uCCSApart() error { return c.uWriteApart(c.uWrites().CCSApart) }
 
 // uSendDummyChangeCipherSpec sends the compatibility ChangeCipherSpec after

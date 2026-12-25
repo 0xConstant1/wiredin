@@ -10,6 +10,9 @@ run() {
   prof=$(mktemp -d)
   certutil -N -d sql:$prof --empty-password
   certutil -A -n lab -t "C,," -i /certs/ca.pem -d sql:$prof
+  # Mozilla's happy-eyeballs-release-rollout turns this on seconds after a fresh profile's
+  # start, and Firefox then shares no connection it opened before. Have it on from the start.
+  echo 'user_pref("network.http.happy_eyeballs_enabled", true);' > $prof/user.js
   python /drive.py firefox "$prof" "$tag" "$@" >> /out/$N.jsonl 2>>/out/$N.stderr
   rm -rf "$prof"
 }

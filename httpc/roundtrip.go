@@ -38,8 +38,8 @@ import (
 // The proxy is WithProxy's. http.ProxyFromEnvironment is not consulted unless the caller
 // passes its result to WithProxy. http.Transport's own settings, such as
 // DisableKeepAlives, MaxIdleConnsPerHost or TLSClientConfig, have no counterpart here: the
-// profile and the Client's options decide those. Expect: 100-continue goes out as a field
-// and is not waited on, and httptrace hooks do not fire.
+// profile and the Client's options decide those. A request with Expect: 100-continue waits as
+// the profile's HTTPStack.Expect says, and httptrace hooks do not fire.
 //
 // The response's Header is canonicalized as net/http does, HTTP/2's lowercase names
 // included. ContentLength comes from Content-Length, else -1. Trailer is filled once Body

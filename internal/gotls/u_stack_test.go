@@ -43,6 +43,8 @@ func TestBuiltinStacks(t *testing.T) {
 			TLS13Padding:       16,
 			CloseUserCanceled:  true,
 			FullRecords:        true,
+			Nagle:              true,
+			TicketLifetime:     true,
 		}},
 	} {
 		if !reflect.DeepEqual(c.got, c.want) {

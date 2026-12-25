@@ -120,6 +120,7 @@ func sameOverhead(raw []rawRecord, records []int) bool {
 type piece struct {
 	name string // "" for what the steps leave out
 	size int
+	long bool // part of a long body, whose records are left out too
 }
 
 // pieces is the client's plaintext as the probe parsed it, in order: the
@@ -131,18 +132,19 @@ func pieces(c HTTPConn, grants map[int]bool) ([]piece, bool) {
 		ps = append(ps, piece{name: "head", size: len(r.Head)})
 		switch r.Body {
 		case "length":
-			ps = append(ps, piece{name: "body", size: int(r.BodyLen)})
+			ps = append(ps, bodyPiece(int(r.BodyLen)))
 		case "chunked":
 			n := len("0\r\n\r\n")
 			for _, size := range r.Chunks {
 				n += len(fmt.Sprintf("%x\r\n\r\n", size)) + size
 			}
-			ps = append(ps, piece{name: "body", size: n})
+			ps = append(ps, bodyPiece(n))
 		}
 	}
 	if len(c.Frames) > 0 {
 		ps = append(ps, piece{name: "pre", size: 24})
 	}
+	long := longBodies(c.Frames)
 	for i, f := range c.Frames {
 		if f.Type == "STREAM_ERROR" {
 			return nil, false // a frame the reader rejected, of unknown length
@@ -151,9 +153,21 @@ func pieces(c HTTPConn, grants map[int]bool) ([]piece, bool) {
 		if name == "wu" && !grants[i] {
 			name = ""
 		}
+		if name == "data" && long[f.Stream] != nil {
+			ps = append(ps, piece{size: 9 + f.Len, long: true})
+			continue
+		}
 		ps = append(ps, piece{name: name, size: 9 + f.Len})
 	}
 	return ps, true
+}
+
+// bodyPiece is an HTTP/1 body of size octets on the wire.
+func bodyPiece(size int) piece {
+	if size > _longBody {
+		return piece{size: size, long: true}
+	}
+	return piece{name: "body", size: size}
 }
 
 // frameWord names a frame in a write step. SETTINGS ACKs, PINGs and the
@@ -199,6 +213,7 @@ func writeSteps(c HTTPConn, grants map[int]bool) []string {
 	for _, p := range ps {
 		off += p.size
 		for r < len(c.Records) && off > end {
+			ends[r] = ends[r] || p.long
 			r++
 			if r < len(c.Records) {
 				end += c.Records[r]
