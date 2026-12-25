@@ -21,6 +21,10 @@ func fullHTTPStack() HTTPStack {
 				{Name: "Content-Length", Kind: FieldComputed, Pin: true, OnCaller: CallerOverride},
 				{Name: "Connection", Value: "close", Kind: FieldDefault, OnCaller: CallerOverride},
 			},
+			BodyHeaders: HeaderTemplate{
+				{Name: "Content-Length", Kind: FieldComputed, Pin: true},
+				{Kind: FieldCaller},
+			},
 			Case:         CaseTitle,
 			BodyWrite:    BodyApart,
 			MergeMax:     1400,
@@ -48,10 +52,15 @@ func fullHTTPStack() HTTPStack {
 			FirstStreamID: 3,
 			PseudoOrder:   [4]PseudoHeader{PseudoMethod, PseudoAuthority, PseudoScheme, PseudoPath},
 			Priority:      &H2Priority{Exclusive: true, Weight: 255},
+			PriorityChain: true,
 			Headers: HeaderTemplate{
 				{Kind: FieldCaller},
 				{Name: "priority", Value: "u=0, i", Kind: FieldDefault},
 				{Name: "accept-encoding", Value: "gzip, br", Kind: FieldDefault, OnCaller: CallerAppend},
+			},
+			BodyHeaders: HeaderTemplate{
+				{Name: "content-type", Kind: FieldCaller},
+				{Kind: FieldCaller},
 			},
 			HPACK: HPACKPolicy{
 				Huffman:     HuffmanShorter,
@@ -78,6 +87,7 @@ func fullHTTPStack() HTTPStack {
 			ResetRetires:       true,
 			Flow: FlowPolicy{
 				UpdateDivisor: 8, Growth: &WindowGrowth{Max: 16 << 20}, SmallAfter: 5 * time.Second,
+				StreamUpdate: 500_000,
 			},
 			Ping: &RTTProbe{
 				Burst:             4,
@@ -95,6 +105,7 @@ func fullHTTPStack() HTTPStack {
 					{Cause: CausePush, Code: H2InternalError},
 					{Cause: CauseConnWindow, Code: 0x1234},
 					{Cause: CausePreface, Action: RuleIgnore},
+					{Cause: CauseStreamWindow, Action: RuleCancel},
 				},
 			},
 			Refused:    RefusalNoALPN,
@@ -457,8 +468,8 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		},
 		{
 			name: "unknown header case",
-			give: func(s *HTTPStack) { s.H1.Case = CaseTitle + 1 },
-			want: "h1: unknown header case 2",
+			give: func(s *HTTPStack) { s.H1.Case = CaseTemplate + 1 },
+			want: "h1: unknown header case 3",
 		},
 		{
 			name: "value on a computed field",
@@ -777,8 +788,8 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		},
 		{
 			name: "unknown rule action",
-			give: func(s *HTTPStack) { s.H2.GoAway.Rules[0].Action = RuleFatal + 1 },
-			want: "h2: error rule for cause 1: unknown action 3",
+			give: func(s *HTTPStack) { s.H2.GoAway.Rules[0].Action = RuleCancel + 1 },
+			want: "h2: error rule for cause 1: unknown action 4",
 		},
 		{
 			name: "unknown refusal mode after no settings",
@@ -801,6 +812,31 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 				s.Conn.Retry = RetryPolicy{MaxAttempts: 3, RefusedMax: 2}
 			},
 			want: "conn: retry refused max 2 under max attempts 3",
+		},
+		{
+			name: "error rule cancels with a code",
+			give: func(s *HTTPStack) { s.H2.GoAway.Rules[1].Action = RuleCancel },
+			want: "h2: error rule for cause 27: a code or debug data under RuleCancel",
+		},
+		{
+			name: "priority chain without priority",
+			give: func(s *HTTPStack) { s.H2.Priority = nil },
+			want: "h2: a priority chain without Priority",
+		},
+		{
+			name: "stream update above the window",
+			give: func(s *HTTPStack) { s.H2.Flow.StreamUpdate = 6291457 },
+			want: "h2: a stream window update after 6291457 octets",
+		},
+		{
+			name: "h2 body headers with a bad name",
+			give: func(s *HTTPStack) { s.H2.BodyHeaders[0].Name = "Content-Type" },
+			want: "h2: body headers: ",
+		},
+		{
+			name: "h1 body headers without a kind",
+			give: func(s *HTTPStack) { s.H1.BodyHeaders[0].Kind = 0 },
+			want: "h1: body headers: ",
 		},
 		{
 			name: "error rule for unknown cause",
@@ -878,9 +914,12 @@ func assertDisjoint(t *testing.T, path string, a, b reflect.Value) {
 }
 
 // TestNavigationStacks checks that a navigation differs from the same browser's fetch() only
-// in its header templates and stream weight, and that Chrome's waits for no SETTINGS.
+// in its header templates and stream weight, and that Chrome's waits for no SETTINGS. Safari
+// sends no weight.
 func TestNavigationStacks(t *testing.T) {
-	for _, browser := range []string{"chrome", "firefox"} {
+	for _, browser := range []string{
+		"chrome", "firefox", "edge", "chrome-android", "safari",
+	} {
 		t.Run(browser, func(t *testing.T) {
 			fetch, ok := HTTPStackByName(browser)
 			nav, navOK := HTTPStackByName(browser + "-nav")
@@ -890,16 +929,19 @@ func TestNavigationStacks(t *testing.T) {
 			if err := nav.Validate(); err != nil {
 				t.Fatal(err)
 			}
-			if nav.H2.Priority.Weight <= fetch.H2.Priority.Weight {
-				t.Errorf("weight = %d, want above fetch's %d", nav.H2.Priority.Weight,
-					fetch.H2.Priority.Weight)
+			if fetch.H2.Priority != nil {
+				if nav.H2.Priority.Weight <= fetch.H2.Priority.Weight {
+					t.Errorf("weight = %d, want above fetch's %d", nav.H2.Priority.Weight,
+						fetch.H2.Priority.Weight)
+				}
+				nav.H2.Priority.Weight = fetch.H2.Priority.Weight
 			}
 			if nav.H2.Start != StartImmediately {
 				t.Errorf("start = %v, want StartImmediately", nav.H2.Start)
 			}
 			nav.H2.Start = fetch.H2.Start
 			nav.H1.Headers, nav.H2.Headers = fetch.H1.Headers, fetch.H2.Headers
-			nav.H2.Priority.Weight = fetch.H2.Priority.Weight
+			nav.H1.BodyHeaders, nav.H2.BodyHeaders = fetch.H1.BodyHeaders, fetch.H2.BodyHeaders
 			if !reflect.DeepEqual(nav, fetch) {
 				t.Errorf("stack = %+v, want fetch's %+v", nav, fetch)
 			}

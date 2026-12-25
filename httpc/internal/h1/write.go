@@ -44,11 +44,18 @@ func (c *Conn) appendHead(
 		req.Body != nil && (req.ContentLength < 0 || req.ContentLength > e.Above) {
 		computed = append(computed, wiredin.HeaderField{Name: "Expect", Value: "100-continue"})
 	}
-	caller := req.Header
-	if c.stack.Case == wiredin.CaseTitle {
-		caller = titled(caller)
+	headers := c.stack.Headers
+	if len(c.stack.BodyHeaders) > 0 && (req.Body != nil || expectsBody(req.Method)) {
+		headers = c.stack.BodyHeaders
 	}
-	c.fields = layout.Merge(c.fields[:0], c.stack.Headers, caller, computed)
+	caller := req.Header
+	switch c.stack.Case {
+	case wiredin.CaseTitle:
+		caller = renamed(caller, title)
+	case wiredin.CaseTemplate:
+		caller = renamed(caller, func(name string) string { return spelled(headers, name) })
+	}
+	c.fields = layout.Merge(c.fields[:0], headers, caller, computed)
 
 	path := req.Path
 	if path == "" {
@@ -83,12 +90,12 @@ func (c *Conn) appendHead(
 	return b
 }
 
-// titled returns fields with their names title-cased, copying fields only when a name
-// changes.
-func titled(fields []wiredin.HeaderField) []wiredin.HeaderField {
+// renamed returns fields with their names as rename writes them, copying fields only when a
+// name changes.
+func renamed(fields []wiredin.HeaderField, rename func(string) string) []wiredin.HeaderField {
 	var out []wiredin.HeaderField
 	for i, f := range fields {
-		t := title(f.Name)
+		t := rename(f.Name)
 		if t == f.Name {
 			continue
 		}
@@ -101,6 +108,16 @@ func titled(fields []wiredin.HeaderField) []wiredin.HeaderField {
 		return fields
 	}
 	return out
+}
+
+// spelled returns name as t writes it, or name itself when t does not have it.
+func spelled(t wiredin.HeaderTemplate, name string) string {
+	for _, tf := range t {
+		if strings.EqualFold(tf.Name, name) {
+			return tf.Name
+		}
+	}
+	return name
 }
 
 // title returns name as Python's str.title() writes ASCII: a letter is uppercase at the

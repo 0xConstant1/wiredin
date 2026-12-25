@@ -447,7 +447,7 @@ func curlHTTP() HTTPStack {
 
 // The browser stacks are what a page's fetch() sends, same-origin, as the lab's Chrome
 // and Firefox send it (drive.py): the request a site's own scripts make, and what an
-// API client stands in for. chrome-nav and firefox-nav are the same browsers opening a URL
+// API client stands in for. The -nav stacks are the same browsers opening a URL
 // from their address bar, which differs in the header template and the stream's weight.
 //
 // Each template field the browser writes itself is pinned, so a caller's value for it
@@ -460,7 +460,8 @@ func curlHTTP() HTTPStack {
 //
 // The values that name the browser (User-Agent, sec-ch-ua) are those of the lab's
 // browser, without headless Chrome's "Headless" prefix, and its platform is Linux, as
-// the lab's is.
+// the lab's is. Edge, Safari and Chrome on Android were captured on devices
+// (lab/capture-device.sh).
 const (
 	_chromeUA    = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
 	_chromeSecUA = `"Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"`
@@ -533,7 +534,8 @@ func chromeHTTP() HTTPStack {
 				PseudoMethod, PseudoAuthority, PseudoScheme, PseudoPath,
 			},
 			// fetch()'s HIGH priority, weight 220.
-			Priority: &H2Priority{Exclusive: true, Weight: 219},
+			Priority:      &H2Priority{Exclusive: true, Weight: 219},
+			PriorityChain: true,
 			Headers: HeaderTemplate{
 				{Name: "content-length", Kind: FieldComputed, Pin: true},
 				{Name: "sec-ch-ua-platform", Value: `"Linux"`, Kind: FieldDefault, Pin: true},
@@ -873,6 +875,220 @@ func firefoxNavHTTP() HTTPStack {
 	return s
 }
 
+const (
+	_edgeUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
+		"Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0"
+	_edgeSecUA       = `"Microsoft Edge";v="159", "Not/A)Brand";v="8", "Chromium";v="159"`
+	_chromeAndroidUA = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) " +
+		"Chrome/159.0.0.0 Mobile Safari/537.36"
+	_safariUA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 " +
+		"(KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1"
+)
+
+// edgeHTTP is Edge 159's, on Windows: Chrome's under Edge's name. On every port of the HTTP
+// probe it did what Chrome did.
+func edgeHTTP() HTTPStack { return asEdge(chromeHTTP()) }
+
+// edgeNavHTTP is Edge's opening a URL, which accepts no image/jxl.
+func edgeNavHTTP() HTTPStack {
+	return withValues(asEdge(chromeNavHTTP()), map[string]string{
+		"accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp," +
+			"image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+	})
+}
+
+func asEdge(s HTTPStack) HTTPStack {
+	return withValues(s, map[string]string{
+		"user-agent":         _edgeUA,
+		"sec-ch-ua":          _edgeSecUA,
+		"sec-ch-ua-platform": `"Windows"`,
+	})
+}
+
+// chromeAndroidHTTP is Chrome 159's on Android, which did what desktop Chrome did. How it
+// keeps idle connections is desktop Chrome's: the phone's capture ended after 10 s of them.
+func chromeAndroidHTTP() HTTPStack { return asChromeAndroid(chromeHTTP()) }
+
+func chromeAndroidNavHTTP() HTTPStack { return asChromeAndroid(chromeNavHTTP()) }
+
+func asChromeAndroid(s HTTPStack) HTTPStack {
+	return withValues(s, map[string]string{
+		"user-agent":         _chromeAndroidUA,
+		"sec-ch-ua-mobile":   "?1",
+		"sec-ch-ua-platform": `"Android"`,
+	})
+}
+
+// withValues gives s's template fields the values of their lowercase names. s must share no
+// template with another stack.
+func withValues(s HTTPStack, values map[string]string) HTTPStack {
+	for _, t := range []HeaderTemplate{
+		s.H1.Headers, s.H1.BodyHeaders, s.H2.Headers, s.H2.BodyHeaders,
+	} {
+		for i, f := range t {
+			if v, ok := values[strings.ToLower(f.Name)]; ok {
+				t[i].Value = v
+			}
+		}
+	}
+	return s
+}
+
+// safariHTTP is Safari 27.2's, on iOS.
+//
+// Apple's HTTP/2 is nghttp2's: its HPACK encoder, and its GOAWAY debug texts for most broken
+// rules (ports 8483 and 8484), are curl's. The frames nghttp2 lets pass, SETTINGS and PING on a
+// stream, a WINDOW_UPDATE of 0 or past 2^31-1 for a stream and a PUSH_PROMISE, it answered with
+// RST_STREAM(NO_ERROR) and GOAWAY(NO_ERROR) (RuleCancel).
+//
+// It writes the preface with the first request, a POST's HEADERS and DATA in one record over
+// h2, and head and body apart over HTTP/1. A request with a body orders its headers otherwise
+// than one without, and a header the script names content-type goes out as Content-Type over
+// HTTP/1 (8477). Where a script's other headers go, and that they keep their case, is a guess:
+// ahead of those its network library adds last.
+//
+// It sent a request four times in all when the server refused its stream (8485, on the same
+// connection), pushed (8475) or sent no SETTINGS (8484), a new connection each. It resent a GET
+// whose reused connection dropped (8479) or whose stream was reset (8498), and no POST (8481,
+// 8482); for a GET over HTTP/1 that is a guess. A request reset with HTTP_1_1_REQUIRED went out
+// again over HTTP/1.1, and the next one tried h2 first (8490).
+//
+// It returned a stream's window every 31 full DATA frames, so after 491521 to 507895 octets, and
+// the connection's at half of it (8470, 8489). It closed an idle connection after 29 s over
+// HTTP/1 and 240 s over h2, with no GOAWAY. Whether it sends TCP keep-alive probes is not
+// known: the capture went through a proxy that ends TCP.
+func safariHTTP() HTTPStack {
+	h1, h1Body := safariTemplates("*/*", "empty", "cors", "same-origin", "u=3, i")
+	return HTTPStack{
+		H1: H1Stack{
+			Headers: h1, BodyHeaders: h1Body, Case: CaseTemplate, BodyWrite: BodyApart,
+		},
+		H2: &H2Stack{
+			Settings: []H2Setting{
+				{ID: SettingEnablePush, Value: 0},
+				{ID: SettingMaxConcurrentStreams, Value: 100},
+				{ID: SettingInitialWindowSize, Value: 2097152},
+				{ID: SettingNoRFC7540Priorities, Value: 1},
+			},
+			ConnWindowIncrement: 10420225,
+			FirstStreamID:       1,
+			PseudoOrder: [4]PseudoHeader{
+				PseudoMethod, PseudoScheme, PseudoAuthority, PseudoPath,
+			},
+			Headers:      h2Template(h1),
+			BodyHeaders:  h2Template(h1Body),
+			SplitCookies: true,
+			HPACK: HPACKPolicy{
+				Huffman:     HuffmanShorter,
+				IndexStatic: StaticSpan(1, 61),
+				Insert:      InsertAll,
+				Never:       []string{"authorization"},
+				NoIndex: []string{
+					":path", "age", "content-length", "etag", "if-modified-since", "if-none-match",
+					"location", "set-cookie",
+				},
+				AnnounceUnchanged: true,
+				Literal:           NameFirst,
+				NeverShortCookies: true,
+				MaxEntryPercent:   75,
+			},
+			Writes:             H2Writes{RequestWithPreface: true, HeadersWithBody: true},
+			EmptyBodyInHeaders: true,
+			H1Required:         H1FallbackRequest,
+			Flow:               FlowPolicy{StreamUpdate: 500_000},
+			GoAway: GoAwayPolicy{
+				Drain:   DrainClose,
+				OnError: ErrorGoAway,
+				Rules: []ErrorRule{
+					{Cause: CauseDataTooLarge, Debug: "too large frame size"},
+					{Cause: CauseFrameTooLarge, Debug: "too large frame size"},
+					{Cause: CauseDataStreamID, Debug: "DATA: stream_id == 0"},
+					{Cause: CauseHeadersStreamID, Debug: "request HEADERS: stream_id == 0"},
+					{Cause: CauseSettingsStreamID, Action: RuleCancel},
+					{Cause: CausePingStreamID, Action: RuleCancel},
+					{Cause: CauseWindowIncrement, Debug: "WINDOW_UPDATE: window_size_increment == 0"},
+					{Cause: CauseStreamWindowIncrement, Action: RuleCancel},
+					{Cause: CausePadding, Debug: "DATA: invalid padding"},
+					{
+						Cause: CauseHeaderBlock,
+						Debug: "unexpected non-CONTINUATION frame or stream_id is invalid",
+					},
+					{Cause: CauseContinuation, Debug: "CONTINUATION: unexpected"},
+					{Cause: CausePreface, Debug: "SETTINGS expected"},
+					{Cause: CausePushEnabled, Debug: "SETTINGS: server attempted to enable push"},
+					{Cause: CausePushSetting, Debug: "SETTINGS: invalid SETTINGS_ENBLE_PUSH"},
+					{
+						Cause: CauseWindowSetting,
+						Debug: "SETTINGS: too large SETTINGS_INITIAL_WINDOW_SIZE",
+					},
+					{
+						Cause: CauseFrameSizeSetting,
+						Debug: "SETTINGS: invalid SETTINGS_MAX_FRAME_SIZE",
+					},
+					{Cause: CauseStreamWindow, Action: RuleCancel},
+					{Cause: CausePush, Action: RuleCancel},
+				},
+			},
+			Idle: &H2Idle{Timeout: 240 * time.Second},
+		},
+		Conn: ConnPolicy{
+			IdleTimeout: 29 * time.Second,
+			Hangup:      HangupAtOnce,
+			Retry: RetryPolicy{
+				MaxAttempts:     4,
+				H1Stale:         Resend{Mode: RetrySafe},
+				H2Stale:         Resend{Mode: RetrySafe},
+				H2Reset:         Resend{Mode: RetrySafe},
+				ConnError:       Resend{Mode: RetrySafe},
+				ConnErrorCauses: []ConnErrorCause{CausePreface, CausePush},
+			},
+		},
+	}
+}
+
+// safariNavHTTP is Safari's opening a URL from the address bar. A page's own navigations say
+// Sec-Fetch-Site: same-origin, which the caller sets.
+func safariNavHTTP() HTTPStack {
+	const accept = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+	s := safariHTTP()
+	s.H1.Headers, s.H1.BodyHeaders = safariTemplates(accept, "document", "navigate", "none",
+		"u=0, i")
+	s.H2.Headers, s.H2.BodyHeaders = h2Template(s.H1.Headers), h2Template(s.H1.BodyHeaders)
+	return s
+}
+
+// safariTemplates returns the HTTP/1 templates of a request without a body and of one with.
+func safariTemplates(accept, dest, mode, site, priority string) (headers, body HeaderTemplate) {
+	var (
+		fetchDest = TemplateField{Name: "Sec-Fetch-Dest", Value: dest, Kind: FieldDefault, Pin: true}
+		fetchSite = TemplateField{Name: "Sec-Fetch-Site", Value: site, Kind: FieldDefault, Pin: true}
+		fetchMode = TemplateField{Name: "Sec-Fetch-Mode", Value: mode, Kind: FieldDefault, Pin: true}
+		ua        = TemplateField{Name: "User-Agent", Value: _safariUA, Kind: FieldDefault, Pin: true}
+		accepts   = TemplateField{Name: "Accept", Value: accept, Kind: FieldDefault, Pin: true}
+		host      = TemplateField{Name: "Host", Kind: FieldComputed, Pin: true}
+		referer   = TemplateField{Name: "Referer", Kind: FieldCaller}
+	)
+	last := HeaderTemplate{
+		{Kind: FieldCaller},
+		{Name: "Accept-Language", Value: "en-US,en;q=0.9", Kind: FieldDefault, Pin: true},
+		{Name: "Priority", Value: priority, Kind: FieldDefault, Pin: true},
+		{Name: "Accept-Encoding", Value: "gzip, deflate, br, zstd", Kind: FieldDefault, Pin: true},
+		{Name: "Cookie", Kind: FieldCaller},
+		{Name: "Connection", Value: "keep-alive", Kind: FieldDefault, Pin: true},
+	}
+	headers = append(HeaderTemplate{
+		host, fetchDest, ua, accepts, referer, fetchSite, fetchMode,
+	}, last...)
+	body = append(HeaderTemplate{
+		host, accepts,
+		{Name: "Content-Type", Kind: FieldCaller},
+		{Name: "Origin", Kind: FieldCaller},
+		fetchSite, fetchMode, ua, referer, fetchDest,
+		{Name: "Content-Length", Kind: FieldComputed, Pin: true},
+	}, last...)
+	return headers, body
+}
+
 // h2Template is an HTTP/1 template's fields in lowercase, without Host and Connection.
 func h2Template(h1 HeaderTemplate) HeaderTemplate {
 	var out HeaderTemplate
@@ -899,11 +1115,17 @@ var _namedHTTPStacks = []struct {
 	{name: "chrome-nav", stack: chromeNavHTTP},
 	{name: "firefox-nav", stack: firefoxNavHTTP},
 	{name: "curl", stack: curlHTTP},
+	{name: "edge", stack: edgeHTTP},
+	{name: "edge-nav", stack: edgeNavHTTP},
+	{name: "chrome-android", stack: chromeAndroidHTTP},
+	{name: "chrome-android-nav", stack: chromeAndroidNavHTTP},
+	{name: "safari", stack: safariHTTP},
+	{name: "safari-nav", stack: safariNavHTTP},
 }
 
 // HTTPStackByName returns the built-in HTTP stack a profile's JSON calls name, for a caller
-// to assign to Profile.HTTP: "chrome-nav" and "firefox-nav" send navigations where the
-// browser presets' own stacks send fetch() requests.
+// to assign to Profile.HTTP: "chrome-nav" and the other -nav stacks send navigations where
+// the browser presets' own stacks send fetch() requests.
 func HTTPStackByName(name string) (HTTPStack, bool) {
 	for _, n := range _namedHTTPStacks {
 		if n.name == name {

@@ -59,9 +59,10 @@ what the hello offers, so `CipherSuites`, `CurvePreferences`, `NextProtos`
 and the versions are ignored.
 
 Presets: `Chrome()`, `Edge()`, `Firefox()`, `Safari()`, `Android()` and
-`ChromeQUIC()`. Chrome's extensions are shuffled per connection as Chrome
-does. Chrome on Android sends the same hello as `Chrome()`, and every iOS
-browser sends Safari's; `Android()` is Android apps on the platform's TLS,
+`ChromeQUIC()`, and `ChromeAndroid()`. Chrome's extensions are shuffled per connection as Chrome
+does. Chrome on Android sends the same hello as `Chrome()`, so
+`ChromeAndroid()` differs only in its HTTP, and every iOS browser sends
+Safari's hello; `Android()` is Android apps on the platform's TLS,
 such as OkHttp.
 
 Each preset function returns the newest captured version of its browser,

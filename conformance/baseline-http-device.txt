@@ -1,0 +1,37 @@
+wiredin-chrome-android 8472 conn0 step23 want=c:hf size=0 got=
+wiredin-chrome-android 8472 conn0 step5 want= got=c:hf size=0
+wiredin-chrome-android 8480 conn0 step22 want=c:hf size=65536 got=
+wiredin-chrome-android 8480 conn0 step5 want= got=c:hf size=65536
+wiredin-chrome-android 8483 conn2 step23 want=close:fin got=close:reset
+wiredin-chrome-android 8483 conn3 step23 want=close:fin got=close:reset
+wiredin-chrome-android 8485 conn0 step122 want=c:data s11 len=1024 end_stream got=
+wiredin-chrome-android 8485 conn0 step124 want= got=c:data s11 len=1024 end_stream
+wiredin-chrome-android 8486 conn0 step22 want=c:hf size=1048576 got=
+wiredin-chrome-android 8486 conn0 step5 want= got=c:hf size=1048576
+wiredin-chrome-android-more 8492 conn0 step22 want=c:hf size=4294967295 got=
+wiredin-chrome-android-more 8492 conn0 step5 want= got=c:hf size=4294967295
+wiredin-chrome-android-more 8497 conn0 step15 want=close:fin idle=4s got=close:reset idle=4s
+wiredin-chrome-android-nav 8470 conn0 step89 want=close:fin got=close:fin idle=2s
+wiredin-chrome-android-nav 8477 conn0 step72 want=close:fin got=close:fin idle=2s
+wiredin-edge 8472 conn0 step23 want=c:hf size=0 got=
+wiredin-edge 8472 conn0 step5 want= got=c:hf size=0
+wiredin-edge 8480 conn0 step22 want=c:hf size=65536 got=
+wiredin-edge 8480 conn0 step5 want= got=c:hf size=65536
+wiredin-edge 8483 conn2 step23 want=close:fin got=close:reset
+wiredin-edge 8483 conn3 step23 want=close:fin got=close:reset
+wiredin-edge 8485 conn0 step100 want=c:data s9 len=1024 end_stream got=
+wiredin-edge 8485 conn0 step102 want= got=c:data s9 len=1024 end_stream
+wiredin-edge 8485 conn0 step122 want=c:data s11 len=1024 end_stream got=
+wiredin-edge 8485 conn0 step124 want= got=c:data s11 len=1024 end_stream
+wiredin-edge 8486 conn0 step22 want=c:hf size=1048576 got=
+wiredin-edge 8486 conn0 step5 want= got=c:hf size=1048576
+wiredin-edge-more 8492 conn0 step22 want=c:hf size=4294967295 got=
+wiredin-edge-more 8492 conn0 step5 want= got=c:hf size=4294967295
+wiredin-edge-more 8497 conn0 step15 want=close:fin idle=4s got=close:reset idle=4s
+wiredin-edge-nav 8470 conn0 step89 want=c:wu s0 used=0%,close:fin got=close:fin idle=2s
+wiredin-edge-nav 8477 conn0 step72 want=close:fin got=close:fin idle=2s
+wiredin-safari 8483 conn12 step18 want=s:fault hpack-index got=
+wiredin-safari 8483 conn12 step20 want= got=s:fault hpack-index
+wiredin-safari-more 8490 conn0 step53 want=c:ping n=232 idle=2s gap=<10s p=other,close:fin idle=1s got=close:fin
+wiredin-safari-nav 8470 conn0 step68 want=close:fin got=close:fin idle=2s
+wiredin-safari-nav 8477 conn0 step55 want=close:fin got=close:fin idle=2s

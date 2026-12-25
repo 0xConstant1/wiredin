@@ -35,6 +35,8 @@ func TestHTTP11Required(t *testing.T) {
 		{name: "firefox", first: "h1", second: "h2", conns: 2,
 			profile: func(t *testing.T) wiredin.Profile { return preset(t, "firefox-161", nil) }},
 		{name: "curl", first: "h1", second: "h2", conns: 2, profile: curlProfile},
+		{name: "safari", first: "h1", second: "h2", conns: 2,
+			profile: func(t *testing.T) wiredin.Profile { return preset(t, "safari-27", nil) }},
 		{name: "dotnet", second: "h2", conns: 1,
 			profile: func(t *testing.T) wiredin.Profile { return preset(t, "dotnet-10", nil) }},
 		{name: "okhttp", second: "h2", conns: 2,
@@ -69,6 +71,25 @@ func TestHTTP11Required(t *testing.T) {
 				t.Errorf("server saw %d connections, want %d", n, tt.conns)
 			}
 		})
+	}
+}
+
+// TestSafariRefused checks that Safari sends a request four times in all when the server
+// refuses its stream, a POST too, and all on one connection (port 8485).
+func TestSafariRefused(t *testing.T) {
+	leakCheck(t)
+	var streams atomic.Int32
+	u, trust, conns := h2Server(t, func(s h2Stream) {
+		streams.Add(1)
+		_ = s.fr.WriteRSTStream(s.id, http2.ErrCodeRefusedStream)
+	})
+	c := newClient(t, preset(t, "safari-27", nil), trust)
+	if resp, err := c.Do(timeoutCtx(t), newReq(t, http.MethodPost, u, []byte("x"))); err == nil {
+		resp.Body.Close()
+		t.Error("the request succeeded")
+	}
+	if s, n := streams.Load(), conns.Load(); s != 4 || n != 1 {
+		t.Errorf("%d streams on %d connections, want 4 on 1", s, n)
 	}
 }
 

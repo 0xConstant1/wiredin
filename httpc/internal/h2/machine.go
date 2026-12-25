@@ -512,7 +512,8 @@ func (m *machine) send(now time.Time, id uint32, p []byte, end bool) (n int, don
 
 // consumed returns n bytes of stream id's response body, read or discarded by the body,
 // to the server's windows: a WINDOW_UPDATE goes out for the connection, and for a stream
-// whose END_STREAM has not arrived, once 1/UpdateDivisor of a window is consumed.
+// whose END_STREAM has not arrived, once 1/UpdateDivisor of a window is consumed, or
+// StreamUpdate octets of a stream's.
 func (m *machine) consumed(now time.Time, id uint32, n int) {
 	if m.phase == phaseClosed || n <= 0 {
 		return
@@ -824,7 +825,11 @@ func (m *machine) consume(now time.Time, id uint32, n int64) {
 	if s == nil || s.recv == recvDone {
 		return
 	}
-	if s.unacked += n; s.unacked < s.recvWindow/m.divisor && !m.smallDue(now, s.lastUpdate) {
+	threshold := s.recvWindow / m.divisor
+	if at := m.stack.Flow.StreamUpdate; at > 0 {
+		threshold = int64(at)
+	}
+	if s.unacked += n; s.unacked < threshold && !m.smallDue(now, s.lastUpdate) {
 		return
 	}
 	increment := s.unacked
@@ -885,7 +890,7 @@ func (m *machine) onWindowUpdate(now time.Time, in inWindowUpdate) {
 	}
 	if s.sendWindow += delta; s.sendWindow > _maxWindow {
 		switch ruleFor(m.stack.GoAway.Rules, wiredin.CauseStreamWindow).Action {
-		case wiredin.RuleFatal:
+		case wiredin.RuleFatal, wiredin.RuleCancel:
 			m.connError(inConnError{
 				cause:  wiredin.CauseStreamWindow,
 				code:   wire.ErrCodeFlowControl,
@@ -962,7 +967,8 @@ func (m *machine) onGoAway(now time.Time, in inGoAway) {
 // onStreamError answers a frame at fault on one stream, as the stack's ErrorRule for it says.
 func (m *machine) onStreamError(now time.Time, in inStreamError) {
 	rule := ruleFor(m.stack.GoAway.Rules, in.cause)
-	if rule.Action == wiredin.RuleFatal && m.live(in.id) != nil {
+	fatal := rule.Action == wiredin.RuleFatal || rule.Action == wiredin.RuleCancel
+	if fatal && m.live(in.id) != nil {
 		m.connError(inConnError{
 			cause:  in.cause,
 			code:   in.code,
@@ -1010,7 +1016,7 @@ func (m *machine) ignores(cause wiredin.ConnErrorCause) bool {
 // then RST_STREAM per open stream, both PROTOCOL_ERROR whatever the rule and in a write each,
 // as OkHttp flushes them; ErrorGoAway writes GOAWAY with the rule's code. The stack's
 // ErrorRule for the cause changes the GOAWAY's code and debug data; the streams' error keeps
-// the rule's code.
+// the rule's code. RuleCancel writes RST_STREAM per open stream and then GOAWAY, both NO_ERROR.
 func (m *machine) connError(e inConnError) {
 	m.breakOff(e)
 	m.lingers = m.stack.GoAway.ErrorLinger > 0 && m.streams[e.stream] == nil && !m.woke
@@ -1024,6 +1030,15 @@ func (m *machine) breakOff(e inConnError) {
 		goAway = wire.ErrCodeProtocol
 	}
 	rule := ruleFor(m.stack.GoAway.Rules, e.cause)
+	if rule.Action == wiredin.RuleCancel {
+		for _, id := range m.ids() {
+			if m.streams[id].send != sendHeld {
+				m.out = appendRSTStream(m.out, id, wire.ErrCodeNo)
+			}
+		}
+		m.out = appendGoAway(m.out, wire.ErrCodeNo, "")
+		return
+	}
 	if rule.Code != 0 {
 		goAway = rule.Code
 	}
@@ -1113,6 +1128,24 @@ func (m *machine) canStart() bool {
 	return int64(len(m.streams)-len(m.held)) < int64(m.peerMaxStreams)
 }
 
+// priority returns the priority data stream id's HEADERS carry, or nil for none.
+func (m *machine) priority(id uint32) *wiredin.H2Priority {
+	if !m.stack.PriorityChain {
+		return m.stack.Priority
+	}
+	p := *m.stack.Priority
+	newest := uint32(0)
+	for open, s := range m.streams {
+		if open != id && s.send != sendHeld {
+			newest = max(newest, open)
+		}
+	}
+	if newest > 0 {
+		p.StreamDep = newest
+	}
+	return &p
+}
+
 // writeHeaders encodes a stream's block and writes it as HEADERS and CONTINUATIONs, none
 // above the server's max frame size.
 func (m *machine) writeHeaders(id uint32, s *stream, fields []wiredin.HeaderField, end bool) {
@@ -1135,7 +1168,7 @@ func (m *machine) writeHeaders(id uint32, s *stream, fields []wiredin.HeaderFiel
 	if len(rest) == 0 {
 		flags |= flagEndHeaders
 	}
-	m.out = appendHeaders(m.out, id, flags, m.stack.Priority, fragment)
+	m.out = appendHeaders(m.out, id, flags, m.priority(id), fragment)
 	for len(rest) > 0 {
 		fragment, rest = cutAt(rest, int(m.peerMaxFrame))
 		m.out = appendContinuation(m.out, id, len(rest) == 0, fragment)
@@ -1197,7 +1230,11 @@ func (m *machine) appendFields(
 	case req.Body == nil && expectsBody(req.Method):
 		computed = append(computed, wiredin.HeaderField{Name: "content-length", Value: "0"})
 	}
-	dst = layout.MergeH2(dst, m.stack.Headers, req.Header, computed)
+	headers := m.stack.Headers
+	if len(m.stack.BodyHeaders) > 0 && (req.Body != nil || expectsBody(req.Method)) {
+		headers = m.stack.BodyHeaders
+	}
+	dst = layout.MergeH2(dst, headers, req.Header, computed)
 	if m.stack.SplitCookies {
 		return splitCookies(dst)
 	}

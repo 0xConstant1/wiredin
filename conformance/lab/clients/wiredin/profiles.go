@@ -61,6 +61,11 @@ func plainOpenSSL() wiredin.Profile {
 var profiles = map[string]func() wiredin.Profile{
 	"chrome":  wiredin.Chrome,
 	"firefox": wiredin.Firefox,
+	"edge":    wiredin.Edge,
+	"safari":  wiredin.Safari,
+
+	"chrome-android": wiredin.ChromeAndroid,
+
 	"dotnet":  preset("dotnet-10"),
 	"dotnet6": preset("dotnet-6"),
 	"okhttp":  preset("okhttp-jvm-25"),

@@ -92,6 +92,10 @@ func TestFetchModes(t *testing.T) {
 			want: []seen{{"GET", "/a 0", "cors"}, {"GET", "/b 0", "cors"}}, took: _holdTime,
 		},
 		{name: "chrome-nav", urls: []string{s.URL + "/a", "post:" + s.URL + "/b"}, want: []seen{{"GET", "/a 0", "navigate"}}},
+		{
+			name: "safari-nav", urls: []string{"warned:" + s.URL + "/a", "link:" + s.URL + "/b"},
+			want: []seen{{"GET", "/a 0", "navigate"}, {"GET", "/b 0", "navigate"}},
+		},
 		{name: "firefox-nav", urls: []string{s.URL + "/a", "post:" + s.URL + "/b"}, want: []seen{{"GET", "/a 0", "navigate"}}},
 	}
 	for _, tt := range tests {

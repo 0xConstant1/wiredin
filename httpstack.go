@@ -184,6 +184,9 @@ type H1Stack struct {
 	// Version 1.0 never reuses a connection and reads an unframed body to the close.
 	Version H1Version
 	Headers HeaderTemplate
+	// BodyHeaders is the template of a request that has a body or states a length of 0, where
+	// the client orders its headers otherwise (Safari); empty: Headers.
+	BodyHeaders HeaderTemplate
 	// Case is how the client rewrites the caller's header names; template names are
 	// already in wire case.
 	Case      HeaderCase
@@ -215,6 +218,9 @@ const (
 	// CaseTitle is Python's str.title(), as urllib applies it: a letter is uppercase after
 	// a non-letter or at the start, and lowercase after a letter, so "x2y" is "X2Y".
 	CaseTitle
+	// CaseTemplate spells the names the template has as the template does, and leaves the
+	// others (Safari).
+	CaseTemplate
 )
 
 // BodyWrite is how the head and body are grouped into TLS records and socket writes.
@@ -305,8 +311,12 @@ type H2Stack struct {
 	// for an h2c upgrade.
 	FirstStreamID uint32
 	PseudoOrder   [4]PseudoHeader
-	Priority      *H2Priority    // the HEADERS PRIORITY flag; nil: unset
+	Priority      *H2Priority // the HEADERS PRIORITY flag; nil: unset
+	// PriorityChain has each stream depend on the newest one still open, rather than on
+	// Priority's StreamDep, which it uses when none is (Chrome).
+	PriorityChain bool
 	Headers       HeaderTemplate // lowercase; e.g. Chrome's "priority: u=0, i"
+	BodyHeaders   HeaderTemplate // as H1Stack.BodyHeaders
 	// SplitCookies sends the caller's Cookie as a field per pair, split at each "; "
 	// (RFC 9113 8.2.3), as browsers do.
 	SplitCookies bool
@@ -544,6 +554,9 @@ type FlowPolicy struct {
 	// UpdateDivisor sends a WINDOW_UPDATE once 1/UpdateDivisor of a window is consumed;
 	// 0 means 2. A stream whose END_STREAM arrived gets none.
 	UpdateDivisor uint32
+	// StreamUpdate sends a stream's WINDOW_UPDATE once this many octets of its window are
+	// consumed, in place of UpdateDivisor's share (Safari); 0: UpdateDivisor.
+	StreamUpdate uint32
 	// Growth doubles a stream's window, up to Max, while the window and not the round
 	// trip limits it (.NET). nil keeps windows fixed. It needs Ping for the RTT.
 	Growth *WindowGrowth
@@ -625,6 +638,10 @@ const (
 	// RuleFatal makes a stream error, CauseStreamWindow's or CauseStreamWindowIncrement's, a
 	// connection error.
 	RuleFatal
+	// RuleCancel ends the connection as if nothing were wrong: an RST_STREAM(NO_ERROR) for each
+	// open stream and a GOAWAY(NO_ERROR), in one write. It makes a stream error a connection
+	// error (Safari).
+	RuleCancel
 )
 
 // ConnErrorCause is a rule of HTTP/2 the server can break. Each names the error code the RFC
@@ -1004,7 +1021,7 @@ func (h H1Stack) validate() error {
 	switch {
 	case h.Version < H1Version11 || h.Version > H1Version10:
 		return fmt.Errorf("unknown version %d", h.Version)
-	case h.Case < CaseAsGiven || h.Case > CaseTitle:
+	case h.Case < CaseAsGiven || h.Case > CaseTemplate:
 		return fmt.Errorf("unknown header case %d", h.Case)
 	case h.BodyWrite < BodyWithHead || h.BodyWrite > BodyRecordApart:
 		return fmt.Errorf("unknown body write %d", h.BodyWrite)
@@ -1016,7 +1033,11 @@ func (h H1Stack) validate() error {
 	if err := h.Headers.validate(false); err != nil {
 		return fmt.Errorf("headers: %w", err)
 	}
-	if h.Version == H1Version10 && slices.ContainsFunc(h.Headers, isTransferEncoding) {
+	if err := h.BodyHeaders.validate(false); err != nil {
+		return fmt.Errorf("body headers: %w", err)
+	}
+	if h.Version == H1Version10 && (slices.ContainsFunc(h.Headers, isTransferEncoding) ||
+		slices.ContainsFunc(h.BodyHeaders, isTransferEncoding)) {
 		return errors.New("headers: HTTP/1.0 has no Transfer-Encoding")
 	}
 	if err := h.Connect.validate(false); err != nil {
@@ -1136,8 +1157,14 @@ func (h *H2Stack) validate() error {
 	if h.Priority != nil && h.Priority.StreamDep > _maxStreamID {
 		return fmt.Errorf("priority depends on stream %d", h.Priority.StreamDep)
 	}
+	if h.PriorityChain && h.Priority == nil {
+		return errors.New("a priority chain without Priority")
+	}
 	if err := h.Headers.validate(true); err != nil {
 		return fmt.Errorf("headers: %w", err)
+	}
+	if err := h.BodyHeaders.validate(true); err != nil {
+		return fmt.Errorf("body headers: %w", err)
 	}
 	if err := h.HPACK.validate(); err != nil {
 		return fmt.Errorf("hpack: %w", err)
@@ -1157,6 +1184,9 @@ func (h *H2Stack) validate() error {
 		return fmt.Errorf("unknown data write %d", h.Writes.Data)
 	case h.Flow.SmallAfter < 0:
 		return fmt.Errorf("negative small window update delay %v", h.Flow.SmallAfter)
+	case int64(h.Flow.StreamUpdate) > h.initialWindow():
+		return fmt.Errorf("a stream window update after %d octets, which its window never holds",
+			h.Flow.StreamUpdate)
 	case h.Flow.Growth != nil && h.Ping == nil:
 		return errors.New("window growth needs Ping to measure the round trip")
 	case h.Flow.Growth != nil && (h.Flow.Growth.Max == 0 || h.Flow.Growth.Max > _maxWindow):
@@ -1259,7 +1289,7 @@ func (r ErrorRule) validate(onError ErrorAction) error {
 	switch {
 	case r.Cause < CauseFrameSize || r.Cause > CausePingTimeout:
 		return errors.New("unknown cause")
-	case r.Action < RuleDefault || r.Action > RuleFatal:
+	case r.Action < RuleDefault || r.Action > RuleCancel:
 		return fmt.Errorf("unknown action %d", r.Action)
 	case r.Action == RuleIgnore && !_ignorable[r.Cause]:
 		return errors.New("the cause cannot be ignored")
@@ -1268,6 +1298,10 @@ func (r ErrorRule) validate(onError ErrorAction) error {
 		return errors.New("the cause is a connection error already")
 	case writes && r.Action == RuleIgnore:
 		return errors.New("a GOAWAY for an ignored cause")
+	case writes && r.Action == RuleCancel:
+		return errors.New("a code or debug data under RuleCancel, which writes NO_ERROR")
+	case r.Action == RuleCancel && onError == ErrorClose:
+		return errors.New("RuleCancel under ErrorClose, which writes no GOAWAY")
 	case writes && onError == ErrorClose:
 		return errors.New("a GOAWAY under ErrorClose, which writes none")
 	case len(r.Debug) > _maxGoAwayDebug:
@@ -1369,6 +1403,7 @@ func (p *RTTProbe) validate() error {
 // Clone returns a deep copy of s, so that edits to either never reach the other.
 func (s HTTPStack) Clone() HTTPStack {
 	s.H1.Headers = slices.Clone(s.H1.Headers)
+	s.H1.BodyHeaders = slices.Clone(s.H1.BodyHeaders)
 	s.H1.Connect = slices.Clone(s.H1.Connect)
 	s.Conn.Retry.ConnErrorCauses = slices.Clone(s.Conn.Retry.ConnErrorCauses)
 	s.Conn.LongKeepAlive = clonePtr(s.Conn.LongKeepAlive)
@@ -1379,6 +1414,7 @@ func (s HTTPStack) Clone() HTTPStack {
 		h2.PriorityFrames = slices.Clone(h2.PriorityFrames)
 		h2.Priority = clonePtr(h2.Priority)
 		h2.Headers = slices.Clone(h2.Headers)
+		h2.BodyHeaders = slices.Clone(h2.BodyHeaders)
 		h2.HPACK.Never = slices.Clone(h2.HPACK.Never)
 		h2.HPACK.NoIndex = slices.Clone(h2.HPACK.NoIndex)
 		h2.Flow.Growth = clonePtr(h2.Flow.Growth)

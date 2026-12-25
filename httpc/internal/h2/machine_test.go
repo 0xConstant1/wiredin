@@ -1032,6 +1032,22 @@ func TestReceiveWindow(t *testing.T) {
 			wantEvents: []string{"credit 0", "open 1", "head 1 200 []", "data 1 10000"},
 		},
 		{
+			name: "a stream's window returns once StreamUpdate octets of it are consumed",
+			stack: plain(func(s *wiredin.H2Stack) {
+				s.ConnWindowIncrement = 67043329
+				s.Flow.StreamUpdate = 5000
+			}),
+			give: []step{
+				recv(settings()), openReq(get("/")), recv(head(1, "200", false)),
+				recv(data(1, 10000, false)), consume(1, 4999), consume(1, 1),
+			},
+			want: []string{
+				"PREFACE; SETTINGS; WINDOW_UPDATE 0 +67043329", _ack, _getSent,
+				"WINDOW_UPDATE 1 +5000",
+			},
+			wantEvents: []string{"credit 0", "open 1", "head 1 200 []", "data 1 10000"},
+		},
+		{
 			name:  "the connection's window returns once half of it is consumed by default",
 			stack: connOnly,
 			give: []step{

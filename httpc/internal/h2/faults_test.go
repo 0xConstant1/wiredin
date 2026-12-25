@@ -76,6 +76,9 @@ func TestLabFaults(t *testing.T) {
 		{stack: "curl", client: "curl"},
 		{stack: "dotnet", client: "dotnet"},
 		{stack: "dotnet6", client: "dotnet6"},
+		{stack: "edge", client: "edge"},
+		{stack: "chrome-android", client: "chrome-android"},
+		{stack: "safari", client: "safari"},
 	}
 	for _, s := range stacks {
 		want := goldenFaults(t, s.client)
@@ -161,7 +164,8 @@ func goldenFaults(t *testing.T, client string) map[string][]string {
 					}
 				}
 			case "GOAWAY":
-				if f.Error != "NO_ERROR" { // else its goodbye
+				// Else its goodbye, but for Safari's, which answers some faults so.
+				if f.Error != "NO_ERROR" || client == "safari" {
 					out[name] = append(out[name], fmt.Sprintf("GOAWAY %s %q", f.Error, f.Debug))
 				}
 			case "RST_STREAM":

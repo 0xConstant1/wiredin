@@ -183,7 +183,7 @@ which it would otherwise download.
 `sh lab/capture-http.sh ref` runs only the ci reference clients, `browser`
 only the browsers, `wiredin` the ci profiles' wiredin clients and
 `wiredin-browser` those of chrome and firefox; any mix of the four, all by
-default. Six more sets run only when named:
+default. Seven more sets run only when named:
 
 - `nav`: the browsers with `LAB_HTTP=nav`, as `chrome-nav` and
   `firefox-nav`. Their goldens are a tier of their own, `nav`
@@ -231,6 +231,39 @@ default. Six more sets run only when named:
   ones. The goldens are a tier of their own, `more`.
 - `wiredin-more`: the same for the `wiredin-<profile>` clients, as
   `wiredin-<profile>-more`, which `diff -tier more` compares with its reference's.
+- `wiredin-device`: all of those for `edge`, `chrome-android` and `safari`, whose
+  references are devices (below), which `diff -tier device` compares with their
+  goldens. Only safari idles.
+
+### Devices
+
+Edge on Windows, Chrome on Android and Safari on iOS run in no container, so
+their goldens come from real devices that opened a page:
+
+```sh
+sh lab/capture-device.sh iphone 192.168.1.2 1000   # prints the link to open; the address is this machine's
+docker rm -f wiredin-device-iphone                 # when the page says it is done
+go run ./cmd/conformance device -lab lab iphone safari
+go run ./cmd/conformance golden -layer http -lab lab -tier device
+```
+
+`sh lab/capture-http.sh wiredin-device`, `record` and `diff -layer http -lab lab -tier
+device -baseline baseline-http-device.txt` then compare wiredin with them.
+
+The device warns about the lab CA's certificate, Safari at every port. After
+eight taps, which record navigations, `httpprobe/device.html` fetches the runs of
+`tests.sh` by itself, each from a port of its own, and then waits seven minutes to
+show when idle connections close. `device` files the records as the lab's runs of
+the client it names, and replaces the device's address with the lab's hosts and its
+`Accept-Language` with `en-US,en;q=0.9`; a HEADERS frame's `len` stays the
+device's. It leaves out 8489, and takes a close after 10 s of silence for the end of the run, except on
+8478. `golden -tier device` needs all three devices' transcripts, and `record`
+clears them, so run `device` for each right before it.
+
+The devices reached the probe through Docker's relay, so their goldens say nothing
+of socket writes or TCP keep-alive, and a close may read `fin` where the lab sees a
+reset. A device's tap run begins with `warned:`, a page reloaded behind the
+certificate warning, or `hop:`, a link from another port.
 
 ```sh
 sh lab/capture-http.sh idle wiredin-idle ref browser wiredin wiredin-browser nav wiredin-nav   # about 12 minutes
@@ -246,7 +279,8 @@ from one run to the next. `golden`, `diff`, `steps` and `compare` take
 `-layer http` as well; the goldens are `golden/<client>/http/<port>.json`.
 `golden` replaces a client's whole directory, so put back what it must not
 hold: two captures have no golden, as no two runs agree on them. On 8489 how
-the streams' DATA and WINDOW_UPDATEs interleave varies. On 8485 curl's last
+the streams' DATA and WINDOW_UPDATEs interleave varies; what Chrome's four streams
+depend on there, `TestPriorityChain` checks. On 8485 curl's last
 connection ends in `close:fin` or `close:reset`, likely by whether curl
 exits before it has read the probe's last octets.
 
@@ -327,6 +361,19 @@ three.
 `baseline-http.txt` and `baseline-http-browser.txt` hold races that a wiredin
 client lost in some of its last four runs and the reference in none of its own.
 None shows in every run. The `more`, `nav` and `idle` tiers need no baseline.
+
+`baseline-http-device.txt` holds what the lab and a device's surroundings change:
+
+- `size=` on 8472, 8480, 8486 and 8492: whether the server's SETTINGS arrive before
+  the first request, so which one announces the table size. `wiredin-edge` did both
+  on 8480.
+- `close:reset` for `close:fin` on 8483 and 8497: Docker's relay ends a device's
+  connection its own way (inferred; the lab's Chrome resets there too).
+- `close:fin idle=2s` on the `-nav` clients: the lab client waits after a click.
+  Edge's user took longer, which is its extra WINDOW_UPDATE.
+- 8485 and `wiredin-safari 8483`: which of two frames that cross is seen first.
+- `wiredin-safari-more 8490`: Safari PINGs a connection whose stream was reset with
+  HTTP_1_1_REQUIRED every 2 s until it closes. The stack does not.
 
 - `wiredin-okhttp 8474`: GOAWAY and RST_STREAM are two writes in both, which
   Nagle's algorithm sometimes joins.

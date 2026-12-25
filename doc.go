@@ -29,7 +29,8 @@
 // (Chrome's) and NSS (Firefox's).
 //
 // Chrome, Edge, Firefox and Safari return profiles that hello as those
-// browsers do, Android as Android apps on the platform's TLS do, and
+// browsers do, ChromeAndroid as Chrome does with the HTTP stack of Chrome on
+// Android, Android as Android apps on the platform's TLS do, and
 // ChromeQUIC as Chrome does over QUIC. ParseClientHello turns a captured hello into a spec,
 // MarshalSpecJSON and UnmarshalSpecJSON keep specs and profiles as versioned
 // JSON, and Randomized draws a hello shape from a Seed. A Roller dials with

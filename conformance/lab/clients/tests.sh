@@ -32,7 +32,7 @@ if [ "$LAB_HTTP" = more ]; then
   run h2-table-max 0 $H:8492/api?t=caps $H:8492/api?t=caps
   run tls12-again  0 $H:8495/api?t=caps $H:8495/api?t=caps
   case $C in
-    *chrome|*firefox) run h2-cookies 0 cookie:a=1\;session=0123456789abcdefghijklmnop $H:8470/api?t=caps $H:8470/api?t=caps
+    *chrome|*firefox|*edge|*chrome-android|*safari) run h2-cookies 0 cookie:a=1\;session=0123456789abcdefghijklmnop $H:8470/api?t=caps $H:8470/api?t=caps
       run h1-cookies 0 cookie:a=1\;session=0123456789abcdefghijklmnop $H:8477/api?t=caps
       run h2-lengths 0 len0:$H:8470/a len5:$H:8470/b len50:$H:8470/c len500:$H:8470/d ;;
     *curl) run h2-cookies 0 cookie:$H:8470/a cookies:$H:8470/b cookies:$H:8470/c
@@ -64,6 +64,15 @@ if [ "$LAB_HTTP" = wait ]; then
   wait
   return 0
 fi
+# A device's navigations (httpprobe/device.html) are these alone.
+case $LAB_HTTP$C in nav*edge-nav|nav*chrome-android-nav|nav*safari-nav)
+  H=https://http-$C.lab
+  for port in 8470 8477; do
+    first=warned; [ $port = 8477 ] && first=hop
+    run nav-taps 0 $first:$H:$port/lab/tap/0 link:$H:$port/lab/tap/1 cookie:a=1\;session=0123456789abcdefghijklmnop link:$H:$port/lab/tap/2 form:$H:$port/lab/tap/3
+  done
+  return 0 ;;
+esac
 # capture-http.sh: a run per HTTP probe, each sharing one client's
 # connections, at http-$C.lab so the records name the client. 8478 idles
 # for minutes and is left out.
@@ -103,7 +112,7 @@ if [ -n "$LAB_HTTP" ]; then
     # connection and on a used one.
     *dotnet|*dotnet6|*okhttp) run h2-late-body 0 late:$H:8487/api?t=post late:$H:8487/api?t=post ;;
     # Responses left unread while the probe overruns the connection's window.
-    *chrome|*firefox) run h2-flood 0 hold:$H:8489/a hold:$H:8489/b hold:$H:8489/c hold:$H:8489/d ;;
+    *chrome|*firefox|*edge|*chrome-android|*safari) run h2-flood 0 hold:$H:8489/a hold:$H:8489/b hold:$H:8489/c hold:$H:8489/d ;;
   esac
   return 0
 fi

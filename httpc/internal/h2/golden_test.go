@@ -90,6 +90,9 @@ func TestLabGoAway(t *testing.T) {
 		{stack: "chrome-158", client: "chrome"},
 		{stack: "firefox-161", client: "firefox"},
 		{stack: "curl", client: "curl"},
+		{stack: "edge-158", client: "edge"},
+		{stack: "chrome-android", client: "chrome-android"},
+		{stack: "safari-26", client: "safari"},
 	}
 	for _, p := range stacks {
 		for _, probe := range probes {
@@ -194,6 +197,24 @@ func TestLabFirstFlight(t *testing.T) {
 			stack:     "firefox-nav",
 			client:    "firefox-nav",
 			authority: "http-firefox-nav.lab:8470",
+		},
+		{
+			stack:     "edge",
+			client:    "edge",
+			authority: "http-edge.lab:8470",
+			caller:    fields("Referer", "https://http-edge.lab:8470/lab/page"),
+		},
+		{
+			stack:     "chrome-android",
+			client:    "chrome-android",
+			authority: "http-chrome-android.lab:8470",
+			caller:    fields("Referer", "https://http-chrome-android.lab:8470/lab/page"),
+		},
+		{
+			stack:     "safari",
+			client:    "safari",
+			authority: "http-safari.lab:8470",
+			caller:    fields("Referer", "https://http-safari.lab:8470/lab/page"),
 		},
 		{
 			stack:     "curl",

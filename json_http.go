@@ -39,6 +39,8 @@ type (
 		MergeMax     int  `json:"merge_max,omitempty"`
 		FailNoNotify bool `json:"fail_no_notify,omitempty"`
 
+		BodyHeaders []fieldJSON `json:"body_headers,omitempty"`
+
 		Connect []fieldJSON `json:"connect,omitempty"`
 	}
 
@@ -98,7 +100,9 @@ type (
 		FirstStreamID         uint32              `json:"first_stream_id,omitempty"`
 		PseudoOrder           []string            `json:"pseudo_order"`
 		Priority              *priorityJSON       `json:"priority,omitempty"`
+		PriorityChain         bool                `json:"priority_chain,omitempty"`
 		Headers               []fieldJSON         `json:"headers,omitempty"`
+		BodyHeaders           []fieldJSON         `json:"body_headers,omitempty"`
 		HPACK                 hpackJSON           `json:"hpack"`
 		Start                 string              `json:"start,omitempty"`
 		Writes                *writesJSON         `json:"writes,omitempty"`
@@ -166,6 +170,7 @@ type (
 
 	flowJSON struct {
 		UpdateDivisor uint32      `json:"update_divisor,omitempty"`
+		StreamUpdate  uint32      `json:"stream_update,omitempty"`
 		Growth        *growthJSON `json:"growth,omitempty"`
 		SmallAfterMS  int64       `json:"small_after_ms,omitempty"`
 	}
@@ -217,7 +222,7 @@ var (
 	}
 	_headerCaseNames = enumNames[HeaderCase]{
 		what: "header case", first: CaseAsGiven,
-		names: []string{"as_given", "title"},
+		names: []string{"as_given", "title", "template"},
 	}
 	_bodyWriteNames = enumNames[BodyWrite]{
 		what: "body write", first: BodyWithHead,
@@ -265,7 +270,7 @@ var (
 	}
 	_ruleActionNames = enumNames[RuleAction]{
 		what: "rule action", first: RuleDefault,
-		names: []string{"default", "ignore", "fatal"},
+		names: []string{"default", "ignore", "fatal", "cancel"},
 	}
 	_pseudoNames = enumNames[PseudoHeader]{
 		what: "pseudo-header", first: PseudoMethod,
@@ -566,6 +571,8 @@ func httpToJSON(s HTTPStack) (httpJSON, error) {
 			BodyWrite: _bodyWriteNames.name(s.H1.BodyWrite),
 			Connect:   templateToJSON(s.H1.Connect),
 
+			BodyHeaders: templateToJSON(s.H1.BodyHeaders),
+
 			MergeMax:     s.H1.MergeMax,
 			FailNoNotify: s.H1.FailNoNotify,
 		},
@@ -656,7 +663,9 @@ func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 		StreamWindowSize:      h.StreamWindowSize,
 		FirstStreamID:         h.FirstStreamID,
 		Priority:              priorityToJSON(h.Priority),
+		PriorityChain:         h.PriorityChain,
 		Headers:               templateToJSON(h.Headers),
+		BodyHeaders:           templateToJSON(h.BodyHeaders),
 		HPACK: hpackJSON{
 			Huffman:      _huffmanNames.name(h.HPACK.Huffman),
 			IndexStatic:  staticRuns(h.HPACK.IndexStatic),
@@ -709,7 +718,11 @@ func h2ToJSON(h *H2Stack) (*h2JSON, error) {
 		if err != nil {
 			return nil, err
 		}
-		out.Flow = &flowJSON{UpdateDivisor: h.Flow.UpdateDivisor, SmallAfterMS: after}
+		out.Flow = &flowJSON{
+			UpdateDivisor: h.Flow.UpdateDivisor,
+			StreamUpdate:  h.Flow.StreamUpdate,
+			SmallAfterMS:  after,
+		}
 		if g := h.Flow.Growth; g != nil {
 			out.Flow.Growth = &growthJSON{Max: g.Max}
 		}
@@ -805,6 +818,9 @@ func (in httpJSON) stack() (HTTPStack, error) {
 	if s.H1.Headers, err = templateFromJSON(in.H1.Headers); err != nil {
 		return s, err
 	}
+	if s.H1.BodyHeaders, err = templateFromJSON(in.H1.BodyHeaders); err != nil {
+		return s, err
+	}
 	if s.H1.Case, err = _headerCaseNames.value(in.H1.Case); err != nil {
 		return s, err
 	}
@@ -877,6 +893,7 @@ func (in *h2JSON) stack() (*H2Stack, error) {
 		StreamWindowSize:      in.StreamWindowSize,
 		FirstStreamID:         in.FirstStreamID,
 		Priority:              in.Priority.priority(),
+		PriorityChain:         in.PriorityChain,
 		HPACK: HPACKPolicy{
 			Never:        in.HPACK.Never,
 			NoIndex:      in.HPACK.NoIndex,
@@ -918,6 +935,9 @@ func (in *h2JSON) stack() (*H2Stack, error) {
 	if h.Headers, err = templateFromJSON(in.Headers); err != nil {
 		return nil, err
 	}
+	if h.BodyHeaders, err = templateFromJSON(in.BodyHeaders); err != nil {
+		return nil, err
+	}
 	if h.HPACK.Huffman, err = _huffmanNames.value(in.HPACK.Huffman); err != nil {
 		return nil, err
 	}
@@ -951,7 +971,7 @@ func (in *h2JSON) stack() (*H2Stack, error) {
 		}
 	}
 	if in.Flow != nil {
-		h.Flow.UpdateDivisor = in.Flow.UpdateDivisor
+		h.Flow.UpdateDivisor, h.Flow.StreamUpdate = in.Flow.UpdateDivisor, in.Flow.StreamUpdate
 		h.Flow.SmallAfter, err = duration(in.Flow.SmallAfterMS, "small window update delay")
 		if err != nil {
 			return nil, err

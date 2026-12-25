@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -106,6 +107,62 @@ func TestSplitCookies(t *testing.T) {
 	if want := "cookie=a=1 cookie=b=2 cookie=c=3 x=y; z"; len(h.blocks) != 1 ||
 		!strings.Contains(h.blocks[0], want) {
 		t.Errorf("block %q, want one holding %q", h.blocks, want)
+	}
+}
+
+// TestPriorityChain checks that Chrome's streams depend on the newest one still open, as on the
+// lab's port 8489.
+func TestPriorityChain(t *testing.T) {
+	h := newHarness(t, labStack(t, "chrome-nav")) // which waits for no SETTINGS
+	h.run(
+		openReq(get("/a")), recv(settings()), openReq(get("/b")), openReq(get("/c")),
+		recv(head(5, "200", true)), openReq(get("/d")),
+		recv(head(1, "200", true)), recv(head(3, "200", true)), recv(head(7, "200", true)),
+		openReq(get("/e")),
+	)
+	var got []string
+	for _, w := range h.writes {
+		for f := range strings.SplitSeq(w, "; ") {
+			if strings.HasPrefix(f, "HEADERS") {
+				_, dep, _ := strings.Cut(f, "dep=")
+				dep, _, _ = strings.Cut(dep, " ")
+				got = append(got, dep)
+			}
+		}
+	}
+	if want := []string{"0", "1", "3", "3", "0"}; !slices.Equal(got, want) {
+		t.Errorf("dependencies %q, want %q", got, want)
+	}
+}
+
+// TestBodyHeaders checks which requests the second template orders: those with a content-length.
+func TestBodyHeaders(t *testing.T) {
+	stack := plain(func(s *wiredin.H2Stack) {
+		s.Headers = wiredin.HeaderTemplate{{Name: "a", Value: "get", Kind: wiredin.FieldDefault}}
+		s.BodyHeaders = wiredin.HeaderTemplate{
+			{Name: "content-length", Kind: wiredin.FieldComputed},
+			{Name: "a", Value: "body", Kind: wiredin.FieldDefault},
+		}
+	})
+	empty := get("/")
+	empty.Method = "POST"
+	tests := []struct {
+		name string
+		give *wire.Request
+		want string
+	}{
+		{name: "get", give: get("/"), want: "a=get"},
+		{name: "post", give: post(10), want: "content-length=10 a=body"},
+		{name: "post without a body", give: empty, want: "content-length=0 a=body"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t, stack)
+			h.run(openReq(tt.give))
+			if len(h.blocks) != 1 || !strings.HasSuffix(h.blocks[0], tt.want) {
+				t.Errorf("block %q, want one ending in %q", h.blocks, tt.want)
+			}
+		})
 	}
 }
 

@@ -7,7 +7,8 @@
 # Then: go run ./cmd/conformance record -layer http -lab lab
 #
 # capture-http.sh [ref] [browser] [wiredin] [wiredin-browser] [nav]
-# [wiredin-nav] [idle] [wiredin-idle] [more] [wiredin-more]: ref runs the ci reference clients,
+# [wiredin-nav] [idle] [wiredin-idle] [more] [wiredin-more]
+# [wiredin-device]: ref runs the ci reference clients,
 # browser Chrome and Firefox, wiredin the wiredin-<profile> clients on httpc
 # for the ci profiles, and wiredin-browser those for chrome and firefox; all
 # four by default. nav runs the browsers' navigations (chrome-nav,
@@ -20,6 +21,8 @@
 # and what takes minutes elsewhere, as <client>-more, and wiredin-more the
 # wiredin-<profile> clients, as wiredin-<profile>-more; both run alongside the
 # sets after them, and LAB_MODES=more leaves out the runs that take minutes.
+# wiredin-device runs all of those for the profiles whose references are
+# devices (capture-device.sh), safari alone of them idle, at once.
 set -e
 cd "$(dirname "$0")"
 P="--profile clients --profile browsers --profile http"
@@ -30,6 +33,7 @@ MODES=${LAB_MODES:-more wait}
 CI="dotnet dotnet6 okhttp python openssl"
 BROWSERS="chrome firefox"
 MORE="dotnet dotnet6 okhttp"
+DEVICES="edge chrome-android safari"
 BUILD=""
 for s in $SETS; do
   case $s in
@@ -37,7 +41,7 @@ for s in $SETS; do
     browser|nav) BUILD="$BUILD $BROWSERS" ;;
     idle) BUILD="$BUILD $CI $BROWSERS" ;;
     more) BUILD="$BUILD $MORE python $BROWSERS" ;;
-    wiredin|wiredin-browser|wiredin-nav|wiredin-idle|wiredin-more) BUILD="$BUILD wiredin" ;;
+    wiredin|wiredin-browser|wiredin-nav|wiredin-idle|wiredin-more|wiredin-device) BUILD="$BUILD wiredin" ;;
     *) echo "unknown set $s" >&2; exit 2 ;;
   esac
 done
@@ -101,6 +105,14 @@ for s in $SETS; do
         done
       done
       docker compose $P run --rm -T -e LAB_HTTP=more -e LAB_PROFILE=curl wiredin > results/clients/wiredin-curl.more.log 2>&1 &
+      ;;
+    wiredin-device)
+      for p in $DEVICES; do
+        for m in 1 nav more; do
+          docker compose $P run --rm -T -e LAB_HTTP=$m -e LAB_PROFILE=$p wiredin > results/clients/wiredin-$p.$m.http.log 2>&1 &
+        done
+      done
+      docker compose $P run --rm -T -e LAB_HTTP=idle -e LAB_IDLE=$IDLE -e LAB_PROFILE=safari wiredin > results/clients/wiredin-safari.idle.log 2>&1 &
       ;;
     wiredin-browser)
       for p in $BROWSERS; do

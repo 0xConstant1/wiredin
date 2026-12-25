@@ -67,8 +67,10 @@ var _dotnetHeaders = []httpc.Field{
 }
 
 // _browsers are the profiles whose reference is a browser's fetch() from
-// drive.py's page.
-var _browsers = map[string]bool{"chrome": true, "firefox": true}
+// drive.py's page, or a device's from httpprobe's.
+var _browsers = map[string]bool{
+	"chrome": true, "firefox": true, "edge": true, "chrome-android": true, "safari": true,
+}
 
 // script sends a run's words as the reference client of profile name does. A
 // word is a URL, with prefixes that say how to ask for it, or a step of its own.
@@ -229,7 +231,9 @@ func (s *script) fetch(word string) (*httpc.Request, error) {
 }
 
 // navigate builds what the browser sends for a URL from its address bar, for
-// a click on a link (link:) and for a form's POST (form:).
+// a click on a link (link:) and for a form's POST (form:). A device's walk
+// begins at a page behind a certificate warning (warned:), and comes to its
+// HTTP/1 half by a link from the other port (hop:).
 func (s *script) navigate(word string) (*httpc.Request, error) {
 	how, raw := cutWord(word)
 	origin, err := labOrigin(raw)
@@ -243,7 +247,22 @@ func (s *script) navigate(word string) (*httpc.Request, error) {
 	from := s.page
 	u, _ := url.Parse(raw) // labOrigin parsed it
 	s.page = origin + u.RequestURI()
-	if how == "" {
+	chromium := !strings.HasPrefix(s.name, "firefox") && !strings.HasPrefix(s.name, "safari")
+	switch {
+	case how == "":
+		return httpc.NewRequest("GET", raw, header, nil)
+	case how == "warned" && chromium:
+		header = append(header, httpc.Field{Name: "Cache-Control", Value: "max-age=0"})
+		return httpc.NewRequest("GET", raw, header, nil)
+	case how == "hop" && chromium:
+		header = append(header,
+			httpc.Field{Name: "Referer", Value: origin + "/"},
+			httpc.Field{Name: "Sec-Fetch-Site", Value: "same-site"})
+		return httpc.NewRequest("GET", raw, header, nil)
+	case how == "warned", how == "hop": // Safari warned at each port
+		header = append(header,
+			httpc.Field{Name: "Referer", Value: ""},
+			httpc.Field{Name: "Sec-Fetch-Site", Value: "cross-site"})
 		return httpc.NewRequest("GET", raw, header, nil)
 	}
 	header = append(header,
@@ -256,7 +275,7 @@ func (s *script) navigate(word string) (*httpc.Request, error) {
 		header = append(header,
 			httpc.Field{Name: "Origin", Value: origin},
 			httpc.Field{Name: "Content-Type", Value: "application/x-www-form-urlencoded"})
-		if strings.HasPrefix(s.name, "chrome") {
+		if chromium {
 			header = append(header, httpc.Field{Name: "Cache-Control", Value: "max-age=0"})
 		}
 		return httpc.NewRequest("POST", raw, header, []byte("q=lab"))

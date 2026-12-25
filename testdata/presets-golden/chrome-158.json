@@ -452,6 +452,7 @@
 				"exclusive": true,
 				"weight": 219
 			},
+			"priority_chain": true,
 			"headers": [
 				{
 					"name": "content-length",

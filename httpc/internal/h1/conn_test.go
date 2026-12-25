@@ -291,6 +291,12 @@ func TestLabHead(t *testing.T) {
 			"AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36")},
 		{stack: "firefox-nav"},
 		{stack: "curl", caller: fields("User-Agent", "lab/curl/h1-close")},
+		{stack: "edge", caller: fields("Referer", "https://http-edge.lab:8476/lab/page")},
+		{
+			stack:  "chrome-android",
+			caller: fields("Referer", "https://http-chrome-android.lab:8476/lab/page"),
+		},
+		{stack: "safari", caller: fields("Referer", "https://http-safari.lab:8476/lab/page")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.stack, func(t *testing.T) {
@@ -321,6 +327,43 @@ func TestLabHead(t *testing.T) {
 				t.Errorf("head =\n%s\nwant\n%s", got, want)
 			}
 		})
+	}
+}
+
+// TestLabPost checks Safari's POST, whose headers it orders otherwise than a GET's, against its
+// capture on the lab's port 8477.
+func TestLabPost(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "conformance", "golden", "safari",
+		"http", "8477.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var capture struct {
+		Conns []struct{ Requests []struct{ Head string } }
+	}
+	if err := json.Unmarshal(b, &capture); err != nil {
+		t.Fatal(err)
+	}
+	stack, ok := wiredin.HTTPStackByName("safari")
+	if !ok || len(capture.Conns) == 0 || len(capture.Conns[0].Requests) < 2 {
+		t.Fatalf("stack found: %v, capture: %+v", ok, capture)
+	}
+	body := strings.Repeat("x", 1024)
+	nc := &scriptConn{r: strings.NewReader("HTTP/1.1 204 No Content\r\n\r\n")}
+	_, err = New(nc, stack.H1).RoundTrip(context.Background(), &wire.Request{
+		Method: "POST", Authority: "http-safari.lab:8477", Path: "/api?t=post",
+		Header: fields(
+			"Referer", "https://http-safari.lab:8477/lab/page",
+			"Origin", "https://http-safari.lab:8477",
+			"content-type", "application/octet-stream",
+		),
+		Body: bodyOf(body), ContentLength: int64(len(body)),
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{capture.Conns[0].Requests[1].Head, body}; !slices.Equal(nc.writes, want) {
+		t.Errorf("writes =\n%q\nwant\n%q", nc.writes, want)
 	}
 }
 

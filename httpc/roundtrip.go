@@ -52,9 +52,10 @@ import (
 // CloseIdle.
 func (c *Client) RoundTripper() http.RoundTripper {
 	rank := make(map[string]int)
-	templates := []wiredin.HeaderTemplate{c.profile.HTTP.H1.Headers}
+	h1 := c.profile.HTTP.H1
+	templates := []wiredin.HeaderTemplate{h1.Headers, h1.BodyHeaders}
 	if h2 := c.profile.HTTP.H2; h2 != nil {
-		templates = append(templates, h2.Headers)
+		templates = append(templates, h2.Headers, h2.BodyHeaders)
 	}
 	for _, t := range templates {
 		for _, tf := range t {

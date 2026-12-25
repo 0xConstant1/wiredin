@@ -512,7 +512,9 @@ func TestPresetHTTPStacks(t *testing.T) {
 		{give: "openssl-3.5", want: http10()},
 		{give: "chrome-158", want: chromeHTTP()},
 		{give: "firefox-161", want: firefoxHTTP()},
-		{give: "edge-158", want: HTTPStack{}},
+		{give: "edge-158", want: edgeHTTP()},
+		{give: "safari-26", want: safariHTTP()},
+		{give: "android-16", want: HTTPStack{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.give, func(t *testing.T) {
@@ -544,6 +546,8 @@ func TestPresetFilesNameHTTPStacks(t *testing.T) {
 		"openssl-3.5":        "http10",
 		"chrome-158":         "chrome",
 		"firefox-161":        "firefox",
+		"edge-158":           "edge",
+		"safari-26":          "safari",
 	}
 	got := map[string]string{}
 	for browser, files := range presetFiles() {
