@@ -4,8 +4,8 @@
 // New makes a Client for a profile. Do sends a Request, whose headers keep their order and
 // case, and RoundTripper adapts the Client to net/http. The profile adds the headers its
 // client writes itself, User-Agent included, and a value the caller sends replaces the
-// profile's. Response bodies come as the server sent them: the caller decodes
-// Content-Encoding. There is no HTTP/3 and no protocol upgrade.
+// profile's. Response bodies come as the server sent them, unless WithDecompression has
+// them decode Content-Encoding. There is no HTTP/3 and no protocol upgrade.
 package httpc
 
 import (
@@ -44,6 +44,8 @@ type Client struct {
 	tlsOpts  []wiredin.Option
 	sessions tls.ClientSessionCache
 	proxy    *url.URL
+	// decompress has responses decode their Content-Encoding.
+	decompress bool
 
 	mu     sync.Mutex
 	pools  map[poolKey]*pool
@@ -91,11 +93,12 @@ func New(p wiredin.Profile, opts ...Option) (*Client, error) {
 			Profile: p,
 			TLS:     o.tls,
 		},
-		tls:      o.tls,
-		tlsOpts:  o.tlsOpts,
-		sessions: sessions,
-		proxy:    o.proxy,
-		pools:    make(map[poolKey]*pool),
+		tls:        o.tls,
+		tlsOpts:    o.tlsOpts,
+		sessions:   sessions,
+		proxy:      o.proxy,
+		pools:      make(map[poolKey]*pool),
+		decompress: o.decompress,
 	}, nil
 }
 
@@ -126,6 +129,14 @@ func offersH2(p wiredin.Profile) bool {
 // budget. A resend needs ctx live and Body, if any, to open again; when Body does not, Do
 // returns what the first attempt did.
 func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
+	resp, err := c.do(ctx, req)
+	if err == nil && c.decompress {
+		decodeResponse(req.Method, resp)
+	}
+	return resp, err
+}
+
+func (c *Client) do(ctx context.Context, req *Request) (*Response, error) {
 	rt, wreq, err := c.prepare(req)
 	if err != nil {
 		return nil, &RequestError{Err: fmt.Errorf("invalid request: %w", err)}
@@ -538,9 +549,13 @@ func (b *body) Read(p []byte) (int, error) {
 		b.end(nil)
 	case err != nil:
 		b.end(err)
-		err = &RequestError{Phase: PhaseRead, Proto: b.resp.Proto, Reused: b.reused, Err: err}
+		err = b.fail(err)
 	}
 	return n, err
+}
+
+func (b *body) fail(err error) error {
+	return &RequestError{Phase: PhaseRead, Proto: b.resp.Proto, Reused: b.reused, Err: err}
 }
 
 // Close ends the body; before EOF it closes an HTTP/1 connection or resets an HTTP/2

@@ -75,6 +75,9 @@ type Response struct {
 	Body    io.ReadCloser
 	Trailer []Field // filled once Body returns io.EOF
 	TLS     *tls.ConnectionState
+	// Uncompressed reports that WithDecompression decodes Body, and that Header lacks the
+	// Content-Encoding and Content-Length the server sent.
+	Uncompressed bool
 }
 
 // Proto is the protocol a response arrived over.

@@ -32,6 +32,7 @@ type options struct {
 	dialTimeout time.Duration
 	proxy       *url.URL
 	sessions    tls.ClientSessionCache
+	decompress  bool
 }
 
 type tlsConfigOption struct{ c *tls.Config }
@@ -95,3 +96,16 @@ func (o sessionCacheOption) apply(opts *options) { opts.sessions = o.c }
 // WithSessionCache stores the client's TLS sessions in c. The default is a cache of the
 // client's own; the profile's Stack.Resumption decides whether sessions resume.
 func WithSessionCache(c tls.ClientSessionCache) Option { return sessionCacheOption{c: c} }
+
+type decompressionOption struct{}
+
+func (decompressionOption) apply(opts *options) { opts.decompress = true }
+
+// WithDecompression has response bodies decode their Content-Encoding: gzip, deflate, br and
+// zstd. What is sent stays the same, Accept-Encoding included. A decoded response has
+// Uncompressed set and no Content-Encoding or Content-Length. One with another coding, or
+// with part of a body (206), arrives as the server sent it.
+//
+// A small body can decode to a very large one; bound what you read from a server you do not
+// trust.
+func WithDecompression() Option { return decompressionOption{} }

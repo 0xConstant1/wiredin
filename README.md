@@ -90,8 +90,8 @@ resp, err := c.Do(ctx, req)
 
 - **The client's own headers are added for you**, `User-Agent` included. Send one
   yourself to replace it.
-- **Bodies are not decompressed.** Decode them by the response's
-  `Content-Encoding`.
+- **Bodies arrive as the server sent them**, often compressed. Pass
+  `httpc.WithDecompression()` to `httpc.New` to have them decoded.
 - **Failed requests are sent again when the real client would do so**, which can
   include a `POST`.
 - **There is no HTTP/3 and no WebSocket.**

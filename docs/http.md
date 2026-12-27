@@ -214,28 +214,36 @@ does. curl's stack adds the header by itself to large bodies.
 | `Body` | read it to the end or close it |
 | `Trailer` | filled once `Body` returns `io.EOF` |
 | `TLS` | the connection's state; nil over plain `http` |
+| `Uncompressed` | [`WithDecompression`](#compressed-bodies) decodes `Body` |
 
-**Bodies are not decompressed.** Every preset but `python-urllib-3.14` and
-`openssl-3.5` asks for gzip, and the browsers for br and zstd too. Decode by the
-response's `Content-Encoding`:
+### Compressed bodies
+
+Most presets ask for compressed responses, as their clients do. Bodies still arrive
+as the server sent them, unless you turn on decoding:
 
 ```go
-body := io.Reader(resp.Body)
-for _, f := range resp.Header {
-	if strings.EqualFold(f.Name, "Content-Encoding") && f.Value == "gzip" {
-		zr, err := gzip.NewReader(resp.Body)
-		if err != nil {
-			return err
-		}
-		body = zr
-	}
-}
-data, err := io.ReadAll(body)
+c, err := httpc.New(wiredin.Chrome(), httpc.WithDecompression())
 ```
 
-The standard library has no br or zstd decoder, so use a package of your choice for
-those. Sending your own `Accept-Encoding: gzip` avoids them, but a browser would not
-send that.
+It decodes gzip, deflate, br and zstd, also when a server stacks them. It changes
+nothing that is sent, and `Accept-Encoding` stays the client's own.
+
+| Response | With `WithDecompression` |
+|---|---|
+| in codings it knows | decoded as you read; `Uncompressed` is true, and `Content-Encoding` and `Content-Length` are gone from `Header` |
+| in any other coding | as sent; `Uncompressed` is false |
+| part of a body (206) | as sent, since a part cannot be decoded alone |
+| damaged or cut short | reading it fails with a `*RequestError` in `PhaseRead` |
+
+It works through `RoundTripper` too, and what the server flushes can be read at once,
+so event streams work.
+
+A small response can decode to gigabytes. With a server you do not trust, limit what
+you read:
+
+```go
+data, err := io.ReadAll(io.LimitReader(resp.Body, 10<<20)) // at most 10 MiB
+```
 
 ## Client options
 
@@ -249,6 +257,7 @@ send that.
 | `WithDialer(d)` | how TCP connections are opened | a `net.Dialer` with the profile's keep-alive |
 | `WithDialTimeout(d)` | the limit on each TCP connect; 0 sets none | 30 s |
 | `WithSessionCache(c)` | where TLS sessions are kept, for example to share or save them | a cache of the client's own |
+| `WithDecompression()` | decodes [compressed bodies](#compressed-bodies) | off |
 
 A test server with its own CA:
 
@@ -414,4 +423,4 @@ profile's.
 - **HTTP/3.** For TLS over QUIC see [QUIC](quic.md).
 - **WebSockets and other upgrades.** Dial with `WithALPN("http/1.1")` and hand the
   connection to your WebSocket library, as [here](dialing.md#websockets).
-- **Decompression, caching, redirects and cookies.** `http.Client` adds the last two.
+- **Caching, redirects and cookies.** `http.Client` adds the last two.
