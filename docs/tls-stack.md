@@ -132,6 +132,7 @@ check turns `FalseStart` off.
 |---|---|---|
 | `Resumption` | `ResumePerHost` keys sessions by server name, `ResumePerHostPort` by name and port, `ResumeNever` offers none | per host, as Go |
 | `TicketLifetime` | drops a TLS 1.2 ticket whose lifetime is 0 or above seven days (JDK) | keeps them |
+| `NoTicketWithPSK` | leaves `session_ticket` out of a hello that offers a TLS 1.3 session (Firefox) | keeps it |
 
 A client only resumes with a session cache, in `tls.Config.ClientSessionCache`.
 `httpc` brings its own.
@@ -203,7 +204,8 @@ An empty cell is the zero value.
 | `RejectBrainpoolChain` | | | yes | |
 | `LateVerify` | | `LateVerifyName` | | |
 | `TLS13Padding` | | 16 | | |
-| `FullRecords` | yes | yes | | yes |
+| `FullRecords` | yes | yes | yes | yes |
+| `NoTicketWithPSK` | | | | yes |
 | `Nagle` | | yes | | |
 | `TicketLifetime` | | yes | | |
 

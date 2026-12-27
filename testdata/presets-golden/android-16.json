@@ -221,6 +221,7 @@
 		"TLS13Padding": 0,
 		"CloseUserCanceled": false,
 		"FullRecords": true,
+		"NoTicketWithPSK": false,
 		"Nagle": true,
 		"TicketLifetime": false
 	},
@@ -373,6 +374,65 @@
 				"refused_reused_only": true
 			}
 		},
-		"expect": {}
+		"expect": {},
+		"websocket": {
+			"headers": [
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "Upgrade",
+					"value": "websocket",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Connection",
+					"value": "Upgrade",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Sec-WebSocket-Key",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "Sec-WebSocket-Version",
+					"value": "13",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Sec-WebSocket-Extensions",
+					"value": "permessage-deflate",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Host",
+					"kind": "computed"
+				},
+				{
+					"name": "Accept-Encoding",
+					"value": "gzip",
+					"kind": "default"
+				},
+				{
+					"name": "User-Agent",
+					"value": "okhttp/5.5.1",
+					"kind": "default"
+				}
+			],
+			"header_apart": 8184,
+			"write_max": 8192,
+			"deflate_min": 1024,
+			"app_closes": true,
+			"close_timeout_ms": 60000,
+			"ignores": [
+				"length",
+				"utf8"
+			]
+		}
 	}
 }

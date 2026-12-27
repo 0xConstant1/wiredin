@@ -215,6 +215,7 @@ makes of the headers its app adds:
 | `Conn` | [keeping and reusing connections](#connections) | a new connection per request |
 | `Expect` | [waiting for a 100](#expect-100-continue) | nil: every body goes at once |
 | `Spelling` | [header spelling](#header-templates) | as given |
+| `WebSocket` | [opening and speaking WebSockets](#websockets) | nil: `DialWebSocket` fails |
 
 ## HTTP/1
 
@@ -534,6 +535,73 @@ waits for the server before it sends the body. nil does not wait.
 
 The template places the header `Above` adds with an entry
 `{Name: "Expect", Kind: wiredin.FieldComputed}`.
+
+## WebSockets
+
+`WebSocket` is a `WebSocketStack`. Its zero value opens a WebSocket on a connection of
+its own, with the headers RFC 6455 asks for after yours, sends each message in one frame
+and never compresses:
+
+```go
+s := p.HTTP
+s.WebSocket = &wiredin.WebSocketStack{
+	Headers: wiredin.HeaderTemplate{
+		{Name: "Host", Kind: wiredin.FieldComputed, Pin: true},
+		{Name: "User-Agent", Value: "acme-sync/2.1", Kind: wiredin.FieldDefault, Pin: true},
+		{Kind: wiredin.FieldCaller},
+		{Name: "Sec-WebSocket-Extensions", Value: "permessage-deflate", Kind: wiredin.FieldDefault},
+	},
+	CloseTimeout: 10 * time.Second,
+}
+```
+
+The opening request:
+
+| Field | Meaning | Zero value |
+|---|---|---|
+| `Headers` | the header template; `Origin`, `Sec-WebSocket-Key`, `Upgrade`, `Connection` and `Sec-WebSocket-Version` can be computed | yours, then those that are needed |
+| `H2` | [over HTTP/2](#websockets-over-http2) | never |
+| `NoALPN` | the hello offers no protocol (.NET, curl) | `http/1.1` alone |
+| `NoCertCompression` | the hello lacks compress_certificate (Firefox) | as in other hellos |
+| `Queue` | opens one at a time: `QueuePort` to each host and port (Chrome), `QueueHost` to each host (Firefox) | all at once |
+| `QueueDelay` | the wait before the next one (Chrome) | none |
+
+Messages:
+
+| Field | Meaning | Zero value |
+|---|---|---|
+| `FragmentRing` | cuts messages where a ring buffer of this size, which every message passes through, wraps around (Chrome) | never cuts |
+| `FragmentAbove` | leaves messages up to this size whole all the same | cuts any |
+| `HeaderApart` | writes the header of a frame with a longer payload than this on its own (Firefox, OkHttp) | never |
+| `WriteMax` | the most octets in one write (OkHttp) | no limit |
+| `DeflateMin` | does not compress shorter messages (OkHttp, Firefox) | compresses all |
+| `DeflateSmaller` | sends a message as it is if compressing does not shrink it, when each is compressed alone (Firefox) | off |
+| `PongEvery` | sends an empty Pong this often (.NET) | never |
+
+The end:
+
+| Field | Meaning | Zero value |
+|---|---|---|
+| `AppCloses` | the server's Close waits for your `Close` (.NET, OkHttp, curl) | answered at once, with the same code and reason |
+| `CloseTimeout` | how long the server may take to answer a Close | no limit |
+| `HangupTimeout` | how long it may then take to end the connection | none, the client ends it |
+| `OnFault` | what a server that broke the protocol is told: `FaultSilent`, `FaultCode` for a Close with the RFC's code, `FaultReason` for one with Chrome's words | nothing |
+| `UTF8AtOnce` | finds bad UTF-8 at its first octet, unless compressed (Chrome) | once the message is whole |
+| `BadCloseCodes` | the server's close codes that are a fault; any other is taken and echoed (Chrome, Firefox) | those RFC 6455 forbids |
+| `Ignores` | faults that do not end the WebSocket: `FaultMasked`, `FaultLength`, `FaultUTF8`, `FaultCloseCode` | all do |
+
+### WebSockets over HTTP/2
+
+`H2` is a `WebSocketH2`. It is used on an HTTP/2 connection whose server allows it.
+
+| Field | Meaning | Zero value |
+|---|---|---|
+| `Headers` | the header template, in lowercase; there is no key | yours |
+| `Priority` | the priority in the HEADERS frame | the stack's |
+| `DataMax` | the most octets in a DATA frame | the server's limit |
+| `EndStream` | the client's Close ends the stream (Chrome) | left half open |
+| `Remembers` | opens an HTTP/2 connection for a WebSocket when the origin allowed one before (Firefox) | only takes an open one |
+| `FaultEndsConn` | a fault ends the whole connection (Firefox) | ends the stream |
 
 ## Checking your stack
 

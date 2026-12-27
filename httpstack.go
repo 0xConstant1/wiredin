@@ -18,6 +18,8 @@ type HTTPStack struct {
 	// Expect is how the client waits for a 100 (Continue); nil sends every body at once, as
 	// urllib and the browsers do.
 	Expect *ExpectPolicy
+	// WebSocket is how the client opens WebSockets; nil: it has none.
+	WebSocket *WebSocketStack
 	// Spelling is how the client's library writes the headers its app adds, before the
 	// protocol's template places them.
 	Spelling HeaderSpelling
@@ -296,8 +298,8 @@ const (
 	// order. A named one writes the caller's header of that name at its place, and
 	// nothing when the caller sent none.
 	FieldCaller FieldKind = iota + 1
-	// FieldComputed is Host, Content-Length or Transfer-Encoding, written from the
-	// request unless the caller sends it.
+	// FieldComputed is Host, Content-Length, Transfer-Encoding or Expect, and for a WebSocket
+	// Origin or Sec-WebSocket-Key, written from the request unless the caller sends it.
 	FieldComputed
 	// FieldDefault writes Value unless the caller sends the header.
 	FieldDefault
@@ -884,7 +886,10 @@ const (
 )
 
 var (
-	_computedFields = []string{"host", "content-length", "transfer-encoding", "expect"}
+	_computedFields = []string{
+		"host", "content-length", "transfer-encoding", "expect", "origin",
+		"sec-websocket-key",
+	}
 	// _connectionFields are the connection-specific fields RFC 9113 8.2.2 bans from h2.
 	_connectionFields = []string{
 		"connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade",
@@ -912,6 +917,9 @@ func (s HTTPStack) validate() error {
 	}
 	if err := s.Expect.validate(); err != nil {
 		return fmt.Errorf("expect: %w", err)
+	}
+	if err := s.WebSocket.validate(); err != nil {
+		return fmt.Errorf("websocket: %w", err)
 	}
 	if s.H2 == nil {
 		return nil
@@ -1441,6 +1449,7 @@ func (s HTTPStack) Clone() HTTPStack {
 	s.Conn.Retry.ConnErrorCauses = slices.Clone(s.Conn.Retry.ConnErrorCauses)
 	s.Conn.LongKeepAlive = clonePtr(s.Conn.LongKeepAlive)
 	s.Expect = clonePtr(s.Expect)
+	s.WebSocket = s.WebSocket.clone()
 	if s.H2 != nil {
 		h2 := *s.H2
 		h2.Settings = slices.Clone(h2.Settings)

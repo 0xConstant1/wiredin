@@ -5,7 +5,7 @@
 // case, and RoundTripper adapts the Client to net/http. The profile adds the headers its
 // client writes itself, User-Agent included, and a value the caller sends replaces the
 // profile's. Response bodies come as the server sent them, unless WithDecompression has
-// them decode Content-Encoding. There is no HTTP/3 and no protocol upgrade.
+// them decode Content-Encoding. DialWebSocket opens a WebSocket. There is no HTTP/3.
 package httpc
 
 import (
@@ -24,6 +24,7 @@ import (
 	"github.com/0xConstant1/wiredin"
 	"github.com/0xConstant1/wiredin/httpc/internal/dial"
 	"github.com/0xConstant1/wiredin/httpc/internal/h1"
+	"github.com/0xConstant1/wiredin/httpc/internal/layout"
 	"github.com/0xConstant1/wiredin/httpc/internal/wire"
 )
 
@@ -47,10 +48,12 @@ type Client struct {
 	// decompress has responses decode their Content-Encoding.
 	decompress bool
 
-	mu     sync.Mutex
-	pools  map[poolKey]*pool
-	closed bool
-	seq    uint64 // connections opened; each connection takes the next number
+	mu    sync.Mutex
+	pools map[poolKey]*pool
+	// opening is which WebSockets are opening, by WebSocketStack.Queue; nil until one does.
+	opening map[poolKey]*opens
+	closed  bool
+	seq     uint64 // connections opened; each connection takes the next number
 	// sweptAt is when a request last checked the pools (ConnPolicy.IdleCheckEvery).
 	sweptAt time.Time
 }
@@ -128,6 +131,10 @@ func offersH2(p wiredin.Profile) bool {
 // shares that one budget. H2Stack.H1Required and ExpectPolicy.Retry417 resend outside any
 // budget. A resend needs ctx live and Body, if any, to open again; when Body does not, Do
 // returns what the first attempt did.
+//
+// A request with an Upgrade header and Connection: Upgrade goes over HTTP/1.1. When the server
+// answers 101 (Switching Protocols), Body is also an io.Writer: it is the connection, which is
+// the caller's until its Close, whatever becomes of ctx. See DialWebSocket for WebSockets.
 func (c *Client) Do(ctx context.Context, req *Request) (*Response, error) {
 	resp, err := c.do(ctx, req)
 	if err == nil && c.decompress {
@@ -145,11 +152,12 @@ func (c *Client) do(ctx context.Context, req *Request) (*Response, error) {
 		first *RequestError
 		after uint64 // a resend takes only connections numbered above this
 		sent  [_resendCauses]int
-		only1 bool // over HTTP/1.1, after HTTP_1_1_REQUIRED
+		only1 bool // over HTTP/1.1, for an Upgrade or after HTTP_1_1_REQUIRED
 		retry = c.profile.HTTP.Conn.Retry
 
 		unexpected *Response // the 417 that a resend answers
 	)
+	only1 = upgrades(req)
 	wreq.Expect = c.profile.HTTP.Expect
 	for attempts := 1; ; {
 		b, err := openBody(req.Body)
@@ -212,6 +220,12 @@ func (c *Client) do(ctx context.Context, req *Request) (*Response, error) {
 		}
 		attempts++
 	}
+}
+
+// upgrades reports whether req asks to change the protocol, which HTTP/2 has no way to do.
+func upgrades(req *Request) bool {
+	return layout.HasToken(req.Header, "Connection", "upgrade") &&
+		slices.ContainsFunc(req.Header, func(f Field) bool { return strings.EqualFold(f.Name, "Upgrade") })
 }
 
 // unexpected reports whether resp is a 417 (Expectation Failed) to an Expect header e had the
@@ -436,7 +450,8 @@ func (c *Client) CloseIdle() {
 
 // Close closes every connection, those carrying requests included, and waits for their
 // goroutines. Do then fails with ErrClosed. A response body still being read over HTTP/1
-// keeps its connection until it ends. Close is idempotent.
+// keeps its connection until it ends, and so does a WebSocket or an upgrade on a connection of
+// its own. Close is idempotent.
 func (c *Client) Close() error {
 	c.mu.Lock()
 	if c.closed {
@@ -537,8 +552,28 @@ func newResponse(
 		Header:     wr.Header,
 		TLS:        st,
 	}
-	r.Body = &body{rc: wr.Body, wr: wr, resp: r, reused: reused, done: done}
+	b := &body{rc: wr.Body, wr: wr, resp: r, reused: reused, done: done}
+	r.Body = b
+	if rw, ok := wr.Body.(wire.Conn); ok {
+		r.Body = &upgradedBody{body: b, conn: rw}
+	}
 	return r
+}
+
+// upgradedBody is the body of a 101 (Switching Protocols), which is the connection.
+type upgradedBody struct {
+	*body
+	conn wire.Conn
+}
+
+var _ io.ReadWriteCloser = (*upgradedBody)(nil)
+
+func (b *upgradedBody) Write(p []byte) (int, error) {
+	n, err := b.conn.Write(p)
+	if err != nil {
+		err = &RequestError{Phase: PhaseWrite, Proto: b.resp.Proto, Reused: b.reused, Err: err}
+	}
+	return n, err
 }
 
 func (b *body) Read(p []byte) (int, error) {

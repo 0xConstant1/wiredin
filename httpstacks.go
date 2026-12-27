@@ -112,8 +112,9 @@ func dotNetHTTP() HTTPStack {
 			},
 			Refused: RefusalNoALPN,
 		},
-		Spelling: SpellingDotNet,
-		Expect:   &ExpectPolicy{Timeout: time.Second, BodyOnSuccess: true},
+		Spelling:  SpellingDotNet,
+		WebSocket: dotNetWebSocket(),
+		Expect:    &ExpectPolicy{Timeout: time.Second, BodyOnSuccess: true},
 		Conn: ConnPolicy{
 			IdleTimeout: 75 * time.Second,
 			ForgetAfter: 30 * time.Second,
@@ -230,7 +231,8 @@ func okHTTP4() HTTPStack {
 				},
 			},
 		},
-		Expect: &ExpectPolicy{},
+		Expect:    &ExpectPolicy{},
+		WebSocket: okHTTPWebSocket("okhttp/4.11.0"),
 		Conn: ConnPolicy{
 			IdleTimeout: 5 * time.Minute,
 			Hangup:      HangupUnseen,
@@ -259,6 +261,7 @@ func okHTTP5() HTTPStack {
 	for _, t := range []HeaderTemplate{s.H1.Headers, s.H2.Headers} {
 		t[len(t)-1].Value = "okhttp/5.5.1"
 	}
+	s.WebSocket = okHTTPWebSocket("okhttp/5.5.1")
 	s.H2.GoAway.ErrorNoNotify, s.H2.GoAway.OnHangup = true, false
 	s.Conn.Retry.RefusedMax, s.Conn.Retry.RefusedReusedOnly = 0, true
 	return s
@@ -449,6 +452,7 @@ func curlHTTP() HTTPStack {
 			BodyOnSuccess: true,
 			Retry417:      true,
 		},
+		WebSocket: curlWebSocket(ua),
 		Conn: ConnPolicy{
 			IdleTimeout:    118 * time.Second,
 			IdleCheck:      IdleOnRequest,
@@ -646,6 +650,7 @@ func chromeHTTP() HTTPStack {
 				PingTimeout:  10 * time.Second,
 			},
 		},
+		WebSocket: chromeWebSocket(),
 		Conn: ConnPolicy{
 			IdleTimeout:  5 * time.Minute,
 			IdleCheck:    IdleOnSocketRequest,
@@ -797,6 +802,7 @@ func firefoxHTTP() HTTPStack {
 				PingTimeout: 8 * time.Second,
 			},
 		},
+		WebSocket: firefoxWebSocket(),
 		Conn: ConnPolicy{
 			IdleTimeout:    115 * time.Second,
 			Hangup:         HangupAtOnce,
@@ -943,9 +949,11 @@ func asChromeAndroid(s HTTPStack) HTTPStack {
 // withValues gives s's template fields the values of their lowercase names. s must share no
 // template with another stack.
 func withValues(s HTTPStack, values map[string]string) HTTPStack {
-	for _, t := range []HeaderTemplate{
-		s.H1.Headers, s.H1.BodyHeaders, s.H2.Headers, s.H2.BodyHeaders,
-	} {
+	templates := []HeaderTemplate{s.H1.Headers, s.H1.BodyHeaders, s.H2.Headers, s.H2.BodyHeaders}
+	if w := s.WebSocket; w != nil {
+		templates = append(templates, w.Headers, w.H2.Headers)
+	}
+	for _, t := range templates {
 		for i, f := range t {
 			if v, ok := values[strings.ToLower(f.Name)]; ok {
 				t[i].Value = v

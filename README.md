@@ -31,6 +31,7 @@ resp, err := (&http.Client{Transport: c.RoundTripper()}).Get("https://example.co
 | I want to | Example | Guide |
 |---|---|---|
 | send HTTP requests as a client does | [below](#send-http-requests) | [Sending HTTP requests](docs/http.md) |
+| open a WebSocket as a browser does | [below](#open-a-websocket) | [WebSockets](docs/http.md#websockets) |
 | pick or pin a client | [below](#pick-a-client) | [Presets](docs/presets.md) |
 | get just the TLS connection | [below](#open-a-tls-connection) | [Dialing](docs/dialing.md) |
 | build my own HTTP behaviour | [below](#build-your-own-http-behaviour) | [HTTP behaviour](docs/http-stack.md) |
@@ -48,7 +49,8 @@ requests over it as the profile's client does:
 
 - the client's header order and case, and the headers it adds by itself;
 - its HTTP/2 settings, priorities, HPACK choices, window updates and pings;
-- how it pools, reuses, retries and closes connections.
+- how it pools, reuses, retries and closes connections;
+- how it opens, frames and closes WebSockets.
 
 It works as a `net/http` transport or on its own, and through HTTP and SOCKS5
 proxies.
@@ -94,7 +96,7 @@ resp, err := c.Do(ctx, req)
   `httpc.WithDecompression()` to `httpc.New` to have them decoded.
 - **Failed requests are sent again when the real client would do so**, which can
   include a `POST`.
-- **There is no HTTP/3 and no WebSocket.**
+- **There is no HTTP/3.**
 
 Through a proxy:
 
@@ -108,6 +110,29 @@ c, err := httpc.New(wiredin.Firefox(), httpc.WithProxy(proxy))
 
 [Sending HTTP requests](docs/http.md) covers bodies, proxies, errors, retries,
 timeouts and every option.
+
+## Open a WebSocket
+
+```go
+req, err := httpc.NewRequest("GET", "wss://example.com/chat", nil, nil)
+if err != nil {
+	return err
+}
+ws, err := c.DialWebSocket(ctx, req)
+if err != nil {
+	return err
+}
+defer ws.CloseNow()
+
+if err := ws.Write(ctx, httpc.MessageText, []byte("hello")); err != nil {
+	return err
+}
+_, msg, err := ws.Read(ctx)
+```
+
+The handshake, the frames and the close are the client's own. With Chrome and
+Firefox a WebSocket also goes over HTTP/2 where theirs would.
+[WebSockets](docs/http.md#websockets) covers messages, closing, errors and limits.
 
 ## Pick a client
 
@@ -147,7 +172,7 @@ conn, err := wiredin.Dial("tcp", "example.com:443", &tls.Config{}, wiredin.Chrom
 
 `conn` is a `net.Conn` with the methods of `*tls.Conn`, and the `tls.Config` is the
 standard one. The profile decides what the hello offers, so the server may pick
-HTTP/2. For your own HTTP/1.1 or a WebSocket, offer only that:
+HTTP/2. For your own HTTP/1.1, offer only that:
 
 ```go
 conn, err := wiredin.Dial("tcp", "example.com:443", &tls.Config{}, wiredin.Chrome(),

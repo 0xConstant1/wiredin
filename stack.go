@@ -83,7 +83,7 @@ func NSS() Stack { return gotls.NSS() }
 func conscrypt() Stack {
 	s := BoringSSL()
 	s.FalseStart, s.RejectBrainpoolChain, s.NoCloseNotify = false, false, false
-	s.Nagle, s.FullRecords = true, true
+	s.Nagle = true
 	return s
 }
 

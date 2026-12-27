@@ -95,6 +95,9 @@ func (c *Conn) Alive() bool {
 // error. Under req.Expect a request that carries Expect: 100-continue holds its body back as
 // that says. Cancelling ctx closes the connection, and the error is then ctx.Err(). A failure
 // before any response byte arrived wraps wire.ErrConnClosed.
+//
+// The body of a 101 (Switching Protocols) is a wire.Conn, which holds the connection from then
+// on whatever becomes of ctx.
 func (c *Conn) RoundTrip(
 	ctx context.Context, req *wire.Request, release func(*Conn),
 ) (*wire.Response, error) {

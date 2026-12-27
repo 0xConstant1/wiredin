@@ -1,6 +1,7 @@
 package h2
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -38,6 +39,9 @@ type call struct {
 	waits  bool                  // the loop's: no body was sent yet under expect
 	answer chan bool             // size 1: whether the body goes out, once the server answered
 	held   bool                  // the stream ended before an answer; set before pumped closes
+
+	tunnel *wire.Tunnel // the request's
+	open   bool         // the loop's: the server accepted the tunnel
 
 	mu      sync.Mutex
 	buf     [][]byte // response body bytes not yet read
@@ -259,6 +263,56 @@ func (b *body) finish() {
 	<-b.cl.pumped
 }
 
+// tunnel is the body of a response that opened a tunnel.
+type tunnel struct {
+	c      *Conn
+	cl     *call
+	closed atomic.Bool
+}
+
+var _ wire.Conn = (*tunnel)(nil)
+
+func (t *tunnel) Read(p []byte) (int, error) {
+	n, err := t.cl.read(p)
+	if n > 0 {
+		t.c.do(opConsumed{cl: t.cl, n: n})
+	}
+	return n, err
+}
+
+func (t *tunnel) Write(p []byte) (int, error) { return t.write(p, false) }
+
+// WriteLast ends our half of the stream with p where the client does (Tunnel.EndStream).
+func (t *tunnel) WriteLast(p []byte) (int, error) { return t.write(p, t.cl.tunnel.EndStream) }
+
+// write sends p in DATA frames of at most Tunnel.DataMax octets, each a write of its own. One
+// caller writes at a time.
+func (t *tunnel) write(p []byte, last bool) (int, error) {
+	n, ok := t.c.sendAll(t.cl, p, last, false)
+	if !ok {
+		return n, t.cl.failure()
+	}
+	return n, nil
+}
+
+// Close ends the stream, and a Read or Write under way.
+func (t *tunnel) Close() error {
+	if !t.closed.Swap(true) {
+		t.c.do(opClose{cl: t.cl})
+	}
+	return nil
+}
+
+// failure is why the stream takes no more octets.
+func (cl *call) failure() error {
+	cl.mu.Lock()
+	defer cl.mu.Unlock()
+	if cl.err != nil {
+		return cl.err
+	}
+	return errStreamClosed
+}
+
 // pump sends the request body. When the stream ends first, it closes rc, which unblocks a
 // Read that waits for more of the body, as x/net does.
 func (c *Conn) pump(cl *call, rc io.ReadCloser, length int64) {
@@ -317,41 +371,48 @@ func (c *Conn) sendBody(cl *call, r io.Reader, length int64) error {
 		if err != nil {
 			return err
 		}
-		if !c.sendAll(cl, buf[:n], eof, sent) || eof {
+		if _, ok := c.sendAll(cl, buf[:n], eof, sent); !ok || eof {
 			return nil
 		}
 	}
 }
 
 // sendAll hands p to the loop until it all went out, waiting for credit between tries,
-// and reports false once the stream ended. sent says that the loop has p already.
-func (c *Conn) sendAll(cl *call, p []byte, end, sent bool) bool {
+// and returns how much did, and false once the stream ended. sent says that the loop has p
+// already. A tunnel's octets go in steps of Tunnel.DataMax, or of what the windows let through.
+func (c *Conn) sendAll(cl *call, p []byte, end, sent bool) (n int, ok bool) {
+	size := len(p)
+	if cl.tunnel != nil {
+		size = cmp.Or(cl.tunnel.DataMax, _bodyChunk)
+	}
 	for ; ; sent = false {
 		if !sent {
+			step := p[:min(size, len(p))]
 			select {
-			case c.ops <- opSend{cl: cl, p: p, end: end}:
+			case c.ops <- opSend{cl: cl, p: step, end: end && len(step) == len(p)}:
 			case <-c.looped:
-				return false
+				return n, false
 			}
 		}
 		var r sendResult
 		select {
 		case r = <-cl.sent:
 		case <-cl.gone.Done():
-			return false
+			return n, false
 		}
+		n += r.n
 		switch p = p[r.n:]; {
 		case r.err != nil:
-			return false
+			return n, false
 		case r.done, !end && len(p) == 0:
-			return true
+			return n, true
 		case r.n > 0:
 			continue
 		}
 		select {
 		case <-cl.credit:
 		case <-cl.gone.Done():
-			return false
+			return n, false
 		}
 	}
 }

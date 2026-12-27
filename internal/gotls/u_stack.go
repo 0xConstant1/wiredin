@@ -57,6 +57,9 @@ type Stack struct {
 	// holds from the first write on, as OpenSSL, .NET and the JDK do, in
 	// place of Go's small records for the first 128 KiB.
 	FullRecords bool
+	// NoTicketWithPSK leaves session_ticket out of a hello that offers a TLS
+	// 1.3 session, as NSS does.
+	NoTicketWithPSK bool
 	// Nagle leaves Nagle's algorithm on for a socket that lets the client
 	// choose (a SetNoDelay method, as *net.TCPConn's), as the JDK does and Go
 	// does not: a write waits for the server to acknowledge the one before.
@@ -201,7 +204,8 @@ func SunJSSE25() Stack {
 	}
 }
 
-// BoringSSL is Chrome's, measured.
+// BoringSSL is Chrome's, measured. Chrome's first long write on a new connection, a WebSocket
+// message of 70000 octets, went out in full records.
 func BoringSSL() Stack {
 	return Stack{
 		Alerts:               AlertMap{FailureUnofferedSuite: 47},
@@ -211,6 +215,7 @@ func BoringSSL() Stack {
 		NoCloseNotify:        true,
 		FalseStart:           true,
 		RejectBrainpoolChain: true,
+		FullRecords:          true,
 	}
 }
 
@@ -225,6 +230,8 @@ func NSS() Stack {
 		Resumption:     ResumePerHostPort,
 		RenegAppData:   true,
 		FullRecords:    true,
+
+		NoTicketWithPSK: true,
 	}
 }
 

@@ -92,14 +92,16 @@ one client's ticket under another's hello can tell.
 
 ## WebSockets
 
-A WebSocket needs HTTP/1.1, and browsers offer only that for one:
+`httpc` [opens WebSockets](http.md#websockets) as the profile's client does. To use a
+WebSocket library instead, dial with HTTP/1.1 alone, as browsers do for one:
 
 ```go
 conn, err := wiredin.Dial("tcp", "example.com:443", &tls.Config{}, wiredin.Chrome(),
 	wiredin.WithALPN("http/1.1"))
 ```
 
-Hand `conn` to your WebSocket library through its custom dialer.
+Hand `conn` to the library through its custom dialer. The headers and frames are then
+the library's.
 
 ## Options
 

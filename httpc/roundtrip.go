@@ -259,7 +259,14 @@ func newHTTPResponse(req *http.Request, r *Response) *http.Response {
 		delete(h, "Trailer")
 	}
 	resp.ContentLength = responseLength(req.Method, r.StatusCode, h, chunked)
-	resp.Body = &responseBody{rc: r.Body, from: r, to: resp}
+	b := &responseBody{rc: r.Body, from: r, to: resp}
+	resp.Body = b
+	if w, ok := r.Body.(io.Writer); ok {
+		resp.Body = struct {
+			*responseBody
+			io.Writer
+		}{b, w}
+	}
 	return resp
 }
 

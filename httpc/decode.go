@@ -39,6 +39,7 @@ var _decoders = map[string]func(*bufio.Reader) (io.Reader, error){
 func decodeResponse(method string, resp *Response) {
 	switch {
 	case method == http.MethodHead,
+		resp.StatusCode == http.StatusSwitchingProtocols,
 		resp.StatusCode == http.StatusNoContent,
 		resp.StatusCode == http.StatusNotModified,
 		resp.StatusCode == http.StatusPartialContent:
