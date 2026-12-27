@@ -343,6 +343,9 @@ if errors.As(err, &ce) {
 }
 ```
 
+Chrome and Firefox take nearly any code, so with their profiles `ce.Code` can be one that
+RFC 6455 does not allow, such as 2000.
+
 A browser has answered by then. .NET, OkHttp and curl leave the answer to the app, so
 with their profiles call `Close`.
 
@@ -361,8 +364,13 @@ A `Read` given up leaves the WebSocket open. A `Write` given up halfway ends it.
 ### What differs from the real clients
 
 - A failed WebSocket is never opened again. That is up to your app.
-- Compressed messages are mostly as long as the client's, but not always. The
-  compressor is not zlib.
+- Compressed messages hold other octets than the client's, as the compressor is not
+  zlib. Against Chrome's they were often the same length or an octet shorter. A long,
+  repetitive message took Firefox 404 octets and wiredin 162.
+- Chrome ends a compressed text message at its first bad UTF-8 too. wiredin finds it once
+  the message is whole.
+- libcurl answered only the last of several Pings that came together. The `curl-8.23`
+  preset answers each.
 - Chrome cuts long messages elsewhere when it is busy.
 - Browsers queue by the server's address, wiredin by its name. Two names of one server
   open at once.
