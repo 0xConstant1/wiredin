@@ -9,6 +9,8 @@ your own HTTP behaviour](http-stack.md).
 - [Headers](#headers)
 - [Request bodies](#request-bodies)
 - [Responses](#responses)
+- [WebSockets](#websockets)
+- [Other upgrades](#other-upgrades)
 - [Client options](#client-options)
 - [Proxies](#proxies)
 - [Choosing the address](#choosing-the-address)
@@ -245,6 +247,155 @@ you read:
 data, err := io.ReadAll(io.LimitReader(resp.Body, 10<<20)) // at most 10 MiB
 ```
 
+## WebSockets
+
+`DialWebSocket` opens a WebSocket as the profile's client does:
+
+```go
+req, err := httpc.NewRequest("GET", "wss://example.com/chat", []httpc.Field{
+	{Name: "Cookie", Value: "session=abc"},
+	{Name: "Sec-WebSocket-Protocol", Value: "chat.v2, chat.v1"},
+}, nil)
+if err != nil {
+	return err
+}
+ws, err := c.DialWebSocket(ctx, req)
+if err != nil {
+	return err
+}
+defer ws.CloseNow()
+fmt.Println(ws.Subprotocol()) // the one the server chose
+
+if err := ws.Write(ctx, httpc.MessageText, []byte("hello")); err != nil {
+	return err
+}
+for {
+	typ, msg, err := ws.Read(ctx)
+	if err != nil {
+		return err
+	}
+	fmt.Println(typ == httpc.MessageText, len(msg))
+}
+```
+
+The URL is `ws` or `wss`. `ctx` bounds the opening alone, and each call after it takes
+one of its own. Proxies, pinned addresses and TLS options work as for requests.
+
+What the profile decides:
+
+| | |
+|---|---|
+| the hello | Chrome, Firefox and OkHttp offer `http/1.1` alone, .NET and curl no protocol |
+| the headers | their order, and whether compression is offered |
+| the connection | one of its own, or a stream of an HTTP/2 connection for Chrome and Firefox where the server allows it (RFC 8441) |
+| the frames | where Chrome cuts a long message, what is compressed, what shares a TLS record |
+| the close | how long the client waits for the server, and what it says to one that breaks the protocol |
+
+Safari, urllib and the plain OpenSSL program have no WebSocket client, so
+`DialWebSocket` fails with their profiles.
+
+### Its headers
+
+The client writes `Upgrade`, `Connection`, `Sec-WebSocket-Key` and
+`Sec-WebSocket-Version`, and refuses a request that has them. You can send:
+
+| Header | What happens |
+|---|---|
+| `Origin` | replaces the browsers' own, which is the origin of the URL; send your page's when they differ |
+| `Sec-Fetch-Site` | replaces Firefox's `same-origin`, which goes with that |
+| `Sec-WebSocket-Protocol` | offers subprotocols |
+| `Sec-WebSocket-Extensions` | replaces the client's offer; `permessage-deflate` is the only one supported, and an empty value offers nothing |
+| anything else, such as `Cookie` | goes where the client puts it |
+
+### Messages
+
+- `Read` returns whole messages, decompressed. `Write` sends one message.
+- All methods can be called at once from several goroutines.
+- **Keep reading.** Pings and the server's Close are answered while nothing waits for
+  `Read`. One unread message holds up all that comes after it.
+- **There is no size limit by default.** A small compressed message can grow to
+  gigabytes, so set one for a server you do not trust:
+
+```go
+ws.SetReadLimit(1 << 20) // 1 MiB, decompressed
+```
+
+- `Ping` sends a Ping. A page in a browser cannot do that.
+
+### Closing
+
+```go
+err := ws.Close(ctx, httpc.CloseNormal, "done")
+```
+
+`Close` sends a Close and waits for the server's, for as long as the client does or
+until `ctx` ends. It returns nil once both were sent. Messages you have not read are
+dropped. `CloseNow` just ends the connection.
+
+When the server closes first, `Read` returns a `*httpc.CloseError`:
+
+```go
+_, _, err := ws.Read(ctx)
+var ce *httpc.CloseError
+if errors.As(err, &ce) {
+	fmt.Println(ce.Code, ce.Reason) // 1001, going away
+}
+```
+
+A browser has answered by then. .NET, OkHttp and curl leave the answer to the app, so
+with their profiles call `Close`.
+
+### When it fails
+
+| Error | Meaning |
+|---|---|
+| `*WebSocketRefusedError`, in a `*RequestError` | the server's answer opened no WebSocket; it has the `Reason` and the `Response`, with up to 64 KiB of its body |
+| `*CloseError` | the server closed |
+| `*WebSocketFaultError` | the server broke the protocol |
+| `ErrMessageTooBig` | a message was above `SetReadLimit`'s |
+| `ErrWebSocketClosed` | you closed it |
+
+A `Read` given up leaves the WebSocket open. A `Write` given up halfway ends it.
+
+### What differs from the real clients
+
+- A failed WebSocket is never opened again. That is up to your app.
+- Compressed messages are mostly as long as the client's, but not always. The
+  compressor is not zlib.
+- Chrome cuts long messages elsewhere when it is busy.
+- wiredin always checks the server's handshake. .NET and curl let some mistakes in it
+  pass.
+- Firefox leaves an HTTP/2 stream open whose handshake it did not like. wiredin
+  resets it.
+
+## Other upgrades
+
+A request with `Connection: Upgrade` and an `Upgrade` header goes over HTTP/1.1. When
+the server answers 101, the body is the connection, and you can write to it:
+
+```go
+req, err := httpc.NewRequest("GET", "https://example.com/", []httpc.Field{
+	{Name: "Connection", Value: "Upgrade"},
+	{Name: "Upgrade", Value: "my-protocol"},
+}, nil)
+if err != nil {
+	return err
+}
+resp, err := c.Do(ctx, req)
+if err != nil {
+	return err
+}
+defer resp.Body.Close()
+if resp.StatusCode == http.StatusSwitchingProtocols {
+	rw := resp.Body.(io.ReadWriteCloser)
+	fmt.Fprint(rw, "first bytes of my-protocol")
+}
+```
+
+From then on the connection is yours until you close it, whatever becomes of `ctx`.
+It works through `RoundTripper` too. To speak WebSocket with a library of your own,
+send its headers this way.
+
 ## Client options
 
 `httpc.New(profile, options...)` takes:
@@ -413,7 +564,8 @@ Refused streams are still resent up to 5 times.
 - `CloseIdle()` closes the connections no request is using. Through `net/http`,
   `http.Client.CloseIdleConnections` does the same.
 - `Close()` closes every connection, those in use included, and waits for them.
-  Later requests fail with `ErrClosed`.
+  Later requests fail with `ErrClosed`. A WebSocket or an upgrade on a connection of its
+  own stays open until you close it.
 
 How long an idle connection stays open, and what is sent when it closes, are the
 profile's.
@@ -421,6 +573,4 @@ profile's.
 ## What it does not do
 
 - **HTTP/3.** For TLS over QUIC see [QUIC](quic.md).
-- **WebSockets and other upgrades.** Dial with `WithALPN("http/1.1")` and hand the
-  connection to your WebSocket library, as [here](dialing.md#websockets).
 - **Caching, redirects and cookies.** `http.Client` adds the last two.

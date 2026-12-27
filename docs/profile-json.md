@@ -196,6 +196,8 @@ noted.
 | `h2.refused`, `h2.no_settings` | `keep_offering`, `no_alpn`, `h1_only` |
 | `h2.h1_required` | `none`, `request`, `reused`, `origin` |
 | `action` of a rule | `default`, `ignore`, `fatal`, `cancel` |
+| `websocket.on_fault` | `silent`, `code`, `reason` |
+| `websocket.ignores` | `masked`, `length`, `utf8`, `close_code` |
 
 A rule's `cause`, and those in `conn_error_causes`, are the Go names in snake_case
 without `Cause`: `CausePushEnabled` is `push_enabled`. They are `frame_size`,

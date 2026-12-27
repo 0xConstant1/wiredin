@@ -162,6 +162,10 @@ with an `H2`, and `httpc.New` refuses the profile otherwise.
 | `openssl-3.5` | an HTTP/1.0 request, a connection each |
 | `curl-8.23` | curl on Alpine Linux |
 
+WebSockets were measured on Chrome 159, Firefox 161, .NET 10, OkHttp 4.11 and curl
+8.23.0. Edge and Chrome on Android open theirs as Chrome does, `Android()` as OkHttp
+4.11 and `dotnet-6` as .NET 10, none of which was measured. The other presets open none.
+
 The measurements come from the [conformance lab](../conformance/README.md), which
 runs the real clients against servers that record everything they send.
 [CONTRIBUTING.md](../CONTRIBUTING.md) explains how new browser versions are added.
