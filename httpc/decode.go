@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/klauspost/compress/zstd"
 	"github.com/molecule-man/go-brrr"
@@ -90,13 +91,13 @@ type decodedBody struct {
 	raw    *body
 	r      io.Reader
 	err    error // what ended r
-	closed bool
+	closed atomic.Bool
 }
 
 var _ io.ReadCloser = (*decodedBody)(nil)
 
 func (d *decodedBody) Read(p []byte) (int, error) {
-	if d.closed {
+	if d.closed.Load() {
 		return d.raw.Read(p)
 	}
 	if d.err != nil {
@@ -124,7 +125,7 @@ func (d *decodedBody) Read(p []byte) (int, error) {
 
 // Close closes the body underneath. The decoders hold only memory.
 func (d *decodedBody) Close() error {
-	d.closed = true
+	d.closed.Store(true)
 	return d.raw.Close()
 }
 

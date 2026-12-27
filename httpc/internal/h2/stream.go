@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/0xConstant1/wiredin"
@@ -205,32 +206,36 @@ func (cl *call) read(p []byte) (int, error) {
 	}
 }
 
-// body is a response body. Every byte it hands out goes back to the server's windows.
+// body is a response body. Every byte it hands out goes back to the server's windows. Close
+// may run during a Read, so the first to set over ends the response, and only it.
 type body struct {
 	c      *Conn
 	cl     *call
 	resp   *wire.Response
 	stop   func() bool // stops the request context's cancellation
-	done   bool        // Read returned io.EOF or an error
-	closed bool
+	over   atomic.Bool // Read returned io.EOF or an error, or Close came first
+	closed atomic.Bool
 }
 
 var _ io.ReadCloser = (*body)(nil)
 
 func (b *body) Read(p []byte) (int, error) {
-	if b.closed {
+	if b.closed.Load() {
 		return 0, wire.ErrBodyClosed
 	}
 	n, err := b.cl.read(p)
 	if n > 0 {
 		b.c.do(opConsumed{cl: b.cl, n: n})
 	}
-	if err != nil && !b.done {
-		b.done = true
+	switch {
+	case err == nil:
+	case b.over.CompareAndSwap(false, true):
 		if err == io.EOF {
 			b.resp.Trailer = b.cl.trailer
 		}
 		b.finish()
+	case b.closed.Load():
+		err = wire.ErrBodyClosed
 	}
 	return n, err
 }
@@ -238,12 +243,10 @@ func (b *body) Read(p []byte) (int, error) {
 // Close returns unread bytes to the windows and resets a stream still receiving with
 // CANCEL.
 func (b *body) Close() error {
-	if b.closed {
+	if b.closed.Swap(true) {
 		return nil
 	}
-	b.closed = true
-	if !b.done {
-		b.done = true
+	if b.over.CompareAndSwap(false, true) {
 		b.c.do(opClose{cl: b.cl})
 		b.finish()
 	}
