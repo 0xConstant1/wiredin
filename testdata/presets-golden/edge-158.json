@@ -686,6 +686,163 @@
 				},
 				"refused_max": 2
 			}
+		},
+		"websocket": {
+			"headers": [
+				{
+					"name": "Host",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "Connection",
+					"value": "Upgrade",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Pragma",
+					"value": "no-cache",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Cache-Control",
+					"value": "no-cache",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "User-Agent",
+					"value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Upgrade",
+					"value": "websocket",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Origin",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "Sec-WebSocket-Version",
+					"value": "13",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Accept-Encoding",
+					"value": "gzip, deflate, br, zstd",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Accept-Language",
+					"value": "en-US,en;q=0.9",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Cookie",
+					"kind": "caller"
+				},
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "Sec-WebSocket-Key",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "Sec-WebSocket-Extensions",
+					"value": "permessage-deflate; client_max_window_bits",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Sec-WebSocket-Protocol",
+					"kind": "caller"
+				}
+			],
+			"h2": {
+				"headers": [
+					{
+						"name": "pragma",
+						"value": "no-cache",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "cache-control",
+						"value": "no-cache",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "user-agent",
+						"value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "origin",
+						"kind": "computed",
+						"pin": true
+					},
+					{
+						"name": "sec-websocket-version",
+						"value": "13",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "accept-encoding",
+						"value": "gzip, deflate, br, zstd",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "accept-language",
+						"value": "en-US,en;q=0.9",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "cookie",
+						"kind": "caller"
+					},
+					{
+						"kind": "caller"
+					},
+					{
+						"name": "sec-websocket-extensions",
+						"value": "permessage-deflate; client_max_window_bits",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "sec-websocket-protocol",
+						"kind": "caller"
+					}
+				],
+				"priority": {
+					"exclusive": true,
+					"weight": 146
+				},
+				"data_max": 16375,
+				"end_stream": true
+			},
+			"fragment_ring": 131000,
+			"fragment_above": 65536,
+			"close_timeout_ms": 60000,
+			"hangup_timeout_ms": 2000,
+			"on_fault": "reason"
 		}
 	}
 }

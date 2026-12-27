@@ -20,6 +20,8 @@ type (
 		Conn   connJSON    `json:"conn"`
 		Expect *expectJSON `json:"expect,omitempty"`
 
+		WebSocket *webSocketJSON `json:"websocket,omitempty"`
+
 		Spelling string `json:"spelling,omitempty"`
 	}
 
@@ -625,6 +627,9 @@ func httpToJSON(s HTTPStack) (httpJSON, error) {
 			Retry417:      e.Retry417,
 		}
 	}
+	if out.WebSocket, err = webSocketToJSON(s.WebSocket); err != nil {
+		return httpJSON{}, err
+	}
 	if s.H2 != nil {
 		if out.H2, err = h2ToJSON(s.H2); err != nil {
 			return httpJSON{}, err
@@ -882,6 +887,9 @@ func (in httpJSON) stack() (HTTPStack, error) {
 		if s.Expect.Timeout, err = duration(e.TimeoutMS, "expect timeout"); err != nil {
 			return s, err
 		}
+	}
+	if s.WebSocket, err = in.WebSocket.stack(); err != nil {
+		return s, err
 	}
 	s.Conn.CloseResets = in.Conn.CloseResets
 	if s.Conn.IdleCheck, err = _idleCheckNames.value(in.Conn.IdleCheck); err != nil {

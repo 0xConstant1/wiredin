@@ -126,6 +126,36 @@ func fullHTTPStack() HTTPStack {
 			Timeout: time.Second, Above: 1 << 20, BodyOnSuccess: true, Retry417: true,
 		},
 		Spelling: SpellingDotNet6,
+		WebSocket: &WebSocketStack{
+			Headers: HeaderTemplate{
+				{Name: "Host", Kind: FieldComputed, Pin: true},
+				{Kind: FieldCaller},
+				{Name: "Origin", Kind: FieldComputed, Pin: true},
+				{Name: "Sec-WebSocket-Key", Kind: FieldComputed, Pin: true},
+			},
+			H2: &WebSocketH2{
+				Headers:   HeaderTemplate{{Name: "origin", Kind: FieldComputed}, {Kind: FieldCaller}},
+				Priority:  &H2Priority{Exclusive: true, Weight: 146},
+				DataMax:   16375,
+				EndStream: true,
+				Remembers: true,
+
+				FaultEndsConn: true,
+			},
+			NoALPN:            true,
+			NoCertCompression: true,
+			FragmentRing:      131000,
+			FragmentAbove:     1 << 16,
+			HeaderApart:       1000,
+			WriteMax:          8192,
+			DeflateMin:        1024,
+			PongEvery:         30 * time.Second,
+			AppCloses:         true,
+			CloseTimeout:      time.Minute,
+			HangupTimeout:     time.Second,
+			OnFault:           FaultReason,
+			Ignores:           []WebSocketFault{FaultMasked, FaultUTF8},
+		},
 		Conn: ConnPolicy{
 			IdleTimeout:    time.Minute,
 			IdleCheck:      IdleOnRequest,
@@ -323,6 +353,51 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 			name: "negative refusal memory",
 			give: func(s *HTTPStack) { s.Conn.ForgetAfter = -1 },
 			want: "conn: negative refusal memory -1ns",
+		},
+		{
+			name: "negative websocket limit",
+			give: func(s *HTTPStack) { s.WebSocket.WriteMax = -1 },
+			want: "websocket: negative write limit -1",
+		},
+		{
+			name: "websocket fragments of no ring",
+			give: func(s *HTTPStack) { s.WebSocket.FragmentRing = 0 },
+			want: "websocket: fragments above 65536 octets of a ring of 0",
+		},
+		{
+			name: "websocket shrink check with a ring",
+			give: func(s *HTTPStack) { s.WebSocket.DeflateSmaller = true },
+			want: "websocket: DeflateSmaller with a fragment ring",
+		},
+		{
+			name: "negative websocket duration",
+			give: func(s *HTTPStack) { s.WebSocket.PongEvery = -1 },
+			want: "websocket: a negative duration",
+		},
+		{
+			name: "unknown websocket fault report",
+			give: func(s *HTTPStack) { s.WebSocket.OnFault = FaultReason + 1 },
+			want: "websocket: unknown fault report 3",
+		},
+		{
+			name: "unknown websocket fault",
+			give: func(s *HTTPStack) { s.WebSocket.Ignores[0] = FaultDeflate + 1 },
+			want: "websocket: unknown fault 11",
+		},
+		{
+			name: "websocket fault no client gets past",
+			give: func(s *HTTPStack) { s.WebSocket.Ignores[0] = FaultOpcode },
+			want: "websocket: fault 3 cannot be ignored",
+		},
+		{
+			name: "uppercase websocket h2 header",
+			give: func(s *HTTPStack) { s.WebSocket.H2.Headers[0].Name = "Origin" },
+			want: "websocket: h2 headers: ",
+		},
+		{
+			name: "negative websocket DATA limit",
+			give: func(s *HTTPStack) { s.WebSocket.H2.DataMax = -1 },
+			want: "websocket: h2: negative DATA limit -1",
 		},
 		{
 			name: "long keep-alive without a start",

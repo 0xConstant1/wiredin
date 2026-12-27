@@ -415,6 +415,57 @@
 			"timeout_ms": 1000,
 			"body_on_success": true
 		},
+		"websocket": {
+			"headers": [
+				{
+					"name": "Host",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "Connection",
+					"value": "Upgrade",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Upgrade",
+					"value": "websocket",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Sec-WebSocket-Key",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "Sec-WebSocket-Version",
+					"value": "13",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Sec-WebSocket-Protocol",
+					"kind": "caller"
+				},
+				{
+					"name": "Sec-WebSocket-Extensions",
+					"kind": "caller"
+				}
+			],
+			"no_alpn": true,
+			"pong_every_ms": 30000,
+			"app_closes": true,
+			"hangup_timeout_ms": 1000,
+			"on_fault": "code",
+			"ignores": [
+				"length"
+			]
+		},
 		"spelling": "dotnet"
 	}
 }

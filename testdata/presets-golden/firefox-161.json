@@ -614,6 +614,216 @@
 					"push"
 				]
 			}
+		},
+		"websocket": {
+			"headers": [
+				{
+					"name": "Host",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "User-Agent",
+					"value": "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Accept",
+					"value": "*/*",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Accept-Language",
+					"value": "en-US,en;q=0.9",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Accept-Encoding",
+					"value": "gzip, deflate, br, zstd",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"kind": "caller"
+				},
+				{
+					"name": "Sec-WebSocket-Version",
+					"value": "13",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Origin",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "Sec-WebSocket-Protocol",
+					"kind": "caller"
+				},
+				{
+					"name": "Sec-WebSocket-Extensions",
+					"value": "permessage-deflate",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Sec-WebSocket-Key",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "Connection",
+					"value": "Upgrade",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Cookie",
+					"kind": "caller"
+				},
+				{
+					"name": "Sec-Fetch-Dest",
+					"value": "empty",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Sec-Fetch-Mode",
+					"value": "websocket",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Sec-Fetch-Site",
+					"value": "same-origin",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Pragma",
+					"value": "no-cache",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Cache-Control",
+					"value": "no-cache",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Upgrade",
+					"value": "websocket",
+					"kind": "default",
+					"pin": true
+				}
+			],
+			"h2": {
+				"headers": [
+					{
+						"name": "user-agent",
+						"value": "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "accept",
+						"value": "*/*",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "accept-language",
+						"value": "en-US,en;q=0.9",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "accept-encoding",
+						"value": "gzip, deflate, br, zstd",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"kind": "caller"
+					},
+					{
+						"name": "sec-websocket-version",
+						"value": "13",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "origin",
+						"kind": "computed",
+						"pin": true
+					},
+					{
+						"name": "sec-websocket-protocol",
+						"kind": "caller"
+					},
+					{
+						"name": "sec-websocket-extensions",
+						"value": "permessage-deflate",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "cookie",
+						"kind": "caller"
+					},
+					{
+						"name": "sec-fetch-dest",
+						"value": "empty",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "sec-fetch-mode",
+						"value": "websocket",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "sec-fetch-site",
+						"value": "same-origin",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "pragma",
+						"value": "no-cache",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "cache-control",
+						"value": "no-cache",
+						"kind": "default",
+						"pin": true
+					}
+				],
+				"priority": {
+					"weight": 21
+				},
+				"data_max": 16000,
+				"remembers": true,
+				"fault_ends_conn": true
+			},
+			"no_cert_compression": true,
+			"header_apart": 1000,
+			"deflate_min": 1,
+			"deflate_smaller": true,
+			"close_timeout_ms": 20000,
+			"hangup_timeout_ms": 1000,
+			"ignores": [
+				"masked",
+				"close_code"
+			]
 		}
 	}
 }
