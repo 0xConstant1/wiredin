@@ -52,8 +52,7 @@ func ParseDeflate(offer, answer string) (*Deflate, error) {
 	for _, p := range params[1:] {
 		name, value, hasValue := strings.Cut(p, "=")
 		name = token(name)
-		bits, err := strconv.Atoi(strings.Trim(value, " \t\""))
-		window := err == nil && bits >= 8 && bits <= 15
+		bits, window := windowBits(value)
 		ok := !seen[name]
 		seen[name] = true
 		switch name {
@@ -76,6 +75,16 @@ func ParseDeflate(offer, answer string) (*Deflate, error) {
 		}
 	}
 	return d, nil
+}
+
+// windowBits reads a window size of 8 to 15 bits, without leading zeros (RFC 7692 7.1.2).
+func windowBits(s string) (int, bool) {
+	s = strings.Trim(s, " \t")
+	if len(s) > 1 && s[0] == '"' && s[len(s)-1] == '"' {
+		s = s[1 : len(s)-1]
+	}
+	bits, err := strconv.Atoi(s)
+	return bits, err == nil && bits >= 8 && bits <= 15 && s == strconv.Itoa(bits)
 }
 
 func token(s string) string { return strings.ToLower(strings.Trim(s, " \t")) }
@@ -121,33 +130,50 @@ func (c *compressor) add(p []byte, last bool) ([]byte, error) {
 type decompressor struct {
 	d      *Deflate
 	fr     io.ReadCloser
-	window []byte // the last octets of the messages before, when they carry over
+	window []byte // the last octets decompressed, which the next may refer to
 }
 
-// message decompresses one message, of at most limit octets when limit is not 0.
+// message decompresses one message, of at most limit octets when limit is not 0. It takes p,
+// whose spare capacity it may write to.
 func (d *decompressor) message(p []byte, limit int64) ([]byte, error) {
-	src := io.MultiReader(bytes.NewReader(p), strings.NewReader(_tail+_finalBlock))
-	if d.fr == nil {
-		d.fr = flate.NewReader(src)
-	} else if err := d.fr.(flate.Resetter).Reset(src, d.window); err != nil {
-		return nil, err
+	if d.d.ServerNoTakeover {
+		d.window = d.window[:0]
 	}
-	r := io.Reader(d.fr)
-	if limit > 0 {
-		r = io.LimitReader(r, limit+1)
-	}
-	out, err := io.ReadAll(r)
-	switch {
-	case err != nil:
-		return nil, err
-	case limit > 0 && int64(len(out)) > limit:
-		return nil, ErrTooBig
-	}
-	if !d.d.ServerNoTakeover {
-		d.window = append(d.window, out...)
-		if n := len(d.window); n > _window {
-			d.window = append(d.window[:0], d.window[n-_window:]...)
+	const end = _tail + _finalBlock
+	src := bytes.NewReader(append(p, end...))
+	out := []byte{}
+	// A block with BFINAL ends what the reader reads, but not the message (RFC 7692 7.2.1).
+	for {
+		if d.fr == nil {
+			d.fr = flate.NewReaderDict(src, d.window)
+		} else if err := d.fr.(flate.Resetter).Reset(src, d.window); err != nil {
+			return nil, err
+		}
+		r := io.Reader(d.fr)
+		if limit > 0 {
+			r = io.LimitReader(r, limit-int64(len(out))+1)
+		}
+		part, err := io.ReadAll(r)
+		if err != nil {
+			return nil, err
+		}
+		if len(out) == 0 {
+			out = part
+		} else {
+			out = append(out, part...)
+		}
+		if limit > 0 && int64(len(out)) > limit {
+			return nil, ErrTooBig
+		}
+		ended := src.Len() == 0 || src.Len() == len(end)
+		if !ended || !d.d.ServerNoTakeover {
+			d.window = append(d.window, part...)
+			if n := len(d.window); n > _window {
+				d.window = append(d.window[:0], d.window[n-_window:]...)
+			}
+		}
+		if ended {
+			return out, nil
 		}
 	}
-	return out, nil
 }

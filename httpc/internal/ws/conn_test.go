@@ -862,6 +862,9 @@ func TestParseDeflate(t *testing.T) {
 		{name: "unknown parameter", offer: offer, answer: "permessage-deflate; x=1", wantErr: true},
 		{name: "repeated", offer: offer, answer: "permessage-deflate; client_max_window_bits=9; client_max_window_bits=9", wantErr: true},
 		{name: "bits out of range", offer: offer, answer: "permessage-deflate; server_max_window_bits=16", wantErr: true},
+		{name: "bits with a leading zero", offer: offer, answer: "permessage-deflate; client_max_window_bits=010", wantErr: true},
+		{name: "bits with a sign", offer: offer, answer: "permessage-deflate; client_max_window_bits=+9", wantErr: true},
+		{name: "bits half quoted", offer: offer, answer: `permessage-deflate; client_max_window_bits="9`, wantErr: true},
 		{name: "bits missing", offer: offer, answer: "permessage-deflate; client_max_window_bits", wantErr: true},
 	}
 	for _, tt := range tests {
