@@ -126,6 +126,9 @@ func (c *compressor) add(p []byte, last bool) ([]byte, error) {
 	return bytes.TrimSuffix(c.out.Bytes(), []byte(_tail)), nil
 }
 
+// forget has the next message refer to none before it.
+func (c *compressor) forget() { c.fw.Reset(&c.out) }
+
 // decompressor decompresses the messages the server sends.
 type decompressor struct {
 	d      *Deflate

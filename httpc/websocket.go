@@ -234,6 +234,7 @@ func (c *Client) openH2(ctx context.Context, cn *conn2, o *opening) (*WebSocket,
 		Priority:  t.Priority,
 		DataMax:   t.DataMax,
 		EndStream: t.EndStream,
+		Resets:    t.Resets,
 	}
 	c.mu.Lock()
 	reused := cn.streams > 1

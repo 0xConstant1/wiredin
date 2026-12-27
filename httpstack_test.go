@@ -158,6 +158,8 @@ func fullHTTPStack() HTTPStack {
 			OnFault:           FaultReason,
 			UTF8AtOnce:        true,
 			BadCloseCodes:     []int{0, 1005},
+			CloseCodes:        []int{1000},
+			SilentFaults:      []WebSocketFault{FaultLength},
 			Ignores:           []WebSocketFault{FaultMasked, FaultUTF8},
 		},
 		Conn: ConnPolicy{
@@ -371,7 +373,7 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		{
 			name: "websocket shrink check with a ring",
 			give: func(s *HTTPStack) { s.WebSocket.DeflateSmaller = true },
-			want: "websocket: DeflateSmaller with a fragment ring",
+			want: "websocket: DeflateSmaller or DeflateShrinks with a fragment ring",
 		},
 		{
 			name: "negative websocket duration",
@@ -382,6 +384,16 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 			name: "websocket close code above 16 bits",
 			give: func(s *HTTPStack) { s.WebSocket.BadCloseCodes[0] = 1 << 16 },
 			want: "websocket: close code 65536 does not fit in a Close",
+		},
+		{
+			name: "unknown silent websocket fault",
+			give: func(s *HTTPStack) { s.WebSocket.SilentFaults = []WebSocketFault{0} },
+			want: "websocket: unknown fault 0",
+		},
+		{
+			name: "websocket stream both ended and reset",
+			give: func(s *HTTPStack) { s.WebSocket.H2.Resets = true },
+			want: "websocket: h2: a Close both ends the stream and leaves it to a reset",
 		},
 		{
 			name: "unknown websocket queue",
@@ -395,8 +407,8 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		},
 		{
 			name: "unknown websocket fault report",
-			give: func(s *HTTPStack) { s.WebSocket.OnFault = FaultReason + 1 },
-			want: "websocket: unknown fault report 3",
+			give: func(s *HTTPStack) { s.WebSocket.OnFault = FaultProtocol + 1 },
+			want: "websocket: unknown fault report 4",
 		},
 		{
 			name: "unknown websocket fault",

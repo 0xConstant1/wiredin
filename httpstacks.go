@@ -1084,6 +1084,7 @@ func safariHTTP() HTTPStack {
 				ConnErrorCauses: []ConnErrorCause{CausePreface, CausePush},
 			},
 		},
+		WebSocket: safariWebSocket(),
 	}
 }
 

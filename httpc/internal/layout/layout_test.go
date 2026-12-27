@@ -3,6 +3,7 @@ package layout
 import (
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/0xConstant1/wiredin"
@@ -622,5 +623,60 @@ func TestMergeAllocs(t *testing.T) {
 	})
 	if allocs != 0 {
 		t.Errorf("Merge allocates %v times with room in dst, want 0", allocs)
+	}
+}
+
+// TestSafariWebSocketOrder checks the four orders Safari 27.2 sent a WebSocket's headers in. Over
+// plain HTTP it sends no Sec-Fetch headers.
+func TestSafariWebSocketOrder(t *testing.T) {
+	s, _ := wiredin.HTTPStackByName("safari")
+	for _, tt := range []struct {
+		name            string
+		plain, protocol bool
+		want            string
+	}{
+		{
+			name: "wss",
+			want: "Origin Pragma Sec-Fetch-Site Sec-WebSocket-Version Sec-Fetch-Mode User-Agent " +
+				"Sec-WebSocket-Extensions Cache-Control Sec-Fetch-Dest Accept",
+		},
+		{
+			name: "wss with a subprotocol", protocol: true,
+			want: "Origin Pragma Sec-Fetch-Site Sec-WebSocket-Protocol Sec-WebSocket-Version " +
+				"Sec-Fetch-Mode User-Agent Sec-WebSocket-Extensions Cache-Control Sec-Fetch-Dest Accept",
+		},
+		{
+			name: "ws", plain: true,
+			want: "User-Agent Cache-Control Sec-WebSocket-Version Sec-WebSocket-Extensions Origin " +
+				"Pragma Accept",
+		},
+		{
+			name: "ws with a subprotocol", plain: true, protocol: true,
+			want: "Origin Pragma Sec-WebSocket-Protocol Sec-WebSocket-Version User-Agent " +
+				"Sec-WebSocket-Extensions Cache-Control Accept",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var tmpl wiredin.HeaderTemplate
+			for _, f := range s.WebSocket.Headers {
+				if !tt.plain || !strings.HasPrefix(f.Name, "Sec-Fetch-") {
+					tmpl = append(tmpl, f)
+				}
+			}
+			var caller []field
+			if tt.protocol {
+				caller = []field{{Name: "Sec-WebSocket-Protocol", Value: "chat"}}
+			}
+			var names []string
+			for _, f := range Merge(nil, tmpl, caller, []field{{Name: "Origin", Value: "o"}}) {
+				if f.Name == "Accept-Language" {
+					break
+				}
+				names = append(names, f.Name)
+			}
+			if got := strings.Join(names, " "); got != tt.want {
+				t.Errorf("headers = %s\nwant      %s", got, tt.want)
+			}
+		})
 	}
 }

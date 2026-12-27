@@ -14,13 +14,18 @@ type (
 		WriteMax          int              `json:"write_max,omitempty"`
 		DeflateMin        int              `json:"deflate_min,omitempty"`
 		DeflateSmaller    bool             `json:"deflate_smaller,omitempty"`
+		DeflateShrinks    bool             `json:"deflate_shrinks,omitempty"`
+		AnswerInPieces    bool             `json:"answer_in_pieces,omitempty"`
 		PongEveryMS       int64            `json:"pong_every_ms,omitempty"`
 		AppCloses         bool             `json:"app_closes,omitempty"`
 		CloseTimeoutMS    int64            `json:"close_timeout_ms,omitempty"`
 		HangupTimeoutMS   int64            `json:"hangup_timeout_ms,omitempty"`
 		OnFault           string           `json:"on_fault,omitempty"`
+		SilentFaults      []string         `json:"silent_faults,omitempty"`
 		UTF8AtOnce        bool             `json:"utf8_at_once,omitempty"`
 		BadCloseCodes     []int            `json:"bad_close_codes,omitempty"`
+		CloseCodes        []int            `json:"close_codes,omitempty"`
+		BadCodeUnanswered bool             `json:"bad_code_unanswered,omitempty"`
 		Ignores           []string         `json:"ignores,omitempty"`
 	}
 
@@ -29,6 +34,7 @@ type (
 		Priority      *priorityJSON `json:"priority,omitempty"`
 		DataMax       int           `json:"data_max,omitempty"`
 		EndStream     bool          `json:"end_stream,omitempty"`
+		Resets        bool          `json:"resets,omitempty"`
 		Remembers     bool          `json:"remembers,omitempty"`
 		FaultEndsConn bool          `json:"fault_ends_conn,omitempty"`
 	}
@@ -41,7 +47,7 @@ var (
 	}
 	_faultReportNames = enumNames[FaultReport]{
 		what: "fault report", first: FaultSilent,
-		names: []string{"silent", "code", "reason"},
+		names: []string{"silent", "code", "reason", "protocol"},
 	}
 	_faultNames = enumNames[WebSocketFault]{
 		what: "WebSocket fault", first: FaultMasked,
@@ -75,11 +81,18 @@ func webSocketToJSON(w *WebSocketStack) (*webSocketJSON, error) {
 		WriteMax:          w.WriteMax,
 		DeflateMin:        w.DeflateMin,
 		DeflateSmaller:    w.DeflateSmaller,
+		DeflateShrinks:    w.DeflateShrinks,
+		AnswerInPieces:    w.AnswerInPieces,
+		CloseCodes:        w.CloseCodes,
+		BadCodeUnanswered: w.BadCodeUnanswered,
 		AppCloses:         w.AppCloses,
 		OnFault:           _faultReportNames.name(w.OnFault),
 		UTF8AtOnce:        w.UTF8AtOnce,
 		BadCloseCodes:     w.BadCloseCodes,
 		Queue:             _queueNames.name(w.Queue),
+	}
+	for _, f := range w.SilentFaults {
+		out.SilentFaults = append(out.SilentFaults, _faultNames.name(f))
 	}
 	for _, f := range w.Ignores {
 		out.Ignores = append(out.Ignores, _faultNames.name(f))
@@ -90,6 +103,7 @@ func webSocketToJSON(w *WebSocketStack) (*webSocketJSON, error) {
 			Priority:      priorityToJSON(h.Priority),
 			DataMax:       h.DataMax,
 			EndStream:     h.EndStream,
+			Resets:        h.Resets,
 			Remembers:     h.Remembers,
 			FaultEndsConn: h.FaultEndsConn,
 		}
@@ -110,6 +124,10 @@ func (in *webSocketJSON) stack() (*WebSocketStack, error) {
 		WriteMax:          in.WriteMax,
 		DeflateMin:        in.DeflateMin,
 		DeflateSmaller:    in.DeflateSmaller,
+		DeflateShrinks:    in.DeflateShrinks,
+		AnswerInPieces:    in.AnswerInPieces,
+		CloseCodes:        in.CloseCodes,
+		BadCodeUnanswered: in.BadCodeUnanswered,
 		AppCloses:         in.AppCloses,
 		UTF8AtOnce:        in.UTF8AtOnce,
 		BadCloseCodes:     in.BadCloseCodes,
@@ -124,6 +142,13 @@ func (in *webSocketJSON) stack() (*WebSocketStack, error) {
 	if w.OnFault, err = _faultReportNames.value(in.OnFault); err != nil {
 		return nil, err
 	}
+	for _, name := range in.SilentFaults {
+		f, err := _faultNames.value(name)
+		if err != nil {
+			return nil, err
+		}
+		w.SilentFaults = append(w.SilentFaults, f)
+	}
 	for _, name := range in.Ignores {
 		f, err := _faultNames.value(name)
 		if err != nil {
@@ -136,6 +161,7 @@ func (in *webSocketJSON) stack() (*WebSocketStack, error) {
 			Priority:      h.Priority.priority(),
 			DataMax:       h.DataMax,
 			EndStream:     h.EndStream,
+			Resets:        h.Resets,
 			Remembers:     h.Remembers,
 			FaultEndsConn: h.FaultEndsConn,
 		}

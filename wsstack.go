@@ -49,6 +49,13 @@ type WebSocketStack struct {
 	// DeflateSmaller leaves a message uncompressed that would not shrink, when the server had the
 	// client compress each message on its own (Firefox).
 	DeflateSmaller bool
+	// DeflateShrinks is DeflateSmaller whatever the server had the client do. A message left
+	// uncompressed clears what the compressor may refer back to (Safari).
+	DeflateShrinks bool
+	// AnswerInPieces writes the frames that answer the server, or tell it of its fault, in
+	// pieces: the header, the mask, and the payload, with a Close's code apart from its reason
+	// over HTTP/1.1 (Safari). Over HTTP/2 each piece is a DATA frame.
+	AnswerInPieces bool
 	// PongEvery sends an empty Pong that answers nothing this often (.NET); 0 sends none.
 	PongEvery time.Duration
 
@@ -63,12 +70,20 @@ type WebSocketStack struct {
 	// OnFault is what the client tells a server that broke the protocol before it hangs up. Over
 	// HTTP/2 it only ends the stream, or the connection (WebSocketH2.FaultEndsConn).
 	OnFault FaultReport
+	// SilentFaults are the faults after which it hangs up without OnFault's Close (Safari).
+	SilentFaults []WebSocketFault
 	// UTF8AtOnce finds FaultUTF8 at the first octet that breaks an uncompressed text message
 	// (Chrome). False checks the message once it is whole.
 	UTF8AtOnce bool
 	// BadCloseCodes are the codes of a server's Close that are a FaultCloseCode. Any other is
 	// taken, and echoed unless AppCloses. nil: those RFC 6455 7.4 forbids.
 	BadCloseCodes []int
+	// CloseCodes are, in place of BadCloseCodes, the codes below 3000 that are not a fault; nor
+	// are 3000 to 4999 (Safari).
+	CloseCodes []int
+	// BadCodeUnanswered takes a Close whose code would be a fault as one without a code, and
+	// hangs up without answering it (Safari).
+	BadCodeUnanswered bool
 	// Ignores are the faults that do not end the WebSocket.
 	Ignores []WebSocketFault
 }
@@ -81,11 +96,14 @@ type WebSocketH2 struct {
 	// EndStream sets END_STREAM on the DATA frame of the client's Close (Chrome). False leaves
 	// the stream half open, and ends it with RST_STREAM(CANCEL) if the server does not.
 	EndStream bool
+	// Resets ends every stream with RST_STREAM(NO_ERROR), also one the server ended, and one
+	// that opened no WebSocket (Safari).
+	Resets bool
 	// Remembers opens a new HTTP/2 connection for a WebSocket to an origin that allowed them
 	// before (Firefox). False uses only one that is already open.
 	Remembers bool
 	// FaultEndsConn ends the whole connection, other streams included, when the server breaks
-	// the protocol (Firefox). False ends the stream with RST_STREAM(CANCEL).
+	// the protocol (Firefox). False ends the stream with RST_STREAM(CANCEL), or as Resets says.
 	FaultEndsConn bool
 }
 
@@ -102,9 +120,10 @@ const (
 type FaultReport int
 
 const (
-	FaultSilent FaultReport = iota // nothing (Firefox, OkHttp)
-	FaultCode                      // a Close with the RFC's code (.NET)
-	FaultReason                    // a Close with 1002 and Chrome's words for most faults
+	FaultSilent   FaultReport = iota // nothing (Firefox, OkHttp)
+	FaultCode                        // a Close with the RFC's code (.NET)
+	FaultReason                      // a Close with 1002 and Chrome's words for most faults
+	FaultProtocol                    // a Close with 1002, whatever the fault (Safari)
 )
 
 // WebSocketFault is a way for the server to break RFC 6455.
@@ -139,20 +158,25 @@ func (w *WebSocketStack) validate() error {
 		return fmt.Errorf("negative write limit %d", w.WriteMax)
 	case w.DeflateMin < 0:
 		return fmt.Errorf("negative least length to compress %d", w.DeflateMin)
-	case w.DeflateSmaller && w.FragmentRing > 0:
-		return errors.New("DeflateSmaller with a fragment ring, which sends before it knows")
+	case (w.DeflateSmaller || w.DeflateShrinks) && w.FragmentRing > 0:
+		return errors.New("DeflateSmaller or DeflateShrinks with a fragment ring, which sends before it knows")
 	case w.Queue < QueueNone || w.Queue > QueueHost:
 		return fmt.Errorf("unknown queue %d", w.Queue)
 	case w.QueueDelay > 0 && w.Queue == QueueNone:
 		return errors.New("a queue delay without a queue")
 	case w.PongEvery < 0, w.CloseTimeout < 0, w.HangupTimeout < 0, w.QueueDelay < 0:
 		return errors.New("a negative duration")
-	case w.OnFault < FaultSilent || w.OnFault > FaultReason:
+	case w.OnFault < FaultSilent || w.OnFault > FaultProtocol:
 		return fmt.Errorf("unknown fault report %d", w.OnFault)
 	}
-	for _, c := range w.BadCloseCodes {
+	for _, c := range slices.Concat(w.BadCloseCodes, w.CloseCodes) {
 		if c < 0 || c > math.MaxUint16 {
 			return fmt.Errorf("close code %d does not fit in a Close", c)
+		}
+	}
+	for _, f := range w.SilentFaults {
+		if f < FaultMasked || f > FaultDeflate {
+			return fmt.Errorf("unknown fault %d", f)
 		}
 	}
 	for _, f := range w.Ignores {
@@ -172,6 +196,9 @@ func (w *WebSocketStack) validate() error {
 	if w.H2.DataMax < 0 {
 		return fmt.Errorf("h2: negative DATA limit %d", w.H2.DataMax)
 	}
+	if w.H2.EndStream && w.H2.Resets {
+		return errors.New("h2: a Close both ends the stream and leaves it to a reset")
+	}
 	if err := w.H2.Headers.validate(true); err != nil {
 		return fmt.Errorf("h2 headers: %w", err)
 	}
@@ -186,6 +213,8 @@ func (w *WebSocketStack) clone() *WebSocketStack {
 	w.Headers = slices.Clone(w.Headers)
 	w.Ignores = slices.Clone(w.Ignores)
 	w.BadCloseCodes = slices.Clone(w.BadCloseCodes)
+	w.CloseCodes = slices.Clone(w.CloseCodes)
+	w.SilentFaults = slices.Clone(w.SilentFaults)
 	w.H2 = clonePtr(w.H2)
 	if w.H2 != nil {
 		w.H2.Headers = slices.Clone(w.H2.Headers)
@@ -327,6 +356,74 @@ func firefoxWebSocket() *WebSocketStack {
 		CloseTimeout:      20 * time.Second,
 		HangupTimeout:     time.Second,
 		Ignores:           []WebSocketFault{FaultMasked, FaultCloseCode},
+	}
+}
+
+// safariWebSocket is Safari 27.2's, on iOS, as the lab's page opened them on a phone
+// (lab/wsprobe/device.html).
+//
+// Safari opened a WebSocket on an open HTTP/2 connection whose server had enabled extended
+// CONNECT, and else on a connection of its own. Whether it opens an HTTP/2 connection for one to
+// an origin that allowed them before was not measured. Its headers leave in the dictionary's
+// order, as safariHTTP's do, set in one that gives all four orders the captures hold. Over plain HTTP it sent no Sec-Fetch headers and accepted gzip and
+// deflate alone.
+//
+// It writes a message whole, and an answer in pieces. It says 1002 to a server that breaks the
+// protocol, but nothing to one that writes a length in too many octets. It hung up on a Close
+// whose code it does not take, with no answer, and gave the page 1005 for it. It took 1000, 1001,
+// 1015, 3000 and 4999, and not 0, 999, 1004 to 1006, 1012, 1016, 2999 or 5000; the other codes
+// are those of Apple's NSURLSessionWebSocketTask.CloseCode, which agrees with all of these.
+//
+// Every message it left uncompressed would not have shrunk. That it goes by that, and what a
+// later message refers back to, is a guess.
+//
+// It waited 5.3 s for a Close, and hung up itself after it. It ended every HTTP/2 stream with
+// RST_STREAM(NO_ERROR), in one record with its answer to a Close, and as the only answer to a
+// broken rule.
+func safariWebSocket() *WebSocketStack {
+	hashed := func(f TemplateField) TemplateField {
+		f.Hashed = true
+		return f
+	}
+	value := func(name, v string) TemplateField {
+		return TemplateField{Name: name, Value: v, Kind: FieldDefault, Pin: true}
+	}
+	headers := HeaderTemplate{
+		{Name: "Host", Kind: FieldComputed, Pin: true},
+		{Kind: FieldCaller, Hashed: true},
+		hashed(TemplateField{Name: "Origin", Kind: FieldComputed, Pin: true}),
+		hashed(value("User-Agent", _safariUA)),
+		hashed(value("Pragma", "no-cache")),
+		hashed(value("Cache-Control", "no-cache")),
+		hashed(TemplateField{Name: "Sec-WebSocket-Protocol", Kind: FieldCaller}),
+		hashed(value("Sec-WebSocket-Version", "13")),
+		hashed(value("Sec-WebSocket-Extensions", "permessage-deflate")),
+		hashed(value("Sec-Fetch-Site", "same-origin")),
+		hashed(value("Sec-Fetch-Mode", "websocket")),
+		hashed(value("Sec-Fetch-Dest", "websocket")),
+		value("Accept", "*/*"),
+		value("Accept-Language", "en-US,en;q=0.9"),
+		value("Priority", "u=3, i"),
+		value("Accept-Encoding", "gzip, deflate, br, zstd"),
+		{Name: "Cookie", Kind: FieldCaller},
+	}
+	return &WebSocketStack{
+		Headers: append(slices.Clone(headers),
+			TemplateField{Name: "Sec-WebSocket-Key", Kind: FieldComputed, Pin: true},
+			value("Connection", "Upgrade"),
+			value("Upgrade", "websocket")),
+		H2:             &WebSocketH2{Headers: h2Template(headers), DataMax: 16374, Resets: true},
+		Queue:          QueuePort,
+		DeflateShrinks: true,
+		AnswerInPieces: true,
+		CloseTimeout:   5300 * time.Millisecond,
+		OnFault:        FaultProtocol,
+		SilentFaults:   []WebSocketFault{FaultLength},
+		UTF8AtOnce:     true,
+		CloseCodes: []int{
+			1000, 1001, 1002, 1003, 1007, 1008, 1009, 1010, 1011, 1015,
+		},
+		BadCodeUnanswered: true,
 	}
 }
 

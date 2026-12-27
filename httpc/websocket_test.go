@@ -39,7 +39,9 @@ type wsServer struct {
 	heads  []string   // of the upgrade requests over HTTP/1.1
 	fields [][]hpack.HeaderField
 	events []string // over HTTP/2: DATA lengths and stream ends
-	conns  int
+	// records are the events by the TLS record they came in.
+	records [][]string
+	conns   int
 }
 
 func (s *wsServer) note(f func()) {
@@ -133,7 +135,17 @@ func (s *wsServer) serveH2(conn net.Conn) {
 	if _, err := io.ReadFull(conn, make([]byte, len(http2.ClientPreface))); err != nil {
 		return
 	}
-	fr := http2.NewFramer(conn, conn)
+	fr := http2.NewFramer(conn, bufio.NewReaderSize(readFunc(func(p []byte) (int, error) {
+		s.note(func() { s.records = append(s.records, nil) })
+		return conn.Read(p) // at most a record
+	}), 1<<15))
+	event := func(ev string) {
+		s.note(func() {
+			s.events = append(s.events, ev)
+			last := &s.records[len(s.records)-1]
+			*last = append(*last, ev)
+		})
+	}
 	dec := hpack.NewDecoder(65536, nil)
 	if fr.WriteSettings(http2.Setting{ID: http2.SettingEnableConnectProtocol, Val: 1}) != nil {
 		return
@@ -169,14 +181,14 @@ func (s *wsServer) serveH2(conn net.Conn) {
 			})
 			streams[f.StreamID] = new(bytes.Buffer)
 		case *http2.RSTStreamFrame:
-			s.note(func() { s.events = append(s.events, "reset "+f.ErrCode.String()) })
+			event("reset " + f.ErrCode.String())
 		case *http2.DataFrame:
 			n := uint32(len(f.Data()))
 			ev := fmt.Sprint(n)
 			if f.StreamEnded() {
 				ev += " end"
 			}
-			s.note(func() { s.events = append(s.events, ev) })
+			event(ev)
 			if n > 0 {
 				_ = fr.WriteWindowUpdate(0, n)
 				if !f.StreamEnded() {
@@ -193,6 +205,9 @@ func (s *wsServer) serveH2(conn net.Conn) {
 				}
 				buf.Next(clientFrameLen(len(p)))
 				out := serverFrame(first, p)
+				if string(p) == "close" {
+					out = serverFrame(0x88, []byte("\x03\xe8bye"))
+				}
 				for len(out) > 16384 {
 					_ = fr.WriteData(f.StreamID, false, out[:16384])
 					out = out[16384:]
@@ -202,6 +217,10 @@ func (s *wsServer) serveH2(conn net.Conn) {
 		}
 	}
 }
+
+type readFunc func(p []byte) (int, error)
+
+func (f readFunc) Read(p []byte) (int, error) { return f(p) }
 
 func readClientFrame(br *bufio.Reader) (byte, []byte, error) {
 	var h [8]byte
@@ -292,6 +311,14 @@ func TestWebSocketH1(t *testing.T) {
 				"Sec-WebSocket-Version Origin Sec-WebSocket-Protocol Sec-WebSocket-Extensions " +
 				"Sec-WebSocket-Key Connection Cookie Sec-Fetch-Dest Sec-Fetch-Mode Sec-Fetch-Site " +
 				"Pragma Cache-Control Upgrade",
+		},
+		{
+			// The lab's page sent no X-App; the rest are in the order it did.
+			preset: "safari-27", wantALPN: []string{"http/1.1"}, origin: true,
+			wantNames: "Host Origin Pragma Sec-Fetch-Site Sec-WebSocket-Protocol " +
+				"Sec-WebSocket-Version X-App Sec-Fetch-Mode User-Agent Sec-WebSocket-Extensions " +
+				"Cache-Control Sec-Fetch-Dest Accept Accept-Language Priority Accept-Encoding Cookie " +
+				"Sec-WebSocket-Key Connection Upgrade",
 		},
 		{
 			preset: "okhttp-jvm-25", wantALPN: []string{"http/1.1"},
@@ -390,6 +417,11 @@ func TestWebSocketH2(t *testing.T) {
 			wantProtos: []Proto{ProtoHTTP11, ProtoH2, ProtoH2}, wantConns: 3,
 		},
 		{
+			name: "safari takes the open connection", preset: "safari-27",
+			steps: []step{request, websocket, websocket}, wantProtos: []Proto{ProtoH2, ProtoH2},
+			wantConns: 1,
+		},
+		{
 			name: "okhttp never", preset: "okhttp-jvm-25", steps: []step{request, websocket},
 			wantProtos: []Proto{ProtoHTTP11}, wantConns: 2,
 		},
@@ -453,6 +485,14 @@ func TestWebSocketH2Wire(t *testing.T) {
 				"sec-websocket-extensions sec-fetch-dest sec-fetch-mode sec-fetch-site pragma cache-control",
 			wantEvents: []string{"8", "16000", "16000", "8000", "8"},
 		},
+		{
+			preset: "safari-27",
+			wantFields: ":method=CONNECT :scheme=https :authority :path=/chat :protocol=websocket origin " +
+				"pragma sec-fetch-site sec-websocket-version=13 x-app sec-fetch-mode user-agent " +
+				"sec-websocket-extensions cache-control sec-fetch-dest accept accept-language priority " +
+				"accept-encoding",
+			wantEvents: []string{"16374", "16374", "7260", "8", "reset NO_ERROR"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.preset, func(t *testing.T) {
@@ -511,6 +551,7 @@ func TestWebSocketH2Fault(t *testing.T) {
 	}{
 		{preset: "chrome-158", wantEvents: []string{"11", "reset CANCEL"}, wantOther: true},
 		{preset: "firefox-161", wantEvents: []string{"11"}},
+		{preset: "safari-27", wantEvents: []string{"11", "reset NO_ERROR"}, wantOther: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.preset, func(t *testing.T) {
@@ -547,6 +588,34 @@ func TestWebSocketH2Fault(t *testing.T) {
 				t.Errorf("server saw %d connections, want 1", s.conns)
 			}
 		})
+	}
+}
+
+// TestWebSocketH2Answer checks that Safari's answer to a Close is cut into DATA frames that leave
+// in one TLS record with the end of the stream.
+func TestWebSocketH2Answer(t *testing.T) {
+	leakCheck(t)
+	s := &wsServer{h2: true}
+	u, trust := s.start(t)
+	c := newClient(t, preset(t, "safari-27", nil), trust)
+	do(t, c, get(t, "https"+strings.TrimPrefix(u, "wss")))
+	ws := dialWS(t, c, u)
+	if err := ws.Write(timeoutCtx(t), MessageText, []byte("close")); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ws.Read(timeoutCtx(t)); err == nil {
+		t.Fatal("Read returned a message, want the Close")
+	}
+	want := []string{"2", "4", "5", "reset NO_ERROR"}
+	eventually(t, "the answer", func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return len(s.events) == 1+len(want)
+	})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !slices.ContainsFunc(s.records, func(r []string) bool { return slices.Equal(r, want) }) {
+		t.Errorf("records = %q, want one of %q", s.records, want)
 	}
 }
 
