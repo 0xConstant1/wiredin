@@ -188,11 +188,11 @@ runs the real clients against servers that record everything they send.
   sizes are measured.
 - **Safari's TLS behaviour beyond the hello is unmeasured.** It uses BoringSSL's
   stack.
-- **Parts of Safari's WebSockets are a guess:** when it leaves a message uncompressed,
-  some of the close codes it takes, and whether it opens an HTTP/2 connection for one.
-  Over `ws://` the real one sends no `Sec-Fetch` headers and accepts only gzip and
-  deflate; the preset sends the same headers as over `wss://`. Like a browser's page,
-  Safari follows a redirect of the handshake; `DialWebSocket` returns it.
+- **Safari's WebSockets differ in places.** Whether it opens an HTTP/2 connection for
+  one is unmeasured; the preset does not. Over `ws://` the real one sends no `Sec-Fetch`
+  headers and accepts only gzip and deflate; the preset sends the same headers as over
+  `wss://`. Like a browser's page, Safari follows a redirect of the handshake;
+  `DialWebSocket` returns it.
 - **Parts of Safari's HTTP are a guess:** how it spells header names other than
   Accept, Authorization, Cache-Control and Content-Type, and when it slows its
   PINGs after HTTP_1_1_REQUIRED.

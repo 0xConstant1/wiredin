@@ -658,8 +658,9 @@ func TestUTF8Checker(t *testing.T) {
 // TestSafariCloseCodes checks which codes Safari 27.2 answers, and that it hangs up on the rest.
 func TestSafariCloseCodes(t *testing.T) {
 	for code, answered := range map[uint16]bool{
-		0: false, 999: false, 1000: true, 1001: true, 1004: false, 1006: false, 1012: false,
-		1015: true, 1016: false, 2999: false, 3000: true, 4999: true, 5000: false,
+		0: false, 999: false, 1000: true, 1001: true, 1002: true, 1003: true, 1004: false,
+		1005: false, 1006: false, 1007: true, 1008: true, 1009: true, 1010: true, 1011: true,
+		1012: false, 1013: false, 1014: false, 1015: true, 1016: false, 2999: false, 3000: true, 4999: true, 5000: false,
 	} {
 		t.Run(fmt.Sprint(code), func(t *testing.T) {
 			c, client, srv := open(t, stack(t, "safari"), nil)

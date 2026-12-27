@@ -370,12 +370,11 @@ func firefoxWebSocket() *WebSocketStack {
 //
 // It writes a message whole, and an answer in pieces. It says 1002 to a server that breaks the
 // protocol, but nothing to one that writes a length in too many octets. It hung up on a Close
-// whose code it does not take, with no answer, and gave the page 1005 for it. It took 1000, 1001,
-// 1015, 3000 and 4999, and not 0, 999, 1004 to 1006, 1012, 1016, 2999 or 5000; the other codes
-// are those of Apple's NSURLSessionWebSocketTask.CloseCode, which agrees with all of these.
+// whose code it does not take, with no answer, and gave the page 1005 for it. The codes it takes
+// below 3000 are those a server may send of Apple's NSURLSessionWebSocketTask.CloseCode.
 //
-// Every message it left uncompressed would not have shrunk. That it goes by that, and what a
-// later message refers back to, is a guess.
+// It compressed a message, text or binary, when that made it shorter, 16 octets of text to 15 but
+// not 15 to 15. After one it left alone, the next referred to nothing before it.
 //
 // It waited 5.3 s for a Close, and hung up itself after it. It ended every HTTP/2 stream with
 // RST_STREAM(NO_ERROR), in one record with its answer to a Close, and as the only answer to a

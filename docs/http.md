@@ -366,7 +366,8 @@ A `Read` given up leaves the WebSocket open. A `Write` given up halfway ends it.
 - A failed WebSocket is never opened again. That is up to your app.
 - Compressed messages hold other octets than the client's, as the compressor is not
   zlib. Against Chrome's they were often the same length or an octet shorter. A long,
-  repetitive message took Firefox 404 octets and wiredin 162.
+  repetitive message took Firefox 404 octets and wiredin 162. So a message that only just
+  shrinks may go out compressed where Safari sends it as it is, or the other way round.
 - Chrome ends a compressed text message at its first bad UTF-8 too. wiredin finds it once
   the message is whole.
 - libcurl answered only the last of several Pings that came together. The `curl-8.23`
