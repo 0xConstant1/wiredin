@@ -586,6 +586,8 @@ The end:
 | `CloseTimeout` | how long the server may take to answer a Close | no limit |
 | `HangupTimeout` | how long it may then take to end the connection | none, the client ends it |
 | `OnFault` | what a server that broke the protocol is told: `FaultSilent`, `FaultCode` for a Close with the RFC's code, `FaultReason` for one with Chrome's words | nothing |
+| `UTF8AtOnce` | finds bad UTF-8 at its first octet, unless compressed (Chrome) | once the message is whole |
+| `BadCloseCodes` | the server's close codes that are a fault; any other is taken and echoed (Chrome, Firefox) | those RFC 6455 forbids |
 | `Ignores` | faults that do not end the WebSocket: `FaultMasked`, `FaultLength`, `FaultUTF8`, `FaultCloseCode` | all do |
 
 ### WebSockets over HTTP/2

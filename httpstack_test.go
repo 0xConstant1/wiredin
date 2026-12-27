@@ -156,6 +156,8 @@ func fullHTTPStack() HTTPStack {
 			CloseTimeout:      time.Minute,
 			HangupTimeout:     time.Second,
 			OnFault:           FaultReason,
+			UTF8AtOnce:        true,
+			BadCloseCodes:     []int{0, 1005},
 			Ignores:           []WebSocketFault{FaultMasked, FaultUTF8},
 		},
 		Conn: ConnPolicy{
@@ -375,6 +377,11 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 			name: "negative websocket duration",
 			give: func(s *HTTPStack) { s.WebSocket.PongEvery = -1 },
 			want: "websocket: a negative duration",
+		},
+		{
+			name: "websocket close code above 16 bits",
+			give: func(s *HTTPStack) { s.WebSocket.BadCloseCodes[0] = 1 << 16 },
+			want: "websocket: close code 65536 does not fit in a Close",
 		},
 		{
 			name: "unknown websocket queue",

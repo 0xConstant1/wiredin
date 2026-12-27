@@ -17,6 +17,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"go.uber.org/goleak"
 
@@ -525,6 +526,19 @@ func TestFaults(t *testing.T) {
 			want: wants{"chrome": closing(1002, ""), "okhttp4": "", "dotnet": closing(1002, "")},
 		},
 	}
+	for _, first := range []string{"\xff", "\xf4\x90", "\xc3a", "ok \xe2\x82\xac\xed\xa0"} {
+		tests = append(tests, struct {
+			name  string
+			give  string
+			fault wiredin.WebSocketFault
+			want  wants
+		}{
+			// The frame says 100 octets, and the message is not over.
+			name: fmt.Sprintf("text broken by %q", first), give: "\x01\x64" + first,
+			fault: wiredin.FaultUTF8,
+			want:  wants{"chrome": closing(1002, "Invalid UTF-8 in text frame")},
+		})
+	}
 	for _, tt := range tests {
 		for name, want := range tt.want {
 			t.Run(tt.name+"/"+name, func(t *testing.T) {
@@ -553,6 +567,71 @@ func TestFaults(t *testing.T) {
 }
 
 // TestServerCloses checks the answer to the server's Close, and that Read reports it.
+// TestServerCloseCodes checks what becomes of odd codes, as Chrome 159 and Firefox 162 did.
+func TestServerCloseCodes(t *testing.T) {
+	const fault = "fault"
+	tests := []struct {
+		code            uint16
+		chrome, firefox string // the Close that answers it
+	}{
+		{0, closing(0, "why"), ""},
+		{999, closing(999, "why"), closing(999, "why")},
+		{1004, closing(1004, "why"), closing(1004, "why")},
+		{1005, fault, ""},
+		{1006, fault, ""},
+		{1015, fault, ""},
+		{2000, closing(2000, "why"), closing(2000, "why")},
+		{65535, closing(65535, "why"), closing(65535, "why")},
+	}
+	for _, tt := range tests {
+		for name, want := range map[string]string{"chrome": tt.chrome, "firefox": tt.firefox} {
+			t.Run(fmt.Sprintf("%d/%s", tt.code, name), func(t *testing.T) {
+				c, _, srv := open(t, stack(t, name), nil)
+				srv.send(frame(0x88, closing(tt.code, "why")))
+				_, _, err := c.Read(ctx(t))
+				wantCode := CloseCode(tt.code)
+				switch want {
+				case fault:
+					if _, ok := errors.AsType[*FaultError](err); !ok {
+						t.Fatalf("Read = %v, want a fault", err)
+					}
+					want = closing(1002, "")
+				case "":
+					wantCode = CloseNoStatus
+					fallthrough
+				default:
+					if ce, ok := errors.AsType[*CloseError](err); !ok || ce.Code != wantCode {
+						t.Fatalf("Read = %v, want code %d", err, wantCode)
+					}
+				}
+				if g := srv.next(); g.op != 8 || string(g.payload) != want {
+					t.Errorf("got %v %q, want a Close of %q", g, g.payload, want)
+				}
+			})
+		}
+	}
+}
+
+// TestUTF8Checker checks it against the whole text, cut anywhere.
+func TestUTF8Checker(t *testing.T) {
+	for _, s := range []string{"", "plain", "κόσμε €𝄞", "\U0010ffff", "a\xf4\x90\x80\x80", "\xed\xa0\x80", "\xc0\xaf", "\x80", "€\xff"} {
+		for i := range len(s) + 1 {
+			for j := i; j <= len(s); j++ {
+				var u utf8Checker
+				var err error
+				for _, p := range []string{s[:i], s[i:j], s[j:]} {
+					if err == nil {
+						_, err = u.Write([]byte(p))
+					}
+				}
+				if (err == nil) != utf8.ValidString(s) {
+					t.Errorf("%q cut at %d and %d: %v", s, i, j, err)
+				}
+			}
+		}
+	}
+}
+
 func TestServerCloses(t *testing.T) {
 	tests := []struct {
 		name, stack string

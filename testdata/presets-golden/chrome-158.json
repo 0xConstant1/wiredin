@@ -852,7 +852,13 @@
 			"fragment_above": 65536,
 			"close_timeout_ms": 60000,
 			"hangup_timeout_ms": 2000,
-			"on_fault": "reason"
+			"on_fault": "reason",
+			"utf8_at_once": true,
+			"bad_close_codes": [
+				1005,
+				1006,
+				1015
+			]
 		}
 	}
 }

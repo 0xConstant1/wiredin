@@ -487,7 +487,10 @@ func (c *Conn) run() {
 	fe, broken := errors.AsType[*FaultError](err)
 	switch {
 	case closed && !c.s.AppCloses:
-		payload, _ := closePayload(ce.Code, ce.Reason)
+		var payload []byte
+		if ce.Code != CloseNoStatus {
+			payload = append(binary.BigEndian.AppendUint16(nil, uint16(ce.Code)), ce.Reason...)
+		}
 		c.control(opClose, payload)
 	case broken:
 		if f, ok := c.rw.(Faulter); ok {
@@ -559,6 +562,7 @@ func (c *Conn) read() error {
 		typ      MessageType
 		deflated bool
 		msg      bytes.Buffer
+		text     utf8Checker // UTF8AtOnce's
 		inflate  = decompressor{d: c.deflate}
 	)
 	for {
@@ -595,13 +599,20 @@ func (c *Conn) read() error {
 		if h.op != opContinuation {
 			within, typ, deflated = true, MessageType(h.op), h.rsv&_deflated != 0
 			msg = bytes.Buffer{} // the last message has its octets
+			text = utf8Checker{}
 		}
 		limit := c.limit.Load()
 		if limit > 0 && h.length > uint64(limit)-min(uint64(limit), uint64(msg.Len())) {
 			return ErrTooBig
 		}
 		start := msg.Len()
-		if _, err := io.CopyN(&msg, c.br, int64(h.length)); err != nil {
+		dst := io.Writer(&msg)
+		if c.s.UTF8AtOnce && typ == Text && !deflated && !h.masked {
+			dst = io.MultiWriter(&msg, &text)
+		}
+		if _, err := io.CopyN(dst, c.br, int64(h.length)); errors.Is(err, errNotUTF8) {
+			return faulty(wiredin.FaultUTF8)
+		} else if err != nil {
 			return fmt.Errorf("read: %w", noEOF(err))
 		}
 		maskBytes(msg.Bytes()[start:], h.mask)
@@ -629,6 +640,33 @@ func (c *Conn) read() error {
 	}
 }
 
+var errNotUTF8 = errors.New("not UTF-8")
+
+// utf8Checker fails the Write that makes the octets so far impossible to go on as UTF-8.
+type utf8Checker struct{ cut []byte } // the start of a rune
+
+func (u *utf8Checker) Write(p []byte) (int, error) {
+	n := len(p)
+	if len(u.cut) > 0 {
+		p = append(u.cut, p...)
+	}
+	// A rune cut short is among the last three octets.
+	end := len(p)
+	for i := 1; i < utf8.UTFMax && i <= len(p); i++ {
+		if b := p[len(p)-i:]; utf8.RuneStart(b[0]) {
+			if !utf8.FullRune(b) {
+				end = len(p) - i
+			}
+			break
+		}
+	}
+	if !utf8.Valid(p[:end]) {
+		return 0, errNotUTF8
+	}
+	u.cut = append([]byte(nil), p[end:]...)
+	return n, nil
+}
+
 // serverClose reads the payload of the server's Close.
 func (c *Conn) serverClose(p []byte) error {
 	if len(p) == 0 {
@@ -636,7 +674,11 @@ func (c *Conn) serverClose(p []byte) error {
 	}
 	if len(p) > 1 {
 		code := CloseCode(binary.BigEndian.Uint16(p))
-		if code.onWire() && utf8.Valid(p[2:]) {
+		bad := !code.onWire()
+		if c.s.BadCloseCodes != nil {
+			bad = slices.Contains(c.s.BadCloseCodes, int(code))
+		}
+		if !bad && utf8.Valid(p[2:]) {
 			return &CloseError{Code: code, Reason: strings.Clone(string(p[2:]))}
 		}
 	}

@@ -19,6 +19,8 @@ type (
 		CloseTimeoutMS    int64            `json:"close_timeout_ms,omitempty"`
 		HangupTimeoutMS   int64            `json:"hangup_timeout_ms,omitempty"`
 		OnFault           string           `json:"on_fault,omitempty"`
+		UTF8AtOnce        bool             `json:"utf8_at_once,omitempty"`
+		BadCloseCodes     []int            `json:"bad_close_codes,omitempty"`
 		Ignores           []string         `json:"ignores,omitempty"`
 	}
 
@@ -75,6 +77,8 @@ func webSocketToJSON(w *WebSocketStack) (*webSocketJSON, error) {
 		DeflateSmaller:    w.DeflateSmaller,
 		AppCloses:         w.AppCloses,
 		OnFault:           _faultReportNames.name(w.OnFault),
+		UTF8AtOnce:        w.UTF8AtOnce,
+		BadCloseCodes:     w.BadCloseCodes,
 		Queue:             _queueNames.name(w.Queue),
 	}
 	for _, f := range w.Ignores {
@@ -107,6 +111,8 @@ func (in *webSocketJSON) stack() (*WebSocketStack, error) {
 		DeflateMin:        in.DeflateMin,
 		DeflateSmaller:    in.DeflateSmaller,
 		AppCloses:         in.AppCloses,
+		UTF8AtOnce:        in.UTF8AtOnce,
+		BadCloseCodes:     in.BadCloseCodes,
 	}
 	var err error
 	if w.Headers, err = templateFromJSON(in.Headers); err != nil {

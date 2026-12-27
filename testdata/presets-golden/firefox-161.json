@@ -821,6 +821,12 @@
 			"deflate_smaller": true,
 			"close_timeout_ms": 20000,
 			"hangup_timeout_ms": 1000,
+			"bad_close_codes": [
+				0,
+				1005,
+				1006,
+				1015
+			],
 			"ignores": [
 				"masked",
 				"close_code"

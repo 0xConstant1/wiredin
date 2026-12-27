@@ -3,6 +3,7 @@ package wiredin
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"time"
 )
@@ -62,6 +63,12 @@ type WebSocketStack struct {
 	// OnFault is what the client tells a server that broke the protocol before it hangs up. Over
 	// HTTP/2 it only ends the stream, or the connection (WebSocketH2.FaultEndsConn).
 	OnFault FaultReport
+	// UTF8AtOnce finds FaultUTF8 at the first octet that breaks an uncompressed text message
+	// (Chrome). False checks the message once it is whole.
+	UTF8AtOnce bool
+	// BadCloseCodes are the codes of a server's Close that are a FaultCloseCode. Any other is
+	// taken, and echoed unless AppCloses. nil: those RFC 6455 7.4 forbids.
+	BadCloseCodes []int
 	// Ignores are the faults that do not end the WebSocket.
 	Ignores []WebSocketFault
 }
@@ -143,6 +150,11 @@ func (w *WebSocketStack) validate() error {
 	case w.OnFault < FaultSilent || w.OnFault > FaultReason:
 		return fmt.Errorf("unknown fault report %d", w.OnFault)
 	}
+	for _, c := range w.BadCloseCodes {
+		if c < 0 || c > math.MaxUint16 {
+			return fmt.Errorf("close code %d does not fit in a Close", c)
+		}
+	}
 	for _, f := range w.Ignores {
 		switch {
 		case f < FaultMasked || f > FaultDeflate:
@@ -173,6 +185,7 @@ func (w *WebSocketStack) clone() *WebSocketStack {
 	}
 	w.Headers = slices.Clone(w.Headers)
 	w.Ignores = slices.Clone(w.Ignores)
+	w.BadCloseCodes = slices.Clone(w.BadCloseCodes)
 	w.H2 = clonePtr(w.H2)
 	if w.H2 != nil {
 		w.H2.Headers = slices.Clone(w.H2.Headers)
@@ -215,8 +228,10 @@ func chromeWebSocket() *WebSocketStack {
 			},
 			{Name: "Sec-WebSocket-Protocol", Kind: FieldCaller},
 		},
-		Queue:      QueuePort,
-		QueueDelay: 10 * time.Millisecond,
+		Queue:         QueuePort,
+		QueueDelay:    10 * time.Millisecond,
+		UTF8AtOnce:    true,
+		BadCloseCodes: []int{1005, 1006, 1015},
 		H2: &WebSocketH2{
 			Headers: HeaderTemplate{
 				{Name: "pragma", Value: "no-cache", Kind: FieldDefault, Pin: true},
@@ -279,7 +294,8 @@ func firefoxWebSocket() *WebSocketStack {
 			{Name: "Cache-Control", Value: "no-cache", Kind: FieldDefault, Pin: true},
 			{Name: "Upgrade", Value: "websocket", Kind: FieldDefault, Pin: true},
 		},
-		Queue: QueueHost,
+		Queue:         QueueHost,
+		BadCloseCodes: []int{0, 1005, 1006, 1015},
 		H2: &WebSocketH2{
 			Headers: HeaderTemplate{
 				{Name: "user-agent", Value: _firefoxUA, Kind: FieldDefault, Pin: true},
