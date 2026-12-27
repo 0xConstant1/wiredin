@@ -67,6 +67,7 @@ func TestBrowserStacks(t *testing.T) {
 			NoCloseNotify:        true,
 			FalseStart:           true,
 			RejectBrainpoolChain: true,
+			FullRecords:          true,
 		}},
 		{"NSS", NSS(), Stack{
 			Alerts:         AlertMap{FailureUnofferedSuite: 47},
@@ -76,6 +77,8 @@ func TestBrowserStacks(t *testing.T) {
 			Resumption:     ResumePerHostPort,
 			RenegAppData:   true,
 			FullRecords:    true,
+
+			NoTicketWithPSK: true,
 		}},
 	} {
 		if !reflect.DeepEqual(c.got, c.want) {

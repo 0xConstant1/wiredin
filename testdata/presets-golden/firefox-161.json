@@ -307,6 +307,7 @@
 		"TLS13Padding": 0,
 		"CloseUserCanceled": false,
 		"FullRecords": true,
+		"NoTicketWithPSK": true,
 		"Nagle": false,
 		"TicketLifetime": false
 	},

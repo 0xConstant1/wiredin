@@ -36,6 +36,28 @@ func TestResumeTLS13(t *testing.T) {
 	}
 }
 
+// TestResumedTicketExtension checks that Firefox's hello drops session_ticket where it offers a
+// TLS 1.3 session, and that Chrome's keeps it, as in the lab.
+func TestResumedTicketExtension(t *testing.T) {
+	for name, want := range map[string]bool{"firefox-161": false, "chrome-158": true} {
+		prof, err := Preset(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := testpeer.Start(t, nil)
+		if !resumes(t, p, tls.NewLRUClientSessionCache(4), prof) {
+			t.Errorf("%s: second connection did not resume", name)
+		}
+		hellos := p.Hellos()
+		if !slices.Contains(hellos[0].Extensions, 35) {
+			t.Errorf("%s: the first hello has no session_ticket", name)
+		}
+		if got := slices.Contains(hellos[1].Extensions, 35); got != want {
+			t.Errorf("%s: the resumed hello has session_ticket %v, want %v", name, got, want)
+		}
+	}
+}
+
 func TestResumeTLS12(t *testing.T) {
 	p := testpeer.Start(t, nil)
 	prof := testProfile(func() *ClientHelloSpec { return testSpec(tls.VersionTLS12) })

@@ -29,6 +29,10 @@ func (u *uState) marshal(m *clientHelloMsg, echInner bool) ([]byte, error) {
 			continue
 		case *CookieExtension:
 			hasCookie = true
+		case *SessionTicketExtension:
+			if u.stack.NoTicketWithPSK && len(m.pskIdentities) > 0 {
+				continue
+			}
 		case *PreSharedKeyExtension:
 			if !hasCookie {
 				renderCookie(&eb, m)
