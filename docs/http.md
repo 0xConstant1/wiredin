@@ -287,6 +287,7 @@ What the profile decides:
 |---|---|
 | the hello | Chrome, Firefox and OkHttp offer `http/1.1` alone, .NET and curl no protocol |
 | the headers | their order, and whether compression is offered |
+| how many open at once | Chrome and Firefox open one at a time to a host, so the next waits for the server's answer |
 | the connection | one of its own, or a stream of an HTTP/2 connection for Chrome and Firefox where the server allows it (RFC 8441) |
 | the frames | where Chrome cuts a long message, what is compressed, what shares a TLS record |
 | the close | how long the client waits for the server, and what it says to one that breaks the protocol |
@@ -363,6 +364,8 @@ A `Read` given up leaves the WebSocket open. A `Write` given up halfway ends it.
 - Compressed messages are mostly as long as the client's, but not always. The
   compressor is not zlib.
 - Chrome cuts long messages elsewhere when it is busy.
+- Browsers queue by the server's address, wiredin by its name. Two names of one server
+  open at once.
 - wiredin always checks the server's handshake. .NET and curl let some mistakes in it
   pass.
 - Firefox leaves an HTTP/2 stream open whose handshake it did not like. wiredin

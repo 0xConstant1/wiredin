@@ -48,10 +48,12 @@ type Client struct {
 	// decompress has responses decode their Content-Encoding.
 	decompress bool
 
-	mu     sync.Mutex
-	pools  map[poolKey]*pool
-	closed bool
-	seq    uint64 // connections opened; each connection takes the next number
+	mu    sync.Mutex
+	pools map[poolKey]*pool
+	// opening is which WebSockets are opening, by WebSocketStack.Queue; nil until one does.
+	opening map[poolKey]*opens
+	closed  bool
+	seq     uint64 // connections opened; each connection takes the next number
 	// sweptAt is when a request last checked the pools (ConnPolicy.IdleCheckEvery).
 	sweptAt time.Time
 }

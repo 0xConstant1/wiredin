@@ -24,6 +24,11 @@ type WebSocketStack struct {
 	NoALPN bool
 	// NoCertCompression leaves compress_certificate out of that hello (Firefox).
 	NoCertCompression bool
+	// Queue is which WebSockets with a connection of their own wait while another is opening, as
+	// RFC 6455 4.1 asks. It goes by the host's name or pinned addresses, and by the proxy.
+	Queue WebSocketQueue
+	// QueueDelay is how long after one opened, or failed to, the next starts (Chrome).
+	QueueDelay time.Duration
 
 	// FragmentRing cuts messages into frames where a ring buffer of this many octets, which
 	// holds every message in turn, wraps around (Chrome); 0 never does.
@@ -77,6 +82,15 @@ type WebSocketH2 struct {
 	FaultEndsConn bool
 }
 
+// WebSocketQueue is which WebSockets open one at a time.
+type WebSocketQueue int
+
+const (
+	QueueNone WebSocketQueue = iota // none, all open at once
+	QueuePort                       // those to one host and port (Chrome)
+	QueueHost                       // those to one host, whatever the port (Firefox)
+)
+
 // FaultReport is what the client sends when it finds the server broke RFC 6455.
 type FaultReport int
 
@@ -120,7 +134,11 @@ func (w *WebSocketStack) validate() error {
 		return fmt.Errorf("negative least length to compress %d", w.DeflateMin)
 	case w.DeflateSmaller && w.FragmentRing > 0:
 		return errors.New("DeflateSmaller with a fragment ring, which sends before it knows")
-	case w.PongEvery < 0, w.CloseTimeout < 0, w.HangupTimeout < 0:
+	case w.Queue < QueueNone || w.Queue > QueueHost:
+		return fmt.Errorf("unknown queue %d", w.Queue)
+	case w.QueueDelay > 0 && w.Queue == QueueNone:
+		return errors.New("a queue delay without a queue")
+	case w.PongEvery < 0, w.CloseTimeout < 0, w.HangupTimeout < 0, w.QueueDelay < 0:
 		return errors.New("a negative duration")
 	case w.OnFault < FaultSilent || w.OnFault > FaultReason:
 		return fmt.Errorf("unknown fault report %d", w.OnFault)
@@ -197,6 +215,8 @@ func chromeWebSocket() *WebSocketStack {
 			},
 			{Name: "Sec-WebSocket-Protocol", Kind: FieldCaller},
 		},
+		Queue:      QueuePort,
+		QueueDelay: 10 * time.Millisecond,
 		H2: &WebSocketH2{
 			Headers: HeaderTemplate{
 				{Name: "pragma", Value: "no-cache", Kind: FieldDefault, Pin: true},
@@ -259,6 +279,7 @@ func firefoxWebSocket() *WebSocketStack {
 			{Name: "Cache-Control", Value: "no-cache", Kind: FieldDefault, Pin: true},
 			{Name: "Upgrade", Value: "websocket", Kind: FieldDefault, Pin: true},
 		},
+		Queue: QueueHost,
 		H2: &WebSocketH2{
 			Headers: HeaderTemplate{
 				{Name: "user-agent", Value: _firefoxUA, Kind: FieldDefault, Pin: true},

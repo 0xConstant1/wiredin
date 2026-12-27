@@ -6,6 +6,8 @@ type (
 		H2                *webSocketH2JSON `json:"h2,omitempty"`
 		NoALPN            bool             `json:"no_alpn,omitempty"`
 		NoCertCompression bool             `json:"no_cert_compression,omitempty"`
+		Queue             string           `json:"queue,omitempty"`
+		QueueDelayMS      int64            `json:"queue_delay_ms,omitempty"`
 		FragmentRing      int              `json:"fragment_ring,omitempty"`
 		FragmentAbove     int              `json:"fragment_above,omitempty"`
 		HeaderApart       int              `json:"header_apart,omitempty"`
@@ -31,6 +33,10 @@ type (
 )
 
 var (
+	_queueNames = enumNames[WebSocketQueue]{
+		what: "WebSocket queue", first: QueueNone,
+		names: []string{"none", "port", "host"},
+	}
 	_faultReportNames = enumNames[FaultReport]{
 		what: "fault report", first: FaultSilent,
 		names: []string{"silent", "code", "reason"},
@@ -46,6 +52,7 @@ var (
 
 func webSocketDurations(w *WebSocketStack, j *webSocketJSON) []durationField {
 	return []durationField{
+		{"websocket queue delay", &w.QueueDelay, &j.QueueDelayMS},
 		{"websocket pong interval", &w.PongEvery, &j.PongEveryMS},
 		{"websocket close timeout", &w.CloseTimeout, &j.CloseTimeoutMS},
 		{"websocket hangup timeout", &w.HangupTimeout, &j.HangupTimeoutMS},
@@ -68,6 +75,7 @@ func webSocketToJSON(w *WebSocketStack) (*webSocketJSON, error) {
 		DeflateSmaller:    w.DeflateSmaller,
 		AppCloses:         w.AppCloses,
 		OnFault:           _faultReportNames.name(w.OnFault),
+		Queue:             _queueNames.name(w.Queue),
 	}
 	for _, f := range w.Ignores {
 		out.Ignores = append(out.Ignores, _faultNames.name(f))
@@ -102,6 +110,9 @@ func (in *webSocketJSON) stack() (*WebSocketStack, error) {
 	}
 	var err error
 	if w.Headers, err = templateFromJSON(in.Headers); err != nil {
+		return nil, err
+	}
+	if w.Queue, err = _queueNames.value(in.Queue); err != nil {
 		return nil, err
 	}
 	if w.OnFault, err = _faultReportNames.value(in.OnFault); err != nil {

@@ -144,6 +144,8 @@ func fullHTTPStack() HTTPStack {
 			},
 			NoALPN:            true,
 			NoCertCompression: true,
+			Queue:             QueueHost,
+			QueueDelay:        10 * time.Millisecond,
 			FragmentRing:      131000,
 			FragmentAbove:     1 << 16,
 			HeaderApart:       1000,
@@ -373,6 +375,16 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 			name: "negative websocket duration",
 			give: func(s *HTTPStack) { s.WebSocket.PongEvery = -1 },
 			want: "websocket: a negative duration",
+		},
+		{
+			name: "unknown websocket queue",
+			give: func(s *HTTPStack) { s.WebSocket.Queue = QueueHost + 1 },
+			want: "websocket: unknown queue 3",
+		},
+		{
+			name: "websocket queue delay without a queue",
+			give: func(s *HTTPStack) { s.WebSocket.Queue = QueueNone },
+			want: "websocket: a queue delay without a queue",
 		},
 		{
 			name: "unknown websocket fault report",

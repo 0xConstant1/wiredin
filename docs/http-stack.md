@@ -563,6 +563,8 @@ The opening request:
 | `H2` | [over HTTP/2](#websockets-over-http2) | never |
 | `NoALPN` | the hello offers no protocol (.NET, curl) | `http/1.1` alone |
 | `NoCertCompression` | the hello lacks compress_certificate (Firefox) | as in other hellos |
+| `Queue` | opens one at a time: `QueuePort` to each host and port (Chrome), `QueueHost` to each host (Firefox) | all at once |
+| `QueueDelay` | the wait before the next one (Chrome) | none |
 
 Messages:
 

@@ -599,6 +599,10 @@ func TestWebSocketRefused(t *testing.T) {
 			wantReason: "no Upgrade: websocket", wantStatus: 101,
 		},
 		{
+			name: "two upgrades", answer: replace("WebSocket\r\n", "WebSocket, x\r\n"),
+			wantReason: "no Upgrade: websocket", wantStatus: 101,
+		},
+		{
 			name: "no connection", answer: replace("Connection: upgrade\r\n", ""),
 			wantReason: "no Connection: Upgrade", wantStatus: 101,
 		},
@@ -639,6 +643,109 @@ func TestWebSocketRefused(t *testing.T) {
 					tt.wantStatus, tt.wantBody)
 			}
 		})
+	}
+}
+
+// TestWebSocketQueue checks how many WebSockets open at once, as Chrome 159 and Firefox 162 did.
+func TestWebSocketQueue(t *testing.T) {
+	tests := []struct {
+		name, preset string
+		ports        int // that the three WebSockets go to
+		want         int // the most that open at once
+	}{
+		{name: "chrome", preset: "chrome-158", ports: 1, want: 1},
+		{name: "chrome, a port each", preset: "chrome-158", ports: 3, want: 3},
+		{name: "firefox, a port each", preset: "firefox-161", ports: 3, want: 1},
+		{name: "okhttp", preset: "okhttp-jvm-25", ports: 1, want: 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			leakCheck(t)
+			var (
+				mu        sync.Mutex
+				now, most int
+				full      = make(chan struct{})
+			)
+			answer := func(head string) string {
+				mu.Lock()
+				now++
+				most = max(most, now)
+				if now == tt.want {
+					select {
+					case <-full:
+					default:
+						close(full)
+					}
+				}
+				mu.Unlock()
+				select {
+				case <-full:
+				case <-time.After(5 * time.Second):
+				}
+				time.Sleep(50 * time.Millisecond) // for one too many to come
+				mu.Lock()
+				now--
+				mu.Unlock()
+				return head
+			}
+			var urls []string
+			for range tt.ports {
+				s := &wsServer{answer: answer, noTLS: true}
+				u, _ := s.start(t)
+				urls = append(urls, u)
+			}
+			c := newClient(t, preset(t, tt.preset, nil))
+			var wg sync.WaitGroup
+			for i := range 3 {
+				wg.Go(func() {
+					ws, err := c.DialWebSocket(timeoutCtx(t), &Request{URL: mustURL(t, urls[i%tt.ports])})
+					if err != nil {
+						t.Errorf("DialWebSocket: %v", err)
+						return
+					}
+					ws.CloseNow()
+				})
+			}
+			wg.Wait()
+			if most != tt.want {
+				t.Errorf("%d opened at once, want %d", most, tt.want)
+			}
+		})
+	}
+}
+
+// TestWebSocketQueueContext checks that a WebSocket whose context ends leaves the queue.
+func TestWebSocketQueueContext(t *testing.T) {
+	leakCheck(t)
+	arrived, answer := make(chan struct{}, 2), make(chan struct{})
+	s := &wsServer{noTLS: true, answer: func(head string) string {
+		arrived <- struct{}{}
+		<-answer
+		return head
+	}}
+	u, _ := s.start(t)
+	c := newClient(t, preset(t, "chrome-158", nil))
+	dial := func(ctx context.Context) error {
+		ws, err := c.DialWebSocket(ctx, &Request{URL: mustURL(t, u)})
+		if err == nil {
+			ws.CloseNow()
+		}
+		return err
+	}
+	first := make(chan error, 1)
+	go func() { first <- dial(timeoutCtx(t)) }()
+	<-arrived
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	if err := dial(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("DialWebSocket in the queue = %v, want the context's end", err)
+	}
+	close(answer)
+	if err := <-first; err != nil {
+		t.Errorf("the first DialWebSocket: %v", err)
+	}
+	if err := dial(timeoutCtx(t)); err != nil {
+		t.Errorf("DialWebSocket after it: %v", err)
 	}
 }
 

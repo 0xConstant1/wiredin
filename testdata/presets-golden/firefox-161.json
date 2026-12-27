@@ -815,6 +815,7 @@
 				"fault_ends_conn": true
 			},
 			"no_cert_compression": true,
+			"queue": "host",
 			"header_apart": 1000,
 			"deflate_min": 1,
 			"deflate_smaller": true,

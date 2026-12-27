@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/0xConstant1/wiredin"
 	"github.com/0xConstant1/wiredin/httpc/internal/h1"
@@ -261,8 +262,67 @@ func (c *Client) openH2(ctx context.Context, cn *conn2, o *opening) (*WebSocket,
 	return c.accept(st, resp, reused, o)
 }
 
+// opens lets the WebSockets of one queue open one at a time.
+type opens struct {
+	sem   chan struct{} // held by the one that is opening
+	users int           // who holds or waits for sem; the client's lock guards it
+}
+
+// queue waits until no other WebSocket of rt's queue is opening, and returns what lets the next
+// one start.
+func (c *Client) queue(ctx context.Context, rt route) (next func(), rerr *RequestError) {
+	s := c.profile.HTTP.WebSocket
+	if s.Queue == wiredin.QueueNone {
+		return func() {}, nil
+	}
+	k := poolKey{addr: rt.addr, proxy: rt.key.proxy, addrs: rt.key.addrs}
+	if s.Queue == wiredin.QueueHost {
+		k.addr = rt.host
+	}
+	c.mu.Lock()
+	q := c.opening[k]
+	if q == nil {
+		q = &opens{sem: make(chan struct{}, 1)}
+		if c.opening == nil {
+			c.opening = make(map[poolKey]*opens)
+		}
+		c.opening[k] = q
+	}
+	q.users++
+	c.mu.Unlock()
+	leave := func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if q.users--; q.users == 0 {
+			delete(c.opening, k)
+		}
+	}
+	select {
+	case q.sem <- struct{}{}:
+	case <-ctx.Done():
+		leave()
+		return nil, &RequestError{Err: ctx.Err()}
+	}
+	release := func() {
+		<-q.sem
+		leave()
+	}
+	return func() {
+		if s.QueueDelay > 0 {
+			time.AfterFunc(s.QueueDelay, release)
+			return
+		}
+		release()
+	}, nil
+}
+
 // openH1 opens a WebSocket on a new connection.
 func (c *Client) openH1(ctx context.Context, rt route, o *opening) (*WebSocket, error) {
+	next, rerr := c.queue(ctx, rt)
+	if rerr != nil {
+		return nil, rerr
+	}
+	defer next()
 	offer := wiredin.RefusalH1Only
 	if o.s.NoALPN {
 		offer = wiredin.RefusalNoALPN
@@ -305,7 +365,7 @@ func (c *Client) openH1(ctx context.Context, rt route, o *opening) (*WebSocket, 
 	switch {
 	case !ok:
 		reason = fmt.Sprintf("status %d", wr.StatusCode)
-	case !layout.HasToken(wr.Header, "Upgrade", "websocket"):
+	case !strings.EqualFold(joined(wr.Header, "Upgrade"), "websocket"):
 		reason = "no Upgrade: websocket"
 	case !layout.HasToken(wr.Header, "Connection", "Upgrade"):
 		reason = "no Connection: Upgrade"
