@@ -94,6 +94,7 @@ type heldHeaders struct {
 	id     uint32
 	fields []wiredin.HeaderField
 	end    bool
+	prio   *wiredin.H2Priority // the request's own, or nil
 }
 
 // probe is the RTT probe of H2Stack.Ping.
@@ -154,6 +155,7 @@ type machine struct {
 	peerWindow     int64 // the server's SETTINGS_INITIAL_WINDOW_SIZE
 	peerMaxFrame   uint32
 	peerMaxStreams uint32
+	peerConnect    bool // SETTINGS_ENABLE_CONNECT_PROTOCOL (RFC 8441)
 
 	sendWindow    int64 // the connection's
 	recvAvail     int64 // what the server may still send on the connection
@@ -435,6 +437,10 @@ func (m *machine) open(now time.Time, req *wire.Request) (uint32, error) {
 	id := m.nextID
 	m.nextID += 2
 	end := req.Body == nil || m.stack.EmptyBodyInHeaders && req.ContentLength == 0
+	var prio *wiredin.H2Priority
+	if req.Tunnel != nil {
+		end, prio = false, req.Tunnel.Priority
+	}
 	m.fields = m.appendFields(m.fields[:0], req)
 	start := len(m.held) == 0 && m.canStart()
 	s := &stream{
@@ -446,9 +452,11 @@ func (m *machine) open(now time.Time, req *wire.Request) (uint32, error) {
 	}
 	m.streams[id] = s
 	if start {
-		m.writeHeaders(id, s, m.fields, end)
+		m.writeHeaders(id, s, m.fields, end, prio)
 	} else {
-		m.held = append(m.held, heldHeaders{id: id, fields: slices.Clone(m.fields), end: end})
+		m.held = append(m.held, heldHeaders{
+			id: id, fields: slices.Clone(m.fields), end: end, prio: prio,
+		})
 	}
 	m.after(now)
 	m.requestPing(now)
@@ -475,8 +483,7 @@ func (m *machine) requestPing(now time.Time) {
 // HEADERS wait for nothing.
 func (m *machine) openAlone(now time.Time, req *wire.Request) (uint32, error) {
 	id, err := m.open(now, req)
-	m.lazyEnd = 0
-	m.cut()
+	m.push()
 	return id, err
 }
 
@@ -579,6 +586,29 @@ func (m *machine) reset(now time.Time, id uint32, code wire.ErrCode) {
 	m.remove(now, id)
 	m.emit(streamClosed{id: id})
 	m.after(now)
+}
+
+// serverEnded reports whether the server ended its half of stream id.
+func (m *machine) serverEnded(id uint32) bool {
+	s := m.streams[id]
+	return s != nil && s.recv == recvDone
+}
+
+// forget ends stream id with no frame, where the server ended its half and the client leaves
+// its own open.
+func (m *machine) forget(now time.Time, id uint32) {
+	if m.phase == phaseClosed || m.streams[id] == nil {
+		return
+	}
+	m.remove(now, id)
+	m.emit(streamClosed{id: id})
+	m.after(now)
+}
+
+// push ends the current socket write even where its last frame would wait for more.
+func (m *machine) push() {
+	m.lazyEnd = 0
+	m.cut()
 }
 
 // onFrame applies one frame from the server.
@@ -694,6 +724,8 @@ func (m *machine) onSettings(in inSettings) {
 		case wiredin.SettingMaxConcurrentStreams:
 			m.peerMaxStreams = s.Value
 			limited = true
+		case wiredin.SettingEnableConnectProtocol:
+			m.peerConnect = s.Value == 1
 		}
 	}
 	if m.phase == phasePreface {
@@ -1153,7 +1185,7 @@ func (m *machine) after(now time.Time) {
 	for len(m.held) > 0 && m.canStart() {
 		h := m.held[0]
 		m.held = m.held[1:]
-		m.writeHeaders(h.id, m.streams[h.id], h.fields, h.end)
+		m.writeHeaders(h.id, m.streams[h.id], h.fields, h.end, h.prio)
 		m.emit(sendCredit{id: h.id})
 		m.cut()
 	}
@@ -1177,11 +1209,15 @@ func (m *machine) canStart() bool {
 }
 
 // priority returns the priority data stream id's HEADERS carry, or nil for none.
-func (m *machine) priority(id uint32) *wiredin.H2Priority {
-	if !m.stack.PriorityChain {
-		return m.stack.Priority
+// own is the request's own, which takes the place of the stack's.
+func (m *machine) priority(id uint32, own *wiredin.H2Priority) *wiredin.H2Priority {
+	if own == nil {
+		own = m.stack.Priority
 	}
-	p := *m.stack.Priority
+	if own == nil || !m.stack.PriorityChain {
+		return own
+	}
+	p := *own
 	newest := uint32(0)
 	for open, s := range m.streams {
 		if open != id && s.send != sendHeld {
@@ -1196,7 +1232,9 @@ func (m *machine) priority(id uint32) *wiredin.H2Priority {
 
 // writeHeaders encodes a stream's block and writes it as HEADERS and CONTINUATIONs, none
 // above the server's max frame size.
-func (m *machine) writeHeaders(id uint32, s *stream, fields []wiredin.HeaderField, end bool) {
+func (m *machine) writeHeaders(
+	id uint32, s *stream, fields []wiredin.HeaderField, end bool, own *wiredin.H2Priority,
+) {
 	s.send = sendBody
 	if end {
 		s.send = sendDone
@@ -1204,8 +1242,9 @@ func (m *machine) writeHeaders(id uint32, s *stream, fields []wiredin.HeaderFiel
 	s.sendWindow = m.peerWindow
 	m.block = m.enc.Append(m.block[:0], fields)
 
+	prio := m.priority(id, own)
 	room := int(m.peerMaxFrame)
-	if m.stack.Priority != nil {
+	if prio != nil {
 		room -= _priorityLen
 	}
 	fragment, rest := cutAt(m.block, room)
@@ -1216,7 +1255,7 @@ func (m *machine) writeHeaders(id uint32, s *stream, fields []wiredin.HeaderFiel
 	if len(rest) == 0 {
 		flags |= flagEndHeaders
 	}
-	m.out = appendHeaders(m.out, id, flags, m.priority(id), fragment)
+	m.out = appendHeaders(m.out, id, flags, prio, fragment)
 	for len(rest) > 0 {
 		fragment, rest = cutAt(rest, int(m.peerMaxFrame))
 		m.out = appendContinuation(m.out, id, len(rest) == 0, fragment)
@@ -1268,6 +1307,10 @@ func (m *machine) appendFields(
 			dst = append(dst, wiredin.HeaderField{Name: ":path", Value: path})
 		}
 	}
+	if t := req.Tunnel; t != nil {
+		dst = append(dst, wiredin.HeaderField{Name: ":protocol", Value: t.Protocol})
+		return m.appendRegular(dst, t.Headers, req.Header, t.Computed)
+	}
 	var buf [1]wiredin.HeaderField
 	computed := buf[:0]
 	switch {
@@ -1282,7 +1325,14 @@ func (m *machine) appendFields(
 	if len(m.stack.BodyHeaders) > 0 && (req.Body != nil || expectsBody(req.Method)) {
 		headers = m.stack.BodyHeaders
 	}
-	dst = layout.MergeH2(dst, headers, req.Header, computed)
+	return m.appendRegular(dst, headers, req.Header, computed)
+}
+
+// appendRegular appends the fields after the pseudo-fields.
+func (m *machine) appendRegular(
+	dst []wiredin.HeaderField, t wiredin.HeaderTemplate, caller, computed []wiredin.HeaderField,
+) []wiredin.HeaderField {
+	dst = layout.MergeH2(dst, t, caller, computed)
 	if m.stack.SplitCookies {
 		return splitCookies(dst)
 	}

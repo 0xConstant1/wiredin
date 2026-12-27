@@ -433,6 +433,7 @@ func TestRoundTripReadsResponse(t *testing.T) {
 		wantBody     string
 		wantTrailer  []wiredin.HeaderField
 		wantReleased bool
+		wantOpen     bool
 	}{
 		{
 			name:         "content-length keeps order and case",
@@ -531,6 +532,7 @@ func TestRoundTripReadsResponse(t *testing.T) {
 			wantProto:    wire.ProtoHTTP11,
 			wantHeader:   fields("Upgrade", "websocket"),
 			wantBody:     "frames",
+			wantOpen:     true, // the caller's until it closes the body
 		},
 		{
 			name:         "204 has no body",
@@ -607,7 +609,7 @@ func TestRoundTripReadsResponse(t *testing.T) {
 			if !slices.Equal(resp.Trailer, tt.wantTrailer) {
 				t.Errorf("Trailer = %q, want %q", resp.Trailer, tt.wantTrailer)
 			}
-			if (released == c) != tt.wantReleased || nc.closed != !tt.wantReleased {
+			if (released == c) != tt.wantReleased || nc.closed == (tt.wantReleased || tt.wantOpen) {
 				t.Errorf("released %v and closed %v, want released %v", released == c,
 					nc.closed, tt.wantReleased)
 			}

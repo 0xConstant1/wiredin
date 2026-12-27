@@ -34,6 +34,28 @@ type Request struct {
 	ContentLength int64
 	// Expect is how a request with Expect: 100-continue and a body waits; nil never does.
 	Expect *wiredin.ExpectPolicy
+	// Tunnel is set on a request that opens a tunnel to another protocol (RFC 8441, or an
+	// Upgrade over HTTP/1.1), which has no Body.
+	Tunnel *Tunnel
+}
+
+// Tunnel is how a request that opens a tunnel differs from others.
+type Tunnel struct {
+	Headers  wiredin.HeaderTemplate // in place of the stack's
+	Computed []wiredin.HeaderField  // values Headers can compute, beside the request's own
+	// The rest is for HTTP/2 alone.
+	Protocol  string              // the :protocol
+	Priority  *wiredin.H2Priority // nil: the stack's
+	DataMax   int                 // the most octets of a DATA frame; 0: the server's limit
+	EndStream bool                // whether Conn.WriteLast ends the client's half
+}
+
+// Conn is the body of a response that opened a tunnel: a 101 (Switching Protocols), or a 2xx to
+// a Request with a Tunnel over HTTP/2. Read, Write and Close may run at once.
+type Conn interface {
+	io.ReadWriteCloser
+	// WriteLast is Write for the last octets, and says so where the protocol can.
+	WriteLast(p []byte) (int, error)
 }
 
 // Response is one response as it arrived.

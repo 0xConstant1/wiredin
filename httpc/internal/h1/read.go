@@ -82,6 +82,14 @@ func (c *Conn) newBody(
 	ctx context.Context, resp *wire.Response, method string, sent bool, stop func() bool,
 	release func(*Conn),
 ) (*wire.Response, error) {
+	if resp.StatusCode == 101 {
+		// The connection is the caller's now, and ctx is done with it.
+		if !stop() {
+			return nil, ctx.Err()
+		}
+		resp.Body = &upgraded{c: c}
+		return resp, nil
+	}
 	kind, length, framedOK, err := frame(method, resp)
 	if err != nil {
 		return nil, err
@@ -116,8 +124,6 @@ func (c *Conn) newBody(
 func frame(method string, resp *wire.Response) (framing, int64, bool, error) {
 	te, hasTE := joined(resp.Header, "Transfer-Encoding")
 	switch {
-	case resp.StatusCode == 101:
-		return framedClose, 0, false, nil
 	case method == "HEAD" || resp.StatusCode == 204 || resp.StatusCode == 304:
 		return framedNone, 0, true, nil
 	case hasTE && resp.Proto == wire.ProtoHTTP11 && lastCodingChunked(te):
@@ -386,6 +392,16 @@ func (b *body) fail(err error) error {
 	b.err = err
 	return err
 }
+
+// upgraded is a connection that speaks another protocol since a 101 (Switching Protocols).
+type upgraded struct{ c *Conn }
+
+var _ wire.Conn = (*upgraded)(nil)
+
+func (u *upgraded) Read(p []byte) (int, error)      { return u.c.br.Read(p) }
+func (u *upgraded) Write(p []byte) (int, error)     { return u.c.nc.Write(p) }
+func (u *upgraded) WriteLast(p []byte) (int, error) { return u.c.nc.Write(p) }
+func (u *upgraded) Close() error                    { return u.c.nc.Close() }
 
 // Close closes the connection unless the body already ended.
 func (b *body) Close() error {

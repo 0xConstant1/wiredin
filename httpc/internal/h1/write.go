@@ -45,7 +45,9 @@ func (c *Conn) appendHead(
 		computed = append(computed, wiredin.HeaderField{Name: "Expect", Value: "100-continue"})
 	}
 	headers := c.stack.Headers
-	if len(c.stack.BodyHeaders) > 0 && (req.Body != nil || expectsBody(req.Method)) {
+	if t := req.Tunnel; t != nil {
+		headers, computed = t.Headers, append(computed, t.Computed...)
+	} else if len(c.stack.BodyHeaders) > 0 && (req.Body != nil || expectsBody(req.Method)) {
 		headers = c.stack.BodyHeaders
 	}
 	caller := req.Header

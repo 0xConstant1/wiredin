@@ -37,6 +37,8 @@ type pool struct {
 	fence  uint64
 	fenced bool
 	usedAt time.Time // when a request last asked for a connection
+	// tunnels is set once the origin allowed WebSockets over h2, for WebSocketH2.Remembers.
+	tunnels bool
 }
 
 // conn1 is an HTTP/1 connection. Its single holder is the pool's idle list or one request.
@@ -197,7 +199,7 @@ func (c *Client) acquire(
 func (c *Client) dialNew(
 	ctx context.Context, rt route, offer wiredin.RefusalMode, dc *dialCall,
 ) (lease, *RequestError) {
-	nc, st, rerr := c.connect(ctx, rt, offer)
+	nc, st, rerr := c.connect(ctx, rt, c.profile, offer)
 
 	c.mu.Lock()
 	if dc != nil {
@@ -314,10 +316,10 @@ func (c *Client) refuse(k poolKey, mode wiredin.RefusalMode, fenced bool) {
 	}
 }
 
-// connect dials the route and, for https, runs the profile's TLS over it. The hello offers
-// what offer says.
+// connect dials the route and, for https, runs p's TLS over it, with the ALPN
+// protocols offer leaves in the hello.
 func (c *Client) connect(
-	ctx context.Context, rt route, offer wiredin.RefusalMode,
+	ctx context.Context, rt route, p wiredin.Profile, offer wiredin.RefusalMode,
 ) (net.Conn, *tls.ConnectionState, *RequestError) {
 	raw, err := c.dial.Dial(ctx, rt.addr, rt.proxy, rt.addrs)
 	if err != nil {
@@ -347,7 +349,7 @@ func (c *Client) connect(
 		}
 	}
 	ck := &corkConn{Conn: raw}
-	uc, err := wiredin.UClient(ck, cfg, c.profile, opts...)
+	uc, err := wiredin.UClient(ck, cfg, p, opts...)
 	if err != nil {
 		raw.Close()
 		return nil, nil, &RequestError{Phase: PhaseTLS, Err: err}
@@ -505,6 +507,7 @@ func (c *Client) h2Idle() (limit time.Duration, limited bool) {
 func (c *Client) streamDone(cn *conn2) {
 	limit, limited := c.h2Idle()
 	c.mu.Lock()
+	c.remember(cn)
 	cn.active--
 	last := false
 	if cn.active == 0 {
@@ -514,6 +517,15 @@ func (c *Client) streamDone(cn *conn2) {
 	c.mu.Unlock()
 	if last {
 		cn.c.Close()
+	}
+}
+
+// remember keeps that cn's origin allows WebSockets over h2, where the client goes by it. The
+// client's lock is held.
+func (c *Client) remember(cn *conn2) {
+	if w := c.profile.HTTP.WebSocket; w != nil && w.H2 != nil && w.H2.Remembers &&
+		!c.closed && cn.c.Tunnels() {
+		c.pool(cn.key).tunnels = true
 	}
 }
 
@@ -599,7 +611,7 @@ func (c *Client) pool(k poolKey) *pool {
 
 // tidy drops a pool that holds nothing worth keeping.
 func (c *Client) tidy(k poolKey, p *pool) {
-	if len(p.h2) == 0 && len(p.idle) == 0 && p.dialing == nil && !p.refused {
+	if len(p.h2) == 0 && len(p.idle) == 0 && p.dialing == nil && !p.refused && !p.tunnels {
 		delete(c.pools, k)
 	}
 }

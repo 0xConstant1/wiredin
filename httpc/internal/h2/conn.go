@@ -60,6 +60,8 @@ type Conn struct {
 	quit    chan struct{} // closed by Close and Abort
 	aborted atomic.Bool   // Abort came first
 	resets  atomic.Bool   // ResetOnClose was called
+	tunnels atomic.Bool   // the server's SETTINGS allow a request with a Tunnel
+	settled chan struct{} // closed once its first SETTINGS arrived
 	deaf    chan struct{} // closed once the loop takes no more frames
 	looped  chan struct{} // closed once the loop takes no more input
 	done    chan struct{} // closed once the loop, reader and writer returned
@@ -103,6 +105,7 @@ func New(
 		kick:            make(chan struct{}, 1),
 		drained:         make(chan struct{}, 1),
 		quit:            make(chan struct{}),
+		settled:         make(chan struct{}),
 		deaf:            make(chan struct{}),
 		looped:          make(chan struct{}),
 		done:            make(chan struct{}),
@@ -133,6 +136,24 @@ func New(
 // stream waits on the connection until a slot frees.
 func (c *Conn) Reserve() bool { return c.gate.reserve() }
 
+// Release gives back a stream Reserve took, in place of the RoundTrip.
+func (c *Conn) Release() { c.do(opRelease{}) }
+
+// Tunnels reports whether the server has allowed requests with a Tunnel, with
+// SETTINGS_ENABLE_CONNECT_PROTOCOL (RFC 8441).
+func (c *Conn) Tunnels() bool { return c.tunnels.Load() }
+
+// AwaitTunnels is Tunnels once the server's first SETTINGS arrived. It reports false when ctx or
+// the connection ends first.
+func (c *Conn) AwaitTunnels(ctx context.Context) bool {
+	select {
+	case <-c.settled:
+	case <-c.looped:
+	case <-ctx.Done():
+	}
+	return c.Tunnels()
+}
+
 // Retire makes every later Reserve fail; streams already taken go on.
 func (c *Conn) Retire() { c.gate.shut() }
 
@@ -144,6 +165,9 @@ func (c *Conn) Retire() { c.gate.shut() }
 // error, and after it the body's Read does. A failure caused by the connection ending
 // before the head wraps wire.ErrConnClosed; a stream the server refused or left
 // unprocessed fails with its *wire.StreamError or *wire.GoAwayError.
+//
+// The body of a 2xx to a request with a Tunnel is a wire.Conn, which holds the stream until its
+// Close, whatever becomes of ctx.
 func (c *Conn) RoundTrip(ctx context.Context, req *wire.Request) (*wire.Response, error) {
 	if err := ctx.Err(); err != nil {
 		c.do(opRelease{})
@@ -162,6 +186,7 @@ func (c *Conn) RoundTrip(ctx context.Context, req *wire.Request) (*wire.Response
 		}
 	}
 	cl := newCall()
+	cl.tunnel = req.Tunnel
 	open := opOpen{cl: cl, req: req}
 	switch {
 	case rc == nil:
@@ -206,6 +231,13 @@ func (c *Conn) RoundTrip(ctx context.Context, req *wire.Request) (*wire.Response
 		return nil, headErr(h.err)
 	}
 	resp := &wire.Response{StatusCode: h.status, Proto: wire.ProtoH2, Header: h.header}
+	if cl.tunnel != nil && h.status/100 == 2 {
+		if !stop() {
+			return nil, ctx.Err()
+		}
+		resp.Body = &tunnel{c: c, cl: cl}
+		return resp, nil
+	}
 	resp.Body = &body{c: c, cl: cl, resp: resp, stop: stop}
 	return resp, nil
 }
@@ -397,6 +429,7 @@ type loop struct {
 	// idleHeld is an idle deadline passed while a reservation's input was on its way;
 	// the timer waits for that input.
 	idleHeld bool
+	settled  bool // c.settled is closed
 
 	readDone, writeDone chan struct{}
 }
@@ -454,6 +487,13 @@ func (l *loop) settle(now time.Time) {
 	if !l.m.accepting() {
 		l.c.gate.shut()
 	}
+	if l.m.phase != phasePreface {
+		l.c.tunnels.Store(l.m.peerConnect)
+		if !l.settled {
+			l.settled = true
+			close(l.c.settled)
+		}
+	}
 	if !l.m.lingers { // else end tells the streams, once the wait is over
 		l.deliver(now)
 	}
@@ -497,6 +537,8 @@ func (l *loop) apply(now time.Time, o op) {
 		switch {
 		case o.cl.expect != nil:
 			open, o.cl.waits = l.m.openAlone, true
+		case o.cl.tunnel != nil:
+			open = l.m.openAlone
 		case l.c.dataFilled && o.req.Body != nil && o.first == nil:
 			open = l.m.openSlow
 		}
@@ -522,12 +564,26 @@ func (l *loop) apply(now time.Time, o op) {
 		}
 		l.fail(now, o.cl, o.err)
 	case opClose:
-		if l.live(o.cl) {
+		switch {
+		case !l.live(o.cl):
+		case o.cl.tunnel != nil:
+			l.endTunnel(now, o.cl)
+		default:
 			l.m.reset(now, o.cl.id, wire.ErrCodeCancel)
 		}
 		l.m.consumed(now, o.cl.id, o.cl.discard())
 		l.leave(o.cl)
 	}
+}
+
+// endTunnel ends what is left of a tunnel's stream: with RST_STREAM(CANCEL), or with nothing
+// where the server ended its half and the client does not end its own (Firefox).
+func (l *loop) endTunnel(now time.Time, cl *call) {
+	if l.m.serverEnded(cl.id) && !cl.tunnel.EndStream {
+		l.m.forget(now, cl.id)
+		return
+	}
+	l.m.reset(now, cl.id, wire.ErrCodeCancel)
 }
 
 func (l *loop) send(now time.Time, o opSend) sendResult {
@@ -540,6 +596,9 @@ func (l *loop) send(now time.Time, o opSend) sendResult {
 		return sendResult{}
 	}
 	n, done, err := l.m.send(now, o.cl.id, o.p, o.end)
+	if o.cl.tunnel != nil {
+		l.m.push()
+	}
 	return sendResult{n: n, done: done, err: err}
 }
 
@@ -565,6 +624,7 @@ func (l *loop) deliver(now time.Time) {
 					ended = append(ended, cl)
 				}
 				cl.headSent = true
+				cl.open = cl.tunnel != nil && d.status/100 == 2
 				cl.head <- headResult{status: d.status, header: d.header}
 				if cl.waits {
 					cl.decide(d.status < 300 && cl.expect.BodyOnSuccess)
@@ -586,7 +646,11 @@ func (l *loop) deliver(now time.Time) {
 			}
 		}
 		for _, cl := range ended {
-			if l.live(cl) && !cl.waits {
+			switch {
+			case !l.live(cl), cl.waits, cl.open: // an open tunnel ends with its Close
+			case cl.tunnel != nil:
+				l.endTunnel(now, cl)
+			default:
 				l.m.reset(now, cl.id, wire.ErrCodeNo)
 			}
 		}
