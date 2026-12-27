@@ -249,7 +249,7 @@ func TestFirefoxECHSuites(t *testing.T) {
 
 // TestStackPresets checks that each stack preset finishes a TLS 1.3
 // handshake on the protocol its client offers, and resumes only where the
-// client does: .NET 10, OkHttp and OpenSSL with a session cache offer the
+// client does: .NET 10, OkHttp, curl and OpenSSL with a session cache offer the
 // last session, .NET 6 and urllib never do.
 func TestStackPresets(t *testing.T) {
 	p := testpeer.Start(t, func(c *tls.Config) { c.NextProtos = []string{"h2", "http/1.1"} })
@@ -262,6 +262,7 @@ func TestStackPresets(t *testing.T) {
 		{"okhttp-jvm-25", "h2", true},
 		{"python-urllib-3.14", "http/1.1", false},
 		{"openssl-3.5", "", true},
+		{"curl-8.23", "h2", true},
 	} {
 		prof, err := Preset(c.name)
 		if err != nil {
@@ -286,7 +287,7 @@ func TestStackPresets(t *testing.T) {
 // TestStackPresetsResumedOrder checks that the presets of clients that resume
 // put pre_shared_key where their resumed captures do: last.
 func TestStackPresetsResumedOrder(t *testing.T) {
-	for name, capture := range map[string]string{"dotnet-10": "dotnet10.hex", "okhttp-jvm-25": "okhttp4.11-jdk25.hex"} {
+	for name, capture := range map[string]string{"dotnet-10": "dotnet10.hex", "okhttp-jvm-25": "okhttp4.11-jdk25.hex", "curl-8.23": "curl8.23.hex"} {
 		prof, err := Preset(name)
 		if err != nil {
 			t.Fatal(err)

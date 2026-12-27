@@ -510,6 +510,7 @@ func TestPresetHTTPStacks(t *testing.T) {
 		{give: "okhttp-jvm-25", want: okHTTP4()},
 		{give: "python-urllib-3.14", want: urllibHTTP()},
 		{give: "openssl-3.5", want: http10()},
+		{give: "curl-8.23", want: curlHTTP()},
 		{give: "chrome-158", want: chromeHTTP()},
 		{give: "firefox-161", want: firefoxHTTP()},
 		{give: "edge-158", want: edgeHTTP()},
@@ -544,6 +545,7 @@ func TestPresetFilesNameHTTPStacks(t *testing.T) {
 		"okhttp-jvm-25":      "okhttp4",
 		"python-urllib-3.14": "urllib",
 		"openssl-3.5":        "http10",
+		"curl-8.23":          "curl",
 		"android-16":         "okhttp5",
 	}
 	// Preset updates add files for these, which keep the browser's stack.

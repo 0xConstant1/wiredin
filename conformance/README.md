@@ -36,9 +36,8 @@ and compares them.
     `okhttp-jvm-25` and `python-urllib-3.14` presets;
   - `openssl`: the `openssl-3.5` preset without resumption, with
     close_notify, making the reference client's HTTP/1.0 request;
-  - `curl`: the ClientHello curl sent to the control probe
-    (`lab/clients/wiredin/hellos`, read with `ParseClientHello`) on
-    `OpenSSL3()` without resumption, with close_notify.
+  - `curl`: the `curl-8.23` preset, offering only `http/1.1` to the TLS
+    probes, where the reference runs with `--http1.1`.
 
   Like the reference clients, python, openssl and curl take a fresh connection
   per URL and dotnet, dotnet6 and okhttp exit with their pooled connections
@@ -163,8 +162,7 @@ have no h2, stop at 8482.
 It then runs `wiredin-<profile>` for the same clients: one `httpc.Client`
 built from the profile per run, sending the reference client's caller headers
 (its `User-Agent`, and `Content-Type` on a POST), so whatever else differs is
-the profile's HTTP stack. curl is no preset: its captured hello gets the
-`curl` stack and an h2 ALPN here.
+the profile's HTTP stack.
 
 The browsers (compose profile `browsers`) run the same script as a page's
 own script would: `drive.py` loads `/lab/page` from the run's origin, then
@@ -478,7 +476,7 @@ answers as `hello-<client>.lab` with a certificate the lab CA signs, gives
 each connection tickets and one HTTP/1.1 response and closes. Each client
 makes two requests, so `hello-<client>.lab-1.hex` is its first hello and
 `-2.hex` its next, which offers the first one's session where the client
-resumes (.NET 10 and OkHttp; not .NET 6, Python, plain OpenSSL or curl). The copies
+resumes (.NET 10, OkHttp and curl; not .NET 6, Python or plain OpenSSL). The copies
 in `testdata/stacks` (first hellos) and `testdata/stacks/resumed` are named
 by runtime version, so a version bump adds files.
 

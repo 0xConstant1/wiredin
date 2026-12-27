@@ -43,6 +43,7 @@ p, err := wiredin.Preset("dotnet-10")
 | `okhttp-jvm-25` | OkHttp 4.11 on the JDK (NZBHydra2) | JDK 25.0.3, GraalVM native image | yes |
 | `python-urllib-3.14` | urllib with no context (SABnzbd) | Python 3.14.11, OpenSSL 3.5.10 | no |
 | `openssl-3.5` | OpenSSL's default client | OpenSSL 3.5.10 | with a session cache |
+| `curl-8.23` | the curl command-line tool | curl 8.23.0, OpenSSL 3.5.10 | yes |
 
 `openssl-3.5` is any program that sets nothing on its OpenSSL context but the
 server name. If your program does more than that around the hello, such as never
@@ -72,7 +73,8 @@ for _, v := range wiredin.PresetVersions("chrome") {
 ```
 
 The names to use with both are `chrome`, `chrome-quic`, `edge`, `firefox`,
-`safari`, `android`, `dotnet`, `okhttp-jvm`, `python-urllib` and `openssl`.
+`safari`, `android`, `dotnet`, `okhttp-jvm`, `python-urllib`, `openssl`
+and `curl`.
 
 A pinned preset sends the same hello and HTTP in every release, except when a
 capture turns out not to match the client. The release notes call that out. Pins
@@ -141,7 +143,7 @@ p.HTTP = nav
 | `dotnet6` | .NET 6 | `dotnet-6` |
 | `urllib` | Python's urllib | `python-urllib-3.14` |
 | `http10` | a hand-written HTTP/1.0 client | `openssl-3.5` |
-| `curl` | curl 8.23.0, the command-line tool | no preset |
+| `curl` | curl 8.23.0, the command-line tool | `curl-8.23` |
 
 The hello and the HTTP stack have to agree. A hello that offers `h2` needs a stack
 with an `H2`, and `httpc.New` refuses the profile otherwise.
@@ -158,6 +160,7 @@ with an `H2`, and `httpc.New` refuses the profile otherwise.
 | `okhttp-jvm-25` | OkHttp 4.11 on the JDK |
 | `python-urllib-3.14` | urllib, a connection per request |
 | `openssl-3.5` | an HTTP/1.0 request, a connection each |
+| `curl-8.23` | curl on Alpine Linux |
 
 The measurements come from the [conformance lab](../conformance/README.md), which
 runs the real clients against servers that record everything they send.
@@ -170,6 +173,12 @@ runs the real clients against servers that record everything they send.
   sends the same. To claim another version or platform, send your own
   `User-Agent`, and for Chrome and Edge `sec-ch-ua` and `sec-ch-ua-platform` to
   match. The .NET presets add no `User-Agent`, as its apps set their own.
+- **`curl-8.23` is curl on OpenSSL 3.5**, as Alpine Linux ships it. curl on another
+  TLS library, as on Windows or macOS, sends another hello. A client is one run of
+  curl: its connections are reused and its sessions resumed, where a new curl process
+  starts fresh. For that, make a new client. Over TLS 1.2 curl resumes by session ID,
+  which wiredin does not, so there each connection does a full handshake. Like curl
+  without `--compressed`, it sends no `Accept-Encoding`.
 - **`Android()` was measured in an emulator**, not on a phone. Of its TLS
   behaviour only its close_notify, its use of Nagle's algorithm and its record
   sizes are measured.

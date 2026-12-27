@@ -41,16 +41,9 @@ func try(t *testing.T, c *Client, req *Request) error {
 	return err
 }
 
-// curlProfile is a profile that offers h2 with curl's HTTP stack, over .NET's OpenSSL.
 func curlProfile(t *testing.T) wiredin.Profile {
 	t.Helper()
-	stack, ok := wiredin.HTTPStackByName("curl")
-	if !ok {
-		t.Fatal(`no HTTP stack "curl"`)
-	}
-	p := preset(t, "dotnet-10", func(h *wiredin.HTTPStack) { *h = stack })
-	p.Stack.NoCloseNotify = false // curl calls SSL_shutdown
-	return p
+	return preset(t, "curl-8.23", nil)
 }
 
 // push breaks the rule Firefox and curl close over: it promises a stream though the client

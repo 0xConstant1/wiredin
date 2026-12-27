@@ -32,7 +32,7 @@ p := wiredin.Profile{Name: "my-java-app", Spec: mySpec, Stack: wiredin.SunJSSE25
 | `BoringSSL()` | BoringSSL as Chrome uses it | Chrome, Edge |
 | `NSS()` | NSS | Firefox |
 
-.NET, Android's Conscrypt and urllib have stacks of their own, which come with their
+.NET, Android's Conscrypt, urllib and curl have stacks of their own, which come with their
 [presets](presets.md):
 
 ```go

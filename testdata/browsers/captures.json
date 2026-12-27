@@ -13,5 +13,6 @@
 	{"file": "../stacks/dotnet6.hex", "preset": "dotnet-6", "host": "hello-dotnet6.lab"},
 	{"file": "../stacks/okhttp4.11-jdk25.hex", "preset": "okhttp-jvm-25", "host": "hello-okhttp.lab"},
 	{"file": "../stacks/python3.14.hex", "preset": "python-urllib-3.14", "host": "hello-python.lab"},
-	{"file": "../stacks/openssl3.5.hex", "preset": "openssl-3.5", "host": "hello-openssl.lab"}
+	{"file": "../stacks/openssl3.5.hex", "preset": "openssl-3.5", "host": "hello-openssl.lab"},
+	{"file": "../stacks/curl8.23.hex", "preset": "curl-8.23", "host": "hello-curl.lab"}
 ]

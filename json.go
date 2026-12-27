@@ -511,7 +511,7 @@ type profileJSON struct {
 
 // MarshalProfileJSON writes p's name, version, stack, HTTP stack and spec. A stack equal
 // to a named one (boringssl, nss, conscrypt, openssl3, sunjsse25, go, dotnet,
-// dotnet6, urllib) is written as its name, and so is an HTTP stack equal to a
+// dotnet6, urllib, curl) is written as its name, and so is an HTTP stack equal to a
 // built-in (dotnet, dotnet6, okhttp4, urllib, http10). The zero HTTPStack is
 // left out.
 func MarshalProfileJSON(p Profile) ([]byte, error) {
