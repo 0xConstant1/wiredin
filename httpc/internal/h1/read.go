@@ -10,6 +10,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/0xConstant1/wiredin"
@@ -312,7 +313,8 @@ func (l *lengthReader) Read(p []byte) (int, error) {
 }
 
 // body is a response body. It owns the connection until it ends: at EOF on a reusable
-// response it calls release, and every other ending closes the connection.
+// response it calls release, and every other ending closes the connection. Close may run
+// during a Read, so the first to set over ends the response, and only it.
 type body struct {
 	c        *Conn
 	r        io.Reader
@@ -322,15 +324,16 @@ type body struct {
 	stop     func() bool // stops the cancellation that closes the connection
 	release  func(*Conn)
 	resp     *wire.Response
-	err      error // set when the body ended: io.EOF, or why it failed
-	closed   bool
+	err      error       // Read's: io.EOF, or why the body failed
+	over     atomic.Bool // the body ended, or Close came first
+	closed   atomic.Bool
 }
 
 var _ io.ReadCloser = (*body)(nil)
 
 func (b *body) Read(p []byte) (int, error) {
 	switch {
-	case b.closed:
+	case b.closed.Load():
 		return 0, wire.ErrBodyClosed
 	case b.err != nil:
 		return 0, b.err
@@ -356,6 +359,10 @@ func (b *body) end() error {
 		}
 		b.resp.Trailer = tr
 	}
+	if !b.over.CompareAndSwap(false, true) {
+		b.err = wire.ErrBodyClosed
+		return b.err
+	}
 	b.err = io.EOF
 	switch {
 	case !b.stop() || !b.reusable:
@@ -367,6 +374,10 @@ func (b *body) end() error {
 }
 
 func (b *body) fail(err error) error {
+	if !b.over.CompareAndSwap(false, true) {
+		b.err = wire.ErrBodyClosed // Close broke the Read off
+		return b.err
+	}
 	b.stop()
 	b.c.nc.Close()
 	if ctxErr := b.ctx.Err(); ctxErr != nil {
@@ -378,13 +389,11 @@ func (b *body) fail(err error) error {
 
 // Close closes the connection unless the body already ended.
 func (b *body) Close() error {
-	if b.closed {
+	if b.closed.Swap(true) {
 		return nil
 	}
-	b.closed = true
-	if b.err == nil {
+	if b.over.CompareAndSwap(false, true) {
 		b.stop()
-		b.err = wire.ErrBodyClosed
 		b.c.nc.Close()
 	}
 	return nil

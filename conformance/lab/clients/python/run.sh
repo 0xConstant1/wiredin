@@ -11,9 +11,9 @@ echo "$(hostname -i | cut -d" " -f1) $(date +%s)" > /ip/curl.txt
 IP=/ip/curl.txt
 # curl on the same OpenSSL 3.5.
 C=curl
-if [ -n "$LAB_HTTP" ]; then
-# One curl for the run's URLs, so they share its connections; curl offers
-# h2 unless told otherwise.
+if [ -n "$LAB_HTTP$LAB_HELLOS" ]; then
+# One curl for the run's URLs, so they share its connections and sessions;
+# curl offers h2 unless told otherwise.
 head -c 1024 /dev/zero > /tmp/post.bin
 head -c 2097152 /dev/zero > /tmp/post2m.bin
 [ -p /tmp/slow ] || mkfifo /tmp/slow

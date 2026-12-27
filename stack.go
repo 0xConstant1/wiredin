@@ -116,6 +116,17 @@ func urllib() Stack {
 	return s
 }
 
+// curl is the curl command-line tool on OpenSSL 3. curl 8.23.0 offered the last session of the
+// same host and port to the next connection of one process, over TLS 1.3, and sent
+// close_notify. It also resumed TLS 1.2 sessions by session ID, which wiredin does not: the
+// hello has no session_ticket.
+func curl() Stack {
+	s := OpenSSL3()
+	s.Resumption = ResumePerHostPort
+	s.NoCloseNotify = false
+	return s
+}
+
 var namedStacks = []struct {
 	name  string
 	stack func() Stack
@@ -123,6 +134,7 @@ var namedStacks = []struct {
 	{"boringssl", BoringSSL}, {"nss", NSS}, {"conscrypt", conscrypt},
 	{"openssl3", OpenSSL3}, {"sunjsse25", SunJSSE25}, {"go", func() Stack { return Stack{} }},
 	{"dotnet", dotNet}, {"dotnet6", dotNet6}, {"urllib", urllib},
+	{"curl", curl},
 }
 
 func stackByName(name string) (Stack, bool) {

@@ -14,7 +14,7 @@ var (
 	// ErrConnClosed is wrapped by every failure that came before any response byte, so a
 	// caller can tell a request the server never answered.
 	ErrConnClosed = wire.ErrConnClosed
-	// ErrBodyClosed is what Body.Read returns after Close.
+	// ErrBodyClosed is what Body.Read returns after Close, or when Close broke it off.
 	ErrBodyClosed = wire.ErrBodyClosed
 	// ErrBodyNotReplayable is what a one-shot BodyFunc returns when called a second time.
 	ErrBodyNotReplayable = wire.ErrBodyNotReplayable

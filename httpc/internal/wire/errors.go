@@ -11,7 +11,7 @@ var (
 	// ErrConnClosed wraps every failure that happened before any response byte arrived,
 	// so a caller can tell a request the server never answered.
 	ErrConnClosed = errors.New("httpc: connection closed before the response")
-	// ErrBodyClosed is what Body.Read returns after Close.
+	// ErrBodyClosed is what Body.Read returns after Close, or when Close broke it off.
 	ErrBodyClosed = errors.New("httpc: response body closed")
 	// ErrBodyNotReplayable is what a one-shot BodyFunc returns when called a second time.
 	ErrBodyNotReplayable = errors.New("httpc: request body cannot be sent again")

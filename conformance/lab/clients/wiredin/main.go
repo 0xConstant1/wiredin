@@ -1,4 +1,4 @@
-// wiredinclient fetches each URL with a wiredin preset or a captured stack profile,
+// wiredinclient fetches each URL with a wiredin preset,
 // one client per process: wiredinclient PROFILE TAG SLEEP URL... Connections are
 // pooled across the URLs and share one session cache, except for oneShot
 // profiles; HTTP/2 when ALPN picks it, else HTTP/1.1. openssl makes its

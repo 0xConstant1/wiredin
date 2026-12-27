@@ -43,8 +43,8 @@ import (
 //
 // The response's Header is canonicalized as net/http does, HTTP/2's lowercase names
 // included. ContentLength comes from Content-Length, else -1. Trailer is filled once Body
-// returns io.EOF. Uncompressed is always false: httpc never decodes Content-Encoding, so
-// when the template sends Accept-Encoding: gzip, br, the caller decodes the body.
+// returns io.EOF. Without WithDecompression the caller decodes the body, whatever
+// Accept-Encoding the template sends.
 //
 // Errors are Do's *RequestError, which http.Client wraps in *url.Error; errors.Is and
 // errors.As reach the cause through both. The RoundTripper closes the request's Body on
@@ -228,11 +228,12 @@ func newHTTPResponse(req *http.Request, r *Response) *http.Response {
 		h.Add(f.Name, f.Value)
 	}
 	resp := &http.Response{
-		Status:     statusText(r),
-		StatusCode: r.StatusCode,
-		Header:     h,
-		Request:    req,
-		TLS:        r.TLS,
+		Status:       statusText(r),
+		StatusCode:   r.StatusCode,
+		Header:       h,
+		Request:      req,
+		TLS:          r.TLS,
+		Uncompressed: r.Uncompressed,
 	}
 	chunked := false
 	switch r.Proto {

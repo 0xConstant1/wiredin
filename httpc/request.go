@@ -71,10 +71,14 @@ type Response struct {
 	Reason     string // HTTP/1's reason phrase; "" over HTTP/2
 	Proto      Proto
 	Header     []Field // in wire order and case
-	// Body must be read to EOF or closed. Its errors are *RequestError, except io.EOF.
+	// Body must be read to EOF or closed. Its errors are *RequestError, except io.EOF. Close
+	// may be called during a Read, which then fails with ErrBodyClosed.
 	Body    io.ReadCloser
 	Trailer []Field // filled once Body returns io.EOF
 	TLS     *tls.ConnectionState
+	// Uncompressed reports that WithDecompression decodes Body, and that Header lacks the
+	// Content-Encoding and Content-Length the server sent.
+	Uncompressed bool
 }
 
 // Proto is the protocol a response arrived over.

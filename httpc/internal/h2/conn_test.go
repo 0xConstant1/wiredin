@@ -594,6 +594,38 @@ func TestConnBodyCloseEarly(t *testing.T) {
 	}
 }
 
+// TestConnBodyCloseDuringRead checks that Close ends a Read that waits, and resets the stream
+// once.
+func TestConnBodyCloseDuringRead(t *testing.T) {
+	tc := newTestConn(t, plain(), time.Minute)
+	tc.s.handshake()
+	rt := tc.start(context.Background(), get("/"))
+	tc.s.expect("HEADERS 1 END_STREAM")
+	tc.s.headers(1, false, ":status", "200")
+	r := await(t, rt)
+	if r.err != nil {
+		t.Fatal(r.err)
+	}
+	read := make(chan error, 1)
+	go func() {
+		_, err := r.resp.Body.Read(make([]byte, 1))
+		read <- err
+	}()
+	time.Sleep(10 * time.Millisecond) // for Read to wait
+	r.resp.Body.Close()
+	if err := <-read; !errors.Is(err, wire.ErrBodyClosed) {
+		t.Errorf("Read err = %v, want ErrBodyClosed", err)
+	}
+	tc.s.expect("RST_STREAM 1 CANCEL")
+
+	rt = tc.start(context.Background(), get("/"))
+	tc.s.expect("HEADERS 3 END_STREAM") // and no second reset before it
+	tc.s.headers(3, true, ":status", "200")
+	if r := await(t, rt); r.err != nil {
+		t.Fatal(r.err)
+	}
+}
+
 func TestConnResponseEndsBeforeRequestBody(t *testing.T) {
 	tc := newTestConn(t, plain(), time.Minute)
 	tc.s.handshake()
