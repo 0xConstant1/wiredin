@@ -83,6 +83,30 @@ and compares them.
 | 8468 | `fakedhe`: a raw TLS 1.2 ServerHello, then close_notify; closes 2 s later |
 | 8469 | `fakedhe`: a raw TLS 1.3 ServerHello and ChangeCipherSpec, then FIN |
 
+## WebSocket probe
+
+`lab/wsprobe` records how a client opens, uses and closes WebSockets, a line per event:
+the hello, the request head, each HTTP/2 frame, each WebSocket frame with the record it
+came in, and how the connection ended. It is not part of the compose lab. Run it on its
+own, trust the CA it writes, and point the client at it:
+
+```
+go run ./lab/wsprobe -out-ca ca.pem
+```
+
+| port | probe |
+|---|---|
+| 9443 | h2 and http/1.1, WebSockets over http/1.1 only |
+| 9444 | h2 and http/1.1, WebSockets over both (RFC 8441) |
+| 9445 | http/1.1 without TLS |
+| 9446 | http/1.1 over TLS 1.2 |
+
+The path picks what the server does, such as `/ws/echo`, `/ws/deflate`, `/ws/mute`, which
+never answers a Close, or `/ws/masked`, which breaks a rule. `_scripts` in
+`lab/wsprobe/main.go` lists them all. The WebSocket behaviour in the presets comes from
+Chrome, Firefox, .NET, OkHttp and curl run against it, and wiredin's own connections were
+compared with theirs the same way.
+
 ## HTTP probes
 
 TLS hides HTTP from the pcaps, so `lab/httpprobe` (a Go program in this
