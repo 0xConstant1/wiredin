@@ -7,7 +7,11 @@
 //
 // Port 9443 speaks h2 and http/1.1. Port 9444 does too, and its h2 takes WebSockets
 // (SETTINGS_ENABLE_CONNECT_PROTOCOL, RFC 8441). Port 9445 is http/1.1 in the clear, port 9446
-// http/1.1 over TLS 1.2. Without -ca-cert it makes a CA and writes it to -out-ca.
+// http/1.1 over TLS 1.2, port 9447 as 9445. Without -ca-cert it makes a CA and writes it to
+// -out-ca.
+//
+// A device opens http://<address>:9445/device, whose page runs the scripts by itself and then
+// leads to the ports with TLS. -address puts that address in the certificates.
 //
 // The path picks what the server does: see _scripts.
 package main
@@ -22,6 +26,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	_ "embed"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/pem"
@@ -34,6 +39,8 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -45,11 +52,28 @@ import (
 
 const _page = "<!doctype html><title>lab</title>"
 
+//go:embed device.html
+var _device string
+
+func page(path string) string {
+	if path == "/device" {
+		return _device
+	}
+	return _page
+}
+
+// _address is the device's name for the probe, or nil.
+var _address net.IP
+
 func main() {
 	caCert := flag.String("ca-cert", "", "the CA certificate that signs the probe's")
 	caKey := flag.String("ca-key", "", "the CA's private key")
 	outCA := flag.String("out-ca", "", "where to write a CA made for this run")
+	address := flag.String("address", "", "the IP address devices reach the probe by")
 	flag.Parse()
+	if _address = net.ParseIP(*address); *address != "" && _address == nil {
+		log.Fatalf("wsprobe: %q is not an IP address", *address)
+	}
 	ca, err := loadCA(*caCert, *caKey, *outCA)
 	if err != nil {
 		log.Fatal("wsprobe: ", err)
@@ -61,6 +85,7 @@ func main() {
 		{num: 9444, protos: []string{"h2", "http/1.1"}, connect: true},
 		{num: 9445},
 		{num: 9446, protos: []string{"http/1.1"}, max: tls.VersionTLS12},
+		{num: 9447},
 	} {
 		ln, err := net.Listen("tcp", fmt.Sprintf(":%d", p.num))
 		if err != nil {
@@ -115,7 +140,12 @@ var (
 	_certs   = map[string]*tls.Certificate{}
 )
 
+// leaf returns a certificate for name, or for the device's address when a client names none. It
+// is made as httpprobe's is, whose warning Safari let a person accept.
 func leaf(ca tls.Certificate, name string) (*tls.Certificate, error) {
+	if name == "" && _address != nil {
+		name = _address.String()
+	}
 	_certsMu.Lock()
 	defer _certsMu.Unlock()
 	if c := _certs[name]; c != nil {
@@ -131,9 +161,14 @@ func leaf(ca tls.Certificate, name string) (*tls.Certificate, error) {
 	}
 	t := &x509.Certificate{
 		SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: name},
-		DNSNames: []string{name}, IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)},
-		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().AddDate(0, 0, 7),
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().AddDate(0, 0, 30),
+		KeyUsage:    x509.KeyUsageDigitalSignature,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	if ip := net.ParseIP(name); ip != nil {
+		t.IPAddresses = []net.IP{ip}
+	} else if name != "" {
+		t.DNSNames = []string{name}
 	}
 	der, err := x509.CreateCertificate(rand.Reader, t, parent, &k.PublicKey, ca.PrivateKey)
 	if err != nil {
@@ -245,8 +280,9 @@ func (c *conn) h1() error {
 			return err
 		}
 		if !strings.EqualFold(req.Header.Get("Upgrade"), "websocket") {
-			fmt.Fprintf(c, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: %d\r\n\r\n%s",
-				len(_page), _page)
+			body := page(req.URL.Path)
+			fmt.Fprintf(c, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"+
+				"Content-Length: %d\r\n\r\n%s", len(body), body)
 			continue
 		}
 		s := script(req.URL.Path)
@@ -254,6 +290,7 @@ func (c *conn) h1() error {
 			fmt.Fprintf(c, "HTTP/1.1 %d No\r\nContent-Length: 2\r\n%s\r\nno", s.status, s.extra)
 			continue
 		}
+		time.Sleep(s.delay)
 		sum := sha1.Sum([]byte(req.Header.Get("Sec-WebSocket-Key") +
 			"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))
 		accept := base64.StdEncoding.EncodeToString(sum[:])
@@ -326,8 +363,8 @@ func (c *conn) h2(connect bool) error {
 			c.logf("%v priority=%+v%s", f.Header(), f.Priority, b.String())
 			if f.PseudoValue("method") != "CONNECT" {
 				mu.Lock()
-				err = errors.Join(head(id, false, ":status", "200", "content-type", "text/html"),
-					fr.WriteData(id, true, []byte(_page)))
+				err = errors.Join(head(id, false, ":status", "200", "content-type", "text/html; charset=utf-8"),
+					fr.WriteData(id, true, []byte(page(f.PseudoValue("path")))))
 				mu.Unlock()
 				break
 			}
@@ -419,7 +456,8 @@ type serverScript struct {
 	status    int    // refuses the handshake with it
 	extra     string // further handshake header lines
 	badAccept bool
-	first     []byte // sent once open
+	first     []byte        // sent once open
+	delay     time.Duration // before the answer, over HTTP/1.1
 	end       int
 }
 
@@ -471,9 +509,21 @@ var _scripts = map[string]serverScript{
 	"badcode":   {first: frame(0x88, []byte{3, 237})},
 	"shortcode": {first: frame(0x88, []byte{3})},
 	"longlen":   {first: []byte{0x81, 126, 0, 1, 'a'}},
+	"pings": {first: slices.Concat(frame(0x89, []byte("1")), frame(0x89, []byte("2")),
+		frame(0x89, []byte("3")))},
+	// The message breaks UTF-8 at its start, and its other 99 octets never come.
+	"utf8cut": {first: []byte{0x01, 100, 0xff}},
+	// "Hello" twice, the first in a block with BFINAL (RFC 7692 7.2.1).
+	"bfinal": {extra: _deflate + "\r\n",
+		first: frame(0xc1, []byte("\xf3\x48\xcd\xc9\xc9\x07\x00\xf2\x48\xcd\xc9\xc9\x07\x00"))},
+	"slow": {delay: time.Second},
 }
 
+// script returns what path asks for; /ws/code/<n> closes with code n.
 func script(path string) serverScript {
+	if n, err := strconv.ParseUint(strings.TrimPrefix(path, "/ws/code/"), 10, 16); err == nil {
+		return serverScript{first: frame(0x88, append(binary.BigEndian.AppendUint16(nil, uint16(n)), "why"...))}
+	}
 	s, ok := _scripts[strings.TrimPrefix(path, "/ws/")]
 	if !ok {
 		return serverScript{status: 404}
