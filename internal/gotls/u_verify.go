@@ -81,9 +81,7 @@ func (c *Conn) uVerifyNameLate() error {
 	if err == nil {
 		return nil
 	}
-	if c.uCloseNotify() {
-		c.uSendClose()
-	}
+	c.uSendClose()
 	return &CertificateVerificationError{UnverifiedCertificates: c.peerCertificates, Err: err}
 }
 
