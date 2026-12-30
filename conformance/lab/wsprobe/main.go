@@ -11,7 +11,9 @@
 // -out-ca.
 //
 // A device opens http://<address>:9445/device, whose page runs the scripts by itself and then
-// leads to the ports with TLS. -address puts that address in the certificates.
+// leads to the ports with TLS. -address puts that address in the certificates. /device?last asks
+// only about redirects, headers over http and WebSockets after /goaway, whose HTTP/2 connection
+// ends once it answered.
 //
 // The path picks what the server does: see _scripts.
 package main
@@ -56,7 +58,7 @@ const _page = "<!doctype html><title>lab</title>"
 var _device string
 
 func page(path string) string {
-	if path == "/device" {
+	if path, _, _ = strings.Cut(path, "?"); path == "/device" {
 		return _device
 	}
 	return _page
@@ -280,12 +282,17 @@ func (c *conn) h1() error {
 			return err
 		}
 		if !strings.EqualFold(req.Header.Get("Upgrade"), "websocket") {
+			if req.ContentLength > 0 {
+				if _, err := io.CopyN(io.Discard, br, req.ContentLength); err != nil {
+					return err
+				}
+			}
 			body := page(req.URL.Path)
 			fmt.Fprintf(c, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"+
 				"Content-Length: %d\r\n\r\n%s", len(body), body)
 			continue
 		}
-		s := script(req.URL.Path)
+		s := script(req.URL.Path, req.Host)
 		if s.status != 0 {
 			fmt.Fprintf(c, "HTTP/1.1 %d No\r\nContent-Length: 2\r\n%s\r\nno", s.status, s.extra)
 			continue
@@ -365,19 +372,28 @@ func (c *conn) h2(connect bool) error {
 				mu.Lock()
 				err = errors.Join(head(id, false, ":status", "200", "content-type", "text/html; charset=utf-8"),
 					fr.WriteData(id, true, []byte(page(f.PseudoValue("path")))))
+				if f.PseudoValue("path") == "/goaway" && err == nil {
+					// The client's next request, or WebSocket, finds no connection open.
+					fr.WriteGoAway(id, http2.ErrCodeNo, nil)
+					time.Sleep(100 * time.Millisecond)
+					err = errors.New("ended by /goaway")
+				}
 				mu.Unlock()
 				break
 			}
-			s := script(f.PseudoValue("path"))
-			mu.Lock()
-			if s.status != 0 {
-				err = head(id, true, ":status", fmt.Sprint(s.status))
-				mu.Unlock()
-				break
-			}
+			s := script(f.PseudoValue("path"), f.PseudoValue("authority"))
 			kv := []string{":status", "200"}
+			if s.status != 0 {
+				kv[1] = fmt.Sprint(s.status)
+			}
 			if k, v, ok := strings.Cut(strings.TrimSpace(s.extra), ": "); ok {
 				kv = append(kv, strings.ToLower(k), v)
+			}
+			mu.Lock()
+			if s.status != 0 {
+				err = head(id, true, kv...)
+				mu.Unlock()
+				break
 			}
 			err = head(id, false, kv...)
 			mu.Unlock()
@@ -519,8 +535,28 @@ var _scripts = map[string]serverScript{
 	"slow": {delay: time.Second},
 }
 
-// script returns what path asks for; /ws/code/<n> closes with code n.
-func script(path string) serverScript {
+// script returns what path asks for of the server at host. /ws/code/<n> closes with code n.
+// /ws/to/<status>/<n> redirects n times, then echoes. /ws/away/<scheme>/<port> redirects to that
+// port's echo.
+func script(path, host string) serverScript {
+	if hop, ok := strings.CutPrefix(path, "/ws/to/"); ok {
+		status, left, _ := strings.Cut(hop, "/")
+		code, err := strconv.Atoi(status)
+		n, err2 := strconv.Atoi(left)
+		switch {
+		case err != nil || err2 != nil || code/100 != 3:
+			return serverScript{status: 404}
+		case n == 0:
+			return serverScript{}
+		}
+		return serverScript{status: code, extra: fmt.Sprintf("Location: /ws/to/%d/%d\r\n", code, n-1)}
+	}
+	if to, ok := strings.CutPrefix(path, "/ws/away/"); ok {
+		scheme, port, _ := strings.Cut(to, "/")
+		name, _, _ := net.SplitHostPort(host)
+		return serverScript{status: http.StatusFound,
+			extra: fmt.Sprintf("Location: %s://%s:%s/ws/echo\r\n", scheme, name, port)}
+	}
 	if n, err := strconv.ParseUint(strings.TrimPrefix(path, "/ws/code/"), 10, 16); err == nil {
 		return serverScript{first: frame(0x88, append(binary.BigEndian.AppendUint16(nil, uint16(n)), "why"...))}
 	}
