@@ -267,6 +267,95 @@ func okHTTP5() HTTPStack {
 	return s
 }
 
+// prowlarrHTTP is Prowlarr 3.1's to a Newznab indexer: .NET 10's with its own headers, and the
+// trace context of the API call that made Prowlarr ask. A Cookie went out only with a request
+// that followed a redirect which had set it, to another host too.
+func prowlarrHTTP() HTTPStack {
+	s := dotNetHTTP()
+	s.WebSocket = nil
+	own := func(name func(string) string) HeaderTemplate {
+		return HeaderTemplate{
+			{Name: name("User-Agent"), Value: "Prowlarr/3.1.0.5799 (alpine 3.24.4)", Kind: FieldDefault, Pin: true},
+			{Name: name("Cookie"), Kind: FieldCaller},
+			{
+				Name: name("Accept"), Kind: FieldDefault, Pin: true,
+				Value: "application/rss+xml, text/rss+xml, application/xml, text/xml",
+			},
+			{Kind: FieldCaller},
+			{Name: name("Accept-Encoding"), Value: "gzip, br", Kind: FieldDefault, OnCaller: CallerAppend},
+			{Name: "traceparent", Kind: FieldComputed, Pin: true},
+			{Name: name("Content-Type"), Kind: FieldCaller},
+			{Name: name("Content-Length"), Kind: FieldComputed, Pin: true},
+		}
+	}
+	s.H1.Headers = append(HeaderTemplate{{Name: "Host", Kind: FieldComputed, Pin: true}},
+		own(func(name string) string { return name })...)
+	s.H2.Headers = own(strings.ToLower)
+	return s
+}
+
+// nzbhydra2HTTP is NZBHydra2 9.4's to an indexer's API: OkHttp 4.11's with its own headers, a
+// Content-Type on a GET among them.
+func nzbhydra2HTTP() HTTPStack {
+	return withOwnHeaders(okHTTP4(), HeaderTemplate{
+		{Name: "Authorization", Kind: FieldCaller},
+		{Name: "Accept", Value: "application/xml", Kind: FieldDefault, Pin: true},
+		{Name: "User-Agent", Value: "NZBHydra2 9.4.0", Kind: FieldDefault, Pin: true},
+		{Name: "Content-Type", Value: "application/xml", Kind: FieldDefault, Pin: true},
+		{Kind: FieldCaller},
+	})
+}
+
+// nzbhydra2NZBHTTP is NZBHydra2's when it downloads an NZB, with the user agent of its search
+// settings.
+func nzbhydra2NZBHTTP() HTTPStack {
+	return withOwnHeaders(okHTTP4(), HeaderTemplate{
+		{Name: "User-Agent", Value: "NZBHydra2", Kind: FieldDefault, Pin: true},
+		{Kind: FieldCaller},
+		{Name: "Content-Type", Kind: FieldCaller},
+	})
+}
+
+// withOwnHeaders returns OkHttp's stack s for an app that sets own on its requests, in place of
+// the caller's headers and of OkHttp's User-Agent. The apps open no WebSocket.
+func withOwnHeaders(s HTTPStack, own HeaderTemplate) HTTPStack {
+	s.WebSocket = nil
+	replace := func(t HeaderTemplate, own HeaderTemplate) HeaderTemplate {
+		rest := slices.DeleteFunc(slices.Clone(t), func(f TemplateField) bool {
+			return f.Name == "" || strings.EqualFold(f.Name, "Content-Type") ||
+				strings.EqualFold(f.Name, "User-Agent")
+		})
+		return slices.Concat(own, rest)
+	}
+	s.H1.Headers = replace(s.H1.Headers, own)
+	lower := slices.Clone(own)
+	for i := range lower {
+		lower[i].Name = strings.ToLower(lower[i].Name)
+	}
+	s.H2.Headers = replace(s.H2.Headers, lower)
+	return s
+}
+
+// nzbgetHTTP is NZBGet 26.3's own client, which fetches NZBs and feeds: an HTTP/1.0 request on a
+// new connection, each line of its head written on its own.
+func nzbgetHTTP() HTTPStack {
+	return HTTPStack{
+		H1: H1Stack{
+			Version:   H1Version10,
+			HeadLines: true,
+			Headers: HeaderTemplate{
+				{Name: "User-Agent", Value: "nzbget/26.3", Kind: FieldDefault, Pin: true},
+				{Name: "Host", Kind: FieldComputed, Pin: true},
+				{Name: "Accept", Value: "*/*", Kind: FieldDefault, Pin: true},
+				{Name: "Accept-Encoding", Value: "gzip", Kind: FieldDefault, Pin: true},
+				{Kind: FieldCaller},
+				{Name: "Content-Length", Kind: FieldComputed, Pin: true},
+				{Name: "Connection", Value: "close", Kind: FieldDefault, Pin: true},
+			},
+		},
+	}
+}
+
 // urllibHTTP is Python's urllib.request.urlopen: HTTP/1.1 over a new connection per request,
 // closed after the response. http.client adds Accept-Encoding, Host and the body's length
 // only when the caller set none, and urllib adds User-Agent the same way, so none is
@@ -288,6 +377,65 @@ func urllibHTTP() HTTPStack {
 				{Name: "Connection", Value: "close", Kind: FieldDefault, OnCaller: CallerOverride},
 			},
 		},
+	}
+}
+
+// sabnzbdHTTP is SABnzbd 5.2's when it fetches an NZB: urllib's with its own User-Agent and
+// Accept-Encoding, and then the Authorization of a URL with a password.
+func sabnzbdHTTP() HTTPStack {
+	return urllibWith(HeaderTemplate{
+		{Name: "User-Agent", Value: "SABnzbd/5.2.1", Kind: FieldDefault, Pin: true},
+		{Name: "Accept-Encoding", Value: "gzip", Kind: FieldDefault, Pin: true},
+		{Kind: FieldCaller},
+	})
+}
+
+// sabnzbdRSSHTTP is SABnzbd's when it reads a feed, through Python's feedparser on urllib.
+func sabnzbdRSSHTTP() HTTPStack {
+	return urllibWith(HeaderTemplate{
+		{Name: "User-Agent", Value: "SABnzbd/5.2.1", Kind: FieldDefault, Pin: true},
+		{Name: "Accept-Encoding", Value: "gzip, deflate", Kind: FieldDefault, Pin: true},
+		{Name: "Authorization", Kind: FieldCaller},
+		{Name: "Accept", Value: "application/atom+xml,application/rdf+xml,application/rss+xml," +
+			"application/x-netcdf,application/xml;q=0.9,text/xml;q=0.2,*/*;q=0.1", Kind: FieldDefault, Pin: true},
+		{Kind: FieldCaller},
+		{Name: "A-Im", Value: "feed", Kind: FieldDefault, Pin: true},
+	})
+}
+
+// urllibWith returns urllib's stack for an app that sets own on its requests, in place of
+// urllib's defaults and the caller's headers. urllib puts Host before what the app sets.
+func urllibWith(own HeaderTemplate) HTTPStack {
+	s := urllibHTTP()
+	t := s.H1.Headers
+	s.H1.Headers = slices.Concat(HeaderTemplate{
+		{Name: "Content-Length", Kind: FieldComputed},
+		{Name: "Transfer-Encoding", Kind: FieldComputed},
+		{Name: "Host", Kind: FieldComputed, Pin: true},
+	}, own, t[len(t)-1:])
+	return s
+}
+
+// sabnzbdSearchHTTP is SABnzbd 5.2's search of an indexer, through Python's requests: a session
+// per search, which reuses its connection for a redirect to the same host and closes it once the
+// response is read. The app closed it 1 to 4 ms after the last response, so a connection stays
+// idle for no longer.
+func sabnzbdSearchHTTP() HTTPStack {
+	return HTTPStack{
+		H1: H1Stack{
+			BodyWrite: BodyApart,
+			Headers: HeaderTemplate{
+				{Name: "Host", Kind: FieldComputed, Pin: true},
+				{Name: "User-Agent", Value: "SABnzbd/5.2.1", Kind: FieldDefault, Pin: true},
+				{Name: "Accept-Encoding", Value: "gzip, deflate", Kind: FieldDefault, Pin: true},
+				{Name: "Accept", Value: "*/*", Kind: FieldDefault, Pin: true},
+				{Name: "Connection", Value: "keep-alive", Kind: FieldDefault, Pin: true},
+				{Kind: FieldCaller},
+				{Name: "Content-Length", Kind: FieldComputed},
+				{Name: "Transfer-Encoding", Kind: FieldComputed},
+			},
+		},
+		Conn: ConnPolicy{IdleTimeout: 4 * time.Millisecond},
 	}
 }
 
@@ -1183,6 +1331,13 @@ var _namedHTTPStacks = []struct {
 	{name: "chrome-nav", stack: chromeNavHTTP},
 	{name: "firefox-nav", stack: firefoxNavHTTP},
 	{name: "curl", stack: curlHTTP},
+	{name: "prowlarr", stack: prowlarrHTTP},
+	{name: "nzbhydra2", stack: nzbhydra2HTTP},
+	{name: "nzbhydra2-nzb", stack: nzbhydra2NZBHTTP},
+	{name: "nzbget", stack: nzbgetHTTP},
+	{name: "sabnzbd", stack: sabnzbdHTTP},
+	{name: "sabnzbd-rss", stack: sabnzbdRSSHTTP},
+	{name: "sabnzbd-search", stack: sabnzbdSearchHTTP},
 	{name: "edge", stack: edgeHTTP},
 	{name: "edge-nav", stack: edgeNavHTTP},
 	{name: "chrome-android", stack: chromeAndroidHTTP},

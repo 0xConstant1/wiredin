@@ -166,7 +166,7 @@ place the headers the client's library writes around the ones your request carri
 |---|---|
 | `FieldCaller`, no name | your headers that no other entry places, in your order |
 | `FieldCaller`, a name | your header of that name, here; nothing when you sent none |
-| `FieldComputed` | `Host`, `Content-Length`, `Transfer-Encoding` or `Expect`, when the request needs it |
+| `FieldComputed` | `Host`, `Content-Length`, `Transfer-Encoding` or `Expect`, when the request needs it; `traceparent`, with a new trace ID and span ID for each request |
 | `FieldDefault` | `Value`, unless you sent the header |
 
 | `OnCaller` | Your header of that name |
@@ -229,6 +229,7 @@ makes of the headers its app adds:
 | `Headers` | the header template | your order |
 | `BodyHeaders` | the template of a request with a body or a length of 0 | `Headers` |
 | `Case` | how your header names are rewritten, below | as given |
+| `HeadLines` | each line of the head goes out in a record and a socket write of its own, then the body (NZBGet) | off |
 | `BodyWrite` | how head and body are grouped, below | one record |
 | `MergeMax` | with `BodyApart`, head and body still share a write when together they are at most this many octets | never |
 | `FailNoNotify` | a request that fails before its response head closes the socket without close_notify | off |

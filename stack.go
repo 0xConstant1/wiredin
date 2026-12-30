@@ -2,6 +2,7 @@ package wiredin
 
 import (
 	"reflect"
+	"time"
 
 	gotls "github.com/0xConstant1/wiredin/internal/gotls"
 )
@@ -116,6 +117,18 @@ func urllib() Stack {
 	return s
 }
 
+// nzbget is NZBGet's: a new OpenSSL context per connection, so it never resumes, a
+// close_notify for which it awaits the server's, and Nagle's algorithm left on, which joined
+// the lines it writes one by one.
+func nzbget() Stack {
+	s := OpenSSL3()
+	s.Resumption = ResumeNever
+	s.NoCloseNotify = false
+	s.AwaitCloseNotify = time.Minute
+	s.Nagle = true
+	return s
+}
+
 // curl is the curl command-line tool on OpenSSL 3. curl 8.23.0 offered the last session of the
 // same host and port to the next connection of one process, over TLS 1.3, and sent
 // close_notify. It also resumed TLS 1.2 sessions by session ID, which wiredin does not: the
@@ -133,7 +146,7 @@ var namedStacks = []struct {
 }{
 	{"boringssl", BoringSSL}, {"nss", NSS}, {"conscrypt", conscrypt},
 	{"openssl3", OpenSSL3}, {"sunjsse25", SunJSSE25}, {"go", func() Stack { return Stack{} }},
-	{"dotnet", dotNet}, {"dotnet6", dotNet6}, {"urllib", urllib},
+	{"dotnet", dotNet}, {"dotnet6", dotNet6}, {"urllib", urllib}, {"nzbget", nzbget},
 	{"curl", curl},
 }
 

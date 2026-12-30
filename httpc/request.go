@@ -2,6 +2,7 @@ package httpc
 
 import (
 	"bytes"
+	"crypto/rand"
 	"crypto/tls"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -133,7 +135,12 @@ func (c *Client) prepare(req *Request) (route, wire.Request, error) {
 	if err := c.checkLength(req); err != nil {
 		return route{}, wire.Request{}, err
 	}
+	var trace string
+	if traces(&c.profile.HTTP) {
+		trace = newTraceparent()
+	}
 	return rt, wire.Request{
+		Traceparent:   trace,
 		Method:        req.Method,
 		Scheme:        rt.scheme,
 		Authority:     req.URL.Host,
@@ -141,6 +148,25 @@ func (c *Client) prepare(req *Request) (route, wire.Request, error) {
 		Header:        layout.Spell(c.profile.HTTP.Spelling, req.Header),
 		ContentLength: req.ContentLength,
 	}, nil
+}
+
+// traces reports whether h computes a traceparent for its requests.
+func traces(h *wiredin.HTTPStack) bool {
+	computes := func(f wiredin.TemplateField) bool {
+		return f.Kind == wiredin.FieldComputed && strings.EqualFold(f.Name, "traceparent")
+	}
+	return slices.ContainsFunc(h.H1.Headers, computes) ||
+		slices.ContainsFunc(h.H1.BodyHeaders, computes) ||
+		h.H2 != nil && (slices.ContainsFunc(h.H2.Headers, computes) ||
+			slices.ContainsFunc(h.H2.BodyHeaders, computes))
+}
+
+// newTraceparent returns the traceparent of a new, unsampled trace, as .NET's Activity writes
+// it.
+func newTraceparent() string {
+	var id [24]byte
+	_, _ = rand.Read(id[:]) // never fails
+	return fmt.Sprintf("00-%x-%x-00", id[:16], id[16:])
 }
 
 // route returns where req goes and its request target.

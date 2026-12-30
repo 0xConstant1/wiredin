@@ -197,7 +197,10 @@ type H1Stack struct {
 	BodyHeaders HeaderTemplate
 	// Case is how the client rewrites the caller's header names; template names are
 	// already in wire case.
-	Case      HeaderCase
+	Case HeaderCase
+	// HeadLines writes each line of the head on its own, in a record and a socket write each,
+	// and then the body (NZBGet).
+	HeadLines bool
 	BodyWrite BodyWrite
 	// MergeMax has BodyApart send a body of known length in one write with the head all the
 	// same, when the two are at most this many octets (Chrome); 0 never does.
@@ -305,7 +308,8 @@ const (
 	// nothing when the caller sent none.
 	FieldCaller FieldKind = iota + 1
 	// FieldComputed is Host, Content-Length, Transfer-Encoding or Expect, and for a WebSocket
-	// Origin or Sec-WebSocket-Key, written from the request unless the caller sends it.
+	// Origin or Sec-WebSocket-Key, written from the request unless the caller sends it; or
+	// Traceparent, a new trace's (W3C Trace Context), as .NET writes it for an app that traces.
 	FieldComputed
 	// FieldDefault writes Value unless the caller sends the header.
 	FieldDefault
@@ -894,7 +898,7 @@ const (
 var (
 	_computedFields = []string{
 		"host", "content-length", "transfer-encoding", "expect", "origin",
-		"sec-websocket-key",
+		"sec-websocket-key", "traceparent",
 	}
 	// _connectionFields are the connection-specific fields RFC 9113 8.2.2 bans from h2.
 	_connectionFields = []string{
@@ -1069,6 +1073,8 @@ func (h H1Stack) validate() error {
 		return fmt.Errorf("unknown header case %d", h.Case)
 	case h.BodyWrite < BodyWithHead || h.BodyWrite > BodyRecordApart:
 		return fmt.Errorf("unknown body write %d", h.BodyWrite)
+	case h.HeadLines && h.BodyWrite != BodyWithHead:
+		return errors.New("a head in lines has no body write")
 	case h.MergeMax < 0:
 		return fmt.Errorf("negative merged body limit %d", h.MergeMax)
 	case h.MergeMax > 0 && h.BodyWrite != BodyApart:

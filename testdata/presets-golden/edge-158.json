@@ -300,6 +300,7 @@
 		},
 		"Resumption": 1,
 		"NoCloseNotify": true,
+		"AwaitCloseNotify": 0,
 		"RenegAppData": false,
 		"RenegAppDataAbort": false,
 		"FalseStart": true,

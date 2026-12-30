@@ -24,6 +24,10 @@ type Stack struct {
 	Writes             WriteShaping
 	Resumption         ResumePolicy
 	NoCloseNotify      bool // Close shuts the connection without close_notify
+	// AwaitCloseNotify has the socket stay open after Close sent close_notify until the
+	// server's arrives or it closes, for at most this long, as a program does that calls
+	// SSL_shutdown twice. Close itself returns at once.
+	AwaitCloseNotify time.Duration
 	// RenegAppData keeps application data that arrives between a
 	// renegotiation ClientHello and the ServerHello, for Read after the
 	// renegotiation. Unset, it fails the connection as Go does.
@@ -249,6 +253,37 @@ func (c *Conn) uSendClose() error {
 		c.out.Unlock()
 	}
 	return c.closeNotify()
+}
+
+// uAwaitClose has the socket close once the server answers Close's close_notify, for
+// Stack.AwaitCloseNotify, and reports whether it does. A Read that still runs is one Close
+// is to break, so it waits for nothing then.
+func (c *Conn) uAwaitClose() bool {
+	if c.u == nil || c.u.stack.AwaitCloseNotify <= 0 || !c.closeNotifySent || !c.in.TryLock() {
+		return false
+	}
+	if c.in.err != nil || c.input.Len() > 0 {
+		c.in.Unlock()
+		return false
+	}
+	c.conn.SetReadDeadline(time.Now().Add(c.u.stack.AwaitCloseNotify))
+	go func() {
+		defer c.in.Unlock()
+		for c.input.Len() == 0 { // application data ends the wait, as in OpenSSL
+			if c.readRecord() != nil {
+				break
+			}
+			for c.hand.Len() > 0 && c.in.err == nil {
+				if c.handlePostHandshakeMessage() != nil {
+					break
+				}
+			}
+		}
+		c.input.Reset(nil)
+		c.in.setErrorLocked(net.ErrClosed)
+		c.conn.Close()
+	}()
+	return true
 }
 
 func (c *Conn) uFullRecords() bool { return c.u != nil && c.u.stack.FullRecords }

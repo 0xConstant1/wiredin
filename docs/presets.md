@@ -41,13 +41,88 @@ p, err := wiredin.Preset("dotnet-10")
 | `dotnet-10` | .NET HttpClient (Radarr, Prowlarr) | .NET 10.0.15, OpenSSL 3.5.10 | yes |
 | `dotnet-6` | .NET HttpClient (Sonarr 4) | .NET 6.0.13, OpenSSL 3.5.10 | no |
 | `okhttp-jvm-25` | OkHttp 4.11 on the JDK (NZBHydra2) | JDK 25.0.3, GraalVM native image | yes |
-| `python-urllib-3.14` | urllib with no context (SABnzbd) | Python 3.14.11, OpenSSL 3.5.10 | no |
+| `python-urllib-3.14` | urllib with no context | Python 3.14.11, OpenSSL 3.5.10 | no |
 | `openssl-3.5` | OpenSSL's default client | OpenSSL 3.5.10 | with a session cache |
 | `curl-8.23` | the curl command-line tool | curl 8.23.0, OpenSSL 3.5.10 | yes |
+| `prowlarr-3.1` | Prowlarr, to a Newznab indexer | Prowlarr 3.1.0.5799, .NET 10.0.15 | yes |
+| `nzbhydra2-9.4` | NZBHydra2, to an indexer's API | NZBHydra2 9.4.0, native image | yes |
+| `nzbget-26.3` | NZBGet, fetching an NZB or a feed | NZBGet 26.3, OpenSSL 3.5.9 | no |
+| `sabnzbd-5.2` | SABnzbd, fetching an NZB or a feed | SABnzbd 5.2.1, Python 3.14.11, OpenSSL 3.5.10 | no |
+| `sabnzbd-search-5.2` | SABnzbd, searching an indexer | the same | no |
+| `sabnzbd-news-5.2` | SABnzbd, to a news server; TLS only | the same | no |
 
 `openssl-3.5` is any program that sets nothing on its OpenSSL context but the
 server name. If your program does more than that around the hello, such as never
 resuming, say so in [`Profile.Stack`](tls-stack.md).
+
+### Prowlarr, NZBHydra2, NZBGet and SABnzbd
+
+The last six presets are whole apps. They send the app's own headers, `User-Agent`
+included, so a request needs nothing but its URL:
+
+```go
+p, err := wiredin.Preset("prowlarr-3.1")
+if err != nil {
+	return err
+}
+c, err := httpc.New(p)
+if err != nil {
+	return err
+}
+req, err := httpc.NewRequest("GET", "https://indexer.example/api?t=caps&apikey=KEY", nil, nil)
+```
+
+Each has something to know:
+
+- **Prowlarr** sends a `traceparent` header. Its requests for one search share a trace ID,
+  and each has a span ID of its own. The preset makes both up for every request. To group
+  requests as Prowlarr does, send your own `traceparent`.
+- **NZBHydra2** downloads NZBs with fewer headers and a `User-Agent` without its version.
+  The preset is its API requests. For downloads, use the HTTP stack `nzbhydra2-nzb`:
+
+  ```go
+  p, err := wiredin.Preset("nzbhydra2-9.4")
+  if err != nil {
+  	return err
+  }
+  p.HTTP, _ = wiredin.HTTPStackByName("nzbhydra2-nzb")
+  ```
+
+- **NZBGet** opens a connection for each request, speaks HTTP/1.0 and sends every header
+  line in a TLS record of its own. Its news server connections send the same hello.
+
+- **SABnzbd** has a preset for each of its three clients, as each sends a hello of its own.
+  `sabnzbd-5.2` fetches NZBs. A feed gets other headers, so use the HTTP stack `sabnzbd-rss`
+  for one:
+
+  ```go
+  p, err := wiredin.Preset("sabnzbd-5.2")
+  if err != nil {
+  	return err
+  }
+  p.HTTP, _ = wiredin.HTTPStackByName("sabnzbd-rss")
+  ```
+
+  `sabnzbd-search-5.2` is the search built into SABnzbd 5.2. It reuses a connection only for
+  a redirect to the same host, so follow one at once: the connection closes 4 ms after its
+  last response. `sabnzbd-news-5.2` is for [`Dial`](dialing.md), not `httpc`:
+
+  ```go
+  p, err := wiredin.Preset("sabnzbd-news-5.2")
+  if err != nil {
+  	return err
+  }
+  conn, err := wiredin.Dial("tcp", "news.example:563", &tls.Config{}, p)
+  ```
+
+All four follow redirects. wiredin does not, so send the next request yourself. What
+Prowlarr and SABnzbd send with it differs:
+
+| App | Cookie the redirect set | `Authorization`, when the redirect goes to another host |
+|---|---|---|
+| Prowlarr | sent, even to another host, then forgotten | not measured |
+| SABnzbd, an NZB or a feed | not sent | sent |
+| SABnzbd, a search | sent to the same host | not sent |
 
 ## Pin a version
 
@@ -73,13 +148,15 @@ for _, v := range wiredin.PresetVersions("chrome") {
 ```
 
 The names to use with both are `chrome`, `chrome-quic`, `edge`, `firefox`,
-`safari`, `android`, `dotnet`, `okhttp-jvm`, `python-urllib`, `openssl`
-and `curl`.
+`safari`, `android`, `dotnet`, `okhttp-jvm`, `python-urllib`, `openssl`,
+`curl`, `prowlarr`, `nzbhydra2`, `nzbget`, `sabnzbd`, `sabnzbd-search` and
+`sabnzbd-news`.
 
 A pinned preset sends the same hello and HTTP in every release, except when a
 capture turns out not to match the client. The release notes call that out. Pins
 are never removed. They are major versions: Safari's is the version of Apple's
-OS, `android`'s is the Android release, and an app preset's is its runtime.
+OS, `android`'s is the Android release, and an app preset's is its runtime. Presets named
+after an app have the app's own version.
 
 Versions that send the same hello share one capture. `chrome-159` is
 `chrome-158`'s hello with `Version` 159.
@@ -144,6 +221,13 @@ p.HTTP = nav
 | `urllib` | Python's urllib | `python-urllib-3.14` |
 | `http10` | a hand-written HTTP/1.0 client | `openssl-3.5` |
 | `curl` | curl 8.23.0, the command-line tool | `curl-8.23` |
+| `prowlarr` | Prowlarr 3.1 | `prowlarr-3.1` |
+| `nzbhydra2` | NZBHydra2 9.4, to an indexer's API | `nzbhydra2-9.4` |
+| `nzbhydra2-nzb` | NZBHydra2 9.4, downloading an NZB | |
+| `nzbget` | NZBGet 26.3 | `nzbget-26.3` |
+| `sabnzbd` | SABnzbd 5.2, fetching an NZB | `sabnzbd-5.2` |
+| `sabnzbd-rss` | SABnzbd 5.2, reading a feed | |
+| `sabnzbd-search` | SABnzbd 5.2, searching an indexer | `sabnzbd-search-5.2` |
 
 The hello and the HTTP stack have to agree. A hello that offers `h2` needs a stack
 with an `H2`, and `httpc.New` refuses the profile otherwise.
@@ -161,6 +245,7 @@ with an `H2`, and `httpc.New` refuses the profile otherwise.
 | `python-urllib-3.14` | urllib, a connection per request |
 | `openssl-3.5` | an HTTP/1.0 request, a connection each |
 | `curl-8.23` | curl on Alpine Linux |
+| `prowlarr-3.1`, `nzbhydra2-9.4`, `nzbget-26.3`, `sabnzbd-5.2`, `sabnzbd-search-5.2` | each app in its Docker image, against an indexer that records it |
 
 WebSockets were measured on Chrome 159, Firefox 161, Safari 27.2 on iOS, .NET 10,
 OkHttp 4.11 and curl 8.23.0. Edge and Chrome on Android open theirs as Chrome does, `Android()` as OkHttp
@@ -183,6 +268,11 @@ runs the real clients against servers that record everything they send.
   starts fresh. For that, make a new client. Over TLS 1.2 curl resumes by session ID,
   which wiredin does not, so there each connection does a full handshake. Like curl
   without `--compressed`, it sends no `Accept-Encoding`.
+- **The Prowlarr, NZBHydra2, NZBGet and SABnzbd presets are GET requests**, all these apps
+  send an indexer. A body follows the rules of the app's HTTP library, which is unmeasured
+  for NZBGet and for SABnzbd's search. Prowlarr's `User-Agent` names the Alpine Linux of its Docker image.
+- **`sabnzbd-news-5.2` offers ciphers wiredin does not implement**, as SABnzbd does,
+  Camellia, ARIA and CCM ones among them. The handshake fails with a server that picks one.
 - **`Android()` was measured in an emulator**, not on a phone. Of its TLS
   behaviour only its close_notify, its use of Nagle's algorithm and its record
   sizes are measured.

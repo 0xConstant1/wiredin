@@ -106,7 +106,7 @@ An extension has a `name` and the keys of its type:
 ## TLS stacks
 
 `stack` is the name of a built-in: `boringssl`, `nss`, `openssl3`, `sunjsse25`,
-`conscrypt` (Android), `dotnet`, `dotnet6`, `urllib`, `curl` or `go`, the zero `Stack`.
+`conscrypt` (Android), `dotnet`, `dotnet6`, `urllib`, `curl`, `nzbget` or `go`, the zero `Stack`.
 
 A changed stack is an object with Go's field names, and the enums and alert kinds as
 numbers. Fields you leave out are zero:

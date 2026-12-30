@@ -262,6 +262,7 @@
 		},
 		"Resumption": 0,
 		"NoCloseNotify": true,
+		"AwaitCloseNotify": 0,
 		"RenegAppData": false,
 		"RenegAppDataAbort": true,
 		"FalseStart": false,
