@@ -58,6 +58,29 @@ func TestAppHeads(t *testing.T) {
 			want: "GET /api?t=caps HTTP/1.1\r\nUser-Agent: NZBHydra2\r\nHost: h1.lab\r\n" +
 				"Connection: Keep-Alive\r\nAccept-Encoding: gzip\r\n\r\n",
 		},
+		{
+			name: "sabnzbd", preset: "sabnzbd-5.2",
+			header: []Field{{Name: "Authorization", Value: "Basic dXNlcjpwdw=="}},
+			want: "GET /api?t=caps HTTP/1.1\r\nHost: h1.lab\r\nUser-Agent: SABnzbd/5.2.1\r\n" +
+				"Accept-Encoding: gzip\r\nAuthorization: Basic dXNlcjpwdw==\r\n" +
+				"Connection: close\r\n\r\n",
+		},
+		{
+			name: "sabnzbd reads a feed", preset: "sabnzbd-5.2", stack: "sabnzbd-rss",
+			header: []Field{{Name: "Authorization", Value: "Basic dXNlcjpwdw=="}},
+			want: "GET /api?t=caps HTTP/1.1\r\nHost: h1.lab\r\nUser-Agent: SABnzbd/5.2.1\r\n" +
+				"Accept-Encoding: gzip, deflate\r\nAuthorization: Basic dXNlcjpwdw==\r\n" +
+				"Accept: application/atom+xml,application/rdf+xml,application/rss+xml," +
+				"application/x-netcdf,application/xml;q=0.9,text/xml;q=0.2,*/*;q=0.1\r\n" +
+				"A-Im: feed\r\nConnection: close\r\n\r\n",
+		},
+		{
+			name: "sabnzbd searches after a redirect that set a cookie", preset: "sabnzbd-search-5.2",
+			header: []Field{{Name: "Cookie", Value: "lab=1"}},
+			want: "GET /api?t=caps HTTP/1.1\r\nHost: h1.lab\r\nUser-Agent: SABnzbd/5.2.1\r\n" +
+				"Accept-Encoding: gzip, deflate\r\nAccept: */*\r\nConnection: keep-alive\r\n" +
+				"Cookie: lab=1\r\n\r\n",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -17,5 +17,8 @@
 	{"file": "../stacks/curl8.23.hex", "preset": "curl-8.23", "host": "hello-curl.lab"},
 	{"file": "../stacks/nzbget26.3.hex", "preset": "nzbget-26.3", "host": "h1.lab"},
 	{"file": "../stacks/prowlarr3.1.hex", "preset": "prowlarr-3.1", "host": "h1.lab"},
-	{"file": "../stacks/nzbhydra2-9.4.hex", "preset": "nzbhydra2-9.4", "host": "h1.lab"}
+	{"file": "../stacks/nzbhydra2-9.4.hex", "preset": "nzbhydra2-9.4", "host": "h1.lab"},
+	{"file": "../stacks/sabnzbd5.2.hex", "preset": "sabnzbd-5.2", "host": "h1.lab"},
+	{"file": "../stacks/sabnzbd-search5.2.hex", "preset": "sabnzbd-search-5.2", "host": "h1.lab"},
+	{"file": "../stacks/sabnzbd-news5.2.hex", "preset": "sabnzbd-news-5.2", "host": "news.lab"}
 ]

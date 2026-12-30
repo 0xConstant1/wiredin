@@ -126,7 +126,7 @@ go run ./lab/appprobe -ca-cert ca.pem -ca-key ca.key -out results/apps
 
 The path or name picks what else it does, such as redirect, close late or show a bad
 certificate; the comment at the top of `lab/appprobe/main.go` lists them. The `prowlarr`,
-`nzbhydra2` and `nzbget` presets come from those apps run against it, and wiredin's own
+`nzbhydra2`, `nzbget` and `sabnzbd` presets come from those apps run against it, and wiredin's own
 requests were compared with theirs the same way.
 
 ## HTTP probes

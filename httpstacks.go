@@ -380,6 +380,65 @@ func urllibHTTP() HTTPStack {
 	}
 }
 
+// sabnzbdHTTP is SABnzbd 5.2's when it fetches an NZB: urllib's with its own User-Agent and
+// Accept-Encoding, and then the Authorization of a URL with a password.
+func sabnzbdHTTP() HTTPStack {
+	return urllibWith(HeaderTemplate{
+		{Name: "User-Agent", Value: "SABnzbd/5.2.1", Kind: FieldDefault, Pin: true},
+		{Name: "Accept-Encoding", Value: "gzip", Kind: FieldDefault, Pin: true},
+		{Kind: FieldCaller},
+	})
+}
+
+// sabnzbdRSSHTTP is SABnzbd's when it reads a feed, through Python's feedparser on urllib.
+func sabnzbdRSSHTTP() HTTPStack {
+	return urllibWith(HeaderTemplate{
+		{Name: "User-Agent", Value: "SABnzbd/5.2.1", Kind: FieldDefault, Pin: true},
+		{Name: "Accept-Encoding", Value: "gzip, deflate", Kind: FieldDefault, Pin: true},
+		{Name: "Authorization", Kind: FieldCaller},
+		{Name: "Accept", Value: "application/atom+xml,application/rdf+xml,application/rss+xml," +
+			"application/x-netcdf,application/xml;q=0.9,text/xml;q=0.2,*/*;q=0.1", Kind: FieldDefault, Pin: true},
+		{Kind: FieldCaller},
+		{Name: "A-Im", Value: "feed", Kind: FieldDefault, Pin: true},
+	})
+}
+
+// urllibWith returns urllib's stack for an app that sets own on its requests, in place of
+// urllib's defaults and the caller's headers. urllib puts Host before what the app sets.
+func urllibWith(own HeaderTemplate) HTTPStack {
+	s := urllibHTTP()
+	t := s.H1.Headers
+	s.H1.Headers = slices.Concat(HeaderTemplate{
+		{Name: "Content-Length", Kind: FieldComputed},
+		{Name: "Transfer-Encoding", Kind: FieldComputed},
+		{Name: "Host", Kind: FieldComputed, Pin: true},
+	}, own, t[len(t)-1:])
+	return s
+}
+
+// sabnzbdSearchHTTP is SABnzbd 5.2's search of an indexer, through Python's requests: a session
+// per search, which reuses its connection for a redirect to the same host and closes it once the
+// response is read. The app closed it 1 to 4 ms after the last response, so a connection stays
+// idle for no longer.
+func sabnzbdSearchHTTP() HTTPStack {
+	return HTTPStack{
+		H1: H1Stack{
+			BodyWrite: BodyApart,
+			Headers: HeaderTemplate{
+				{Name: "Host", Kind: FieldComputed, Pin: true},
+				{Name: "User-Agent", Value: "SABnzbd/5.2.1", Kind: FieldDefault, Pin: true},
+				{Name: "Accept-Encoding", Value: "gzip, deflate", Kind: FieldDefault, Pin: true},
+				{Name: "Accept", Value: "*/*", Kind: FieldDefault, Pin: true},
+				{Name: "Connection", Value: "keep-alive", Kind: FieldDefault, Pin: true},
+				{Kind: FieldCaller},
+				{Name: "Content-Length", Kind: FieldComputed},
+				{Name: "Transfer-Encoding", Kind: FieldComputed},
+			},
+		},
+		Conn: ConnPolicy{IdleTimeout: 4 * time.Millisecond},
+	}
+}
+
 // http10 is a hand-written HTTP/1.0 client, as the lab's OpenSSL C client is: Host, the
 // caller's headers, then Content-Length, and a new connection per request. Host and
 // Content-Length are pinned, as such a client writes them in place whatever the caller sent.
@@ -1259,6 +1318,9 @@ var _namedHTTPStacks = []struct {
 	{name: "nzbhydra2", stack: nzbhydra2HTTP},
 	{name: "nzbhydra2-nzb", stack: nzbhydra2NZBHTTP},
 	{name: "nzbget", stack: nzbgetHTTP},
+	{name: "sabnzbd", stack: sabnzbdHTTP},
+	{name: "sabnzbd-rss", stack: sabnzbdRSSHTTP},
+	{name: "sabnzbd-search", stack: sabnzbdSearchHTTP},
 	{name: "edge", stack: edgeHTTP},
 	{name: "edge-nav", stack: edgeNavHTTP},
 	{name: "chrome-android", stack: chromeAndroidHTTP},

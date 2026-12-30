@@ -547,6 +547,8 @@ func TestPresetFilesNameHTTPStacks(t *testing.T) {
 		"nzbget-26.3":        "nzbget",
 		"nzbhydra2-9.4":      "nzbhydra2",
 		"prowlarr-3.1":       "prowlarr",
+		"sabnzbd-5.2":        "sabnzbd",
+		"sabnzbd-search-5.2": "sabnzbd-search",
 		"openssl-3.5":        "http10",
 		"curl-8.23":          "curl",
 		"android-16":         "okhttp5",

@@ -152,7 +152,7 @@ p, err = wiredin.Preset("dotnet-10")       // .NET 10's HttpClient
 | `python-urllib-3.14` | Python's urllib |
 | `openssl-3.5` | a plain OpenSSL program |
 | `curl-8.23` | the curl command-line tool |
-| `prowlarr-3.1`, `nzbhydra2-9.4`, `nzbget-26.3` | those apps, with their own headers |
+| `prowlarr-3.1`, `nzbhydra2-9.4`, `nzbget-26.3`, `sabnzbd-5.2` | those apps, with their own headers |
 
 The browser presets send what a page's `fetch()` does. To open a page as the address
 bar does, swap the HTTP stack:

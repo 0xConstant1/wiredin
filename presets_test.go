@@ -250,7 +250,7 @@ func TestFirefoxECHSuites(t *testing.T) {
 // TestStackPresets checks that each stack preset finishes a TLS 1.3
 // handshake on the protocol its client offers, and resumes only where the
 // client does: .NET 10, OkHttp, curl and OpenSSL with a session cache offer the
-// last session, .NET 6 and urllib never do.
+// last session, .NET 6, urllib and SABnzbd never do.
 func TestStackPresets(t *testing.T) {
 	p := testpeer.Start(t, func(c *tls.Config) { c.NextProtos = []string{"h2", "http/1.1"} })
 	for _, c := range []struct {
@@ -263,6 +263,9 @@ func TestStackPresets(t *testing.T) {
 		{"python-urllib-3.14", "http/1.1", false},
 		{"openssl-3.5", "", true},
 		{"curl-8.23", "h2", true},
+		{"sabnzbd-5.2", "http/1.1", false},
+		{"sabnzbd-search-5.2", "http/1.1", false},
+		{"sabnzbd-news-5.2", "", false},
 	} {
 		prof, err := Preset(c.name)
 		if err != nil {
