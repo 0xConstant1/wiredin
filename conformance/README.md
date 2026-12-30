@@ -107,6 +107,28 @@ never answers a Close, or `/ws/masked`, which breaks a rule. `_scripts` in
 Chrome, Firefox, .NET, OkHttp and curl run against it, and wiredin's own connections were
 compared with theirs the same way.
 
+## App probe
+
+`lab/appprobe` is a Newznab indexer and a news server for one app at a time. It writes a file
+per connection with the hello, each request head or HTTP/2 frame, the size of each record and
+how the connection ended. It is not part of the compose lab. Run it on a Docker network with
+the app, under the names `h1.lab` and `h2.lab`, and have the app trust the CA:
+
+```
+go run ./lab/appprobe -ca-cert ca.pem -ca-key ca.key -out results/apps
+```
+
+| port | probe |
+|---|---|
+| 443 | HTTP/1.1 over TLS, and h2 too for a name that starts with `h2` |
+| 80 | HTTP/1.1 without TLS |
+| 563 | NNTP over TLS |
+
+The path or name picks what else it does, such as redirect, close late or show a bad
+certificate; the comment at the top of `lab/appprobe/main.go` lists them. The `prowlarr`,
+`nzbhydra2` and `nzbget` presets come from those apps run against it, and wiredin's own
+requests were compared with theirs the same way.
+
 ## HTTP probes
 
 TLS hides HTTP from the pcaps, so `lab/httpprobe` (a Go program in this

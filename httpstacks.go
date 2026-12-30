@@ -267,6 +267,95 @@ func okHTTP5() HTTPStack {
 	return s
 }
 
+// prowlarrHTTP is Prowlarr 3.1's to a Newznab indexer: .NET 10's with its own headers, and the
+// trace context of the API call that made Prowlarr ask. A Cookie went out only with a request
+// that followed a redirect which had set it, to another host too.
+func prowlarrHTTP() HTTPStack {
+	s := dotNetHTTP()
+	s.WebSocket = nil
+	own := func(name func(string) string) HeaderTemplate {
+		return HeaderTemplate{
+			{Name: name("User-Agent"), Value: "Prowlarr/3.1.0.5799 (alpine 3.24.4)", Kind: FieldDefault, Pin: true},
+			{Name: name("Cookie"), Kind: FieldCaller},
+			{
+				Name: name("Accept"), Kind: FieldDefault, Pin: true,
+				Value: "application/rss+xml, text/rss+xml, application/xml, text/xml",
+			},
+			{Kind: FieldCaller},
+			{Name: name("Accept-Encoding"), Value: "gzip, br", Kind: FieldDefault, OnCaller: CallerAppend},
+			{Name: "traceparent", Kind: FieldComputed, Pin: true},
+			{Name: name("Content-Type"), Kind: FieldCaller},
+			{Name: name("Content-Length"), Kind: FieldComputed, Pin: true},
+		}
+	}
+	s.H1.Headers = append(HeaderTemplate{{Name: "Host", Kind: FieldComputed, Pin: true}},
+		own(func(name string) string { return name })...)
+	s.H2.Headers = own(strings.ToLower)
+	return s
+}
+
+// nzbhydra2HTTP is NZBHydra2 9.4's to an indexer's API: OkHttp 4.11's with its own headers, a
+// Content-Type on a GET among them.
+func nzbhydra2HTTP() HTTPStack {
+	return withOwnHeaders(okHTTP4(), HeaderTemplate{
+		{Name: "Authorization", Kind: FieldCaller},
+		{Name: "Accept", Value: "application/xml", Kind: FieldDefault, Pin: true},
+		{Name: "User-Agent", Value: "NZBHydra2 9.4.0", Kind: FieldDefault, Pin: true},
+		{Name: "Content-Type", Value: "application/xml", Kind: FieldDefault, Pin: true},
+		{Kind: FieldCaller},
+	})
+}
+
+// nzbhydra2NZBHTTP is NZBHydra2's when it downloads an NZB, with the user agent of its search
+// settings.
+func nzbhydra2NZBHTTP() HTTPStack {
+	return withOwnHeaders(okHTTP4(), HeaderTemplate{
+		{Name: "User-Agent", Value: "NZBHydra2", Kind: FieldDefault, Pin: true},
+		{Kind: FieldCaller},
+		{Name: "Content-Type", Kind: FieldCaller},
+	})
+}
+
+// withOwnHeaders returns OkHttp's stack s for an app that sets own on its requests, in place of
+// the caller's headers and of OkHttp's User-Agent. The apps open no WebSocket.
+func withOwnHeaders(s HTTPStack, own HeaderTemplate) HTTPStack {
+	s.WebSocket = nil
+	replace := func(t HeaderTemplate, own HeaderTemplate) HeaderTemplate {
+		rest := slices.DeleteFunc(slices.Clone(t), func(f TemplateField) bool {
+			return f.Name == "" || strings.EqualFold(f.Name, "Content-Type") ||
+				strings.EqualFold(f.Name, "User-Agent")
+		})
+		return slices.Concat(own, rest)
+	}
+	s.H1.Headers = replace(s.H1.Headers, own)
+	lower := slices.Clone(own)
+	for i := range lower {
+		lower[i].Name = strings.ToLower(lower[i].Name)
+	}
+	s.H2.Headers = replace(s.H2.Headers, lower)
+	return s
+}
+
+// nzbgetHTTP is NZBGet 26.3's own client, which fetches NZBs and feeds: an HTTP/1.0 request on a
+// new connection, each line of its head written on its own.
+func nzbgetHTTP() HTTPStack {
+	return HTTPStack{
+		H1: H1Stack{
+			Version:   H1Version10,
+			HeadLines: true,
+			Headers: HeaderTemplate{
+				{Name: "User-Agent", Value: "nzbget/26.3", Kind: FieldDefault, Pin: true},
+				{Name: "Host", Kind: FieldComputed, Pin: true},
+				{Name: "Accept", Value: "*/*", Kind: FieldDefault, Pin: true},
+				{Name: "Accept-Encoding", Value: "gzip", Kind: FieldDefault, Pin: true},
+				{Kind: FieldCaller},
+				{Name: "Content-Length", Kind: FieldComputed, Pin: true},
+				{Name: "Connection", Value: "close", Kind: FieldDefault, Pin: true},
+			},
+		},
+	}
+}
+
 // urllibHTTP is Python's urllib.request.urlopen: HTTP/1.1 over a new connection per request,
 // closed after the response. http.client adds Accept-Encoding, Host and the body's length
 // only when the caller set none, and urllib adds User-Agent the same way, so none is
@@ -1166,6 +1255,10 @@ var _namedHTTPStacks = []struct {
 	{name: "chrome-nav", stack: chromeNavHTTP},
 	{name: "firefox-nav", stack: firefoxNavHTTP},
 	{name: "curl", stack: curlHTTP},
+	{name: "prowlarr", stack: prowlarrHTTP},
+	{name: "nzbhydra2", stack: nzbhydra2HTTP},
+	{name: "nzbhydra2-nzb", stack: nzbhydra2NZBHTTP},
+	{name: "nzbget", stack: nzbgetHTTP},
 	{name: "edge", stack: edgeHTTP},
 	{name: "edge-nav", stack: edgeNavHTTP},
 	{name: "chrome-android", stack: chromeAndroidHTTP},

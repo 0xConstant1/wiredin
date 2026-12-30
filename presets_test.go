@@ -287,7 +287,7 @@ func TestStackPresets(t *testing.T) {
 // TestStackPresetsResumedOrder checks that the presets of clients that resume
 // put pre_shared_key where their resumed captures do: last.
 func TestStackPresetsResumedOrder(t *testing.T) {
-	for name, capture := range map[string]string{"dotnet-10": "dotnet10.hex", "okhttp-jvm-25": "okhttp4.11-jdk25.hex", "curl-8.23": "curl8.23.hex"} {
+	for name, capture := range map[string]string{"dotnet-10": "dotnet10.hex", "okhttp-jvm-25": "okhttp4.11-jdk25.hex", "curl-8.23": "curl8.23.hex", "prowlarr-3.1": "prowlarr3.1.hex", "nzbhydra2-9.4": "nzbhydra2-9.4.hex"} {
 		prof, err := Preset(name)
 		if err != nil {
 			t.Fatal(err)

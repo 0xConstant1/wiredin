@@ -32,6 +32,8 @@ type Request struct {
 	Body   BodyFunc // nil sends none
 	// ContentLength is the body's length; -1 is unknown, which HTTP/1.1 sends chunked.
 	ContentLength int64
+	// Traceparent is what a stack that traces its requests sends in the field of that name.
+	Traceparent string
 	// Expect is how a request with Expect: 100-continue and a body waits; nil never does.
 	Expect *wiredin.ExpectPolicy
 	// Tunnel is set on a request that opens a tunnel to another protocol (RFC 8441, or an

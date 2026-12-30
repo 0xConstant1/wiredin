@@ -1,6 +1,7 @@
 package h1
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"slices"
@@ -43,6 +44,9 @@ func (c *Conn) appendHead(
 	if e := req.Expect; e != nil && e.Above > 0 && c.stack.Version == wiredin.H1Version11 &&
 		req.Body != nil && (req.ContentLength < 0 || req.ContentLength > e.Above) {
 		computed = append(computed, wiredin.HeaderField{Name: "Expect", Value: "100-continue"})
+	}
+	if req.Traceparent != "" {
+		computed = append(computed, wiredin.HeaderField{Name: "Traceparent", Value: req.Traceparent})
 	}
 	headers := c.stack.Headers
 	if t := req.Tunnel; t != nil {
@@ -164,9 +168,21 @@ func expectsBody(method string) bool {
 // send writes head and the body per the stack's BodyWrite: each write carries at most
 // _maxBodyWrite body bytes, the first one the head too unless BodyApart flushes it alone, which
 // it does not when MergeMax holds both;
-// under BodyRecordApart the head and those bytes are records of their own. A socket
+// under BodyRecordApart the head and those bytes are records of their own. HeadLines writes the
+// head line by line before the body. A socket
 // failure is a *writeError; any other error is the body's.
 func (c *Conn) send(head []byte, src *bodySource) error {
+	if c.stack.HeadLines {
+		for line := range bytes.Lines(head) {
+			if _, err := c.nc.Write(line); err != nil {
+				return &writeError{err: err}
+			}
+		}
+		if src == nil {
+			return nil
+		}
+		return c.sendBody(c.buf[:0], 0, src)
+	}
 	if src == nil {
 		if _, err := c.nc.Write(head); err != nil {
 			return &writeError{err: err}

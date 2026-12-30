@@ -1311,8 +1311,11 @@ func (m *machine) appendFields(
 		dst = append(dst, wiredin.HeaderField{Name: ":protocol", Value: t.Protocol})
 		return m.appendRegular(dst, t.Headers, req.Header, t.Computed)
 	}
-	var buf [1]wiredin.HeaderField
+	var buf [2]wiredin.HeaderField
 	computed := buf[:0]
+	if req.Traceparent != "" {
+		computed = append(computed, wiredin.HeaderField{Name: "traceparent", Value: req.Traceparent})
+	}
 	switch {
 	case req.Body != nil && req.ContentLength >= 0:
 		computed = append(computed, wiredin.HeaderField{

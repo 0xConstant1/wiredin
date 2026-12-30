@@ -36,6 +36,7 @@ type (
 		Version   string      `json:"version,omitempty"`
 		Headers   []fieldJSON `json:"headers,omitempty"`
 		Case      string      `json:"case,omitempty"`
+		HeadLines bool        `json:"head_lines,omitempty"`
 		BodyWrite string      `json:"body_write,omitempty"`
 
 		MergeMax     int  `json:"merge_max,omitempty"`
@@ -587,6 +588,7 @@ func httpToJSON(s HTTPStack) (httpJSON, error) {
 			Version:   _h1VersionNames.name(s.H1.Version),
 			Headers:   templateToJSON(s.H1.Headers),
 			Case:      _headerCaseNames.name(s.H1.Case),
+			HeadLines: s.H1.HeadLines,
 			BodyWrite: _bodyWriteNames.name(s.H1.BodyWrite),
 			Connect:   templateToJSON(s.H1.Connect),
 
@@ -865,6 +867,7 @@ func (in httpJSON) stack() (HTTPStack, error) {
 	}
 	s.H1.MergeMax, s.H1.FailNoNotify = in.H1.MergeMax, in.H1.FailNoNotify
 	s.H1.LastNotifies = in.H1.LastNotifies
+	s.H1.HeadLines = in.H1.HeadLines
 	if s.H1.BodyWrite, err = _bodyWriteNames.value(in.H1.BodyWrite); err != nil {
 		return s, err
 	}

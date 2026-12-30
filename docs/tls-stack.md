@@ -32,7 +32,7 @@ p := wiredin.Profile{Name: "my-java-app", Spec: mySpec, Stack: wiredin.SunJSSE25
 | `BoringSSL()` | BoringSSL as Chrome uses it | Chrome, Edge |
 | `NSS()` | NSS | Firefox |
 
-.NET, Android's Conscrypt, urllib and curl have stacks of their own, which come with their
+.NET, Android's Conscrypt, urllib, curl and NZBGet have stacks of their own, which come with their
 [presets](presets.md):
 
 ```go
@@ -181,6 +181,7 @@ decode_error, 51 decrypt_error and 71 insufficient_security.
 | Field | `Close` sends | Zero value |
 |---|---|---|
 | `NoCloseNotify` | nothing, just closes the socket (OpenSSL programs, Chrome) | close_notify |
+| `AwaitCloseNotify` | close_notify, then keeps the socket open in the background until the server's close_notify arrives or this much time passes (NZBGet) | closes the socket at once |
 | `CloseUserCanceled` | user_canceled before close_notify, under TLS 1.3 and when a first handshake timed out or still runs (JDK) | close_notify alone |
 
 ## The built-ins compared
