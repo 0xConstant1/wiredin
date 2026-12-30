@@ -50,6 +50,7 @@ func (c *Conn) appendHead(
 	} else if len(c.stack.BodyHeaders) > 0 && (req.Body != nil || expectsBody(req.Method)) {
 		headers = c.stack.BodyHeaders
 	}
+	headers = layout.ForScheme(headers, req.Scheme)
 	caller := req.Header
 	switch c.stack.Case {
 	case wiredin.CaseTitle:

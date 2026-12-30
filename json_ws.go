@@ -3,6 +3,8 @@ package wiredin
 type (
 	webSocketJSON struct {
 		Headers           []fieldJSON      `json:"headers,omitempty"`
+		Redirects         int              `json:"redirects,omitempty"`
+		RedirectHeaders   []fieldJSON      `json:"redirect_headers,omitempty"`
 		H2                *webSocketH2JSON `json:"h2,omitempty"`
 		NoALPN            bool             `json:"no_alpn,omitempty"`
 		NoCertCompression bool             `json:"no_cert_compression,omitempty"`
@@ -73,6 +75,8 @@ func webSocketToJSON(w *WebSocketStack) (*webSocketJSON, error) {
 	}
 	out := &webSocketJSON{
 		Headers:           templateToJSON(w.Headers),
+		Redirects:         w.Redirects,
+		RedirectHeaders:   templateToJSON(w.RedirectHeaders),
 		NoALPN:            w.NoALPN,
 		NoCertCompression: w.NoCertCompression,
 		FragmentRing:      w.FragmentRing,
@@ -116,6 +120,7 @@ func (in *webSocketJSON) stack() (*WebSocketStack, error) {
 		return nil, nil
 	}
 	w := &WebSocketStack{
+		Redirects:         in.Redirects,
 		NoALPN:            in.NoALPN,
 		NoCertCompression: in.NoCertCompression,
 		FragmentRing:      in.FragmentRing,
@@ -134,6 +139,9 @@ func (in *webSocketJSON) stack() (*WebSocketStack, error) {
 	}
 	var err error
 	if w.Headers, err = templateFromJSON(in.Headers); err != nil {
+		return nil, err
+	}
+	if w.RedirectHeaders, err = templateFromJSON(in.RedirectHeaders); err != nil {
 		return nil, err
 	}
 	if w.Queue, err = _queueNames.value(in.Queue); err != nil {

@@ -159,6 +159,8 @@ place the headers the client's library writes around the ones your request carri
 | `Pin` | your header of this name goes to this entry's place; without it, your header stays among your own and this entry writes nothing |
 | `OnCaller` | what happens to your value, below |
 | `Hashed` | this entry and its `Hashed` neighbours leave in the order of a CoreFoundation dictionary, as Safari's do |
+| `Secure` | a `FieldDefault` that goes out over `https` and `wss` alone, as `Sec-Fetch-Site` does; your own header of the name still goes out |
+| `Plain` | a `FieldDefault`'s value over `http` and `ws`; empty means `Value` |
 
 | `Kind` | Writes |
 |---|---|
@@ -561,6 +563,8 @@ The opening request:
 |---|---|---|
 | `Headers` | the header template; `Origin`, `Sec-WebSocket-Key`, `Upgrade`, `Connection` and `Sec-WebSocket-Version` can be computed | yours, then those that are needed |
 | `H2` | [over HTTP/2](#websockets-over-http2) | never |
+| `Redirects` | how many redirects of the opening request it follows (Safari) | none |
+| `RedirectHeaders` | the header template of a request that follows one, over HTTP/1.1 | `Headers` |
 | `NoALPN` | the hello offers no protocol (.NET, curl) | `http/1.1` alone |
 | `NoCertCompression` | the hello lacks compress_certificate (Firefox) | as in other hellos |
 | `Queue` | opens one at a time: `QueuePort` to each host and port (Chrome, Safari), `QueueHost` to each host (Firefox) | all at once |

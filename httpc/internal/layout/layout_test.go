@@ -657,11 +657,9 @@ func TestSafariWebSocketOrder(t *testing.T) {
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			var tmpl wiredin.HeaderTemplate
-			for _, f := range s.WebSocket.Headers {
-				if !tt.plain || !strings.HasPrefix(f.Name, "Sec-Fetch-") {
-					tmpl = append(tmpl, f)
-				}
+			tmpl := s.WebSocket.Headers
+			if tt.plain {
+				tmpl = ForScheme(tmpl, "http")
 			}
 			var caller []field
 			if tt.protocol {
@@ -678,5 +676,21 @@ func TestSafariWebSocketOrder(t *testing.T) {
 				t.Errorf("headers = %s\nwant      %s", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestSafariRedirectOrder checks a request that follows a redirect, over TLS, as captured.
+func TestSafariRedirectOrder(t *testing.T) {
+	s, _ := wiredin.HTTPStackByName("safari")
+	const want = "Pragma Accept Sec-Fetch-Site Sec-WebSocket-Version Priority " +
+		"Sec-WebSocket-Extensions Sec-WebSocket-Protocol Sec-Fetch-Mode Cache-Control Origin " +
+		"User-Agent Accept-Language Sec-Fetch-Dest Accept-Encoding Cookie Connection Upgrade"
+	caller := []field{{Name: "Cookie", Value: "s=1"}, {Name: "Sec-WebSocket-Protocol", Value: "chat"}}
+	var names []string
+	for _, f := range Merge(nil, s.WebSocket.RedirectHeaders, caller, []field{{Name: "Origin", Value: "o"}}) {
+		names = append(names, f.Name)
+	}
+	if got := strings.Join(names, " "); got != want {
+		t.Errorf("headers\n%s\nwant\n%s", got, want)
 	}
 }

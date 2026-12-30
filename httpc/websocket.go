@@ -94,18 +94,38 @@ type WebSocket struct {
 // permessage-deflate or not. ctx bounds the opening alone.
 //
 // Every error is a *RequestError. One that wraps a *WebSocketRefusedError has the server's
-// answer. Nothing is sent again.
+// answer. Nothing is sent again, but for the redirects the client follows
+// (WebSocketStack.Redirects).
 func (c *Client) DialWebSocket(ctx context.Context, req *Request) (*WebSocket, error) {
 	s := c.profile.HTTP.WebSocket
 	if s == nil {
 		return nil, &RequestError{Err: fmt.Errorf("profile %q has no WebSocket client", c.profile.Name)}
 	}
+	o := &opening{s: s}
+	for {
+		w, err := c.openWebSocket(ctx, req, o)
+		if err == nil || o.redirects == s.Redirects {
+			return w, err
+		}
+		next := redirect(req, err)
+		if next == nil {
+			return nil, err
+		}
+		req = next
+		o.redirects++
+	}
+}
+
+// openWebSocket opens the WebSocket at req's URL, which o's redirects led to.
+func (c *Client) openWebSocket(ctx context.Context, req *Request, o *opening) (*WebSocket, error) {
 	rt, wreq, err := c.prepareWebSocket(req)
 	if err != nil {
 		return nil, &RequestError{Err: fmt.Errorf("invalid request: %w", err)}
 	}
-	o := c.newOpening(s, &wreq)
-
+	o.req = &wreq
+	if o.redirects == 0 {
+		o.origin = wiredin.HeaderField{Name: "Origin", Value: originOf(&wreq)}
+	}
 	cn, rerr := c.webSocketStream(ctx, rt)
 	if rerr != nil {
 		return nil, rerr
@@ -114,6 +134,49 @@ func (c *Client) DialWebSocket(ctx context.Context, req *Request) (*WebSocket, e
 		return c.openH2(ctx, cn, o)
 	}
 	return c.openH1(ctx, rt, o)
+}
+
+// redirect returns req as it goes on to where the refusal in err sends it, or nil when that is no
+// redirect to another WebSocket. Another host gets neither Cookie nor Authorization, which were
+// for the first.
+func redirect(req *Request, err error) *Request {
+	var refused *WebSocketRefusedError
+	if !errors.As(err, &refused) {
+		return nil
+	}
+	switch refused.Response.StatusCode {
+	case http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther,
+		http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
+	default:
+		return nil
+	}
+	location := joined(refused.Response.Header, "Location")
+	if location == "" {
+		return nil
+	}
+	u, err := req.URL.Parse(location)
+	if err != nil {
+		return nil
+	}
+	switch u.Scheme {
+	case "http":
+		u.Scheme = "ws"
+	case "https":
+		u.Scheme = "wss"
+	case "ws", "wss":
+	default:
+		return nil
+	}
+	next := *req
+	next.URL = u
+	if !strings.EqualFold(u.Host, req.URL.Host) {
+		next.Addrs = nil // the first host's
+		next.Header = slices.DeleteFunc(slices.Clone(req.Header), func(f Field) bool {
+			return strings.EqualFold(f.Name, "Cookie") || strings.EqualFold(f.Name, "Authorization") ||
+				strings.EqualFold(f.Name, "Host")
+		})
+	}
+	return &next
 }
 
 // prepareWebSocket is prepare for a WebSocket's opening request.
@@ -149,20 +212,27 @@ func (c *Client) prepareWebSocket(req *Request) (route, wire.Request, error) {
 
 // opening is a WebSocket's opening request and what its answer is checked against.
 type opening struct {
-	s      *wiredin.WebSocketStack
-	req    *wire.Request
-	origin wiredin.HeaderField
+	s         *wiredin.WebSocketStack
+	req       *wire.Request
+	origin    wiredin.HeaderField // of the first request
+	redirects int                 // how many led to req
 }
 
-func (c *Client) newOpening(s *wiredin.WebSocketStack, req *wire.Request) *opening {
-	host := strings.ToLower(req.Authority)
+// headers is the template of the request over HTTP/1.1.
+func (o *opening) headers() wiredin.HeaderTemplate {
+	if o.redirects > 0 && len(o.s.RedirectHeaders) > 0 {
+		return o.s.RedirectHeaders
+	}
+	return o.s.Headers
+}
+
+// originOf is the origin of req's URL.
+func originOf(req *wire.Request) string {
 	port := ":80"
 	if req.Scheme == "https" {
 		port = ":443"
 	}
-	return &opening{s: s, req: req, origin: wiredin.HeaderField{
-		Name: "Origin", Value: req.Scheme + "://" + strings.TrimSuffix(host, port),
-	}}
+	return req.Scheme + "://" + strings.TrimSuffix(strings.ToLower(req.Authority), port)
 }
 
 // computed adds the origin to fields where t has a place for it.
@@ -348,8 +418,8 @@ func (c *Client) openH1(ctx context.Context, rt route, o *opening) (*WebSocket, 
 	_, _ = rand.Read(nonce[:]) // never fails
 	key := base64.StdEncoding.EncodeToString(nonce[:])
 	o.req.Tunnel = &wire.Tunnel{
-		Headers: o.s.Headers,
-		Computed: o.computed(o.s.Headers,
+		Headers: o.headers(),
+		Computed: o.computed(o.headers(),
 			wiredin.HeaderField{Name: "Upgrade", Value: "websocket"},
 			wiredin.HeaderField{Name: "Connection", Value: "Upgrade"},
 			wiredin.HeaderField{Name: "Sec-WebSocket-Key", Value: key},
@@ -392,11 +462,11 @@ func (c *Client) accept(
 		rw.Close()
 		return c.refused(resp, reused, reason)
 	}
-	t := o.s.Headers
+	t := o.headers()
 	if resp.Proto == ProtoH2 {
 		t = o.s.H2.Headers
 	}
-	sent := layout.Merge(nil, t, o.req.Header, nil)
+	sent := layout.Merge(nil, layout.ForScheme(t, o.req.Scheme), o.req.Header, nil)
 	protocol := joined(resp.Header, "Sec-WebSocket-Protocol")
 	if protocol != "" && !slices.ContainsFunc(
 		strings.Split(joined(sent, "Sec-WebSocket-Protocol"), ","),

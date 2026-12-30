@@ -341,7 +341,8 @@
 					"name": "Accept-Encoding",
 					"value": "gzip, deflate, br, zstd",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"plain": "gzip, deflate"
 				},
 				{
 					"name": "Referer",
@@ -373,19 +374,22 @@
 					"name": "Sec-Fetch-Dest",
 					"value": "empty",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"secure": true
 				},
 				{
 					"name": "Sec-Fetch-Mode",
 					"value": "cors",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"secure": true
 				},
 				{
 					"name": "Sec-Fetch-Site",
 					"value": "same-origin",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"secure": true
 				},
 				{
 					"name": "Priority",
@@ -644,7 +648,8 @@
 					"name": "Accept-Encoding",
 					"value": "gzip, deflate, br, zstd",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"plain": "gzip, deflate"
 				},
 				{
 					"kind": "caller"
@@ -689,19 +694,22 @@
 					"name": "Sec-Fetch-Dest",
 					"value": "empty",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"secure": true
 				},
 				{
 					"name": "Sec-Fetch-Mode",
 					"value": "websocket",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"secure": true
 				},
 				{
 					"name": "Sec-Fetch-Site",
 					"value": "same-origin",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"secure": true
 				},
 				{
 					"name": "Pragma",

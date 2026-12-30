@@ -524,7 +524,7 @@ func chromeHTTP() HTTPStack {
 		H1: H1Stack{
 			BodyWrite: BodyApart,
 			MergeMax:  1400, // HttpStreamParser's kMaxMergedHeaderAndBodySize
-			Headers: HeaderTemplate{
+			Headers: browserTemplate(HeaderTemplate{
 				{Name: "Host", Kind: FieldComputed, Pin: true},
 				{Name: "Connection", Value: "keep-alive", Kind: FieldDefault, Pin: true},
 				{Name: "Content-Length", Kind: FieldComputed, Pin: true},
@@ -543,7 +543,7 @@ func chromeHTTP() HTTPStack {
 				{Name: "Accept-Encoding", Value: "gzip, deflate, br, zstd", Kind: FieldDefault, Pin: true},
 				{Name: "Accept-Language", Value: "en-US,en;q=0.9", Kind: FieldDefault, Pin: true},
 				{Name: "Cookie", Kind: FieldCaller},
-			},
+			}),
 		},
 		H2: &H2Stack{
 			Settings: []H2Setting{
@@ -715,7 +715,7 @@ func chromeHTTP() HTTPStack {
 func firefoxHTTP() HTTPStack {
 	return HTTPStack{
 		H1: H1Stack{
-			Headers: HeaderTemplate{
+			Headers: browserTemplate(HeaderTemplate{
 				{Name: "Host", Kind: FieldComputed, Pin: true},
 				{Name: "User-Agent", Value: _firefoxUA, Kind: FieldDefault, Pin: true},
 				{Name: "Accept", Value: "*/*", Kind: FieldDefault, Pin: true},
@@ -731,7 +731,7 @@ func firefoxHTTP() HTTPStack {
 				{Name: "Sec-Fetch-Mode", Value: "cors", Kind: FieldDefault, Pin: true},
 				{Name: "Sec-Fetch-Site", Value: "same-origin", Kind: FieldDefault, Pin: true},
 				{Name: "Priority", Value: "u=4", Kind: FieldDefault, Pin: true},
-			},
+			}),
 		},
 		H2: &H2Stack{
 			Settings: []H2Setting{
@@ -835,7 +835,7 @@ func chromeNavHTTP() HTTPStack {
 	const accept = "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif," +
 		"image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
 	s := chromeHTTP()
-	s.H1.Headers = HeaderTemplate{
+	s.H1.Headers = browserTemplate(HeaderTemplate{
 		{Name: "Host", Kind: FieldComputed, Pin: true},
 		{Name: "Connection", Value: "keep-alive", Kind: FieldDefault, Pin: true},
 		{Name: "Content-Length", Kind: FieldComputed, Pin: true},
@@ -857,7 +857,7 @@ func chromeNavHTTP() HTTPStack {
 		{Name: "Accept-Language", Value: "en-US,en;q=0.9", Kind: FieldDefault, Pin: true},
 		{Name: "Cookie", Kind: FieldCaller},
 		{Kind: FieldCaller},
-	}
+	})
 	s.H2.Headers = append(h2Template(s.H1.Headers),
 		TemplateField{Name: "priority", Value: "u=0, i", Kind: FieldDefault, Pin: true})
 	s.H2.Priority.Weight = 255
@@ -871,7 +871,7 @@ func chromeNavHTTP() HTTPStack {
 // chromeNavHTTP.
 func firefoxNavHTTP() HTTPStack {
 	s := firefoxHTTP()
-	s.H1.Headers = HeaderTemplate{
+	s.H1.Headers = browserTemplate(HeaderTemplate{
 		{Name: "Host", Kind: FieldComputed, Pin: true},
 		{Name: "User-Agent", Value: _firefoxUA, Kind: FieldDefault, Pin: true},
 		{
@@ -894,7 +894,7 @@ func firefoxNavHTTP() HTTPStack {
 		{Name: "Sec-Fetch-Site", Value: "none", Kind: FieldDefault, Pin: true},
 		{Name: "Sec-Fetch-User", Value: "?1", Kind: FieldDefault, Pin: true},
 		{Name: "Priority", Value: "u=0, i", Kind: FieldDefault, Pin: true},
-	}
+	})
 	s.H2.Headers = append(h2Template(s.H1.Headers),
 		TemplateField{Name: "te", Value: "trailers", Kind: FieldDefault, Pin: true})
 	s.H2.Priority.Weight = 41
@@ -951,7 +951,7 @@ func asChromeAndroid(s HTTPStack) HTTPStack {
 func withValues(s HTTPStack, values map[string]string) HTTPStack {
 	templates := []HeaderTemplate{s.H1.Headers, s.H1.BodyHeaders, s.H2.Headers, s.H2.BodyHeaders}
 	if w := s.WebSocket; w != nil {
-		templates = append(templates, w.Headers, w.H2.Headers)
+		templates = append(templates, w.Headers, w.RedirectHeaders, w.H2.Headers)
 	}
 	for _, t := range templates {
 		for i, f := range t {
@@ -1100,8 +1100,8 @@ func safariNavHTTP() HTTPStack {
 }
 
 // safariTemplates returns the HTTP/1 templates of a request without a body and of one with. The
-// order of the hashed entries is one that gives every order the captures hold; the two differ in
-// whether User-Agent or Referer comes first.
+// order of the hashed entries is one that gives every order the captures hold, which no single one
+// does for both.
 func safariTemplates(accept, dest, mode, site, priority string) (headers, body HeaderTemplate) {
 	var (
 		fetchDest = TemplateField{Name: "Sec-Fetch-Dest", Value: dest, Kind: FieldDefault, Pin: true}
@@ -1134,17 +1134,33 @@ func safariTemplates(accept, dest, mode, site, priority string) (headers, body H
 		for i := range hashed {
 			hashed[i].Hashed = true
 		}
-		return slices.Concat(HeaderTemplate{host}, hashed, last)
+		return browserTemplate(slices.Concat(HeaderTemplate{host}, hashed, last))
 	}
-	return template(accepts, origin, fetchDest, referer, fetchSite, fetchMode, ua, length),
+	return template(origin, fetchDest, referer, fetchSite, fetchMode, ua, accepts, length),
 		template(accepts, origin, fetchDest, ua, referer, fetchSite, fetchMode, length)
+}
+
+// browserTemplate marks what the browsers send over TLS alone: to a host other than this machine,
+// Chrome, Firefox and Safari left Sec-Fetch-*, and Chrome sec-ch-ua*, out of what they sent over
+// http and ws, and offered only gzip and deflate.
+func browserTemplate(t HeaderTemplate) HeaderTemplate {
+	for i, f := range t {
+		name := strings.ToLower(f.Name)
+		switch {
+		case strings.HasPrefix(name, "sec-fetch-"), strings.HasPrefix(name, "sec-ch-ua"):
+			t[i].Secure = true
+		case name == "accept-encoding":
+			t[i].Plain = "gzip, deflate"
+		}
+	}
+	return t
 }
 
 // h2Template is an HTTP/1 template's fields in lowercase, without Host and Connection.
 func h2Template(h1 HeaderTemplate) HeaderTemplate {
 	var out HeaderTemplate
 	for _, f := range h1 {
-		f.Name = strings.ToLower(f.Name)
+		f.Name, f.Secure, f.Plain = strings.ToLower(f.Name), false, "" // always over TLS
 		if f.Name != "host" && f.Name != "connection" {
 			out = append(out, f)
 		}

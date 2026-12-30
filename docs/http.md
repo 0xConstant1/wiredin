@@ -303,10 +303,17 @@ The client writes `Upgrade`, `Connection`, `Sec-WebSocket-Key` and
 | Header | What happens |
 |---|---|
 | `Origin` | replaces the browsers' own, which is the origin of the URL; send your page's when they differ |
-| `Sec-Fetch-Site` | replaces Firefox's `same-origin`, which goes with that |
+| `Sec-Fetch-Site` | replaces Firefox's and Safari's `same-origin`, which goes with that |
 | `Sec-WebSocket-Protocol` | offers subprotocols |
 | `Sec-WebSocket-Extensions` | replaces the client's offer; `permessage-deflate` is the only one supported, and an empty value offers nothing |
 | anything else, such as `Cookie` | goes where the client puts it |
+
+### Redirects
+
+Safari's profile follows up to 20 redirects of the opening request, as Safari follows
+them. Every request keeps the first one's `Origin`. A redirect to another host drops your
+`Cookie` and `Authorization`. The other profiles follow none. A redirect that is not
+followed comes back in the `*WebSocketRefusedError`, with its `Response`.
 
 ### Messages
 

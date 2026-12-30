@@ -16,6 +16,11 @@ type WebSocketStack struct {
 	// Sec-WebSocket-Key and, from the URL, Origin. Upgrade, Connection, Sec-WebSocket-Key and
 	// Sec-WebSocket-Version go last when it does not name them.
 	Headers HeaderTemplate
+	// Redirects is how many redirects of the opening request it follows (Safari); 0 hands the
+	// first to the caller.
+	Redirects int
+	// RedirectHeaders is Headers for a request that follows one, over HTTP/1.1; empty: Headers.
+	RedirectHeaders HeaderTemplate
 	// H2 is how it opens one on a stream of an HTTP/2 connection whose server allows that (RFC
 	// 8441); nil, or without HTTPStack.H2: never. Any other WebSocket gets a new connection of
 	// its own.
@@ -148,6 +153,10 @@ func (w *WebSocketStack) validate() error {
 	switch {
 	case w == nil:
 		return nil
+	case w.Redirects < 0:
+		return fmt.Errorf("negative number of redirects %d", w.Redirects)
+	case w.Redirects == 0 && len(w.RedirectHeaders) > 0:
+		return errors.New("headers for a redirect that it does not follow")
 	case w.FragmentRing < 0:
 		return fmt.Errorf("negative fragment ring %d", w.FragmentRing)
 	case w.FragmentAbove < 0 || w.FragmentAbove > 0 && w.FragmentRing == 0:
@@ -190,6 +199,9 @@ func (w *WebSocketStack) validate() error {
 	if err := w.Headers.validate(false); err != nil {
 		return fmt.Errorf("headers: %w", err)
 	}
+	if err := w.RedirectHeaders.validate(false); err != nil {
+		return fmt.Errorf("redirect headers: %w", err)
+	}
 	if w.H2 == nil {
 		return nil
 	}
@@ -211,6 +223,7 @@ func (w *WebSocketStack) clone() *WebSocketStack {
 		return nil
 	}
 	w.Headers = slices.Clone(w.Headers)
+	w.RedirectHeaders = slices.Clone(w.RedirectHeaders)
 	w.Ignores = slices.Clone(w.Ignores)
 	w.BadCloseCodes = slices.Clone(w.BadCloseCodes)
 	w.CloseCodes = slices.Clone(w.CloseCodes)
@@ -236,7 +249,7 @@ func (w *WebSocketStack) clone() *WebSocketStack {
 // It waited 60 s for a Close, and 2 s for the server to close the connection after it.
 func chromeWebSocket() *WebSocketStack {
 	return &WebSocketStack{
-		Headers: HeaderTemplate{
+		Headers: browserTemplate(HeaderTemplate{
 			{Name: "Host", Kind: FieldComputed, Pin: true},
 			{Name: "Connection", Value: "Upgrade", Kind: FieldDefault, Pin: true},
 			{Name: "Pragma", Value: "no-cache", Kind: FieldDefault, Pin: true},
@@ -256,7 +269,7 @@ func chromeWebSocket() *WebSocketStack {
 				Kind:  FieldDefault, Pin: true,
 			},
 			{Name: "Sec-WebSocket-Protocol", Kind: FieldCaller},
-		},
+		}),
 		Queue:         QueuePort,
 		QueueDelay:    10 * time.Millisecond,
 		UTF8AtOnce:    true,
@@ -302,7 +315,7 @@ func chromeWebSocket() *WebSocketStack {
 // It waited 20 s for a Close, and 1 s for the server to close the connection after it.
 func firefoxWebSocket() *WebSocketStack {
 	return &WebSocketStack{
-		Headers: HeaderTemplate{
+		Headers: browserTemplate(HeaderTemplate{
 			{Name: "Host", Kind: FieldComputed, Pin: true},
 			{Name: "User-Agent", Value: _firefoxUA, Kind: FieldDefault, Pin: true},
 			{Name: "Accept", Value: "*/*", Kind: FieldDefault, Pin: true},
@@ -322,7 +335,7 @@ func firefoxWebSocket() *WebSocketStack {
 			{Name: "Pragma", Value: "no-cache", Kind: FieldDefault, Pin: true},
 			{Name: "Cache-Control", Value: "no-cache", Kind: FieldDefault, Pin: true},
 			{Name: "Upgrade", Value: "websocket", Kind: FieldDefault, Pin: true},
-		},
+		}),
 		Queue:         QueueHost,
 		BadCloseCodes: []int{0, 1005, 1006, 1015},
 		H2: &WebSocketH2{
@@ -387,7 +400,7 @@ func safariWebSocket() *WebSocketStack {
 	value := func(name, v string) TemplateField {
 		return TemplateField{Name: name, Value: v, Kind: FieldDefault, Pin: true}
 	}
-	headers := HeaderTemplate{
+	headers := browserTemplate(HeaderTemplate{
 		{Name: "Host", Kind: FieldComputed, Pin: true},
 		{Kind: FieldCaller, Hashed: true},
 		hashed(TemplateField{Name: "Origin", Kind: FieldComputed, Pin: true}),
@@ -405,20 +418,45 @@ func safariWebSocket() *WebSocketStack {
 		value("Priority", "u=3, i"),
 		value("Accept-Encoding", "gzip, deflate, br, zstd"),
 		{Name: "Cookie", Kind: FieldCaller},
+	})
+	last := HeaderTemplate{
+		{Name: "Sec-WebSocket-Key", Kind: FieldComputed, Pin: true},
+		value("Connection", "Upgrade"),
+		value("Upgrade", "websocket"),
 	}
+	// A request that follows a redirect had every name but the last in the dictionary, set in the
+	// order the one before it left.
+	redirect := browserTemplate(HeaderTemplate{
+		{Name: "Host", Kind: FieldComputed, Pin: true},
+		{Kind: FieldCaller, Hashed: true},
+		hashed(TemplateField{Name: "Origin", Kind: FieldComputed, Pin: true}),
+		hashed(value("Pragma", "no-cache")),
+		hashed(value("Sec-Fetch-Site", "same-origin")),
+		hashed(TemplateField{Name: "Sec-WebSocket-Protocol", Kind: FieldCaller}),
+		hashed(value("Sec-WebSocket-Version", "13")),
+		hashed(value("Sec-Fetch-Mode", "websocket")),
+		hashed(value("User-Agent", _safariUA)),
+		hashed(value("Sec-WebSocket-Extensions", "permessage-deflate")),
+		hashed(value("Cache-Control", "no-cache")),
+		hashed(value("Sec-Fetch-Dest", "websocket")),
+		hashed(value("Accept", "*/*")),
+		hashed(value("Accept-Language", "en-US,en;q=0.9")),
+		hashed(value("Priority", "u=3, i")),
+		value("Accept-Encoding", "gzip, deflate, br, zstd"),
+		{Name: "Cookie", Kind: FieldCaller},
+	})
 	return &WebSocketStack{
-		Headers: append(slices.Clone(headers),
-			TemplateField{Name: "Sec-WebSocket-Key", Kind: FieldComputed, Pin: true},
-			value("Connection", "Upgrade"),
-			value("Upgrade", "websocket")),
-		H2:             &WebSocketH2{Headers: h2Template(headers), DataMax: 16374, Resets: true},
-		Queue:          QueuePort,
-		DeflateShrinks: true,
-		AnswerInPieces: true,
-		CloseTimeout:   5300 * time.Millisecond,
-		OnFault:        FaultProtocol,
-		SilentFaults:   []WebSocketFault{FaultLength},
-		UTF8AtOnce:     true,
+		Headers:         slices.Concat(headers, last),
+		Redirects:       20,
+		RedirectHeaders: slices.Concat(redirect, last),
+		H2:              &WebSocketH2{Headers: h2Template(headers), DataMax: 16374, Resets: true},
+		Queue:           QueuePort,
+		DeflateShrinks:  true,
+		AnswerInPieces:  true,
+		CloseTimeout:    5300 * time.Millisecond,
+		OnFault:         FaultProtocol,
+		SilentFaults:    []WebSocketFault{FaultLength},
+		UTF8AtOnce:      true,
 		CloseCodes: []int{
 			1000, 1001, 1002, 1003, 1007, 1008, 1009, 1010, 1011, 1015,
 		},

@@ -13,6 +13,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -375,8 +376,12 @@ func TestWebSocketH1(t *testing.T) {
 						t.Errorf("Origin = %q, want %q", value, want)
 					}
 				}
-				if got := strings.Join(names, " "); got != tt.wantNames {
-					t.Errorf("headers = %s\nwant      %s", got, tt.wantNames)
+				want := tt.wantNames
+				if plain {
+					want = regexp.MustCompile(`Sec-Fetch-\S+ `).ReplaceAllString(want, "")
+				}
+				if got := strings.Join(names, " "); got != want {
+					t.Errorf("headers = %s\nwant      %s", got, want)
 				}
 				if !plain && !slices.Equal(s.hellos[0], tt.wantALPN) {
 					t.Errorf("hello offers %q, want %q", s.hellos[0], tt.wantALPN)
@@ -979,4 +984,192 @@ func TestUpgrade(t *testing.T) {
 			t.Errorf("got %d %q, want 200 no", resp.StatusCode, body)
 		}
 	})
+}
+
+// TestPlainHeaders checks what the browsers leave out over http and ws. The wants are the lab's
+// captures of their fetch() and WebSocket at another host.
+func TestPlainHeaders(t *testing.T) {
+	tests := []struct {
+		preset  string
+		wantGet string
+		wantWS  string
+	}{
+		{
+			preset: "chrome-158",
+			wantGet: "Host Connection User-Agent Accept Referer Accept-Encoding Accept-Language " +
+				"Cookie",
+			wantWS: "Host Connection Pragma Cache-Control User-Agent Upgrade Origin " +
+				"Sec-WebSocket-Version Accept-Encoding Accept-Language Cookie Sec-WebSocket-Key " +
+				"Sec-WebSocket-Extensions",
+		},
+		{
+			preset: "firefox-162",
+			// The page's fetch() sent no Priority, over TLS neither.
+			wantGet: "Host User-Agent Accept Accept-Language Accept-Encoding Referer Connection " +
+				"Cookie Priority",
+			wantWS: "Host User-Agent Accept Accept-Language Accept-Encoding Sec-WebSocket-Version " +
+				"Origin Sec-WebSocket-Extensions Sec-WebSocket-Key Connection Cookie Pragma " +
+				"Cache-Control Upgrade",
+		},
+		{
+			preset: "safari-27",
+			wantGet: "Host Referer User-Agent Accept Accept-Language Priority Accept-Encoding " +
+				"Cookie Connection",
+			wantWS: "Host User-Agent Cache-Control Sec-WebSocket-Version Sec-WebSocket-Extensions " +
+				"Origin Pragma Accept Accept-Language Priority Accept-Encoding Cookie " +
+				"Sec-WebSocket-Key Connection Upgrade",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.preset, func(t *testing.T) {
+			leakCheck(t)
+			heads := make(chan string, 1)
+			ln := listen(t)
+			serveConns(t, ln, func(_ int, conn net.Conn) {
+				br := bufio.NewReader(conn)
+				var head strings.Builder
+				for !strings.HasSuffix(head.String(), "\r\n\r\n") {
+					line, err := br.ReadString('\n')
+					if err != nil {
+						return
+					}
+					head.WriteString(line)
+				}
+				heads <- head.String()
+				_, _ = io.WriteString(conn, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+			})
+			c := newClient(t, preset(t, tt.preset, nil))
+			check := func(what, want string) {
+				t.Helper()
+				head := <-heads
+				var names []string
+				for _, line := range strings.Split(strings.TrimSpace(head), "\r\n")[1:] {
+					name, value, _ := strings.Cut(line, ": ")
+					names = append(names, name)
+					if name == "Accept-Encoding" && value != "gzip, deflate" {
+						t.Errorf("%s: Accept-Encoding = %q, want gzip and deflate alone", what, value)
+					}
+				}
+				if got := strings.Join(names, " "); got != want {
+					t.Errorf("%s: headers\n%s\nwant\n%s", what, got, want)
+				}
+			}
+			cookie := Field{Name: "Cookie", Value: "s=1"}
+
+			req := get(t, "http://"+ln.Addr().String()+"/")
+			req.Header = []Field{{Name: "Referer", Value: "http://x/"}, cookie}
+			resp, err := c.Do(timeoutCtx(t), req)
+			if err != nil {
+				t.Fatalf("Do: %v", err)
+			}
+			resp.Body.Close()
+			check("GET", tt.wantGet)
+
+			ws := &Request{URL: mustURL(t, "ws://"+ln.Addr().String()+"/"), Header: []Field{cookie}}
+			if _, err := c.DialWebSocket(timeoutCtx(t), ws); err == nil {
+				t.Fatal("DialWebSocket took a 200")
+			}
+			check("WebSocket", tt.wantWS)
+		})
+	}
+}
+
+func TestWebSocketRedirect(t *testing.T) {
+	const opens = "" // the server's own answer
+	redirect := func(status int, location string) string {
+		return fmt.Sprintf("HTTP/1.1 %d No\r\nLocation: %s\r\nContent-Length: 2\r\n\r\nno", status, location)
+	}
+	tests := []struct {
+		name       string
+		preset     string
+		answers    []string // the last one repeats; {other} is the server under another name
+		wantPaths  []string
+		wantStatus int // of the refusal; 0: it opened
+		wantCookie bool
+	}{
+		{
+			name: "relative", preset: "safari-27", wantPaths: []string{"/a/start", "/a/b?c"},
+			answers: []string{redirect(302, "b?c"), opens}, wantCookie: true,
+		},
+		{
+			name: "every status", preset: "safari-27",
+			answers: []string{
+				redirect(301, "/1"), redirect(302, "/2"), redirect(303, "/3"), redirect(307, "/4"),
+				redirect(308, "/5"), opens,
+			},
+			wantPaths: []string{"/a/start", "/1", "/2", "/3", "/4", "/5"}, wantCookie: true,
+		},
+		{
+			name: "http URL of another host", preset: "safari-27",
+			answers:   []string{redirect(302, "http://{other}/x"), opens},
+			wantPaths: []string{"/a/start", "/x"},
+		},
+		{
+			name: "loop", preset: "safari-27", answers: []string{redirect(302, "/l")},
+			wantPaths:  append([]string{"/a/start"}, slices.Repeat([]string{"/l"}, 20)...),
+			wantStatus: 302, wantCookie: true,
+		},
+		{
+			name: "no location", preset: "safari-27",
+			answers:   []string{"HTTP/1.1 302 No\r\nContent-Length: 0\r\n\r\n"},
+			wantPaths: []string{"/a/start"}, wantStatus: 302, wantCookie: true,
+		},
+		{
+			name: "another scheme", preset: "safari-27", answers: []string{redirect(302, "ftp://x/")},
+			wantPaths: []string{"/a/start"}, wantStatus: 302, wantCookie: true,
+		},
+		{
+			name: "chrome follows none", preset: "chrome-158", answers: []string{redirect(302, "/b")},
+			wantPaths: []string{"/a/start"}, wantStatus: 302, wantCookie: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			leakCheck(t)
+			s := &wsServer{noTLS: true}
+			var other string
+			s.answer = func(head string) string {
+				i := 0
+				s.note(func() { i = min(len(s.heads), len(tt.answers)) - 1 })
+				if tt.answers[i] == opens {
+					return head
+				}
+				return strings.Replace(tt.answers[i], "{other}", other, 1)
+			}
+			u, _ := s.start(t)
+			host := strings.TrimPrefix(u, "ws://")
+			other = strings.Replace(host, "127.0.0.1", "localhost", 1)
+			c := newClient(t, preset(t, tt.preset, nil))
+			ws, err := c.DialWebSocket(timeoutCtx(t), &Request{
+				URL: mustURL(t, u+"/a/start"), Header: []Field{{Name: "Cookie", Value: "s=1"}},
+			})
+			status := 0
+			if refused, ok := errors.AsType[*WebSocketRefusedError](err); ok {
+				status = refused.Response.StatusCode
+			} else if err != nil {
+				t.Fatalf("DialWebSocket: %v", err)
+			} else {
+				echoes(t, ws, "hi")
+				ws.CloseNow()
+			}
+			if status != tt.wantStatus {
+				t.Errorf("refused with status %d, want %d", status, tt.wantStatus)
+			}
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			var paths []string
+			for _, h := range s.heads {
+				paths = append(paths, strings.Fields(h)[1])
+				if !strings.Contains(h, "\r\nOrigin: http://"+host+"\r\n") {
+					t.Errorf("a request without the first one's origin:\n%s", h)
+				}
+			}
+			if !slices.Equal(paths, tt.wantPaths) {
+				t.Errorf("paths = %q, want %q", paths, tt.wantPaths)
+			}
+			if got := strings.Contains(s.heads[len(s.heads)-1], "\r\nCookie: "); got != tt.wantCookie {
+				t.Errorf("the last request has a cookie: %v, want %v", got, tt.wantCookie)
+			}
+		})
+	}
 }
