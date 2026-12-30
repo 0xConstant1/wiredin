@@ -242,8 +242,11 @@ func NSS() Stack {
 func (c *Conn) uCloseNotify() bool { return c.u == nil || !c.u.stack.NoCloseNotify }
 
 // uSendClose is closeNotify for Close, after a warning user_canceled under
-// TLS 1.3 for Stack.CloseUserCanceled.
+// TLS 1.3 for Stack.CloseUserCanceled. It sends nothing for Stack.NoCloseNotify.
 func (c *Conn) uSendClose() error {
+	if !c.uCloseNotify() {
+		return nil
+	}
 	if c.u != nil && c.u.stack.CloseUserCanceled && c.vers == VersionTLS13 && !c.u.peerClosed.Load() {
 		c.out.Lock()
 		if !c.closeNotifySent {
@@ -253,6 +256,15 @@ func (c *Conn) uSendClose() error {
 		c.out.Unlock()
 	}
 	return c.closeNotify()
+}
+
+// uCloseSocket closes the socket for Close, whose alert ended in alertErr, or leaves it to
+// uAwaitClose.
+func (c *Conn) uCloseSocket(alertErr error) error {
+	if alertErr == nil && c.uAwaitClose() {
+		return nil
+	}
+	return c.conn.Close()
 }
 
 // uAwaitClose has the socket close once the server answers Close's close_notify, for

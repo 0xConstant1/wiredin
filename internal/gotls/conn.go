@@ -1477,18 +1477,15 @@ func (c *Conn) Close() error {
 
 	c.uAbortHandshake() // [wiredin]
 	var alertErr error
-	if c.isHandshakeComplete.Load() && c.uCloseNotify() { // [wiredin]
+	if c.isHandshakeComplete.Load() {
 		if err := c.uSendClose(); err != nil { // [wiredin]
 			alertErr = fmt.Errorf("tls: failed to send closeNotify alert (but connection was closed anyway): %w", err)
 		}
 	} else if err := c.uCloseInHandshake(); err != nil { // [wiredin]
 		alertErr = fmt.Errorf("tls: failed to send closeNotify alert (but connection was closed anyway): %w", err) // [wiredin]
 	}
-	if alertErr == nil && c.uAwaitClose() { // [wiredin]
-		return nil
-	}
 
-	if err := c.conn.Close(); err != nil {
+	if err := c.uCloseSocket(alertErr); err != nil { // [wiredin]
 		return err
 	}
 	return alertErr
