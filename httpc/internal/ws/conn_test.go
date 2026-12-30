@@ -47,6 +47,20 @@ func (c *tcp) Write(p []byte) (int, error) { return c.write(p, false) }
 
 func (c *tcp) WriteLast(p []byte) (int, error) { return c.write(p, true) }
 
+func (c *tcp) WritePieces(p []byte, cuts []int, last bool) error {
+	for _, n := range append(cuts, len(p)) {
+		n = min(n, len(p))
+		if n == 0 {
+			break
+		}
+		if _, err := c.write(p[:n], last); err != nil {
+			return err
+		}
+		p = p[n:]
+	}
+	return nil
+}
+
 func (c *tcp) write(p []byte, last bool) (int, error) {
 	c.mu.Lock()
 	c.writes = append(c.writes, len(p))
@@ -273,6 +287,15 @@ func TestWrite(t *testing.T) {
 			wantFrames: "2:300 2:5z", wantWrites: []int{308, 11},
 		},
 		{
+			name:  "safari compresses what shrinks, and the server can follow",
+			stack: "safari", deflate: full,
+			give: [][]byte{
+				[]byte("hello"), nil, bytes.Repeat([]byte("x"), 200), noise(300),
+				bytes.Repeat([]byte("x"), 200), bytes.Repeat([]byte("x"), 200),
+			},
+			wantFrames: "2:5 2:0 2:5z 2:300 2:5z 2:4z", wantWrites: []int{11, 6, 11, 308, 11, 10},
+		},
+		{
 			name:  "okhttp writes segments of 8 KiB",
 			stack: "okhttp4", give: [][]byte{noise(8184), noise(17000)},
 			wantFrames: "2:8184 2:17000", wantWrites: []int{8192, 8, 8192, 8192, 616},
@@ -457,49 +480,49 @@ func TestFaults(t *testing.T) {
 			name: "masked", give: "\x81\x82\x01\x02\x03\x04" + "ij", fault: wiredin.FaultMasked,
 			want: wants{
 				"chrome": closing(1002, "Masked frame from server"), "firefox": goesOn, "okhttp4": "",
-				"dotnet": closing(1002, ""),
+				"dotnet": closing(1002, ""), "safari": closing(1002, ""),
 			},
 		},
 		{
 			name: "reserved bit", give: frame(0xc1, "hi"), fault: wiredin.FaultReserved,
 			want: wants{
 				"chrome": closing(1002, "Invalid reserved bit"), "firefox": "", "okhttp4": "",
-				"dotnet": closing(1002, ""),
+				"dotnet": closing(1002, ""), "safari": closing(1002, ""),
 			},
 		},
 		{
 			name: "opcode", give: frame(0x83, "hi"), fault: wiredin.FaultOpcode,
 			want: wants{
 				"chrome": closing(1002, "Unknown opcode"), "firefox": "", "okhttp4": "",
-				"dotnet": closing(1002, ""),
+				"dotnet": closing(1002, ""), "safari": closing(1002, ""),
 			},
 		},
 		{
 			name: "text that is not UTF-8", give: frame(0x81, "\xff\xfe"), fault: wiredin.FaultUTF8,
 			want: wants{
 				"chrome": closing(1002, "Invalid UTF-8 in text frame"), "firefox": "", "okhttp4": goesOn,
-				"dotnet": closing(1007, ""),
+				"dotnet": closing(1007, ""), "safari": closing(1002, ""),
 			},
 		},
 		{
 			name: "long ping", give: frame(0x89, strings.Repeat("p", 126)), fault: wiredin.FaultControl,
 			want: wants{
 				"chrome": closing(1002, "WebSocket Protocol Error"), "firefox": "", "okhttp4": "",
-				"dotnet": closing(1002, ""),
+				"dotnet": closing(1002, ""), "safari": closing(1002, ""),
 			},
 		},
 		{
 			name: "fragmented ping", give: frame(0x09, "p"), fault: wiredin.FaultControl,
 			want: wants{
 				"chrome": closing(1002, "WebSocket Protocol Error"), "firefox": "", "okhttp4": "",
-				"dotnet": closing(1002, ""),
+				"dotnet": closing(1002, ""), "safari": closing(1002, ""),
 			},
 		},
 		{
 			name: "continuation of nothing", give: frame(0x80, "p"), fault: wiredin.FaultContinuation,
 			want: wants{
 				"chrome": closing(1002, "Unexpected continuation"), "firefox": "", "okhttp4": "",
-				"dotnet": closing(1002, ""),
+				"dotnet": closing(1002, ""), "safari": closing(1002, ""),
 			},
 		},
 		{
@@ -507,14 +530,14 @@ func TestFaults(t *testing.T) {
 			fault: wiredin.FaultUnfinished,
 			want: wants{
 				"chrome": closing(1002, "Previous data frame unfinished"), "firefox": "", "okhttp4": "",
-				"dotnet": closing(1002, ""),
+				"dotnet": closing(1002, ""), "safari": closing(1002, ""),
 			},
 		},
 		{
 			name: "long length", give: "\x81\x7e\x00\x02hi", fault: wiredin.FaultLength,
 			want: wants{
 				"chrome": closing(1002, "WebSocket Protocol Error"), "firefox": "", "okhttp4": goesOn,
-				"dotnet": goesOn,
+				"dotnet": goesOn, "safari": "",
 			},
 		},
 		{
@@ -523,7 +546,7 @@ func TestFaults(t *testing.T) {
 		},
 		{
 			name: "short close", give: frame(0x88, "\x03"), fault: wiredin.FaultCloseCode,
-			want: wants{"chrome": closing(1002, ""), "okhttp4": "", "dotnet": closing(1002, "")},
+			want: wants{"chrome": closing(1002, ""), "okhttp4": "", "dotnet": closing(1002, ""), "safari": closing(1002, "")},
 		},
 	}
 	for _, first := range []string{"\xff", "\xf4\x90", "\xc3a", "ok \xe2\x82\xac\xed\xa0"} {
@@ -536,7 +559,7 @@ func TestFaults(t *testing.T) {
 			// The frame says 100 octets, and the message is not over.
 			name: fmt.Sprintf("text broken by %q", first), give: "\x01\x64" + first,
 			fault: wiredin.FaultUTF8,
-			want:  wants{"chrome": closing(1002, "Invalid UTF-8 in text frame")},
+			want:  wants{"chrome": closing(1002, "Invalid UTF-8 in text frame"), "safari": closing(1002, "")},
 		})
 	}
 	for _, tt := range tests {
@@ -629,6 +652,56 @@ func TestUTF8Checker(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestSafariCloseCodes checks which codes Safari 27.2 answers, and that it hangs up on the rest.
+func TestSafariCloseCodes(t *testing.T) {
+	for code, answered := range map[uint16]bool{
+		0: false, 999: false, 1000: true, 1001: true, 1002: true, 1003: true, 1004: false,
+		1005: false, 1006: false, 1007: true, 1008: true, 1009: true, 1010: true, 1011: true,
+		1012: false, 1013: false, 1014: false, 1015: true, 1016: false, 2999: false, 3000: true, 4999: true, 5000: false,
+	} {
+		t.Run(fmt.Sprint(code), func(t *testing.T) {
+			c, client, srv := open(t, stack(t, "safari"), nil)
+			srv.send(frame(0x88, closing(code, "why")))
+			_, _, err := c.Read(ctx(t))
+			want, wantWrites := CloseNoStatus, []int(nil)
+			if answered {
+				want, wantWrites = CloseCode(code), []int{2, 4, 2, 3}
+				if g := srv.next(); g.op != 8 || string(g.payload) != closing(code, "why") {
+					t.Errorf("got %v %q, want the same Close", g, g.payload)
+				}
+			}
+			if ce, ok := errors.AsType[*CloseError](err); !ok || ce.Code != want {
+				t.Errorf("Read = %v, want code %d", err, want)
+			}
+			srv.hungUp()
+			if got := client.take(); !slices.Equal(got, wantWrites) {
+				t.Errorf("writes = %v, want %v", got, wantWrites)
+			}
+			if err := c.Close(ctx(t), CloseNormal, ""); err != nil {
+				t.Errorf("Close after the server's = %v, want nil", err)
+			}
+		})
+	}
+}
+
+// TestAnswerInPieces checks that Safari's answers are cut and what its app sends is not.
+func TestAnswerInPieces(t *testing.T) {
+	c, client, srv := open(t, stack(t, "safari"), nil)
+	srv.send(frame(0x89, "lab"))
+	if g := srv.next(); g.op != 10 || string(g.payload) != "lab" {
+		t.Fatalf("got %v %q, want a Pong", g, g.payload)
+	}
+	if err := c.Write(ctx(t), Text, []byte("hello")); err != nil {
+		t.Fatal(err)
+	}
+	srv.next()
+	go func() { _ = c.Close(ctx(t), CloseNormal, "bye") }()
+	srv.next()
+	if got, want := client.take(), []int{2, 4, 3, 11, 11}; !slices.Equal(got, want) {
+		t.Errorf("writes = %v, want %v", got, want)
 	}
 }
 
@@ -988,4 +1061,6 @@ type script struct{ r io.Reader }
 func (s *script) Read(p []byte) (int, error)      { return s.r.Read(p) }
 func (s *script) Write(p []byte) (int, error)     { return len(p), nil }
 func (s *script) WriteLast(p []byte) (int, error) { return len(p), nil }
-func (s *script) Close() error                    { return nil }
+
+func (s *script) WritePieces([]byte, []int, bool) error { return nil }
+func (s *script) Close() error                          { return nil }

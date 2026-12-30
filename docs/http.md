@@ -285,14 +285,14 @@ What the profile decides:
 
 | | |
 |---|---|
-| the hello | Chrome, Firefox and OkHttp offer `http/1.1` alone, .NET and curl no protocol |
+| the hello | the browsers and OkHttp offer `http/1.1` alone, .NET and curl no protocol |
 | the headers | their order, and whether compression is offered |
-| how many open at once | Chrome and Firefox open one at a time to a host, so the next waits for the server's answer |
-| the connection | one of its own, or a stream of an HTTP/2 connection for Chrome and Firefox where the server allows it (RFC 8441) |
+| how many open at once | the browsers open one at a time to a host, so the next waits for the server's answer |
+| the connection | one of its own, or a stream of an HTTP/2 connection for the browsers where the server allows it (RFC 8441) |
 | the frames | where Chrome cuts a long message, what is compressed, what shares a TLS record |
 | the close | how long the client waits for the server, and what it says to one that breaks the protocol |
 
-Safari, urllib and the plain OpenSSL program have no WebSocket client, so
+urllib and the plain OpenSSL program have no WebSocket client, so
 `DialWebSocket` fails with their profiles.
 
 ### Its headers
@@ -303,10 +303,25 @@ The client writes `Upgrade`, `Connection`, `Sec-WebSocket-Key` and
 | Header | What happens |
 |---|---|
 | `Origin` | replaces the browsers' own, which is the origin of the URL; send your page's when they differ |
-| `Sec-Fetch-Site` | replaces Firefox's `same-origin`, which goes with that |
+| `Sec-Fetch-Site` | replaces Firefox's and Safari's `same-origin`, which goes with that |
 | `Sec-WebSocket-Protocol` | offers subprotocols |
 | `Sec-WebSocket-Extensions` | replaces the client's offer; `permessage-deflate` is the only one supported, and an empty value offers nothing |
 | anything else, such as `Cookie` | goes where the client puts it |
+
+### Redirects
+
+Safari's profile follows up to 20 redirects of the opening request, as Safari follows
+them. It takes a relative `Location` or a `ws://` or `wss://` one, and not `http://` or
+`https://`. The other profiles follow none. A redirect that is not followed comes back in
+the `*WebSocketRefusedError`, with its `Response`.
+
+What a redirected request keeps of your headers depends on where it goes:
+
+| Redirect to | `Origin`, `Authorization` | `Cookie` |
+|---|---|---|
+| the same scheme, host and port | kept | kept |
+| another port, or from `ws` to `wss` | dropped | kept |
+| another host, or from `wss` to `ws` | dropped | dropped |
 
 ### Messages
 
@@ -366,7 +381,8 @@ A `Read` given up leaves the WebSocket open. A `Write` given up halfway ends it.
 - A failed WebSocket is never opened again. That is up to your app.
 - Compressed messages hold other octets than the client's, as the compressor is not
   zlib. Against Chrome's they were often the same length or an octet shorter. A long,
-  repetitive message took Firefox 404 octets and wiredin 162.
+  repetitive message took Firefox 404 octets and wiredin 162. So a message that only just
+  shrinks may go out compressed where Safari sends it as it is, or the other way round.
 - Chrome ends a compressed text message at its first bad UTF-8 too. wiredin finds it once
   the message is whole.
 - libcurl answered only the last of several Pings that came together. The `curl-8.23`

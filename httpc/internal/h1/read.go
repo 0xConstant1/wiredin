@@ -403,6 +403,20 @@ func (u *upgraded) Write(p []byte) (int, error)     { return u.c.nc.Write(p) }
 func (u *upgraded) WriteLast(p []byte) (int, error) { return u.c.nc.Write(p) }
 func (u *upgraded) Close() error                    { return u.c.nc.Close() }
 
+func (u *upgraded) WritePieces(p []byte, cuts []int, _ bool) error {
+	for _, n := range cuts {
+		if _, err := u.c.nc.Write(p[:n]); err != nil {
+			return err
+		}
+		p = p[n:]
+	}
+	if len(p) == 0 {
+		return nil
+	}
+	_, err := u.c.nc.Write(p)
+	return err
+}
+
 // Close closes the connection unless the body already ended.
 func (b *body) Close() error {
 	if b.closed.Swap(true) {

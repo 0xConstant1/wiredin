@@ -118,6 +118,29 @@ func Merge(dst []field, t wiredin.HeaderTemplate, caller, computed []field) []fi
 	return dst
 }
 
+// ForScheme returns t as it is over scheme, https or http: t itself unless http changes it.
+func ForScheme(t wiredin.HeaderTemplate, scheme string) wiredin.HeaderTemplate {
+	if scheme != "http" || !slices.ContainsFunc(t, func(f wiredin.TemplateField) bool {
+		return f.Secure || f.Plain != ""
+	}) {
+		return t
+	}
+	out := make(wiredin.HeaderTemplate, 0, len(t))
+	for _, f := range t {
+		switch {
+		case f.Secure && f.Pin:
+			// The caller's keeps the place.
+			f = wiredin.TemplateField{Name: f.Name, Kind: wiredin.FieldCaller, Hashed: f.Hashed}
+		case f.Secure:
+			continue
+		case f.Plain != "":
+			f.Value = f.Plain
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
 // mark is what becomes of a caller field.
 type mark uint8
 

@@ -3,6 +3,7 @@ package layout
 import (
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/0xConstant1/wiredin"
@@ -622,5 +623,116 @@ func TestMergeAllocs(t *testing.T) {
 	})
 	if allocs != 0 {
 		t.Errorf("Merge allocates %v times with room in dst, want 0", allocs)
+	}
+}
+
+// TestSafariWebSocketOrder checks the four orders Safari 27.2 sent a WebSocket's headers in. Over
+// plain HTTP it sends no Sec-Fetch headers.
+func TestSafariWebSocketOrder(t *testing.T) {
+	s, _ := wiredin.HTTPStackByName("safari")
+	for _, tt := range []struct {
+		name            string
+		plain, protocol bool
+		want            string
+	}{
+		{
+			name: "wss",
+			want: "Origin Pragma Sec-Fetch-Site Sec-WebSocket-Version Sec-Fetch-Mode User-Agent " +
+				"Sec-WebSocket-Extensions Cache-Control Sec-Fetch-Dest Accept",
+		},
+		{
+			name: "wss with a subprotocol", protocol: true,
+			want: "Origin Pragma Sec-Fetch-Site Sec-WebSocket-Protocol Sec-WebSocket-Version " +
+				"Sec-Fetch-Mode User-Agent Sec-WebSocket-Extensions Cache-Control Sec-Fetch-Dest Accept",
+		},
+		{
+			name: "ws", plain: true,
+			want: "User-Agent Cache-Control Sec-WebSocket-Version Sec-WebSocket-Extensions Origin " +
+				"Pragma Accept",
+		},
+		{
+			name: "ws with a subprotocol", plain: true, protocol: true,
+			want: "Origin Pragma Sec-WebSocket-Protocol Sec-WebSocket-Version User-Agent " +
+				"Sec-WebSocket-Extensions Cache-Control Accept",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tmpl := s.WebSocket.Headers
+			if tt.plain {
+				tmpl = ForScheme(tmpl, "http")
+			}
+			var caller []field
+			if tt.protocol {
+				caller = []field{{Name: "Sec-WebSocket-Protocol", Value: "chat"}}
+			}
+			var names []string
+			for _, f := range Merge(nil, tmpl, caller, []field{{Name: "Origin", Value: "o"}}) {
+				if f.Name == "Accept-Language" {
+					break
+				}
+				names = append(names, f.Name)
+			}
+			if got := strings.Join(names, " "); got != tt.want {
+				t.Errorf("headers = %s\nwant      %s", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestSafariRedirectOrder checks a request that follows a redirect, over TLS, as captured.
+func TestSafariRedirectOrder(t *testing.T) {
+	s, _ := wiredin.HTTPStackByName("safari")
+	const want = "Pragma Accept Sec-Fetch-Site Sec-WebSocket-Version Priority " +
+		"Sec-WebSocket-Extensions Sec-WebSocket-Protocol Sec-Fetch-Mode Cache-Control Origin " +
+		"User-Agent Accept-Language Sec-Fetch-Dest Accept-Encoding Cookie Connection Upgrade"
+	caller := []field{{Name: "Cookie", Value: "s=1"}, {Name: "Sec-WebSocket-Protocol", Value: "chat"}}
+	var names []string
+	for _, f := range Merge(nil, s.WebSocket.RedirectHeaders, caller, []field{{Name: "Origin", Value: "o"}}) {
+		names = append(names, f.Name)
+	}
+	if got := strings.Join(names, " "); got != want {
+		t.Errorf("headers\n%s\nwant\n%s", got, want)
+	}
+}
+
+// TestSafariPlainPostOrder has the headers of a fetch() of Safari 27.2 that posts text over http.
+func TestSafariPlainPostOrder(t *testing.T) {
+	s, _ := wiredin.HTTPStackByName("safari")
+	const want = "Host User-Agent Accept Content-Type Referer Origin Content-Length " +
+		"Accept-Language Priority Accept-Encoding Cookie Connection"
+	caller := []field{
+		{Name: "Content-Type", Value: "text/plain;charset=UTF-8"}, {Name: "Origin", Value: "http://x"},
+		{Name: "Referer", Value: "http://x/"}, {Name: "Cookie", Value: "s=1"},
+	}
+	computed := []field{{Name: "Host", Value: "x"}, {Name: "Content-Length", Value: "3"}}
+	var names []string
+	for _, f := range Merge(nil, ForScheme(s.H1.BodyHeaders, "http"), caller, computed) {
+		names = append(names, f.Name)
+	}
+	if got := strings.Join(names, " "); got != want {
+		t.Errorf("headers\n%s\nwant\n%s", got, want)
+	}
+}
+
+// TestSafariPlainRedirectOrder has the headers Safari 27.2 sent over ws after one redirect, with
+// and without a subprotocol.
+func TestSafariPlainRedirectOrder(t *testing.T) {
+	s, _ := wiredin.HTTPStackByName("safari")
+	for _, protocol := range []string{"", "Sec-WebSocket-Protocol "} {
+		want := "Accept Origin Pragma Priority " + protocol + "Sec-WebSocket-Version " +
+			"Accept-Language User-Agent Cache-Control Sec-WebSocket-Extensions " +
+			"Accept-Encoding Cookie Connection Upgrade"
+		caller := []field{{Name: "Cookie", Value: "s=1"}}
+		if protocol != "" {
+			caller = append(caller, field{Name: strings.TrimSpace(protocol), Value: "chat"})
+		}
+		tmpl := ForScheme(s.WebSocket.PlainRedirectHeaders, "http")
+		var names []string
+		for _, f := range Merge(nil, tmpl, caller, []field{{Name: "Origin", Value: "o"}}) {
+			names = append(names, f.Name)
+		}
+		if got := strings.Join(names, " "); got != want {
+			t.Errorf("headers\n%s\nwant\n%s", got, want)
+		}
 	}
 }

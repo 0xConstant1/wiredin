@@ -159,6 +159,8 @@ place the headers the client's library writes around the ones your request carri
 | `Pin` | your header of this name goes to this entry's place; without it, your header stays among your own and this entry writes nothing |
 | `OnCaller` | what happens to your value, below |
 | `Hashed` | this entry and its `Hashed` neighbours leave in the order of a CoreFoundation dictionary, as Safari's do |
+| `Secure` | a `FieldDefault` that goes out over `https` and `wss` alone, as `Sec-Fetch-Site` does; your own header of the name still goes out |
+| `Plain` | a `FieldDefault`'s value over `http` and `ws`; empty means `Value` |
 
 | `Kind` | Writes |
 |---|---|
@@ -561,9 +563,12 @@ The opening request:
 |---|---|---|
 | `Headers` | the header template; `Origin`, `Sec-WebSocket-Key`, `Upgrade`, `Connection` and `Sec-WebSocket-Version` can be computed | yours, then those that are needed |
 | `H2` | [over HTTP/2](#websockets-over-http2) | never |
+| `Redirects` | how many redirects of the opening request it follows (Safari) | none |
+| `RedirectHeaders` | the header template of a request that follows one, over HTTP/1.1 | `Headers` |
+| `PlainRedirectHeaders` | the same over `ws://` | `RedirectHeaders` |
 | `NoALPN` | the hello offers no protocol (.NET, curl) | `http/1.1` alone |
 | `NoCertCompression` | the hello lacks compress_certificate (Firefox) | as in other hellos |
-| `Queue` | opens one at a time: `QueuePort` to each host and port (Chrome), `QueueHost` to each host (Firefox) | all at once |
+| `Queue` | opens one at a time: `QueuePort` to each host and port (Chrome, Safari), `QueueHost` to each host (Firefox) | all at once |
 | `QueueDelay` | the wait before the next one (Chrome) | none |
 
 Messages:
@@ -576,6 +581,8 @@ Messages:
 | `WriteMax` | the most octets in one write (OkHttp) | no limit |
 | `DeflateMin` | does not compress shorter messages (OkHttp, Firefox) | compresses all |
 | `DeflateSmaller` | sends a message as it is if compressing does not shrink it, when each is compressed alone (Firefox) | off |
+| `DeflateShrinks` | the same for every message (Safari) | off |
+| `AnswerInPieces` | writes the header, the mask and the payload of a Pong, or of a Close that answers the server, one by one (Safari) | in one write |
 | `PongEvery` | sends an empty Pong this often (.NET) | never |
 
 The end:
@@ -585,9 +592,12 @@ The end:
 | `AppCloses` | the server's Close waits for your `Close` (.NET, OkHttp, curl) | answered at once, with the same code and reason |
 | `CloseTimeout` | how long the server may take to answer a Close | no limit |
 | `HangupTimeout` | how long it may then take to end the connection | none, the client ends it |
-| `OnFault` | what a server that broke the protocol is told: `FaultSilent`, `FaultCode` for a Close with the RFC's code, `FaultReason` for one with Chrome's words | nothing |
-| `UTF8AtOnce` | finds bad UTF-8 at its first octet, unless compressed (Chrome) | once the message is whole |
+| `OnFault` | what a server that broke the protocol is told: `FaultSilent`, `FaultCode` for a Close with the RFC's code, `FaultReason` for one with Chrome's words, `FaultProtocol` for one with 1002 whatever the fault (Safari) | nothing |
+| `SilentFaults` | faults it hangs up on without that Close (Safari) | none |
+| `UTF8AtOnce` | finds bad UTF-8 at its first octet, unless compressed (Chrome, Safari) | once the message is whole |
 | `BadCloseCodes` | the server's close codes that are a fault; any other is taken and echoed (Chrome, Firefox) | those RFC 6455 forbids |
+| `CloseCodes` | instead, the codes below 3000 that are not a fault; nor are 3000 to 4999 (Safari) | as `BadCloseCodes` says |
+| `BadCodeUnanswered` | takes a Close with a bad code as one without a code, and hangs up without answering (Safari) | a fault |
 | `Ignores` | faults that do not end the WebSocket: `FaultMasked`, `FaultLength`, `FaultUTF8`, `FaultCloseCode` | all do |
 
 ### WebSockets over HTTP/2
@@ -600,6 +610,7 @@ The end:
 | `Priority` | the priority in the HEADERS frame | the stack's |
 | `DataMax` | the most octets in a DATA frame | the server's limit |
 | `EndStream` | the client's Close ends the stream (Chrome) | left half open |
+| `Resets` | ends each stream with RST_STREAM(NO_ERROR) (Safari) | only what the server leaves open, with CANCEL |
 | `Remembers` | opens an HTTP/2 connection for a WebSocket when the origin allowed one before (Firefox) | only takes an open one |
 | `FaultEndsConn` | a fault ends the whole connection (Firefox) | ends the stream |
 

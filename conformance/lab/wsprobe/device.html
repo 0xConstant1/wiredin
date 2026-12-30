@@ -1,0 +1,199 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width">
+<link rel="icon" href="data:,">
+<title>wiredin capture</title>
+<style>
+body { font: 18px/1.5 system-ui, sans-serif; margin: 2em auto; max-width: 32em; padding: 0 1em }
+a { display: block; padding: 1em; text-align: center; background: #06c; color: #fff; border-radius: 8px;
+  text-decoration: none }
+</style>
+<h1>wiredin capture</h1>
+<p id="say">Loading</p>
+<div id="tap"></div>
+<script>
+// A device's walk through wsprobe: http on 9445, then https on 9443 and on 9444, whose HTTP/2
+// takes WebSockets. Each page opens its WebSockets by itself and reports to /result, which the
+// probe logs, how each one ended.
+const PARTS = { 9445: 1, 9443: 2, 9444: 3 };
+const NEXT = { 9445: 9443, 9443: 9444 };
+const part = PARTS[location.port];
+const scheme = location.protocol === "https:" ? "wss" : "ws";
+const say = text => { document.getElementById("say").textContent = text; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const text = n => "abcdefghij".repeat(Math.ceil(n / 10)).slice(0, n);
+// noise is n octets that do not compress, the same on every run.
+const noise = n => {
+  const b = new Uint8Array(n);
+  for (let i = 0, x = 1; i < n; i++) {
+    x = (Math.imul(x, 1103515245) + 12345) >>> 0;
+    b[i] = x >>> 16;
+  }
+  return b;
+};
+const size = m => typeof m === "string" ? new TextEncoder().encode(m).length : m.byteLength;
+const report = (name, what) =>
+  fetch(`/result?name=${encodeURIComponent(name)}&${new URLSearchParams(what)}`).catch(() => {});
+
+// open runs one WebSocket: it sends each message once the last came back, or all at once, then
+// closes with t.close, or after t.hold ms if the server does not first.
+const open = (path, t = {}) => new Promise(done => {
+  const began = performance.now(), got = [];
+  const port = t.port || location.port;
+  const ws = new WebSocket(`${scheme}://${location.hostname}:${port}/ws/${path}`, t.protocols || []);
+  ws.binaryType = "arraybuffer";
+  const send = [...(t.send || [])];
+  let due = 0, errors = 0, opened = 0;
+  const step = () => {
+    if (send.length === 0) {
+      if (t.hold === undefined) ws.close(...(t.close || [1000, "bye"]));
+      return;
+    }
+    due = size(send[0]);
+    ws.send(send.shift());
+    if (due === 0) step();
+  };
+  ws.onopen = () => {
+    opened = Math.round(performance.now() - began);
+    if (t.hold !== undefined) setTimeout(() => ws.close(...(t.close || [1000, "bye"])), t.hold);
+    if (t.burst) {
+      while (send.length > 0) ws.send(send.shift());
+    }
+    step();
+  };
+  ws.onmessage = e => {
+    if (got.length < 8) got.push(size(e.data));
+    due -= size(e.data);
+    if (!t.burst && t.send && due <= 0) step();
+  };
+  ws.onerror = () => { errors++; };
+  ws.onclose = e => {
+    const r = { code: e.code, reason: e.reason, clean: e.wasClean, errors, opened,
+      ms: Math.round(performance.now() - began), protocol: ws.protocol, extensions: ws.extensions, got };
+    report(t.name || path, r).then(() => done(r));
+  };
+});
+
+const SIZES = [0, 1, 125, 126, 1000, 1023, 1024, 1025, 4096, 16384, 65535, 65536, 65537, 131073, 300000];
+const messages = ["hello", "hello", ...SIZES.map(text), ...SIZES.map(noise), "hello"];
+const core = [
+  ["echo", { send: messages }],
+  ["deflate", { send: messages }],
+  ["nocontext", { send: ["hello", "hello", text(2000), noise(2000)] }],
+  ["bits", { send: ["hello", text(70000), noise(70000)] }],
+  ["deflate", { name: "burst", send: ["one", "two", "three", text(3000), noise(3000)], burst: true }],
+  ["proto", { protocols: ["chat", "other"] }],
+  ...["badproto", "badext", "badaccept", "refuse", "auth", "redirect"].map(p => [p, { protocols: ["chat"], hold: 1500 }]),
+];
+const server = ["ping", "pings", "close", "closeempty", "close1001", "frag", "drop", "masked", "rsv", "opcode", "utf8",
+  "utf8cut", "longping", "fragping", "orphan", "nested", "badcode", "shortcode", "longlen", "bfinal"]
+  .map(p => [p, { hold: 1500 }]);
+const codes = [0, 999, 1004, 1006, 1012, 1015, 1016, 2999, 3000, 4999, 5000].map(c => [`code/${c}`, { hold: 1500 }]);
+const closes = [
+  ["echo", { name: "close without a code", close: [] }],
+  ["echo", { name: "close 3001", close: [3001, "κόσμε"] }],
+  ["echo", { name: "send, then close", send: ["last"], burst: true }],
+];
+
+// rare is n octets of text that deflate makes longer, for n below 100 or so.
+const rare = n => String.fromCodePoint(...Array.from(noise(n), (b, i) => 0x80 + (b * 7 + i * 31) % 0x700)).slice(0, n / 2);
+const bytes = s => new TextEncoder().encode(s);
+// What a message must be for the browser to compress it, and what its window then holds.
+const more = [
+  ["nocontext", { name: "same letter", send: Array.from({ length: 30 }, (_, i) => "a".repeat(i + 2)) }],
+  ["nocontext", { name: "text", send: [10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 24, 32, 64].map(text) }],
+  ["nocontext", { name: "binary", send: [...[12, 16, 32, 64, 125, 1000, 5000].map(n => bytes(text(n))), new Uint8Array(1000)] }],
+  ["nocontext", { name: "rare text", send: [16, 32, 48, 64, 90].map(rare) }],
+  ["deflate", { name: "window, binary", send: [text(200), noise(200), text(200), noise(200), bytes(text(200)), text(200)] }],
+  ["deflate", { name: "window, text", send: [text(200), rare(64), text(200), rare(64), rare(64) + rare(64), text(200)] }],
+  ...[1002, 1003, 1005, 1007, 1008, 1009, 1010, 1011, 1013, 1014].map(c => [`code/${c}`, { hold: 500 }]),
+];
+
+// What the first walk left open: redirects, and over TLS a WebSocket to a server known to take
+// them on HTTP/2 while no connection to it is open.
+const last = {
+  9445: [
+    ...[301, 302, 303, 307, 308].map(c => [`to/${c}/1`, {}]),
+    ["to/302/2", { name: "twice" }],
+    ["to/302/2", { name: "twice, protocol", protocols: ["chat"] }],
+    ["to/302/40", { name: "loop" }],
+    ["away/ws/9447", {}], ["away/http/9447", {}],
+  ],
+  9444: [
+    ["echo", { name: "open h2" }],
+    ["to/302/2", { name: "h2 twice" }],
+    ["to/302/1", { name: "h2 protocol", protocols: ["chat"] }],
+    ["echo", { name: "gone 1", gone: true }],
+    ["echo", { name: "gone 2", gone: true }],
+    ["to/302/2", { name: "gone twice", gone: true }],
+    ["to/302/1", { name: "gone protocol", gone: true, protocols: ["chat"] }],
+  ],
+};
+async function mainLast() {
+  const tests = last[location.port];
+  document.cookie = "session=0123456789abcdef; path=/";
+  await fetch("/get");
+  await fetch("/post", { method: "POST", body: "lab" });
+  for (const [i, [path, t]] of tests.entries()) {
+    say(`Part ${location.port === "9445" ? 1 : 2} of 2: ${i + 1} of ${tests.length}. Keep this page open.`);
+    if (t.gone) {
+      await fetch("/goaway").catch(() => {});
+      await sleep(1000);
+    }
+    const ended = await Promise.race([open(path, t), sleep(15000)]);
+    if (!ended) report(t.name || path, { stuck: true });
+  }
+  await report("last", { port: location.port, done: true });
+  if (location.port === "9444") { say("All done. You can close this page."); return; }
+  say("Part 1 of 2 is done.");
+  const a = document.createElement("a");
+  a.href = `https://${location.hostname}:9444/device?last`;
+  a.textContent = "Tap for part 2, and accept the certificate warning";
+  document.getElementById("tap").append(a);
+}
+
+async function main() {
+  if (location.search === "?last") return mainLast();
+  if (location.search === "?more") {
+    for (const [i, [path, t]] of more.entries()) {
+      say(`${i + 1} of ${more.length}. Keep this page open.`);
+      await Promise.race([open(path, t), sleep(10000)]);
+    }
+    await report("more", { done: true });
+    say("All done. You can close this page.");
+    return;
+  }
+  if (!part) { say("Open this page on port 9445."); return; }
+  document.cookie = "session=0123456789abcdef; path=/";
+  const first = await open("echo", { name: "first", send: ["hello"] });
+  if (!first.opened) {
+    say(`Part ${part}: this browser refused ${scheme}:// (code ${first.code}). Tell Claude.`);
+  } else {
+    const tests = [...core, ...more, ...server, ...codes, ...closes]
+      .filter(([path]) => part === 1 || path !== "auth"); // Safari asks for a login each time
+    // These wait for the client's own time limits, so they run beside the rest.
+    const slow = part === 1
+      ? [open("mute"), open("late"), open("echo", { name: "idle", hold: 60000 })] : [];
+    for (const [i, [path, t]] of tests.entries()) {
+      say(`Part ${part} of 3: ${i + 1} of ${tests.length}. Keep this page open.`);
+      const ended = await Promise.race([open(path, t), sleep(20000)]);
+      if (!ended) report(t.name || path, { stuck: true });
+    }
+    await Promise.all([0, 1, 2].map(i => open("slow", { name: `queue ${i}` })));
+    if (part === 1) {
+      await Promise.all([open("slow", { name: "queue port a" }), open("slow", { name: "queue port b", port: 9447 })]);
+      say("Part 1 of 3: waiting for the browser's own time limits, up to 2 minutes. Keep this page open.");
+      await Promise.race([Promise.all(slow), sleep(120000)]);
+    }
+    say(NEXT[location.port] ? `Part ${part} of 3 is done.` : "All done. You can close this page.");
+    new WebSocket(`${scheme}://${location.host}/ws/echo`); // still open when the page goes
+  }
+  await report("part", { part, done: true, opened: first.opened });
+  if (NEXT[location.port]) {
+    const a = document.createElement("a");
+    a.href = `https://${location.hostname}:${NEXT[location.port]}/device`;
+    a.textContent = `Tap for part ${part + 1}, and accept the certificate warning`;
+    document.getElementById("tap").append(a);
+  }
+}
+main().catch(e => { say(`It stopped: ${e}. Tell Claude.`); report("error", { e }); });
+</script>

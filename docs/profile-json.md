@@ -197,7 +197,8 @@ noted.
 | `h2.h1_required` | `none`, `request`, `reused`, `origin` |
 | `action` of a rule | `default`, `ignore`, `fatal`, `cancel` |
 | `websocket.queue` | `none`, `port`, `host` |
-| `websocket.on_fault` | `silent`, `code`, `reason` |
+| `websocket.on_fault` | `silent`, `code`, `reason`, `protocol` |
+| `websocket.silent_faults` | `masked`, `reserved`, `opcode`, `control`, `length`, `continuation`, `unfinished`, `utf8`, `close_code`, `deflate` |
 | `websocket.ignores` | `masked`, `length`, `utf8`, `close_code` |
 
 A rule's `cause`, and those in `conn_error_causes`, are the Go names in snake_case

@@ -2,26 +2,34 @@ package wiredin
 
 type (
 	webSocketJSON struct {
-		Headers           []fieldJSON      `json:"headers,omitempty"`
-		H2                *webSocketH2JSON `json:"h2,omitempty"`
-		NoALPN            bool             `json:"no_alpn,omitempty"`
-		NoCertCompression bool             `json:"no_cert_compression,omitempty"`
-		Queue             string           `json:"queue,omitempty"`
-		QueueDelayMS      int64            `json:"queue_delay_ms,omitempty"`
-		FragmentRing      int              `json:"fragment_ring,omitempty"`
-		FragmentAbove     int              `json:"fragment_above,omitempty"`
-		HeaderApart       int              `json:"header_apart,omitempty"`
-		WriteMax          int              `json:"write_max,omitempty"`
-		DeflateMin        int              `json:"deflate_min,omitempty"`
-		DeflateSmaller    bool             `json:"deflate_smaller,omitempty"`
-		PongEveryMS       int64            `json:"pong_every_ms,omitempty"`
-		AppCloses         bool             `json:"app_closes,omitempty"`
-		CloseTimeoutMS    int64            `json:"close_timeout_ms,omitempty"`
-		HangupTimeoutMS   int64            `json:"hangup_timeout_ms,omitempty"`
-		OnFault           string           `json:"on_fault,omitempty"`
-		UTF8AtOnce        bool             `json:"utf8_at_once,omitempty"`
-		BadCloseCodes     []int            `json:"bad_close_codes,omitempty"`
-		Ignores           []string         `json:"ignores,omitempty"`
+		Headers              []fieldJSON      `json:"headers,omitempty"`
+		Redirects            int              `json:"redirects,omitempty"`
+		RedirectHeaders      []fieldJSON      `json:"redirect_headers,omitempty"`
+		PlainRedirectHeaders []fieldJSON      `json:"plain_redirect_headers,omitempty"`
+		H2                   *webSocketH2JSON `json:"h2,omitempty"`
+		NoALPN               bool             `json:"no_alpn,omitempty"`
+		NoCertCompression    bool             `json:"no_cert_compression,omitempty"`
+		Queue                string           `json:"queue,omitempty"`
+		QueueDelayMS         int64            `json:"queue_delay_ms,omitempty"`
+		FragmentRing         int              `json:"fragment_ring,omitempty"`
+		FragmentAbove        int              `json:"fragment_above,omitempty"`
+		HeaderApart          int              `json:"header_apart,omitempty"`
+		WriteMax             int              `json:"write_max,omitempty"`
+		DeflateMin           int              `json:"deflate_min,omitempty"`
+		DeflateSmaller       bool             `json:"deflate_smaller,omitempty"`
+		DeflateShrinks       bool             `json:"deflate_shrinks,omitempty"`
+		AnswerInPieces       bool             `json:"answer_in_pieces,omitempty"`
+		PongEveryMS          int64            `json:"pong_every_ms,omitempty"`
+		AppCloses            bool             `json:"app_closes,omitempty"`
+		CloseTimeoutMS       int64            `json:"close_timeout_ms,omitempty"`
+		HangupTimeoutMS      int64            `json:"hangup_timeout_ms,omitempty"`
+		OnFault              string           `json:"on_fault,omitempty"`
+		SilentFaults         []string         `json:"silent_faults,omitempty"`
+		UTF8AtOnce           bool             `json:"utf8_at_once,omitempty"`
+		BadCloseCodes        []int            `json:"bad_close_codes,omitempty"`
+		CloseCodes           []int            `json:"close_codes,omitempty"`
+		BadCodeUnanswered    bool             `json:"bad_code_unanswered,omitempty"`
+		Ignores              []string         `json:"ignores,omitempty"`
 	}
 
 	webSocketH2JSON struct {
@@ -29,6 +37,7 @@ type (
 		Priority      *priorityJSON `json:"priority,omitempty"`
 		DataMax       int           `json:"data_max,omitempty"`
 		EndStream     bool          `json:"end_stream,omitempty"`
+		Resets        bool          `json:"resets,omitempty"`
 		Remembers     bool          `json:"remembers,omitempty"`
 		FaultEndsConn bool          `json:"fault_ends_conn,omitempty"`
 	}
@@ -41,7 +50,7 @@ var (
 	}
 	_faultReportNames = enumNames[FaultReport]{
 		what: "fault report", first: FaultSilent,
-		names: []string{"silent", "code", "reason"},
+		names: []string{"silent", "code", "reason", "protocol"},
 	}
 	_faultNames = enumNames[WebSocketFault]{
 		what: "WebSocket fault", first: FaultMasked,
@@ -66,20 +75,30 @@ func webSocketToJSON(w *WebSocketStack) (*webSocketJSON, error) {
 		return nil, nil
 	}
 	out := &webSocketJSON{
-		Headers:           templateToJSON(w.Headers),
-		NoALPN:            w.NoALPN,
-		NoCertCompression: w.NoCertCompression,
-		FragmentRing:      w.FragmentRing,
-		FragmentAbove:     w.FragmentAbove,
-		HeaderApart:       w.HeaderApart,
-		WriteMax:          w.WriteMax,
-		DeflateMin:        w.DeflateMin,
-		DeflateSmaller:    w.DeflateSmaller,
-		AppCloses:         w.AppCloses,
-		OnFault:           _faultReportNames.name(w.OnFault),
-		UTF8AtOnce:        w.UTF8AtOnce,
-		BadCloseCodes:     w.BadCloseCodes,
-		Queue:             _queueNames.name(w.Queue),
+		Headers:              templateToJSON(w.Headers),
+		Redirects:            w.Redirects,
+		RedirectHeaders:      templateToJSON(w.RedirectHeaders),
+		PlainRedirectHeaders: templateToJSON(w.PlainRedirectHeaders),
+		NoALPN:               w.NoALPN,
+		NoCertCompression:    w.NoCertCompression,
+		FragmentRing:         w.FragmentRing,
+		FragmentAbove:        w.FragmentAbove,
+		HeaderApart:          w.HeaderApart,
+		WriteMax:             w.WriteMax,
+		DeflateMin:           w.DeflateMin,
+		DeflateSmaller:       w.DeflateSmaller,
+		DeflateShrinks:       w.DeflateShrinks,
+		AnswerInPieces:       w.AnswerInPieces,
+		CloseCodes:           w.CloseCodes,
+		BadCodeUnanswered:    w.BadCodeUnanswered,
+		AppCloses:            w.AppCloses,
+		OnFault:              _faultReportNames.name(w.OnFault),
+		UTF8AtOnce:           w.UTF8AtOnce,
+		BadCloseCodes:        w.BadCloseCodes,
+		Queue:                _queueNames.name(w.Queue),
+	}
+	for _, f := range w.SilentFaults {
+		out.SilentFaults = append(out.SilentFaults, _faultNames.name(f))
 	}
 	for _, f := range w.Ignores {
 		out.Ignores = append(out.Ignores, _faultNames.name(f))
@@ -90,6 +109,7 @@ func webSocketToJSON(w *WebSocketStack) (*webSocketJSON, error) {
 			Priority:      priorityToJSON(h.Priority),
 			DataMax:       h.DataMax,
 			EndStream:     h.EndStream,
+			Resets:        h.Resets,
 			Remembers:     h.Remembers,
 			FaultEndsConn: h.FaultEndsConn,
 		}
@@ -102,6 +122,7 @@ func (in *webSocketJSON) stack() (*WebSocketStack, error) {
 		return nil, nil
 	}
 	w := &WebSocketStack{
+		Redirects:         in.Redirects,
 		NoALPN:            in.NoALPN,
 		NoCertCompression: in.NoCertCompression,
 		FragmentRing:      in.FragmentRing,
@@ -110,6 +131,10 @@ func (in *webSocketJSON) stack() (*WebSocketStack, error) {
 		WriteMax:          in.WriteMax,
 		DeflateMin:        in.DeflateMin,
 		DeflateSmaller:    in.DeflateSmaller,
+		DeflateShrinks:    in.DeflateShrinks,
+		AnswerInPieces:    in.AnswerInPieces,
+		CloseCodes:        in.CloseCodes,
+		BadCodeUnanswered: in.BadCodeUnanswered,
 		AppCloses:         in.AppCloses,
 		UTF8AtOnce:        in.UTF8AtOnce,
 		BadCloseCodes:     in.BadCloseCodes,
@@ -118,11 +143,24 @@ func (in *webSocketJSON) stack() (*WebSocketStack, error) {
 	if w.Headers, err = templateFromJSON(in.Headers); err != nil {
 		return nil, err
 	}
+	if w.RedirectHeaders, err = templateFromJSON(in.RedirectHeaders); err != nil {
+		return nil, err
+	}
+	if w.PlainRedirectHeaders, err = templateFromJSON(in.PlainRedirectHeaders); err != nil {
+		return nil, err
+	}
 	if w.Queue, err = _queueNames.value(in.Queue); err != nil {
 		return nil, err
 	}
 	if w.OnFault, err = _faultReportNames.value(in.OnFault); err != nil {
 		return nil, err
+	}
+	for _, name := range in.SilentFaults {
+		f, err := _faultNames.value(name)
+		if err != nil {
+			return nil, err
+		}
+		w.SilentFaults = append(w.SilentFaults, f)
 	}
 	for _, name := range in.Ignores {
 		f, err := _faultNames.value(name)
@@ -136,6 +174,7 @@ func (in *webSocketJSON) stack() (*WebSocketStack, error) {
 			Priority:      h.Priority.priority(),
 			DataMax:       h.DataMax,
 			EndStream:     h.EndStream,
+			Resets:        h.Resets,
 			Remembers:     h.Remembers,
 			FaultEndsConn: h.FaultEndsConn,
 		}

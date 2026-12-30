@@ -23,6 +23,8 @@ func fullHTTPStack() HTTPStack {
 					Name: "Connection", Value: "close", Kind: FieldDefault, OnCaller: CallerOverride,
 					Hashed: true,
 				},
+				{Name: "Sec-Fetch-Site", Value: "none", Kind: FieldDefault, Secure: true},
+				{Name: "Accept", Value: "a", Plain: "b", Kind: FieldDefault},
 			},
 			BodyHeaders: HeaderTemplate{
 				{Name: "Content-Length", Kind: FieldComputed, Pin: true},
@@ -133,6 +135,9 @@ func fullHTTPStack() HTTPStack {
 				{Name: "Origin", Kind: FieldComputed, Pin: true},
 				{Name: "Sec-WebSocket-Key", Kind: FieldComputed, Pin: true},
 			},
+			Redirects:            20,
+			RedirectHeaders:      HeaderTemplate{{Kind: FieldCaller}},
+			PlainRedirectHeaders: HeaderTemplate{{Kind: FieldCaller}},
 			H2: &WebSocketH2{
 				Headers:   HeaderTemplate{{Name: "origin", Kind: FieldComputed}, {Kind: FieldCaller}},
 				Priority:  &H2Priority{Exclusive: true, Weight: 146},
@@ -158,6 +163,8 @@ func fullHTTPStack() HTTPStack {
 			OnFault:           FaultReason,
 			UTF8AtOnce:        true,
 			BadCloseCodes:     []int{0, 1005},
+			CloseCodes:        []int{1000},
+			SilentFaults:      []WebSocketFault{FaultLength},
 			Ignores:           []WebSocketFault{FaultMasked, FaultUTF8},
 		},
 		Conn: ConnPolicy{
@@ -371,7 +378,7 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		{
 			name: "websocket shrink check with a ring",
 			give: func(s *HTTPStack) { s.WebSocket.DeflateSmaller = true },
-			want: "websocket: DeflateSmaller with a fragment ring",
+			want: "websocket: DeflateSmaller or DeflateShrinks with a fragment ring",
 		},
 		{
 			name: "negative websocket duration",
@@ -382,6 +389,16 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 			name: "websocket close code above 16 bits",
 			give: func(s *HTTPStack) { s.WebSocket.BadCloseCodes[0] = 1 << 16 },
 			want: "websocket: close code 65536 does not fit in a Close",
+		},
+		{
+			name: "unknown silent websocket fault",
+			give: func(s *HTTPStack) { s.WebSocket.SilentFaults = []WebSocketFault{0} },
+			want: "websocket: unknown fault 0",
+		},
+		{
+			name: "websocket stream both ended and reset",
+			give: func(s *HTTPStack) { s.WebSocket.H2.Resets = true },
+			want: "websocket: h2: a Close both ends the stream and leaves it to a reset",
 		},
 		{
 			name: "unknown websocket queue",
@@ -395,8 +412,8 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 		},
 		{
 			name: "unknown websocket fault report",
-			give: func(s *HTTPStack) { s.WebSocket.OnFault = FaultReason + 1 },
-			want: "websocket: unknown fault report 3",
+			give: func(s *HTTPStack) { s.WebSocket.OnFault = FaultProtocol + 1 },
+			want: "websocket: unknown fault report 4",
 		},
 		{
 			name: "unknown websocket fault",
@@ -948,6 +965,26 @@ func TestHTTPStackValidateRejects(t *testing.T) {
 			name: "h2 body headers with a bad name",
 			give: func(s *HTTPStack) { s.H2.BodyHeaders[0].Name = "Content-Type" },
 			want: "h2: body headers: ",
+		},
+		{
+			name: "caller field that goes by the scheme",
+			give: func(s *HTTPStack) { s.H1.Headers[1].Secure = true },
+			want: `h1: headers: field "User-Agent" goes by the scheme but is not FieldDefault`,
+		},
+		{
+			name: "secure field with a plain value",
+			give: func(s *HTTPStack) { s.H1.Headers[3].Secure, s.H1.Headers[3].Plain = true, "x" },
+			want: `h1: headers: field "Accept-Encoding" has a value over http, where it is left out`,
+		},
+		{
+			name: "plain value with a line break",
+			give: func(s *HTTPStack) { s.H1.Headers[3].Plain = "x\r\ny" },
+			want: `h1: headers: field "Accept-Encoding" has CR, LF or NUL in its value`,
+		},
+		{
+			name: "websocket redirect headers without redirects",
+			give: func(s *HTTPStack) { s.WebSocket.Redirects = 0 },
+			want: "websocket: headers for a redirect that it does not follow",
 		},
 		{
 			name: "h1 body headers without a kind",

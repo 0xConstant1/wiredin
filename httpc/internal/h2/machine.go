@@ -124,7 +124,9 @@ type machine struct {
 	// lazyEnd is where the last frame in out that waits for more ends (HeadersWithBody,
 	// DataBuffered). While nothing follows it, its write stays open.
 	lazyEnd int
-	events  []delivery
+	// whole has the frames that follow leave in one socket write; push ends it.
+	whole  bool
+	events []delivery
 
 	phase   phase
 	reason  error             // why the connection ended
@@ -607,7 +609,7 @@ func (m *machine) forget(now time.Time, id uint32) {
 
 // push ends the current socket write even where its last frame would wait for more.
 func (m *machine) push() {
-	m.lazyEnd = 0
+	m.lazyEnd, m.whole = 0, false
 	m.cut()
 }
 
@@ -1393,7 +1395,7 @@ func (m *machine) emit(d delivery) { m.events = append(m.events, d) }
 // cut ends the current socket write, unless the preface waits for the first request or the
 // write ends in a frame that waits for more.
 func (m *machine) cut() {
-	if m.holdFirst || m.waiting() == 0 || m.lazyEnd == len(m.out) {
+	if m.holdFirst || m.whole || m.waiting() == 0 || m.lazyEnd == len(m.out) {
 		return
 	}
 	m.cuts = append(m.cuts, len(m.out))

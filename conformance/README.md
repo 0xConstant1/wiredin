@@ -100,12 +100,23 @@ go run ./lab/wsprobe -out-ca ca.pem
 | 9444 | h2 and http/1.1, WebSockets over both (RFC 8441) |
 | 9445 | http/1.1 without TLS |
 | 9446 | http/1.1 over TLS 1.2 |
+| 9447 | as 9445, for WebSockets to two ports at once |
 
 The path picks what the server does, such as `/ws/echo`, `/ws/deflate`, `/ws/mute`, which
-never answers a Close, or `/ws/masked`, which breaks a rule. `_scripts` in
+never answers a Close, or `/ws/masked`, which breaks a rule. `/ws/code/<n>` closes with
+code n. `_scripts` in
 `lab/wsprobe/main.go` lists them all. The WebSocket behaviour in the presets comes from
-Chrome, Firefox, .NET, OkHttp and curl run against it, and wiredin's own connections were
-compared with theirs the same way.
+Chrome, Firefox, Safari, .NET, OkHttp and curl run against it, and wiredin's own
+connections were compared with theirs the same way.
+
+A phone runs the scripts by itself. Start the probe with `-address` and the computer's
+address on the phone's network, and `-ca-cert` and `-ca-key` for a CA such as the lab's.
+Then open `http://<address>:9445/device` on the phone. The page has three parts: over HTTP,
+over TLS and over HTTP/2. The last two each ask to accept a certificate. In the first,
+Safari asks for a login; cancel it. `/device?more` is a short page with more messages to
+compress and more close codes. `/device?last` has redirects, over HTTP, and WebSockets to a
+server whose HTTP/2 connection has ended, over TLS. The page reports what the browser saw to `/result`, which
+the probe logs.
 
 ## HTTP probes
 

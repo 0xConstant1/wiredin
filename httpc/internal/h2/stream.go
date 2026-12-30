@@ -285,6 +285,31 @@ func (t *tunnel) Write(p []byte) (int, error) { return t.write(p, false) }
 // WriteLast ends our half of the stream with p where the client does (Tunnel.EndStream).
 func (t *tunnel) WriteLast(p []byte) (int, error) { return t.write(p, t.cl.tunnel.EndStream) }
 
+// WritePieces is Write with each piece in a DATA frame of its own, all in one write to the
+// connection as far as the windows let them through.
+func (t *tunnel) WritePieces(p []byte, cuts []int, last bool) error {
+	o := opSend{
+		cl: t.cl, p: p, cuts: cuts, end: last && t.cl.tunnel.EndStream,
+		over: last && t.cl.tunnel.Resets,
+	}
+	select {
+	case t.c.ops <- o:
+	case <-t.c.looped:
+		return t.cl.failure()
+	}
+	var r sendResult
+	select {
+	case r = <-t.cl.sent:
+	case <-t.cl.gone.Done():
+		return t.cl.failure()
+	}
+	if r.err != nil || r.n == len(p) {
+		return r.err
+	}
+	_, err := t.write(p[r.n:], last) // the windows were shut
+	return err
+}
+
 // write sends p in DATA frames of at most Tunnel.DataMax octets, each a write of its own. One
 // caller writes at a time.
 func (t *tunnel) write(p []byte, last bool) (int, error) {

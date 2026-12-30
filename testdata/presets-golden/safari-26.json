@@ -339,13 +339,6 @@
 					"hashed": true
 				},
 				{
-					"name": "Accept",
-					"value": "*/*",
-					"kind": "default",
-					"pin": true,
-					"hashed": true
-				},
-				{
 					"name": "Origin",
 					"kind": "caller",
 					"hashed": true
@@ -355,7 +348,8 @@
 					"value": "empty",
 					"kind": "default",
 					"pin": true,
-					"hashed": true
+					"hashed": true,
+					"secure": true
 				},
 				{
 					"name": "Referer",
@@ -367,18 +361,27 @@
 					"value": "same-origin",
 					"kind": "default",
 					"pin": true,
-					"hashed": true
+					"hashed": true,
+					"secure": true
 				},
 				{
 					"name": "Sec-Fetch-Mode",
 					"value": "cors",
 					"kind": "default",
 					"pin": true,
-					"hashed": true
+					"hashed": true,
+					"secure": true
 				},
 				{
 					"name": "User-Agent",
 					"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Accept",
+					"value": "*/*",
 					"kind": "default",
 					"pin": true,
 					"hashed": true
@@ -405,7 +408,8 @@
 					"name": "Accept-Encoding",
 					"value": "gzip, deflate, br, zstd",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"plain": "gzip, deflate"
 				},
 				{
 					"name": "Cookie",
@@ -503,7 +507,8 @@
 					"value": "empty",
 					"kind": "default",
 					"pin": true,
-					"hashed": true
+					"hashed": true,
+					"secure": true
 				},
 				{
 					"name": "User-Agent",
@@ -522,14 +527,16 @@
 					"value": "same-origin",
 					"kind": "default",
 					"pin": true,
-					"hashed": true
+					"hashed": true,
+					"secure": true
 				},
 				{
 					"name": "Sec-Fetch-Mode",
 					"value": "cors",
 					"kind": "default",
 					"pin": true,
-					"hashed": true
+					"hashed": true,
+					"secure": true
 				},
 				{
 					"name": "Content-Length",
@@ -553,7 +560,8 @@
 					"name": "Accept-Encoding",
 					"value": "gzip, deflate, br, zstd",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"plain": "gzip, deflate"
 				},
 				{
 					"name": "Cookie",
@@ -655,13 +663,6 @@
 					"hashed": true
 				},
 				{
-					"name": "accept",
-					"value": "*/*",
-					"kind": "default",
-					"pin": true,
-					"hashed": true
-				},
-				{
 					"name": "origin",
 					"kind": "caller",
 					"hashed": true
@@ -695,6 +696,13 @@
 				{
 					"name": "user-agent",
 					"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "accept",
+					"value": "*/*",
 					"kind": "default",
 					"pin": true,
 					"hashed": true
@@ -1009,6 +1017,499 @@
 					"push"
 				]
 			}
+		},
+		"websocket": {
+			"headers": [
+				{
+					"name": "Host",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Origin",
+					"kind": "computed",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "User-Agent",
+					"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Pragma",
+					"value": "no-cache",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Cache-Control",
+					"value": "no-cache",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Sec-WebSocket-Protocol",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Sec-WebSocket-Version",
+					"value": "13",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Sec-WebSocket-Extensions",
+					"value": "permessage-deflate",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Sec-Fetch-Site",
+					"value": "same-origin",
+					"kind": "default",
+					"pin": true,
+					"hashed": true,
+					"secure": true
+				},
+				{
+					"name": "Sec-Fetch-Mode",
+					"value": "websocket",
+					"kind": "default",
+					"pin": true,
+					"hashed": true,
+					"secure": true
+				},
+				{
+					"name": "Sec-Fetch-Dest",
+					"value": "websocket",
+					"kind": "default",
+					"pin": true,
+					"hashed": true,
+					"secure": true
+				},
+				{
+					"name": "Accept",
+					"value": "*/*",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Accept-Language",
+					"value": "en-US,en;q=0.9",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Priority",
+					"value": "u=3, i",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Accept-Encoding",
+					"value": "gzip, deflate, br, zstd",
+					"kind": "default",
+					"pin": true,
+					"plain": "gzip, deflate"
+				},
+				{
+					"name": "Cookie",
+					"kind": "caller"
+				},
+				{
+					"name": "Sec-WebSocket-Key",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "Connection",
+					"value": "Upgrade",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Upgrade",
+					"value": "websocket",
+					"kind": "default",
+					"pin": true
+				}
+			],
+			"redirects": 20,
+			"redirect_headers": [
+				{
+					"name": "Host",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Origin",
+					"kind": "computed",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Pragma",
+					"value": "no-cache",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Sec-Fetch-Site",
+					"value": "same-origin",
+					"kind": "default",
+					"pin": true,
+					"hashed": true,
+					"secure": true
+				},
+				{
+					"name": "Sec-WebSocket-Protocol",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Sec-WebSocket-Version",
+					"value": "13",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Sec-Fetch-Mode",
+					"value": "websocket",
+					"kind": "default",
+					"pin": true,
+					"hashed": true,
+					"secure": true
+				},
+				{
+					"name": "User-Agent",
+					"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Sec-WebSocket-Extensions",
+					"value": "permessage-deflate",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Cache-Control",
+					"value": "no-cache",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Sec-Fetch-Dest",
+					"value": "websocket",
+					"kind": "default",
+					"pin": true,
+					"hashed": true,
+					"secure": true
+				},
+				{
+					"name": "Accept",
+					"value": "*/*",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Accept-Language",
+					"value": "en-US,en;q=0.9",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Priority",
+					"value": "u=3, i",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Accept-Encoding",
+					"value": "gzip, deflate, br, zstd",
+					"kind": "default",
+					"pin": true,
+					"plain": "gzip, deflate"
+				},
+				{
+					"name": "Cookie",
+					"kind": "caller"
+				},
+				{
+					"name": "Sec-WebSocket-Key",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "Connection",
+					"value": "Upgrade",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Upgrade",
+					"value": "websocket",
+					"kind": "default",
+					"pin": true
+				}
+			],
+			"plain_redirect_headers": [
+				{
+					"name": "Host",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Accept",
+					"value": "*/*",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Origin",
+					"kind": "computed",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Pragma",
+					"value": "no-cache",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Accept-Language",
+					"value": "en-US,en;q=0.9",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "User-Agent",
+					"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Cache-Control",
+					"value": "no-cache",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Sec-WebSocket-Extensions",
+					"value": "permessage-deflate",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Priority",
+					"value": "u=3, i",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Sec-WebSocket-Protocol",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Sec-WebSocket-Version",
+					"value": "13",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Accept-Encoding",
+					"value": "gzip, deflate, br, zstd",
+					"kind": "default",
+					"pin": true,
+					"plain": "gzip, deflate"
+				},
+				{
+					"name": "Cookie",
+					"kind": "caller"
+				},
+				{
+					"name": "Sec-WebSocket-Key",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "Connection",
+					"value": "Upgrade",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Upgrade",
+					"value": "websocket",
+					"kind": "default",
+					"pin": true
+				}
+			],
+			"h2": {
+				"headers": [
+					{
+						"kind": "caller",
+						"hashed": true
+					},
+					{
+						"name": "origin",
+						"kind": "computed",
+						"pin": true,
+						"hashed": true
+					},
+					{
+						"name": "user-agent",
+						"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+						"kind": "default",
+						"pin": true,
+						"hashed": true
+					},
+					{
+						"name": "pragma",
+						"value": "no-cache",
+						"kind": "default",
+						"pin": true,
+						"hashed": true
+					},
+					{
+						"name": "cache-control",
+						"value": "no-cache",
+						"kind": "default",
+						"pin": true,
+						"hashed": true
+					},
+					{
+						"name": "sec-websocket-protocol",
+						"kind": "caller",
+						"hashed": true
+					},
+					{
+						"name": "sec-websocket-version",
+						"value": "13",
+						"kind": "default",
+						"pin": true,
+						"hashed": true
+					},
+					{
+						"name": "sec-websocket-extensions",
+						"value": "permessage-deflate",
+						"kind": "default",
+						"pin": true,
+						"hashed": true
+					},
+					{
+						"name": "sec-fetch-site",
+						"value": "same-origin",
+						"kind": "default",
+						"pin": true,
+						"hashed": true
+					},
+					{
+						"name": "sec-fetch-mode",
+						"value": "websocket",
+						"kind": "default",
+						"pin": true,
+						"hashed": true
+					},
+					{
+						"name": "sec-fetch-dest",
+						"value": "websocket",
+						"kind": "default",
+						"pin": true,
+						"hashed": true
+					},
+					{
+						"name": "accept",
+						"value": "*/*",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "accept-language",
+						"value": "en-US,en;q=0.9",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "priority",
+						"value": "u=3, i",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "accept-encoding",
+						"value": "gzip, deflate, br, zstd",
+						"kind": "default",
+						"pin": true
+					},
+					{
+						"name": "cookie",
+						"kind": "caller"
+					}
+				],
+				"data_max": 16374,
+				"resets": true
+			},
+			"queue": "port",
+			"deflate_shrinks": true,
+			"answer_in_pieces": true,
+			"close_timeout_ms": 5300,
+			"on_fault": "protocol",
+			"silent_faults": [
+				"length"
+			],
+			"utf8_at_once": true,
+			"close_codes": [
+				1000,
+				1001,
+				1002,
+				1003,
+				1007,
+				1008,
+				1009,
+				1010,
+				1011,
+				1015
+			],
+			"bad_code_unanswered": true
 		}
 	}
 }

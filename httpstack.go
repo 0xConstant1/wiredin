@@ -267,6 +267,12 @@ type TemplateField struct {
 	// their names and their number. The template's order is the one they were set in, which
 	// decides between names that want the same place (Safari).
 	Hashed bool
+	// Secure keeps a default field to https and wss, as browsers do Sec-Fetch-Site. Over http and
+	// ws the caller's header of this name still goes out, where it would have.
+	Secure bool
+	// Plain is a default field's value over http and ws, as browsers offer br and zstd over TLS
+	// alone; "" is Value.
+	Plain string
 }
 
 // CallerValue is what a template field does to the value of the caller's header of its
@@ -1095,6 +1101,10 @@ func (t HeaderTemplate) validate(h2 bool) error {
 			return fmt.Errorf("field %q has unknown caller value %d", f.Name, f.OnCaller)
 		case f.Kind != FieldDefault && f.Value != "":
 			return fmt.Errorf("field %q has a value but is not FieldDefault", f.Name)
+		case f.Kind != FieldDefault && (f.Secure || f.Plain != ""):
+			return fmt.Errorf("field %q goes by the scheme but is not FieldDefault", f.Name)
+		case f.Secure && f.Plain != "":
+			return fmt.Errorf("field %q has a value over http, where it is left out", f.Name)
 		case f.Kind == FieldCaller && f.Pin:
 			return fmt.Errorf("caller field %q is pinned; it always places", f.Name)
 		case f.Kind == FieldCaller && f.OnCaller != CallerKeep:
@@ -1113,6 +1123,9 @@ func (t HeaderTemplate) validate(h2 bool) error {
 			continue
 		}
 		if err := validField(f.Name, f.Value); err != nil {
+			return err
+		}
+		if err := validField(f.Name, f.Plain); err != nil {
 			return err
 		}
 		key := strings.ToLower(f.Name)

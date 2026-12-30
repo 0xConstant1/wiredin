@@ -54,6 +54,8 @@ type (
 		Pin      bool   `json:"pin,omitempty"`
 		OnCaller string `json:"on_caller,omitempty"`
 		Hashed   bool   `json:"hashed,omitempty"`
+		Secure   bool   `json:"secure,omitempty"`
+		Plain    string `json:"plain,omitempty"`
 	}
 
 	connJSON struct {
@@ -684,6 +686,8 @@ func templateToJSON(t HeaderTemplate) []fieldJSON {
 			Pin:      f.Pin,
 			OnCaller: _callerValueNames.name(f.OnCaller),
 			Hashed:   f.Hashed,
+			Secure:   f.Secure,
+			Plain:    f.Plain,
 		})
 	}
 	return out
@@ -925,7 +929,7 @@ func templateFromJSON(in []fieldJSON) (HeaderTemplate, error) {
 		}
 		out = append(out, TemplateField{
 			Name: f.Name, Value: f.Value, Kind: kind, Pin: f.Pin, OnCaller: onCaller,
-			Hashed: f.Hashed,
+			Hashed: f.Hashed, Secure: f.Secure, Plain: f.Plain,
 		})
 	}
 	return out, nil

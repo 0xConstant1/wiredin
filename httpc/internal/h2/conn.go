@@ -387,6 +387,10 @@ type (
 		cl  *call
 		p   []byte
 		end bool
+		// cuts are the lengths of the DATA frames before the last, for a tunnel.
+		cuts []int
+		// over ends a tunnel's stream in the same write, once p went out.
+		over bool
 	}
 	// opConsumed is response body bytes the caller read.
 	opConsumed struct {
@@ -577,8 +581,13 @@ func (l *loop) apply(now time.Time, o op) {
 }
 
 // endTunnel ends what is left of a tunnel's stream: with RST_STREAM(CANCEL), or with nothing
-// where the server ended its half and the client does not end its own (Firefox).
+// where the server ended its half and the client does not end its own (Firefox), or always with
+// RST_STREAM(NO_ERROR) (Safari).
 func (l *loop) endTunnel(now time.Time, cl *call) {
+	if cl.tunnel.Resets {
+		l.m.reset(now, cl.id, wire.ErrCodeNo)
+		return
+	}
 	if l.m.serverEnded(cl.id) && !cl.tunnel.EndStream {
 		l.m.forget(now, cl.id)
 		return
@@ -595,11 +604,28 @@ func (l *loop) send(now time.Time, o opSend) sendResult {
 		l.starved = true
 		return sendResult{}
 	}
-	n, done, err := l.m.send(now, o.cl.id, o.p, o.end)
+	l.m.whole = len(o.cuts) > 0
+	var r sendResult
+	for rest := o.p; ; {
+		k := len(rest)
+		if len(o.cuts) > 0 {
+			k, o.cuts = o.cuts[0], o.cuts[1:]
+		}
+		last := k == len(rest)
+		var n int
+		n, r.done, r.err = l.m.send(now, o.cl.id, rest[:k], o.end && last)
+		if r.n += n; n < k || r.err != nil || last {
+			break
+		}
+		rest = rest[k:]
+	}
+	if o.over && r.n == len(o.p) && r.err == nil {
+		l.endTunnel(now, o.cl)
+	}
 	if o.cl.tunnel != nil {
 		l.m.push()
 	}
-	return sendResult{n: n, done: done, err: err}
+	return r
 }
 
 // deliver routes the machine's stream events to the calls. A response that ended while

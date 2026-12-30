@@ -162,8 +162,8 @@ with an `H2`, and `httpc.New` refuses the profile otherwise.
 | `openssl-3.5` | an HTTP/1.0 request, a connection each |
 | `curl-8.23` | curl on Alpine Linux |
 
-WebSockets were measured on Chrome 159, Firefox 161, .NET 10, OkHttp 4.11 and curl
-8.23.0. Edge and Chrome on Android open theirs as Chrome does, `Android()` as OkHttp
+WebSockets were measured on Chrome 159, Firefox 161, Safari 27.2 on iOS, .NET 10,
+OkHttp 4.11 and curl 8.23.0. Edge and Chrome on Android open theirs as Chrome does, `Android()` as OkHttp
 4.11 and `dotnet-6` as .NET 10, none of which was measured. The other presets open none.
 
 The measurements come from the [conformance lab](../conformance/README.md), which
@@ -188,6 +188,15 @@ runs the real clients against servers that record everything they send.
   sizes are measured.
 - **Safari's TLS behaviour beyond the hello is unmeasured.** It uses BoringSSL's
   stack.
+- **Whether Safari opens an HTTP/2 connection for a WebSocket is unmeasured.** The preset
+  uses one that is already open, and else a connection of its own.
+- **Safari's WebSocket headers are exact up to the first redirect to the same origin.**
+  After a second one over `ws://`, or one to another origin, Safari moves up to four names,
+  which the preset does not. Over `wss://` a second redirect is unmeasured.
+- **The browsers' presets take every `http://` and `ws://` server for one on another
+  machine.** They send it no `Sec-Fetch` headers, Chrome no `sec-ch-ua`, and accept only
+  gzip and deflate. A real Chrome or Firefox sends a server on `localhost` what it sends
+  over TLS.
 - **Parts of Safari's HTTP are a guess:** how it spells header names other than
   Accept, Authorization, Cache-Control and Content-Type, and when it slows its
   PINGs after HTTP_1_1_REQUIRED.

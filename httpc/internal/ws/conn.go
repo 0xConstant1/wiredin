@@ -132,6 +132,7 @@ type Conn struct {
 	// sem is held by the one who writes; the fields up to controls are its.
 	sem        chan struct{}
 	buf        []byte
+	unanswered bool // the server's Close gets no answer (WebSocketStack.BadCodeUnanswered)
 	comp       *compressor
 	ring       int // how much of FragmentRing's ring is taken
 	closeSent  chan struct{}
@@ -342,9 +343,10 @@ func (c *Conn) sendControls() {
 			switch {
 			case c.sentClose:
 			case opcode(f[0]&0x0f) == opClose:
-				err = c.sendClose(f[1:])
+				c.closes()
+				err = c.writeAnswer(f[0], f[1:], true)
 			default:
-				err = c.writeFrame(f[0], f[1:], false)
+				err = c.writeAnswer(f[0], f[1:], false)
 			}
 			if err != nil {
 				c.rw.Close()
@@ -375,9 +377,28 @@ func (c *Conn) pong() {
 
 // sendClose sends our Close, the last frame we send.
 func (c *Conn) sendClose(payload []byte) error {
+	c.closes()
+	return c.writeFrame(_fin|byte(opClose), payload, true)
+}
+
+// closes notes that our Close is about to go out.
+func (c *Conn) closes() {
 	c.sentClose = true
 	close(c.closeSent)
-	return c.writeFrame(_fin|byte(opClose), payload, true)
+}
+
+// writeAnswer writes a control frame that answers the server, or tells it of its fault, which
+// has a payload of at most 125 octets. AnswerInPieces cuts it after the header and the mask, and
+// over HTTP/1.1 a Close after its code too.
+func (c *Conn) writeAnswer(first byte, payload []byte, last bool) error {
+	if !c.s.AnswerInPieces {
+		return c.writeFrame(first, payload, last)
+	}
+	cuts := []int{2, 4}
+	if _, h2 := c.rw.(Faulter); !h2 && opcode(first&0x0f) == opClose && len(payload) > 2 {
+		cuts = append(cuts, 2)
+	}
+	return c.rw.WritePieces(appendFrame(nil, first, payload), cuts, last)
 }
 
 // writeMessage cuts a message into frames as the stack says and compresses it where it does.
@@ -404,7 +425,9 @@ func (c *Conn) writeMessage(op opcode, p []byte) error {
 		switch {
 		case len(out) == 0 && !last:
 			continue // the compressor kept it all
-		case c.s.DeflateSmaller && c.deflate.ClientNoTakeover && len(out) >= len(p):
+		case len(out) >= len(p) &&
+			(c.s.DeflateShrinks || c.s.DeflateSmaller && c.deflate.ClientNoTakeover):
+			c.comp.forget()
 			return c.writeFrame(first(op, true, true), p, false)
 		}
 		b := first(op, !began, last)
@@ -474,8 +497,8 @@ func (c *Conn) writeFrame(first byte, payload []byte, last bool) error {
 	return err
 }
 
-// Faulter is a wire.Conn that ends itself when the server breaks the protocol, in place of
-// WebSocketStack.OnFault's Close.
+// Faulter is a wire.Conn, one over HTTP/2, that ends itself when the server breaks the protocol,
+// in place of WebSocketStack.OnFault's Close.
 type Faulter interface{ Fault() }
 
 // run reads the connection until it ends.
@@ -486,6 +509,8 @@ func (c *Conn) run() {
 	ce, closed := errors.AsType[*CloseError](err)
 	fe, broken := errors.AsType[*FaultError](err)
 	switch {
+	case closed && c.unanswered:
+		c.rw.Close()
 	case closed && !c.s.AppCloses:
 		var payload []byte
 		if ce.Code != CloseNoStatus {
@@ -516,7 +541,7 @@ func (c *Conn) run() {
 		c.pongs.Stop()
 		c.release()
 	}
-	if !closed {
+	if !closed || c.unanswered {
 		return
 	}
 	select {
@@ -540,10 +565,14 @@ func (c *Conn) run() {
 
 // report tells the server of its fault, as the stack says.
 func (c *Conn) report(f wiredin.WebSocketFault) {
+	if slices.Contains(c.s.SilentFaults, f) {
+		return
+	}
 	code, reason := CloseProtocolError, ""
 	switch c.s.OnFault {
 	case wiredin.FaultSilent:
 		return
+	case wiredin.FaultProtocol:
 	case wiredin.FaultCode:
 		if f == wiredin.FaultUTF8 {
 			code = CloseInvalidPayload
@@ -674,9 +703,18 @@ func (c *Conn) serverClose(p []byte) error {
 	}
 	if len(p) > 1 {
 		code := CloseCode(binary.BigEndian.Uint16(p))
-		bad := !code.onWire()
-		if c.s.BadCloseCodes != nil {
+		var bad bool
+		switch {
+		case c.s.CloseCodes != nil:
+			bad = !slices.Contains(c.s.CloseCodes, int(code)) && (code < 3000 || code > 4999)
+		case c.s.BadCloseCodes != nil:
 			bad = slices.Contains(c.s.BadCloseCodes, int(code))
+		default:
+			bad = !code.onWire()
+		}
+		if bad && c.s.BadCodeUnanswered {
+			c.unanswered = true
+			return &CloseError{Code: CloseNoStatus}
 		}
 		if !bad && utf8.Valid(p[2:]) {
 			return &CloseError{Code: code, Reason: strings.Clone(string(p[2:]))}

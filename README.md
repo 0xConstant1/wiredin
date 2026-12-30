@@ -130,8 +130,8 @@ if err := ws.Write(ctx, httpc.MessageText, []byte("hello")); err != nil {
 _, msg, err := ws.Read(ctx)
 ```
 
-The handshake, the frames and the close are the client's own. With Chrome and
-Firefox a WebSocket also goes over HTTP/2 where theirs would.
+The handshake, the frames and the close are the client's own. With a
+browser's profile a WebSocket also goes over HTTP/2 where the browser's would.
 [WebSockets](docs/http.md#websockets) covers messages, closing, errors and limits.
 
 ## Pick a client

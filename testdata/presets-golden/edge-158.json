@@ -335,7 +335,8 @@
 					"name": "sec-ch-ua-platform",
 					"value": "\"Windows\"",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"secure": true
 				},
 				{
 					"kind": "caller"
@@ -350,7 +351,8 @@
 					"name": "sec-ch-ua",
 					"value": "\"Microsoft Edge\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"secure": true
 				},
 				{
 					"name": "Content-Type",
@@ -360,7 +362,8 @@
 					"name": "sec-ch-ua-mobile",
 					"value": "?0",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"secure": true
 				},
 				{
 					"name": "Accept",
@@ -376,19 +379,22 @@
 					"name": "Sec-Fetch-Site",
 					"value": "same-origin",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"secure": true
 				},
 				{
 					"name": "Sec-Fetch-Mode",
 					"value": "cors",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"secure": true
 				},
 				{
 					"name": "Sec-Fetch-Dest",
 					"value": "empty",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"secure": true
 				},
 				{
 					"name": "Referer",
@@ -398,7 +404,8 @@
 					"name": "Accept-Encoding",
 					"value": "gzip, deflate, br, zstd",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"plain": "gzip, deflate"
 				},
 				{
 					"name": "Accept-Language",
@@ -739,7 +746,8 @@
 					"name": "Accept-Encoding",
 					"value": "gzip, deflate, br, zstd",
 					"kind": "default",
-					"pin": true
+					"pin": true,
+					"plain": "gzip, deflate"
 				},
 				{
 					"name": "Accept-Language",
