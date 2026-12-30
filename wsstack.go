@@ -21,6 +21,8 @@ type WebSocketStack struct {
 	Redirects int
 	// RedirectHeaders is Headers for a request that follows one, over HTTP/1.1; empty: Headers.
 	RedirectHeaders HeaderTemplate
+	// PlainRedirectHeaders is RedirectHeaders over ws; empty: RedirectHeaders.
+	PlainRedirectHeaders HeaderTemplate
 	// H2 is how it opens one on a stream of an HTTP/2 connection whose server allows that (RFC
 	// 8441); nil, or without HTTPStack.H2: never. Any other WebSocket gets a new connection of
 	// its own.
@@ -155,7 +157,7 @@ func (w *WebSocketStack) validate() error {
 		return nil
 	case w.Redirects < 0:
 		return fmt.Errorf("negative number of redirects %d", w.Redirects)
-	case w.Redirects == 0 && len(w.RedirectHeaders) > 0:
+	case w.Redirects == 0 && len(w.RedirectHeaders)+len(w.PlainRedirectHeaders) > 0:
 		return errors.New("headers for a redirect that it does not follow")
 	case w.FragmentRing < 0:
 		return fmt.Errorf("negative fragment ring %d", w.FragmentRing)
@@ -202,6 +204,9 @@ func (w *WebSocketStack) validate() error {
 	if err := w.RedirectHeaders.validate(false); err != nil {
 		return fmt.Errorf("redirect headers: %w", err)
 	}
+	if err := w.PlainRedirectHeaders.validate(false); err != nil {
+		return fmt.Errorf("plain redirect headers: %w", err)
+	}
 	if w.H2 == nil {
 		return nil
 	}
@@ -224,6 +229,7 @@ func (w *WebSocketStack) clone() *WebSocketStack {
 	}
 	w.Headers = slices.Clone(w.Headers)
 	w.RedirectHeaders = slices.Clone(w.RedirectHeaders)
+	w.PlainRedirectHeaders = slices.Clone(w.PlainRedirectHeaders)
 	w.Ignores = slices.Clone(w.Ignores)
 	w.BadCloseCodes = slices.Clone(w.BadCloseCodes)
 	w.CloseCodes = slices.Clone(w.CloseCodes)
@@ -445,18 +451,37 @@ func safariWebSocket() *WebSocketStack {
 		value("Accept-Encoding", "gzip, deflate, br, zstd"),
 		{Name: "Cookie", Kind: FieldCaller},
 	})
+	// Without the Sec-Fetch names the dictionary is smaller and other names collide. This is the
+	// order after one redirect; each further one moved up to four names.
+	plainRedirect := browserTemplate(HeaderTemplate{
+		{Name: "Host", Kind: FieldComputed, Pin: true},
+		{Kind: FieldCaller, Hashed: true},
+		hashed(value("Accept", "*/*")),
+		hashed(TemplateField{Name: "Origin", Kind: FieldComputed, Pin: true}),
+		hashed(value("Pragma", "no-cache")),
+		hashed(value("Accept-Language", "en-US,en;q=0.9")),
+		hashed(value("User-Agent", _safariUA)),
+		hashed(value("Cache-Control", "no-cache")),
+		hashed(value("Sec-WebSocket-Extensions", "permessage-deflate")),
+		hashed(value("Priority", "u=3, i")),
+		hashed(TemplateField{Name: "Sec-WebSocket-Protocol", Kind: FieldCaller}),
+		hashed(value("Sec-WebSocket-Version", "13")),
+		value("Accept-Encoding", "gzip, deflate, br, zstd"),
+		{Name: "Cookie", Kind: FieldCaller},
+	})
 	return &WebSocketStack{
-		Headers:         slices.Concat(headers, last),
-		Redirects:       20,
-		RedirectHeaders: slices.Concat(redirect, last),
-		H2:              &WebSocketH2{Headers: h2Template(headers), DataMax: 16374, Resets: true},
-		Queue:           QueuePort,
-		DeflateShrinks:  true,
-		AnswerInPieces:  true,
-		CloseTimeout:    5300 * time.Millisecond,
-		OnFault:         FaultProtocol,
-		SilentFaults:    []WebSocketFault{FaultLength},
-		UTF8AtOnce:      true,
+		Headers:              slices.Concat(headers, last),
+		Redirects:            20,
+		RedirectHeaders:      slices.Concat(redirect, last),
+		PlainRedirectHeaders: slices.Concat(plainRedirect, last),
+		H2:                   &WebSocketH2{Headers: h2Template(headers), DataMax: 16374, Resets: true},
+		Queue:                QueuePort,
+		DeflateShrinks:       true,
+		AnswerInPieces:       true,
+		CloseTimeout:         5300 * time.Millisecond,
+		OnFault:              FaultProtocol,
+		SilentFaults:         []WebSocketFault{FaultLength},
+		UTF8AtOnce:           true,
 		CloseCodes: []int{
 			1000, 1001, 1002, 1003, 1007, 1008, 1009, 1010, 1011, 1015,
 		},

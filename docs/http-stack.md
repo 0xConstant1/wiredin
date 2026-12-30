@@ -565,6 +565,7 @@ The opening request:
 | `H2` | [over HTTP/2](#websockets-over-http2) | never |
 | `Redirects` | how many redirects of the opening request it follows (Safari) | none |
 | `RedirectHeaders` | the header template of a request that follows one, over HTTP/1.1 | `Headers` |
+| `PlainRedirectHeaders` | the same over `ws://` | `RedirectHeaders` |
 | `NoALPN` | the hello offers no protocol (.NET, curl) | `http/1.1` alone |
 | `NoCertCompression` | the hello lacks compress_certificate (Firefox) | as in other hellos |
 | `Queue` | opens one at a time: `QueuePort` to each host and port (Chrome, Safari), `QueueHost` to each host (Firefox) | all at once |

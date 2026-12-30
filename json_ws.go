@@ -2,33 +2,34 @@ package wiredin
 
 type (
 	webSocketJSON struct {
-		Headers           []fieldJSON      `json:"headers,omitempty"`
-		Redirects         int              `json:"redirects,omitempty"`
-		RedirectHeaders   []fieldJSON      `json:"redirect_headers,omitempty"`
-		H2                *webSocketH2JSON `json:"h2,omitempty"`
-		NoALPN            bool             `json:"no_alpn,omitempty"`
-		NoCertCompression bool             `json:"no_cert_compression,omitempty"`
-		Queue             string           `json:"queue,omitempty"`
-		QueueDelayMS      int64            `json:"queue_delay_ms,omitempty"`
-		FragmentRing      int              `json:"fragment_ring,omitempty"`
-		FragmentAbove     int              `json:"fragment_above,omitempty"`
-		HeaderApart       int              `json:"header_apart,omitempty"`
-		WriteMax          int              `json:"write_max,omitempty"`
-		DeflateMin        int              `json:"deflate_min,omitempty"`
-		DeflateSmaller    bool             `json:"deflate_smaller,omitempty"`
-		DeflateShrinks    bool             `json:"deflate_shrinks,omitempty"`
-		AnswerInPieces    bool             `json:"answer_in_pieces,omitempty"`
-		PongEveryMS       int64            `json:"pong_every_ms,omitempty"`
-		AppCloses         bool             `json:"app_closes,omitempty"`
-		CloseTimeoutMS    int64            `json:"close_timeout_ms,omitempty"`
-		HangupTimeoutMS   int64            `json:"hangup_timeout_ms,omitempty"`
-		OnFault           string           `json:"on_fault,omitempty"`
-		SilentFaults      []string         `json:"silent_faults,omitempty"`
-		UTF8AtOnce        bool             `json:"utf8_at_once,omitempty"`
-		BadCloseCodes     []int            `json:"bad_close_codes,omitempty"`
-		CloseCodes        []int            `json:"close_codes,omitempty"`
-		BadCodeUnanswered bool             `json:"bad_code_unanswered,omitempty"`
-		Ignores           []string         `json:"ignores,omitempty"`
+		Headers              []fieldJSON      `json:"headers,omitempty"`
+		Redirects            int              `json:"redirects,omitempty"`
+		RedirectHeaders      []fieldJSON      `json:"redirect_headers,omitempty"`
+		PlainRedirectHeaders []fieldJSON      `json:"plain_redirect_headers,omitempty"`
+		H2                   *webSocketH2JSON `json:"h2,omitempty"`
+		NoALPN               bool             `json:"no_alpn,omitempty"`
+		NoCertCompression    bool             `json:"no_cert_compression,omitempty"`
+		Queue                string           `json:"queue,omitempty"`
+		QueueDelayMS         int64            `json:"queue_delay_ms,omitempty"`
+		FragmentRing         int              `json:"fragment_ring,omitempty"`
+		FragmentAbove        int              `json:"fragment_above,omitempty"`
+		HeaderApart          int              `json:"header_apart,omitempty"`
+		WriteMax             int              `json:"write_max,omitempty"`
+		DeflateMin           int              `json:"deflate_min,omitempty"`
+		DeflateSmaller       bool             `json:"deflate_smaller,omitempty"`
+		DeflateShrinks       bool             `json:"deflate_shrinks,omitempty"`
+		AnswerInPieces       bool             `json:"answer_in_pieces,omitempty"`
+		PongEveryMS          int64            `json:"pong_every_ms,omitempty"`
+		AppCloses            bool             `json:"app_closes,omitempty"`
+		CloseTimeoutMS       int64            `json:"close_timeout_ms,omitempty"`
+		HangupTimeoutMS      int64            `json:"hangup_timeout_ms,omitempty"`
+		OnFault              string           `json:"on_fault,omitempty"`
+		SilentFaults         []string         `json:"silent_faults,omitempty"`
+		UTF8AtOnce           bool             `json:"utf8_at_once,omitempty"`
+		BadCloseCodes        []int            `json:"bad_close_codes,omitempty"`
+		CloseCodes           []int            `json:"close_codes,omitempty"`
+		BadCodeUnanswered    bool             `json:"bad_code_unanswered,omitempty"`
+		Ignores              []string         `json:"ignores,omitempty"`
 	}
 
 	webSocketH2JSON struct {
@@ -74,26 +75,27 @@ func webSocketToJSON(w *WebSocketStack) (*webSocketJSON, error) {
 		return nil, nil
 	}
 	out := &webSocketJSON{
-		Headers:           templateToJSON(w.Headers),
-		Redirects:         w.Redirects,
-		RedirectHeaders:   templateToJSON(w.RedirectHeaders),
-		NoALPN:            w.NoALPN,
-		NoCertCompression: w.NoCertCompression,
-		FragmentRing:      w.FragmentRing,
-		FragmentAbove:     w.FragmentAbove,
-		HeaderApart:       w.HeaderApart,
-		WriteMax:          w.WriteMax,
-		DeflateMin:        w.DeflateMin,
-		DeflateSmaller:    w.DeflateSmaller,
-		DeflateShrinks:    w.DeflateShrinks,
-		AnswerInPieces:    w.AnswerInPieces,
-		CloseCodes:        w.CloseCodes,
-		BadCodeUnanswered: w.BadCodeUnanswered,
-		AppCloses:         w.AppCloses,
-		OnFault:           _faultReportNames.name(w.OnFault),
-		UTF8AtOnce:        w.UTF8AtOnce,
-		BadCloseCodes:     w.BadCloseCodes,
-		Queue:             _queueNames.name(w.Queue),
+		Headers:              templateToJSON(w.Headers),
+		Redirects:            w.Redirects,
+		RedirectHeaders:      templateToJSON(w.RedirectHeaders),
+		PlainRedirectHeaders: templateToJSON(w.PlainRedirectHeaders),
+		NoALPN:               w.NoALPN,
+		NoCertCompression:    w.NoCertCompression,
+		FragmentRing:         w.FragmentRing,
+		FragmentAbove:        w.FragmentAbove,
+		HeaderApart:          w.HeaderApart,
+		WriteMax:             w.WriteMax,
+		DeflateMin:           w.DeflateMin,
+		DeflateSmaller:       w.DeflateSmaller,
+		DeflateShrinks:       w.DeflateShrinks,
+		AnswerInPieces:       w.AnswerInPieces,
+		CloseCodes:           w.CloseCodes,
+		BadCodeUnanswered:    w.BadCodeUnanswered,
+		AppCloses:            w.AppCloses,
+		OnFault:              _faultReportNames.name(w.OnFault),
+		UTF8AtOnce:           w.UTF8AtOnce,
+		BadCloseCodes:        w.BadCloseCodes,
+		Queue:                _queueNames.name(w.Queue),
 	}
 	for _, f := range w.SilentFaults {
 		out.SilentFaults = append(out.SilentFaults, _faultNames.name(f))
@@ -142,6 +144,9 @@ func (in *webSocketJSON) stack() (*WebSocketStack, error) {
 		return nil, err
 	}
 	if w.RedirectHeaders, err = templateFromJSON(in.RedirectHeaders); err != nil {
+		return nil, err
+	}
+	if w.PlainRedirectHeaders, err = templateFromJSON(in.PlainRedirectHeaders); err != nil {
 		return nil, err
 	}
 	if w.Queue, err = _queueNames.value(in.Queue); err != nil {

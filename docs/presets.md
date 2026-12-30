@@ -190,6 +190,9 @@ runs the real clients against servers that record everything they send.
   stack.
 - **Whether Safari opens an HTTP/2 connection for a WebSocket is unmeasured.** The preset
   uses one that is already open, and else a connection of its own.
+- **Safari's WebSocket headers are exact up to the first redirect to the same origin.**
+  After a second one over `ws://`, or one to another origin, Safari moves up to four names,
+  which the preset does not. Over `wss://` a second redirect is unmeasured.
 - **The browsers' presets take every `http://` and `ws://` server for one on another
   machine.** They send it no `Sec-Fetch` headers, Chrome no `sec-ch-ua`, and accept only
   gzip and deflate. A real Chrome or Firefox sends a server on `localhost` what it sends

@@ -1277,6 +1277,112 @@
 					"pin": true
 				}
 			],
+			"plain_redirect_headers": [
+				{
+					"name": "Host",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Accept",
+					"value": "*/*",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Origin",
+					"kind": "computed",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Pragma",
+					"value": "no-cache",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Accept-Language",
+					"value": "en-US,en;q=0.9",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "User-Agent",
+					"value": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Cache-Control",
+					"value": "no-cache",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Sec-WebSocket-Extensions",
+					"value": "permessage-deflate",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Priority",
+					"value": "u=3, i",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Sec-WebSocket-Protocol",
+					"kind": "caller",
+					"hashed": true
+				},
+				{
+					"name": "Sec-WebSocket-Version",
+					"value": "13",
+					"kind": "default",
+					"pin": true,
+					"hashed": true
+				},
+				{
+					"name": "Accept-Encoding",
+					"value": "gzip, deflate, br, zstd",
+					"kind": "default",
+					"pin": true,
+					"plain": "gzip, deflate"
+				},
+				{
+					"name": "Cookie",
+					"kind": "caller"
+				},
+				{
+					"name": "Sec-WebSocket-Key",
+					"kind": "computed",
+					"pin": true
+				},
+				{
+					"name": "Connection",
+					"value": "Upgrade",
+					"kind": "default",
+					"pin": true
+				},
+				{
+					"name": "Upgrade",
+					"value": "websocket",
+					"kind": "default",
+					"pin": true
+				}
+			],
 			"h2": {
 				"headers": [
 					{

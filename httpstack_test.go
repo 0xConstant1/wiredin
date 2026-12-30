@@ -135,8 +135,9 @@ func fullHTTPStack() HTTPStack {
 				{Name: "Origin", Kind: FieldComputed, Pin: true},
 				{Name: "Sec-WebSocket-Key", Kind: FieldComputed, Pin: true},
 			},
-			Redirects:       20,
-			RedirectHeaders: HeaderTemplate{{Kind: FieldCaller}},
+			Redirects:            20,
+			RedirectHeaders:      HeaderTemplate{{Kind: FieldCaller}},
+			PlainRedirectHeaders: HeaderTemplate{{Kind: FieldCaller}},
 			H2: &WebSocketH2{
 				Headers:   HeaderTemplate{{Name: "origin", Kind: FieldComputed}, {Kind: FieldCaller}},
 				Priority:  &H2Priority{Exclusive: true, Weight: 146},

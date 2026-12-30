@@ -311,9 +311,17 @@ The client writes `Upgrade`, `Connection`, `Sec-WebSocket-Key` and
 ### Redirects
 
 Safari's profile follows up to 20 redirects of the opening request, as Safari follows
-them. Every request keeps the first one's `Origin`. A redirect to another host drops your
-`Cookie` and `Authorization`. The other profiles follow none. A redirect that is not
-followed comes back in the `*WebSocketRefusedError`, with its `Response`.
+them. It takes a relative `Location` or a `ws://` or `wss://` one, and not `http://` or
+`https://`. The other profiles follow none. A redirect that is not followed comes back in
+the `*WebSocketRefusedError`, with its `Response`.
+
+What a redirected request keeps of your headers depends on where it goes:
+
+| Redirect to | `Origin`, `Authorization` | `Cookie` |
+|---|---|---|
+| the same scheme, host and port | kept | kept |
+| another port, or from `ws` to `wss` | dropped | kept |
+| another host, or from `wss` to `ws` | dropped | dropped |
 
 ### Messages
 

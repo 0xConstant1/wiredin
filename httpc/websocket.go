@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -111,6 +112,9 @@ func (c *Client) DialWebSocket(ctx context.Context, req *Request) (*WebSocket, e
 		if next == nil {
 			return nil, err
 		}
+		if !sameOrigin(req.URL, next.URL) {
+			o.origin.Value = ""
+		}
 		req = next
 		o.redirects++
 	}
@@ -137,8 +141,8 @@ func (c *Client) openWebSocket(ctx context.Context, req *Request, o *opening) (*
 }
 
 // redirect returns req as it goes on to where the refusal in err sends it, or nil when that is no
-// redirect to another WebSocket. Another host gets neither Cookie nor Authorization, which were
-// for the first.
+// redirect to another WebSocket. Another origin gets no Origin, as from Safari, nor Authorization;
+// another host, or one without TLS after one with it, no Cookie either.
 func redirect(req *Request, err error) *Request {
 	var refused *WebSocketRefusedError
 	if !errors.As(err, &refused) {
@@ -158,25 +162,43 @@ func redirect(req *Request, err error) *Request {
 	if err != nil {
 		return nil
 	}
-	switch u.Scheme {
-	case "http":
-		u.Scheme = "ws"
-	case "https":
-		u.Scheme = "wss"
-	case "ws", "wss":
-	default:
-		return nil
+	if u.Scheme != "ws" && u.Scheme != "wss" {
+		return nil // Safari does not take http for ws
 	}
 	next := *req
 	next.URL = u
-	if !strings.EqualFold(u.Host, req.URL.Host) {
-		next.Addrs = nil // the first host's
-		next.Header = slices.DeleteFunc(slices.Clone(req.Header), func(f Field) bool {
-			return strings.EqualFold(f.Name, "Cookie") || strings.EqualFold(f.Name, "Authorization") ||
-				strings.EqualFold(f.Name, "Host")
-		})
+	if sameOrigin(u, req.URL) {
+		return &next
 	}
+	sameHost := strings.EqualFold(u.Hostname(), req.URL.Hostname())
+	if !sameHost {
+		next.Addrs = nil // the first host's
+	}
+	keepCookie := sameHost && (u.Scheme == "wss" || req.URL.Scheme == "ws")
+	next.Header = slices.DeleteFunc(slices.Clone(req.Header), func(f Field) bool {
+		switch strings.ToLower(f.Name) {
+		case "authorization", "host", "origin":
+			return true
+		case "cookie":
+			return !keepCookie
+		}
+		return false
+	})
 	return &next
+}
+
+// sameOrigin reports whether two WebSocket URLs have one scheme, host and port.
+func sameOrigin(a, b *url.URL) bool {
+	port := func(u *url.URL) string {
+		switch {
+		case u.Port() != "":
+			return u.Port()
+		case u.Scheme == "wss":
+			return "443"
+		}
+		return "80"
+	}
+	return a.Scheme == b.Scheme && strings.EqualFold(a.Hostname(), b.Hostname()) && port(a) == port(b)
 }
 
 // prepareWebSocket is prepare for a WebSocket's opening request.
@@ -214,13 +236,16 @@ func (c *Client) prepareWebSocket(req *Request) (route, wire.Request, error) {
 type opening struct {
 	s         *wiredin.WebSocketStack
 	req       *wire.Request
-	origin    wiredin.HeaderField // of the first request
+	origin    wiredin.HeaderField // of the first request; no value after a redirect to another
 	redirects int                 // how many led to req
 }
 
 // headers is the template of the request over HTTP/1.1.
 func (o *opening) headers() wiredin.HeaderTemplate {
-	if o.redirects > 0 && len(o.s.RedirectHeaders) > 0 {
+	switch {
+	case o.redirects > 0 && o.req.Scheme == "http" && len(o.s.PlainRedirectHeaders) > 0:
+		return o.s.PlainRedirectHeaders
+	case o.redirects > 0 && len(o.s.RedirectHeaders) > 0:
 		return o.s.RedirectHeaders
 	}
 	return o.s.Headers
@@ -239,7 +264,7 @@ func originOf(req *wire.Request) string {
 func (o *opening) computed(
 	t wiredin.HeaderTemplate, fields ...wiredin.HeaderField,
 ) []wiredin.HeaderField {
-	if slices.ContainsFunc(t, func(f wiredin.TemplateField) bool {
+	if o.origin.Value != "" && slices.ContainsFunc(t, func(f wiredin.TemplateField) bool {
 		return f.Kind == wiredin.FieldComputed && strings.EqualFold(f.Name, "origin")
 	}) {
 		fields = append(fields, o.origin)

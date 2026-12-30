@@ -951,7 +951,7 @@ func asChromeAndroid(s HTTPStack) HTTPStack {
 func withValues(s HTTPStack, values map[string]string) HTTPStack {
 	templates := []HeaderTemplate{s.H1.Headers, s.H1.BodyHeaders, s.H2.Headers, s.H2.BodyHeaders}
 	if w := s.WebSocket; w != nil {
-		templates = append(templates, w.Headers, w.RedirectHeaders, w.H2.Headers)
+		templates = append(templates, w.Headers, w.RedirectHeaders, w.PlainRedirectHeaders, w.H2.Headers)
 	}
 	for _, t := range templates {
 		for i, f := range t {

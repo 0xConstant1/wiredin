@@ -1074,18 +1074,38 @@ func TestPlainHeaders(t *testing.T) {
 	}
 }
 
+// forward listens on another port of 127.0.0.1 and joins its connections to addr.
+func forward(t *testing.T, addr string) string {
+	t.Helper()
+	ln := listen(t)
+	serveConns(t, ln, func(_ int, conn net.Conn) {
+		to, err := net.Dial("tcp", addr)
+		if err != nil {
+			return
+		}
+		defer to.Close()
+		go func() {
+			_, _ = io.Copy(to, conn)
+			to.Close()
+		}()
+		_, _ = io.Copy(conn, to)
+	})
+	return ln.Addr().String()
+}
+
 func TestWebSocketRedirect(t *testing.T) {
 	const opens = "" // the server's own answer
 	redirect := func(status int, location string) string {
 		return fmt.Sprintf("HTTP/1.1 %d No\r\nLocation: %s\r\nContent-Length: 2\r\n\r\nno", status, location)
 	}
 	tests := []struct {
-		name       string
-		preset     string
-		answers    []string // the last one repeats; {other} is the server under another name
-		wantPaths  []string
-		wantStatus int // of the refusal; 0: it opened
-		wantCookie bool
+		name         string
+		preset       string
+		answers      []string // the last one repeats; {other} is the server under another name
+		wantPaths    []string
+		wantStatus   int // of the refusal; 0: it opened
+		wantCookie   bool
+		wantNoOrigin bool // in the last request
 	}{
 		{
 			name: "relative", preset: "safari-27", wantPaths: []string{"/a/start", "/a/b?c"},
@@ -1100,9 +1120,18 @@ func TestWebSocketRedirect(t *testing.T) {
 			wantPaths: []string{"/a/start", "/1", "/2", "/3", "/4", "/5"}, wantCookie: true,
 		},
 		{
-			name: "http URL of another host", preset: "safari-27",
-			answers:   []string{redirect(302, "http://{other}/x"), opens},
-			wantPaths: []string{"/a/start", "/x"},
+			name: "another host", preset: "safari-27",
+			answers:   []string{redirect(302, "ws://{other}/x"), opens},
+			wantPaths: []string{"/a/start", "/x"}, wantNoOrigin: true,
+		},
+		{
+			name: "another port", preset: "safari-27",
+			answers:   []string{redirect(302, "ws://{port}/x"), opens},
+			wantPaths: []string{"/a/start", "/x"}, wantCookie: true, wantNoOrigin: true,
+		},
+		{
+			name: "http URL", preset: "safari-27", answers: []string{redirect(302, "http://{other}/x")},
+			wantPaths: []string{"/a/start"}, wantStatus: 302, wantCookie: true,
 		},
 		{
 			name: "loop", preset: "safari-27", answers: []string{redirect(302, "/l")},
@@ -1127,18 +1156,19 @@ func TestWebSocketRedirect(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			leakCheck(t)
 			s := &wsServer{noTLS: true}
-			var other string
+			var other, port string
 			s.answer = func(head string) string {
 				i := 0
 				s.note(func() { i = min(len(s.heads), len(tt.answers)) - 1 })
 				if tt.answers[i] == opens {
 					return head
 				}
-				return strings.Replace(tt.answers[i], "{other}", other, 1)
+				return strings.NewReplacer("{other}", other, "{port}", port).Replace(tt.answers[i])
 			}
 			u, _ := s.start(t)
 			host := strings.TrimPrefix(u, "ws://")
 			other = strings.Replace(host, "127.0.0.1", "localhost", 1)
+			port = forward(t, host)
 			c := newClient(t, preset(t, tt.preset, nil))
 			ws, err := c.DialWebSocket(timeoutCtx(t), &Request{
 				URL: mustURL(t, u+"/a/start"), Header: []Field{{Name: "Cookie", Value: "s=1"}},
@@ -1158,10 +1188,11 @@ func TestWebSocketRedirect(t *testing.T) {
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			var paths []string
-			for _, h := range s.heads {
+			for i, h := range s.heads {
 				paths = append(paths, strings.Fields(h)[1])
-				if !strings.Contains(h, "\r\nOrigin: http://"+host+"\r\n") {
-					t.Errorf("a request without the first one's origin:\n%s", h)
+				want := !tt.wantNoOrigin || i < len(s.heads)-1
+				if got := strings.Contains(h, "\r\nOrigin: http://"+host+"\r\n"); got != want {
+					t.Errorf("a request has the first one's origin: %v, want %v:\n%s", got, want, h)
 				}
 			}
 			if !slices.Equal(paths, tt.wantPaths) {

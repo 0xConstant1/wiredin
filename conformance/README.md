@@ -114,7 +114,8 @@ address on the phone's network, and `-ca-cert` and `-ca-key` for a CA such as th
 Then open `http://<address>:9445/device` on the phone. The page has three parts: over HTTP,
 over TLS and over HTTP/2. The last two each ask to accept a certificate. In the first,
 Safari asks for a login; cancel it. `/device?more` is a short page with more messages to
-compress and more close codes. The page reports what the browser saw to `/result`, which
+compress and more close codes. `/device?last` has redirects, over HTTP, and WebSockets to a
+server whose HTTP/2 connection has ended, over TLS. The page reports what the browser saw to `/result`, which
 the probe logs.
 
 ## HTTP probes

@@ -694,3 +694,45 @@ func TestSafariRedirectOrder(t *testing.T) {
 		t.Errorf("headers\n%s\nwant\n%s", got, want)
 	}
 }
+
+// TestSafariPlainPostOrder has the headers of a fetch() of Safari 27.2 that posts text over http.
+func TestSafariPlainPostOrder(t *testing.T) {
+	s, _ := wiredin.HTTPStackByName("safari")
+	const want = "Host User-Agent Accept Content-Type Referer Origin Content-Length " +
+		"Accept-Language Priority Accept-Encoding Cookie Connection"
+	caller := []field{
+		{Name: "Content-Type", Value: "text/plain;charset=UTF-8"}, {Name: "Origin", Value: "http://x"},
+		{Name: "Referer", Value: "http://x/"}, {Name: "Cookie", Value: "s=1"},
+	}
+	computed := []field{{Name: "Host", Value: "x"}, {Name: "Content-Length", Value: "3"}}
+	var names []string
+	for _, f := range Merge(nil, ForScheme(s.H1.BodyHeaders, "http"), caller, computed) {
+		names = append(names, f.Name)
+	}
+	if got := strings.Join(names, " "); got != want {
+		t.Errorf("headers\n%s\nwant\n%s", got, want)
+	}
+}
+
+// TestSafariPlainRedirectOrder has the headers Safari 27.2 sent over ws after one redirect, with
+// and without a subprotocol.
+func TestSafariPlainRedirectOrder(t *testing.T) {
+	s, _ := wiredin.HTTPStackByName("safari")
+	for _, protocol := range []string{"", "Sec-WebSocket-Protocol "} {
+		want := "Accept Origin Pragma Priority " + protocol + "Sec-WebSocket-Version " +
+			"Accept-Language User-Agent Cache-Control Sec-WebSocket-Extensions " +
+			"Accept-Encoding Cookie Connection Upgrade"
+		caller := []field{{Name: "Cookie", Value: "s=1"}}
+		if protocol != "" {
+			caller = append(caller, field{Name: strings.TrimSpace(protocol), Value: "chat"})
+		}
+		tmpl := ForScheme(s.WebSocket.PlainRedirectHeaders, "http")
+		var names []string
+		for _, f := range Merge(nil, tmpl, caller, []field{{Name: "Origin", Value: "o"}}) {
+			names = append(names, f.Name)
+		}
+		if got := strings.Join(names, " "); got != want {
+			t.Errorf("headers\n%s\nwant\n%s", got, want)
+		}
+	}
+}
